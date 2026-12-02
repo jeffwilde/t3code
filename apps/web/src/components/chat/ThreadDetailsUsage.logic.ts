@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   INCLUDED_API_WINDOW_ID,
+  ProviderDriverKind,
   type IncludedApiAllowance,
   type ProviderInstanceId,
   type ServerProvider,
@@ -30,6 +31,51 @@ export type ThreadDetailsLimits =
 
 // collectLimitAccounts keys its input by environment; the card reads one, so any id serves.
 const CARD_ENVIRONMENT = EnvironmentId.make("thread-details");
+const MISTRAL = ProviderDriverKind.make("mistral");
+
+/**
+ * Windows on a Mistral connection whose model ids include this thread's model.
+ * An OpenCode model `mistral/<id>` spends the API allowance, so that row follows the model.
+ */
+function linkedMistralWindows(
+  driver: ServerProvider["driver"],
+  model: string | null,
+  providers: readonly ServerProvider[],
+): { readonly checkedAt: string; readonly windows: readonly ServerProviderUsageWindow[] } | null {
+  if (driver === MISTRAL || model === null) return null;
+  const linked = providers.flatMap((provider) => {
+    if (provider.driver !== MISTRAL || !provider.usageLimits) return [];
+    const windows = provider.usageLimits.windows.filter((window) =>
+      window.modelIds?.includes(model),
+    );
+    return windows.length === 0 ? [] : [{ checkedAt: provider.usageLimits.checkedAt, windows }];
+  });
+  if (linked.length === 0) return null;
+  const newest = linked.reduce((best, entry) =>
+    Date.parse(entry.checkedAt) > Date.parse(best.checkedAt) ? entry : best,
+  );
+  const seen = new Set<string>();
+  return {
+    checkedAt: newest.checkedAt,
+    windows: linked
+      .flatMap((entry) => entry.windows)
+      .filter((window) => {
+        if (seen.has(window.id)) return false;
+        seen.add(window.id);
+        return true;
+      }),
+  };
+}
+
+function withLinkedWindows(
+  limits: ServerProviderUsageLimits,
+  linked: { readonly windows: readonly ServerProviderUsageWindow[] } | null,
+): ServerProviderUsageLimits {
+  if (!linked) return limits;
+  const ids = new Set(limits.windows.map((window) => window.id));
+  const extra = linked.windows.filter((window) => !ids.has(window.id));
+  return extra.length === 0 ? limits : { ...limits, windows: [...limits.windows, ...extra] };
+}
 
 function withIncludedApi(
   limits: ServerProviderUsageLimits,
@@ -63,20 +109,42 @@ export function resolveThreadDetailsLimits(
   const own =
     report?.accounts.find((entry) => entry.instanceId === provider.instanceId)?.limits ??
     provider.usageLimits;
+  const linked = linkedMistralWindows(provider.driver, model, providers);
   if (!own) {
-    const checkedAt = providers.find((entry) => entry.usageLimits?.windows.includes(includedApi!))
-      ?.usageLimits?.checkedAt;
-    return includedApi && checkedAt
-      ? { kind: "instance", limits: { checkedAt, windows: [includedApi] } }
+    const includedCheckedAt = includedApi
+      ? providers.find((entry) => entry.usageLimits?.windows.includes(includedApi))?.usageLimits
+          ?.checkedAt
+      : undefined;
+    const checkedAt =
+      includedCheckedAt !== undefined && linked
+        ? Date.parse(includedCheckedAt) >= Date.parse(linked.checkedAt)
+          ? includedCheckedAt
+          : linked.checkedAt
+        : (includedCheckedAt ?? linked?.checkedAt);
+    const windows = [
+      ...(linked?.windows ?? []),
+      ...(includedApi && !linked?.windows.some((window) => window.id === includedApi.id)
+        ? [includedApi]
+        : []),
+    ];
+    return checkedAt !== undefined && windows.length > 0
+      ? { kind: "instance", limits: { checkedAt, windows } }
       : null;
   }
+  const combined = withIncludedApi(withLinkedWindows(own, linked), includedApi);
   const hubs = instanceHubs(provider, sources);
+  if (limitsNotice(own) !== null && linked && hubs.length === 0 && includedApi === undefined) {
+    return {
+      kind: "instance",
+      limits: { checkedAt: linked.checkedAt, windows: [...linked.windows] },
+    };
+  }
   if (limitsNotice(own) === null || hubs.length === 0) {
-    return { kind: "instance", limits: withIncludedApi(own, includedApi) };
+    return { kind: "instance", limits: combined };
   }
   // An instance sent to a hub reads no limits of its own; its hub pools the accounts it spends.
   const pooled = hubPool(provider.driver, model, providers, hubs, now);
-  if (!pooled) return { kind: "instance", limits: withIncludedApi(own, includedApi) };
+  if (!pooled) return { kind: "instance", limits: combined };
   if (
     !includedApi ||
     pooled.windows.some((window) =>

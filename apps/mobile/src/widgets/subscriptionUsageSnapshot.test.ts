@@ -50,6 +50,36 @@ function presentations(providers: readonly ServerProvider[] = [provider()]) {
 }
 
 describe("subscription widget snapshots", () => {
+  it("adds Mistral only when an account reports an allowance, with the remaining amount", () => {
+    const mistral = provider({
+      instanceId: ProviderInstanceId.make("mistral"),
+      driver: ProviderDriverKind.make("mistral"),
+      displayName: "Mistral",
+      usageLimits: {
+        checkedAt,
+        windows: [
+          {
+            id: "api",
+            kind: "monthly",
+            label: "API allowance",
+            usedPercent: 10,
+            remainingAmount: 27,
+            currency: "USD",
+            spendPool: "api",
+            resetsAt: "2026-09-05T13:00:00.000Z",
+          },
+        ],
+      },
+    });
+    const snapshot = buildSubscriptionUsageSnapshot(presentations([provider(), mistral]), deepLink);
+    expect(snapshot.providers.map((entry) => entry.name)).toEqual(["Codex", "Mistral"]);
+    expect(snapshot.providers[1]?.windows[0]).toMatchObject({
+      label: "API allowance",
+      remaining: 90,
+      amount: expect.stringContaining("27"),
+    });
+  });
+
   it("uses provider data and its observation time without exposing account emails", () => {
     const snapshot = buildSubscriptionUsageSnapshot(
       presentations([provider({ displayName: "private@example.com" })]),

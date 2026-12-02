@@ -257,13 +257,13 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
     );
   };
 
-  const percentText = (remaining: number, fontSize: number) => (
+  const percentText = (label: string, remaining: number, fontSize: number) => (
     <Text
       color={low(remaining) ? colors.error : colors.onSurface}
       maxLines={1}
       style={{ fontSize, fontWeight: "bold" }}
     >
-      {`${remaining}%`}
+      {label}
     </Text>
   );
 
@@ -295,9 +295,13 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
           >
             {label}
           </Text>
-          {bar(line, contentWidth - labelWidth - 40, 6)}
+          {line.window.remainingText ? null : bar(line, contentWidth - labelWidth - 40, 6)}
           <Box contentAlignment="centerEnd" modifiers={[width(40)]}>
-            {percentText(line.window.remaining, 10)}
+            {percentText(
+              line.window.remainingText ?? line.window.amount ?? `${line.window.remaining}%`,
+              line.window.remaining,
+              10,
+            )}
           </Box>
         </Row>
       );
@@ -308,19 +312,25 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
             {label}
           </Text>
           <Row verticalAlignment="bottom">
-            {percentText(line.window.remaining, 18)}
-            <Text
-              color={colors.muted}
-              maxLines={1}
-              style={{ fontSize: 10 }}
-              modifiers={[padding(3, 0, 0, 3)]}
-            >
-              {`${text.left}${paceArrow(line.window.accounts ?? [])}`}
-            </Text>
+            {percentText(
+              line.window.remainingText ?? line.window.amount ?? `${line.window.remaining}%`,
+              line.window.remaining,
+              18,
+            )}
+            {line.window.remainingText ? null : (
+              <Text
+                color={colors.muted}
+                maxLines={1}
+                style={{ fontSize: 10 }}
+                modifiers={[padding(3, 0, 0, 3)]}
+              >
+                {`${text.left}${paceArrow(line.window.accounts ?? [])}`}
+              </Text>
+            )}
           </Row>
         </Column>
         <Spacer modifiers={[width(8)]} />
-        {bar(line, contentWidth - labelWidth - 8, 20)}
+        {line.window.remainingText ? null : bar(line, contentWidth - labelWidth - 8, 20)}
       </Row>
     );
   };

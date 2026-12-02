@@ -9,6 +9,7 @@ import {
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
+  formatAllowanceAmount,
   type LimitPace,
   type LimitPoolWindow,
   type UsageRemainder,
@@ -17,7 +18,11 @@ import {
   usagePoolRemainder,
   usageRemainder,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import {
+  formatDuration,
+  limitsNotice,
+  MISTRAL_SPEND_POOL_COPY,
+} from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
@@ -297,7 +302,13 @@ function LimitRow({
   const pace = shown.fill === null ? null : paceOf(window, now);
   const timeLeft = shown.fill === null ? null : paceRemainingPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+  const currencyAmount =
+    typeof window.remainingAmount === "number"
+      ? formatAllowanceAmount(window.remainingAmount, window.currency)
+      : undefined;
+  const spend = window.spendPool ? m(MISTRAL_SPEND_POOL_COPY[window.spendPool]) : undefined;
   const details = [
+    spend || null,
     accountLabel || null,
     pace && timeLeft !== null
       ? `${m(PACE_LABEL[pace])} · ${gt`${{ timeLeft }}% of the window left`}`
@@ -312,16 +323,22 @@ function LimitRow({
       fill={shown.fill}
       tone={shown.tone}
       tick={timeLeft}
-      value={shown.value}
-      ariaValue={shown.aria}
+      value={shown.fill === null ? shown.value : (currencyAmount ?? shown.value)}
+      ariaValue={
+        currencyAmount && shown.fill !== null
+          ? gt`${{ amount: currencyAmount }} remaining, ${{ left: shown.fill }}% left`
+          : shown.aria
+      }
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {shown.fill === null
-              ? gt`${{ label: window.label }}: ${{ value: shown.aria }}`
-              : gt`${{ label: window.label }}: ${{ left: shown.fill }}% left`}
+            {currencyAmount && shown.fill !== null
+              ? gt`${{ label: window.label }}: ${{ amount: currencyAmount }} remaining, ${{ left: shown.fill }}% left`
+              : shown.fill === null
+                ? gt`${{ label: window.label }}: ${{ value: shown.aria }}`
+                : gt`${{ label: window.label }}: ${{ left: shown.fill }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">

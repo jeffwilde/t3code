@@ -21946,5 +21946,10 @@
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
   "6837963e9a802a65": "Current folder",
   "cf13d3cec58613fb": "No project",
-  "dbdefddd97dbdbac": "Move thread"
+  "dbdefddd97dbdbac": "Move thread",
+  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
+  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
+  "41a8e3d28f92875a": [["amount"]," remaining, ",["left"],"% left"],
+  "5b2fc5cb8ca68028": [["label"],": ",["amount"]," remaining, ",["left"],"% left"],
+  "6672ca5d2b59f467": [{"i":1,"v":"v"}," remaining"]
 }

@@ -9,6 +9,8 @@ import {
   collectLimitPools,
   displayLimitWindows,
   paceRemainingPercent,
+  pooledAllowanceAmount,
+  pooledSpendPool,
   remainingPercent,
   type LimitAccount,
   type LimitPoolWindow,
@@ -20,6 +22,7 @@ import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
+  MISTRAL_SPEND_POOL_COPY,
 } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode, use, useId, useState } from "react";
@@ -218,6 +221,7 @@ function PoolWindowCard({
   const pooled = usagePoolRemainder(pool);
   const headline = amountLabel(pooled, gt);
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
+  const amount = pooledAllowanceAmount(pool);
   const openAccount = (account: LimitAccount) =>
     navigation.navigate("SettingsUsageAccount", {
       accountKey: account.key,
@@ -249,6 +253,13 @@ function PoolWindowCard({
                 </Text>
               )}
             </Text>
+            {amount ? (
+              <Text className="text-sm tabular-nums text-foreground-muted">
+                <T>
+                  <Var>{amount}</Var> remaining
+                </T>
+              </Text>
+            ) : null}
           </View>
         </View>
         {pool.pace ? (
@@ -548,17 +559,25 @@ export function UsageLimitsSection({
                   pool.driver === "cursor"
                     ? cursorUsageWindowDetails(window.id, pool, m)
                     : undefined;
+                const spend = pooledSpendPool(window);
                 return (
                   <PoolWindowCard
                     key={`${window.kind}:${window.id}`}
                     pool={window}
-                    color={colors[usageProviderKind(pool.driver) ?? "codex"]}
+                    color={
+                      String(pool.driver) === "mistral"
+                        ? "#ff6b1a"
+                        : colors[usageProviderKind(pool.driver) ?? "codex"]
+                    }
                     now={now}
                     environmentIds={
                       selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds]
                     }
                     label={details?.label}
-                    description={details?.description}
+                    description={
+                      details?.description ??
+                      (spend ? m(MISTRAL_SPEND_POOL_COPY[spend]) : undefined)
+                    }
                     wide={wide}
                   />
                 );

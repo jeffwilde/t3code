@@ -12095,5 +12095,8 @@
   "0ee67c40e79362f8": "作業フォルダーが見つかりません",
   "2df76011417604dd": "このスレッドは空のフォルダーで続きます。会話履歴はここに残ります。",
   "9ed416604a3e6a5f": "会話履歴はスレッドに残ります。ファイルは現在のフォルダーに残ります。",
-  "6837963e9a802a65": "現在のフォルダー"
+  "6837963e9a802a65": "現在のフォルダー",
+  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
+  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
+  "6672ca5d2b59f467": [{"i":1,"v":"v"}," remaining"]
 }

@@ -12862,5 +12862,8 @@
   "0ee67c40e79362f8": "Dossier de travail introuvable",
   "2df76011417604dd": "Cette conversation continuera dans un dossier vide. Son historique reste ici.",
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
-  "6837963e9a802a65": "Dossier actuel"
+  "6837963e9a802a65": "Dossier actuel",
+  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
+  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
+  "6672ca5d2b59f467": [{"i":1,"v":"v"}," remaining"]
 }

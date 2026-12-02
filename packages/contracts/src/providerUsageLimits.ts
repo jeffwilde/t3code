@@ -28,11 +28,21 @@ export const ServerProviderUsageWindow = Schema.Struct({
   modelIds: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   providerIds: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   usedPercent: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
-  /** Provider-reported remaining balance, shown as-is. Never derived from `usedPercent`. */
-  remainingAmount: Schema.optional(TrimmedNonEmptyString),
+  /**
+   * Remaining balance reported by the account. A string is shown as-is. A number
+   * is currency units, formatted with `currency`. The UI does not derive either
+   * from `usedPercent`. Absent on a percent-only window, which still decodes.
+   */
+  remainingAmount: Schema.optional(Schema.Union([TrimmedNonEmptyString, Schema.Number])),
   meter: Schema.optional(ServerProviderUsageMeter),
   resetsAt: Schema.optional(IsoDateTime),
   windowDurationMins: Schema.optional(NonNegativeInt),
+  /** Currency units the window started with, when the account endpoint reports a total. */
+  allowanceAmount: Schema.optional(Schema.Number),
+  /** ISO 4217 code when the account endpoint names one. */
+  currency: Schema.optional(TrimmedNonEmptyString),
+  /** Which subscription pool a connection spends. Mistral reports Vibe and API separately. */
+  spendPool: Schema.optional(Schema.Literals(["vibe", "api"])),
 });
 export type ServerProviderUsageWindow = typeof ServerProviderUsageWindow.Type;
 

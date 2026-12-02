@@ -22,6 +22,11 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+export const MISTRAL_SPEND_POOL_COPY = {
+  vibe: msg("Mistral's own harness over ACP spends this pool."),
+  api: msg("A third-party harness spends this pool."),
+} as const;
+
 const CURSOR_USAGE_WINDOW_COPY: Readonly<
   Record<string, { readonly label: string | Msg; readonly description: string }>
 > = {

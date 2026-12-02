@@ -581,6 +581,49 @@ export interface LimitPoolMember {
   readonly refillPercent: number;
 }
 
+/** Currency units the account endpoint reported, or a number plus an unrecognized code. */
+export function formatAllowanceAmount(
+  amount: number | undefined,
+  currency: string | undefined,
+): string | undefined {
+  if (amount === undefined || !Number.isFinite(amount)) return undefined;
+  const code = currency?.trim().toUpperCase();
+  const digits = Number.isInteger(amount) ? 0 : 2;
+  if (code && /^[A-Z]{3}$/.test(code)) {
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: code,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: 2,
+      }).format(amount);
+    } catch {
+      // The account named a currency this runtime does not know.
+    }
+  }
+  const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(amount);
+  return code ? `${number} ${code}` : number;
+}
+
+/** One currency remainder when every account in the row reports the same number. */
+export function pooledAllowanceAmount(window: LimitPoolWindow): string | undefined {
+  const first = window.members[0]?.window;
+  if (typeof first?.remainingAmount !== "number") return undefined;
+  const same = window.members.every(
+    (member) =>
+      member.window.remainingAmount === first.remainingAmount &&
+      member.window.currency === first.currency,
+  );
+  return same ? formatAllowanceAmount(first.remainingAmount, first.currency) : undefined;
+}
+
+/** The pool a row spends, when every account in the row names the same one. */
+export function pooledSpendPool(window: LimitPoolWindow): "vibe" | "api" | undefined {
+  const pool = window.members[0]?.window.spendPool;
+  if (pool !== "vibe" && pool !== "api") return undefined;
+  return window.members.every((member) => member.window.spendPool === pool) ? pool : undefined;
+}
+
 export interface LimitPoolWindow {
   readonly id: string;
   readonly kind: ServerProviderUsageWindow["kind"];
@@ -779,7 +822,10 @@ function poolMeter(members: readonly LimitPoolMember[]): {
   }
   if (first !== "amount") return { meter: first };
   const amount = members[0]?.window.remainingAmount;
-  if (amount !== undefined && members.every((member) => member.window.remainingAmount === amount)) {
+  if (
+    typeof amount === "string" &&
+    members.every((member) => member.window.remainingAmount === amount)
+  ) {
     return { meter: "amount", remainingAmount: amount };
   }
   return { meter: "amount" };
@@ -898,7 +944,7 @@ export function usageRemainder(
   if (window.meter === "unlimited") return { kind: "unlimited" };
   if (window.meter === "unreported") return { kind: "unreported" };
   if (window.meter === "amount") {
-    return window.remainingAmount
+    return typeof window.remainingAmount === "string" && window.remainingAmount.length > 0
       ? { kind: "amount", amount: window.remainingAmount }
       : { kind: "mixed" };
   }

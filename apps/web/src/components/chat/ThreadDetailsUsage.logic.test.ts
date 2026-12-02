@@ -256,6 +256,63 @@ describe("resolveThreadDetailsLimits", () => {
   });
 });
 
+describe("Mistral allowance rows on another harness", () => {
+  it("shows the API row for an OpenCode model and leaves an unrelated model alone", () => {
+    const mistral = ProviderDriverKind.make("mistral");
+    const opencode = ProviderDriverKind.make("opencode");
+    const apiWindow = {
+      id: "api",
+      kind: "monthly" as const,
+      label: "API allowance",
+      usedPercent: 10,
+      modelIds: ["mistral/codestral-2508"],
+      remainingAmount: 27,
+      allowanceAmount: 30,
+      currency: "USD",
+      spendPool: "api" as const,
+    };
+    const vibeWindow = {
+      id: "vibe",
+      kind: "monthly" as const,
+      label: "Vibe allowance",
+      usedPercent: 0,
+      spendPool: "vibe" as const,
+    };
+    const mistralProvider = {
+      ...claudeInstance({ checkedAt, windows: [vibeWindow, apiWindow] }),
+      instanceId: ProviderInstanceId.make("mistral"),
+      driver: mistral,
+    };
+    const openCode = {
+      ...claudeInstance(unsupported),
+      instanceId: ProviderInstanceId.make("opencode"),
+      driver: opencode,
+      usageLimits: undefined,
+    };
+    expect(
+      resolveThreadDetailsLimits(
+        openCode.instanceId,
+        "mistral/codestral-2508",
+        [openCode, mistralProvider],
+        [],
+        now,
+      ),
+    ).toEqual({
+      kind: "instance",
+      limits: { checkedAt, windows: [apiWindow] },
+    });
+    expect(
+      resolveThreadDetailsLimits(
+        openCode.instanceId,
+        "openai/gpt-5",
+        [openCode, mistralProvider],
+        [],
+        now,
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("resolveThreadHttpQuotas", () => {
   it("shows only the quota accounts bound to the thread's provider instance", () => {
     const window = { id: "monthly", kind: "monthly", label: "Monthly", usedPercent: 35 } as const;
