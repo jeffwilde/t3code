@@ -1043,6 +1043,8 @@ interface ActiveCursorTurn {
   finalized: boolean;
   /** The agent's latest turn ended and no new work has started since. */
   turnEnded: boolean;
+  /** This run already ended a turn, including when a native follow-up started more work. */
+  sawTurnEnd: boolean;
   readonly session: CursorAgentSdk.CursorAgentSdkSession;
   /** What Cursor billed for this run, summed over its turn-ended updates. */
   usage: CursorTurnUsage | undefined;
@@ -1174,6 +1176,12 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
         >();
         // Runs a Stop ended; a shell they started that is reported only afterwards is stopped too.
         const stoppedRuns = new Set<ProviderAdapter.ProviderAdapterV2TurnInput["runId"]>();
+        // A shell that exits while a native follow-up is still in this run. Offered after that turn settles.
+        const detachedShellCompletions: Array<{
+          readonly turnInput: ProviderAdapter.ProviderAdapterV2TurnInput;
+          readonly providerThreadId: OrchestrationV2ProviderThread["id"];
+          readonly shell: Extract<CursorAgentSdk.CursorBackgroundShellEvent, { type: "ended" }>;
+        }> = [];
         let latestRunId: ProviderAdapter.ProviderAdapterV2TurnInput["runId"] | undefined;
         // A Stop or rollback bumps this, which drops wakes still queued behind another run.
         let wakeGeneration = 0;
@@ -1283,7 +1291,6 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           yield* publishBackgroundShells(providerThreadId);
           // Nobody waits to hear about a shell the agent or a Stop killed.
           if (shell.stopped) return;
-          // The run that started it is still working, so the agent can read the result itself.
           const turn = yield* Ref.get(activeTurn);
           if (
             turn !== null &&
@@ -1291,10 +1298,23 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             !turn.turnEnded &&
             turn.input.runId === started.runId
           ) {
+            // The original turn can still read the result. A follow-up after turn-ended cannot,
+            // so hold the exit until that follow-up settles.
+            if (turn.sawTurnEnd) {
+              detachedShellCompletions.push({ turnInput, providerThreadId, shell });
+            }
             return;
           }
+          yield* offerBackgroundShellCompletion(turnInput, providerThreadId, shell);
+        });
+
+        const offerBackgroundShellCompletion = (
+          turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+          providerThreadId: OrchestrationV2ProviderThread["id"],
+          shell: Extract<CursorAgentSdk.CursorBackgroundShellEvent, { type: "ended" }>,
+        ) => {
           const generation = wakeGeneration;
-          yield* continuationRequests.offer({
+          return continuationRequests.offer({
             threadId: turnInput.threadId,
             providerThreadId,
             driver: CursorAgentSdk.CURSOR_PROVIDER,
@@ -1320,6 +1340,17 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
               detail: shell.command,
             },
           });
+        };
+
+        const flushDetachedShellCompletions = Effect.gen(function* () {
+          const pending = detachedShellCompletions.splice(0, detachedShellCompletions.length);
+          for (const completion of pending) {
+            yield* offerBackgroundShellCompletion(
+              completion.turnInput,
+              completion.providerThreadId,
+              completion.shell,
+            );
+          }
         });
 
         const stopBackgroundShells = (providerThreadId?: OrchestrationV2ProviderThread["id"]) =>
@@ -2507,6 +2538,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           }
           if (update.type === "turn-ended") {
             context.turnEnded = true;
+            context.sawTurnEnd = true;
             if (update.usage !== undefined) {
               context.usage = addCursorTurnUsage(context.usage, update.usage);
             }
@@ -2749,6 +2781,11 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             updatedAt: completedAt,
           });
           const threadDisposition = input.threadDisposition ?? "reusable";
+          if (input.status === "completed") {
+            yield* flushDetachedShellCompletions;
+          } else {
+            detachedShellCompletions.length = 0;
+          }
           yield* emitProviderEvent(
             input.status === "failed"
               ? {
@@ -3286,6 +3323,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
               interrupted: false,
               finalized: false,
               turnEnded: false,
+              sawTurnEnd: false,
               session: agent.session,
               usage: undefined,
             };

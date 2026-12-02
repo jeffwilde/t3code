@@ -3,7 +3,7 @@ import * as NodeHttp from "node:http";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import type { InteractionUpdate } from "@cursor/sdk";
+import { InteractionUpdateSchema, type InteractionUpdate } from "@cursor/sdk";
 import { toolOutputImages } from "@t3tools/shared/toolOutput";
 import {
   CheckpointId,
@@ -4009,6 +4009,277 @@ describe("CursorAdapterV2", () => {
         Layer.mergeAll(NodeServices.layer, IdAllocator.layer, McpProviderSessions.layer),
       ),
     ),
+  );
+
+  it.effect(
+    "settles an answered turn while a task is still running and routes a background shell that exits during the native follow-up",
+    () =>
+      Effect.gen(function* () {
+        const acpMonitor = InteractionUpdateSchema.safeParse({
+          type: "session_update",
+          sessionUpdate: "tool_call",
+          kind: "monitor",
+        });
+        assert.isFalse(acpMonitor.success);
+        const autonomous = InteractionUpdateSchema.parse({
+          type: "turn-ended",
+          promptId: "task-completed-monitor",
+        });
+        assert.deepEqual(autonomous, { type: "turn-ended" });
+        const backgroundTask = InteractionUpdateSchema.parse({
+          type: "tool-call-completed",
+          callId: "task-call",
+          modelCallId: "model-1",
+          toolCall: {
+            type: "task",
+            args: {
+              description: "Watch",
+              prompt: "Stay running.",
+              subagentType: { kind: "unspecified" },
+            },
+            result: {
+              status: "success",
+              value: { isBackground: true, backgroundReason: "queuedFollowUp" },
+            },
+          },
+        });
+        assert.equal(
+          backgroundTask.type === "tool-call-completed" &&
+            backgroundTask.toolCall.type === "task" &&
+            backgroundTask.toolCall.result?.status === "success" &&
+            backgroundTask.toolCall.result.value.isBackground,
+          true,
+        );
+
+        const answered = [
+          { type: "text-delta", text: "The answer." },
+          { type: "turn-ended" },
+          {
+            type: "tool-call-started",
+            callId: "task-call",
+            modelCallId: "model-1",
+            toolCall: {
+              type: "task",
+              args: {
+                description: "Watch",
+                prompt: "Stay running.",
+                subagentType: { kind: "unspecified" },
+              },
+            },
+          },
+        ] as const;
+        for (const update of answered) InteractionUpdateSchema.parse(update);
+
+        const fileSystem = yield* FileSystem.FileSystem;
+        const workspace = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "cursor-v2-follow-up-",
+        });
+        const instanceId = ProviderInstanceId.make("cursor");
+        const threadId = ThreadId.make("cursor-follow-up-thread");
+        const modelSelection = { instanceId, model: "composer-2.5" };
+        const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: workspace,
+        });
+        const beginFollowUp = yield* Deferred.make<void>();
+        const shellExited = yield* Deferred.make<void>();
+        const finishFollowUp = yield* Deferred.make<void>();
+        const wakes: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
+        let report: (
+          event: CursorAgentSdk.CursorBackgroundShellEvent,
+        ) => Effect.Effect<void> = () => Effect.void;
+        const adapter = yield* makeCursorAdapterV2({
+          instanceId,
+          environment: { HOME: workspace },
+        }).pipe(
+          Effect.provideService(CursorAgentSdk.CursorAgentSdkRunner, {
+            assertComplete: Effect.void,
+            open: () =>
+              Effect.succeed({
+                agentId: "native-cursor-follow-up",
+                listMessages: Effect.succeed([]),
+                close: Effect.void,
+                send: (input) =>
+                  Effect.gen(function* () {
+                    report = input.onBackgroundShell!;
+                    for (const update of answered) {
+                      yield* input.onDelta!(InteractionUpdateSchema.parse(update)).pipe(
+                        Effect.orDie,
+                      );
+                    }
+                    yield* report({
+                      id: "4",
+                      pid: 40,
+                      command: "echo monitor",
+                      type: "started",
+                      stop: () => undefined,
+                    });
+                    return {
+                      agentId: "native-cursor-follow-up",
+                      runId: "native-cursor-run",
+                      wait: Effect.gen(function* () {
+                        yield* Deferred.await(beginFollowUp);
+                        yield* input.onDelta!(
+                          InteractionUpdateSchema.parse({
+                            type: "text-delta",
+                            text: "FOLLOW_UP",
+                          }),
+                        ).pipe(Effect.orDie);
+                        yield* report({
+                          id: "4",
+                          pid: 40,
+                          command: "echo monitor",
+                          type: "ended",
+                          stopped: false,
+                          exitCode: 0,
+                          outputPath: "/terminals/4.txt",
+                        });
+                        yield* Deferred.succeed(shellExited, undefined);
+                        yield* Deferred.await(finishFollowUp);
+                        return {
+                          id: "native-cursor-run",
+                          requestId: "native-request",
+                          status: "finished" as const,
+                          durationMs: 1,
+                        };
+                      }),
+                      cancel: Effect.void,
+                    };
+                  }),
+              }),
+          }),
+          Effect.provideService(ProviderContinuationRequests.ProviderContinuationRequests, {
+            offer: (request) => Effect.sync(() => wakes.push(request)),
+            take: Effect.never,
+          }),
+          Effect.provide(TestProviderHost.layer({ cwd: workspace })),
+        );
+        const runtime = yield* adapter.openSession({
+          threadId,
+          providerSessionId: ProviderSessionId.make("cursor-follow-up-session"),
+          modelSelection,
+          runtimePolicy,
+        });
+        const providerThread = yield* runtime.ensureThread({
+          threadId,
+          modelSelection,
+          runtimePolicy,
+        });
+        const now = yield* DateTime.now;
+        yield* runtime.startTurn({
+          threadId,
+          providerThread,
+          modelSelection,
+          runtimePolicy,
+          runId: RunId.make("cursor-follow-up-run"),
+          runOrdinal: 1,
+          providerTurnOrdinal: 1,
+          attemptId: RunAttemptId.make("cursor-follow-up-attempt"),
+          rootNodeId: NodeId.make("cursor-follow-up-root"),
+          appThread: {
+            id: threadId,
+            projectId: ProjectId.make("cursor-follow-up-project"),
+            createdBy: "user",
+            creationSource: "web",
+            title: "Grok Build follow-up",
+            providerInstanceId: instanceId,
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            activeProviderThreadId: providerThread.id,
+            lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+            forkedFrom: null,
+            createdAt: now,
+            updatedAt: now,
+            archivedAt: null,
+            settledOverride: null,
+            settledAt: null,
+            lastVisitedAt: null,
+            deletedAt: null,
+          },
+          message: {
+            messageId: MessageId.make("cursor-follow-up-message"),
+            createdBy: "user",
+            creationSource: "web",
+            text: "Answer, then keep watching.",
+            attachments: [],
+          },
+        });
+        const assistantText = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+          events.flatMap((event) =>
+            event.type === "message.updated" && event.message.role === "assistant"
+              ? [event.message.text]
+              : [],
+          );
+        const taskIds = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+          events.flatMap((event) =>
+            event.type === "provider_thread.updated"
+              ? [event.providerThread.pendingBackgroundTasks?.map((task) => task.taskId) ?? []]
+              : [],
+          );
+        const held = yield* runtime.events.pipe(
+          Stream.takeUntil(
+            (event) => event.type === "subagent.updated" && event.subagent.status === "running",
+          ),
+          Stream.runCollect,
+        );
+        assert.isUndefined(held.find((event) => event.type === "turn.terminal"));
+        assert.include(assistantText(held), "The answer.");
+        assert.deepEqual(taskIds(held).at(-1), ["4"]);
+        assert.equal(
+          held.findLast((event) => event.type === "subagent.updated")?.subagent.status,
+          "running",
+        );
+        assert.isTrue(yield* runtime.hasPendingBackgroundWork!);
+
+        yield* Deferred.succeed(beginFollowUp, undefined);
+        yield* Deferred.await(shellExited);
+        const duringFollowUp = yield* runtime.events.pipe(
+          Stream.takeUntil(
+            (event) =>
+              event.type === "provider_thread.updated" &&
+              (event.providerThread.pendingBackgroundTasks?.length ?? 0) === 0,
+          ),
+          Stream.runCollect,
+        );
+        assert.isUndefined(duringFollowUp.find((event) => event.type === "turn.terminal"));
+        assert.include(assistantText(duringFollowUp), "FOLLOW_UP");
+        assert.equal(
+          duringFollowUp.findLast((event) => event.type === "subagent.updated")?.subagent.status ??
+            "running",
+          "running",
+        );
+        assert.deepEqual(
+          wakes.map((wake) => wake.detail),
+          [],
+        );
+
+        yield* Deferred.succeed(finishFollowUp, undefined);
+        const settled = yield* runtime.events.pipe(
+          Stream.takeUntil((event) => event.type === "turn.terminal"),
+          Stream.runCollect,
+        );
+        const terminal = settled.find((event) => event.type === "turn.terminal");
+        assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "completed");
+        assert.equal(
+          settled.findLast((event) => event.type === "subagent.updated")?.subagent.status,
+          "idle",
+        );
+        assert.isFalse(yield* runtime.hasPendingBackgroundWork!);
+        assert.deepEqual(
+          wakes.map((wake) => wake.detail),
+          ["Background command completed (exit 0): echo monitor\n\nOutput: /terminals/4.txt"],
+        );
+        assert.equal(wakes[0]?.delivery, "message_text");
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(NodeServices.layer, IdAllocator.layer, McpProviderSessions.layer),
+        ),
+      ),
   );
 
   it("preserves failed nested read calls when Cursor omits their path", () => {
