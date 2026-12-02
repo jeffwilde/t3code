@@ -185,11 +185,12 @@ const registerGrokAcpExtensions: NonNullable<AcpAdapterV2Flavor["registerExtensi
   requestUserInput,
   applyBackgroundTaskMutation,
   finishSubagent,
+  reportNativeTurnCompleted,
   captureProposedPlan,
   lastProposedPlanMarkdown,
 }) =>
   registerXAiBackgroundTaskTracking(runtime, applyBackgroundTaskMutation).pipe(
-    Effect.andThen(registerXAiSubagentFinished(runtime, finishSubagent)),
+    Effect.andThen(registerXAiSubagentFinished(runtime, finishSubagent, reportNativeTurnCompleted)),
     Effect.andThen(registerGrokAskUserQuestionExtensions({ runtime, requestUserInput })),
     Effect.andThen(
       registerGrokExitPlanModeExtensions({
@@ -462,6 +463,9 @@ export function makeGrokAcpAdapterFlavor(
     ],
     isPersistentBackgroundTool: isXAiPersistentMonitor,
     isProviderWakeNotification: isXAiTaskCompletedWakeNotification,
+    // Opt in explicitly. Registry Antigravity CLI and Hermes also defer finalize
+    // without a command hold or a pending-reply check, and must not take this path.
+    releaseSettledForegroundWithoutReplySignal: true,
     deferFinalizeForBackgroundWork: true,
     enablePostSettleContinuation: true,
     ...(options.assertComplete === undefined ? {} : { assertComplete: options.assertComplete }),

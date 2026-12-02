@@ -25,5 +25,6 @@ export {
   makeXAiPromptCompletionRuntime,
   normalizeXAiAcpToolCallState,
   registerXAiBackgroundTaskTracking,
+  registerXAiSubagentFinished,
   xAiRateLimitedErrorCode,
 } from "./server/xaiAcpExtension.ts";
