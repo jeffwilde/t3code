@@ -14,6 +14,7 @@ import * as Struct from "effect/Struct";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
   EnvironmentId,
+  ForwardCompatibleArray,
   ForwardCompatibleNullable,
   ForwardCompatibleOptional,
   OmittedWhenNull,
@@ -1430,6 +1431,15 @@ export const CloudSpeechCredentials = Schema.Struct({
   openrouter: CloudSpeechCredential,
 });
 
+/** A provider, or models on a provider, that spend an included API allowance. */
+export const IncludedApiAllowance = Schema.Struct({
+  source: Schema.Literals(["codex", "claude"]),
+  providerInstanceId: ProviderInstanceId,
+  /** Omit to bind every model on the provider. */
+  modelIds: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+});
+export type IncludedApiAllowance = typeof IncludedApiAllowance.Type;
+
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1685,6 +1695,12 @@ export const ServerSettings = Schema.Struct({
   mcpServers: McpServers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Skill names hidden from every agent on this environment. */
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+
+  /**
+   * Harness models that spend a Codex or Claude included API allowance.
+   * Omit `modelIds` to bind the whole provider. Edit in settings.json.
+   */
+  includedApiAllowances: ForwardCompatibleOptional(ForwardCompatibleArray(IncludedApiAllowance)),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 

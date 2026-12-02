@@ -54,6 +54,7 @@ const CodexWindow = Schema.Struct({
   reset_at: Schema.optional(Schema.NullOr(Schema.Number)),
   limit_window_seconds: Schema.optional(Schema.Number),
 });
+const CodexReportedAmount = Schema.Union([Schema.String, Schema.Number]);
 const CodexUsage = Schema.Struct({
   plan_type: Schema.optional(Schema.String),
   rate_limit: Schema.NullOr(
@@ -61,6 +62,30 @@ const CodexUsage = Schema.Struct({
       primary_window: Schema.optional(Schema.NullOr(CodexWindow)),
       secondary_window: Schema.optional(Schema.NullOr(CodexWindow)),
     }),
+  ),
+  credits: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        balance: Schema.optional(Schema.NullOr(CodexReportedAmount)),
+        has_credits: Schema.optional(Schema.Boolean),
+        unlimited: Schema.optional(Schema.Boolean),
+      }),
+    ),
+  ),
+  spend_control: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        individual_limit: Schema.optional(
+          Schema.NullOr(
+            Schema.Struct({
+              remaining_percent: Schema.optional(Schema.Number),
+              reset_at: Schema.optional(Schema.NullOr(Schema.Number)),
+              remaining: Schema.optional(Schema.NullOr(CodexReportedAmount)),
+            }),
+          ),
+        ),
+      }),
+    ),
   ),
 });
 const OPTIONAL_HUB_CALL_TIMEOUT = "2 seconds";
@@ -324,6 +349,7 @@ const CODEX_HUB: HubProvider = {
     const next = available?.[0];
     const planType =
       usage.plan_type ?? account.id_token?.plan_type ?? account.id_token?.chatgpt_plan_type;
+    const individual = usage.spend_control?.individual_limit;
     return {
       ...listedIdentity(account),
       plan: codexPlanLabel(planType),
@@ -334,6 +360,28 @@ const CODEX_HUB: HubProvider = {
             planType: planType ?? null,
             primary: toWindow(usage.rate_limit?.primary_window),
             secondary: toWindow(usage.rate_limit?.secondary_window),
+            credits: usage.credits
+              ? {
+                  ...(usage.credits.balance !== undefined
+                    ? { balance: usage.credits.balance }
+                    : {}),
+                  ...(usage.credits.has_credits !== undefined
+                    ? { has_credits: usage.credits.has_credits }
+                    : {}),
+                  ...(usage.credits.unlimited !== undefined
+                    ? { unlimited: usage.credits.unlimited }
+                    : {}),
+                }
+              : null,
+            ...(individual && typeof individual.remaining_percent === "number"
+              ? {
+                  individualLimit: {
+                    remainingPercent: individual.remaining_percent,
+                    resetsAt: individual.reset_at ?? null,
+                    remaining: individual.remaining ?? null,
+                  },
+                }
+              : {}),
           },
         }),
         ...(available

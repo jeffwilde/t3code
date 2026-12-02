@@ -11,6 +11,9 @@ import {
   paceRemainingPercent,
   remainingPercent,
   type ResetCreditChoice,
+  type UsageRemainder,
+  usagePoolRemainder,
+  usageRemainder,
 } from "@t3tools/shared/usageLimits";
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
@@ -47,6 +50,20 @@ import {
   formatResetsIn,
   resetCreditChoices,
 } from "@t3tools/shared/usageLimitsCopy";
+
+function remainderText(remainder: UsageRemainder, gt: ReturnType<typeof useGT>): string | null {
+  switch (remainder.kind) {
+    case "percent":
+      return null;
+    case "amount":
+      return remainder.amount;
+    case "unlimited":
+      return gt("Unlimited");
+    case "unreported":
+    case "mixed":
+      return gt("Not reported");
+  }
+}
 
 function accountInitials(email: string): string {
   const [local = "", domain = ""] = email.split("@");
@@ -153,7 +170,8 @@ function SegmentPopover({
   const gt = useGT();
   const m = useMessages();
   const remaining = remainingPercent(window);
-  const timeLeft = paceRemainingPercent(window, now);
+  const amount = remainderText(usageRemainder(window), gt);
+  const timeLeft = amount === null ? paceRemainingPercent(window, now) : null;
   const resetsIn = formatResetsIn(window, now, m, "in");
   const where =
     account.environments.length > 0
@@ -199,7 +217,7 @@ function SegmentPopover({
         ) : null}
       </div>
       <div className="flex flex-col gap-1 border-t border-border/60 pt-2.5">
-        <Row label={gt({ context: "remaining usage" })`Left`}>{remaining}%</Row>
+        <Row label={gt({ context: "remaining usage" })`Left`}>{amount ?? `${remaining}%`}</Row>
         {window.resetsAt ? (
           <Row label={gt({ context: "when the usage window resets" })`Resets`}>
             {formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m)}
@@ -368,16 +386,21 @@ function SegmentTriggers({
 }) {
   const popover = use(SegmentPopoverContext) ?? undefined;
   const payload: SegmentPayload = { account, window, reset, redeem };
+  const gt = useGT();
   const remaining = remainingPercent(window);
-  const timeLeft = paceRemainingPercent(window, now);
+  const amount = remainderText(usageRemainder(window), gt);
+  const timeLeft = amount === null ? paceRemainingPercent(window, now) : null;
   const [segmentRef, paceMark] = usePaceMark(timeLeft);
   const m = useMessages();
   const resetsIn = formatResetsIn(window, now, m);
   const refillIn = formatResetsIn(window, now, m, "refill");
   const credits = account.limits.resetCredits?.availableCount ?? 0;
-  const gt = useGT();
+  const segmentName =
+    account.displayName ?? (account.email ? accountInitials(account.email) : account.driver);
   const segmentLabel = [
-    gt`${{ name: account.displayName ?? (account.email ? accountInitials(account.email) : account.driver) }}: ${{ remaining }}% left`,
+    amount === null
+      ? gt`${{ name: segmentName }}: ${{ remaining }}% left`
+      : gt`${{ name: segmentName }}: ${{ value: amount }}`,
     resetsIn,
     timeLeft === null ? null : gt`${{ timeLeft }}% of the window left`,
     credits
@@ -414,7 +437,7 @@ function SegmentTriggers({
             <div
               aria-hidden
               className="absolute inset-y-0 left-0 rounded-md opacity-35"
-              style={{ width: `${remaining}%`, backgroundColor: color }}
+              style={{ width: `${amount === null ? remaining : 0}%`, backgroundColor: color }}
             />
             {remaining < 100 && reset && refillPercent > 0 ? (
               <div
@@ -453,7 +476,7 @@ function SegmentTriggers({
           {/* A single-account bar repeats the headline percentage. */}
           {showAccountName ? (
             <span className="shrink-0 font-semibold text-foreground tabular-nums">
-              {remaining}%
+              {amount ?? `${remaining}%`}
             </span>
           ) : null}
           {resetsIn || credits ? (
@@ -494,11 +517,12 @@ function LegendRow({
 }) {
   const popover = use(SegmentPopoverContext) ?? undefined;
   const { account, window } = payload;
+  const gt = useGT();
   const remaining = remainingPercent(window);
+  const amount = remainderText(usageRemainder(window), gt);
   const m = useMessages();
   const resetsIn = formatResetsIn(window, now, m, "refill");
   const credits = account.limits.resetCredits?.availableCount ?? 0;
-  const gt = useGT();
   return (
     <PopoverTrigger
       handle={popover}
@@ -517,7 +541,9 @@ function LegendRow({
         <span className="relative">{index}</span>
       </span>
       <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
-      <span className="shrink-0 font-semibold text-foreground tabular-nums">{remaining}%</span>
+      <span className="shrink-0 font-semibold text-foreground tabular-nums">
+        {amount ?? `${remaining}%`}
+      </span>
       <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
         {resetsIn ?? ""}
         {credits ? (
@@ -608,7 +634,10 @@ function PoolWindowCard({
   readonly label?: string | null | undefined;
   readonly description?: string | undefined;
 }) {
+  const gt = useGT();
   const m = useMessages();
+  const pooled = usagePoolRemainder(pool);
+  const amount = remainderText(pooled, gt);
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   return (
     <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
@@ -618,14 +647,16 @@ function PoolWindowCard({
         ) : null}
         <span className="flex items-baseline gap-2">
           <span className="text-3xl font-semibold text-foreground tabular-nums">
-            {pool.remainingPercent}%
+            {pooled.kind === "percent" ? `${pool.remainingPercent}%` : (amount ?? "")}
           </span>
-          <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            <span>
-              <T context="remaining usage percentage">left</T>
+          {pooled.kind === "percent" || pooled.kind === "amount" ? (
+            <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <span>
+                <T context="remaining usage percentage">left</T>
+              </span>
+              {pool.pace ? <PaceIcon pace={pool.pace} /> : null}
             </span>
-            {pool.pace ? <PaceIcon pace={pool.pace} /> : null}
-          </span>
+          ) : null}
         </span>
         {nextRefill && pool.columns.length > 1 ? (
           <span className="text-xs text-muted-foreground tabular-nums">

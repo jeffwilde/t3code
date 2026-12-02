@@ -15,8 +15,8 @@ import {
   type LimitPace,
   paceOf,
   paceRemainingPercent,
-  remainingPercent,
   type ResetCreditChoice,
+  usageRemainder,
 } from "@t3tools/shared/usageLimits";
 import { GaugeIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -132,22 +132,34 @@ function WindowBar({
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const gt = useGT();
   const m = useMessages();
-  const remaining = remainingPercent(window);
-  const timeLeft = paceRemainingPercent(window, now);
+  const remainder = usageRemainder(window);
+  const remaining = remainder.kind === "percent" ? remainder.remaining : null;
+  const percentRemaining = remaining ?? 0;
+  const timeLeft = remaining === null ? null : paceRemainingPercent(window, now);
   const [barRef, paceMark] = usePaceMark(timeLeft);
   const resetsIn = formatResetsIn(window, now, m);
   const resetsAt = window.resetsAt
     ? formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m)
     : null;
   const label = window.label;
+  const amount =
+    remainder.kind === "amount"
+      ? remainder.amount
+      : remainder.kind === "unlimited"
+        ? gt`Unlimited`
+        : remainder.kind === "unreported" || remainder.kind === "mixed"
+          ? gt`Not reported`
+          : null;
   const summary =
-    timeLeft === null
-      ? resetsIn
-        ? gt`${{ label }}: ${{ remaining }}% left, ${{ resetsIn }}`
-        : gt`${{ label }}: ${{ remaining }}% left`
-      : resetsIn
-        ? gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left, ${{ resetsIn }}`
-        : gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left`;
+    amount !== null
+      ? gt`${{ label }}: ${{ value: amount }}`
+      : timeLeft === null
+        ? resetsIn
+          ? gt`${{ label }}: ${{ remaining }}% left, ${{ resetsIn }}`
+          : gt`${{ label }}: ${{ remaining }}% left`
+        : resetsIn
+          ? gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left, ${{ resetsIn }}`
+          : gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left`;
 
   return (
     <SharedTooltipTrigger
@@ -164,9 +176,11 @@ function WindowBar({
         <>
           <div className="flex flex-col gap-0.5">
             <span className="text-foreground">
-              {timeLeft !== null
-                ? gt`${{ remaining }}% left · ${{ timeLeft }}% of the window left`
-                : gt`${{ remaining }}% left`}
+              {amount !== null
+                ? amount
+                : timeLeft !== null
+                  ? gt`${{ remaining }}% left · ${{ timeLeft }}% of the window left`
+                  : gt`${{ remaining }}% left`}
             </span>
             {timeLeft !== null ? (
               <span className="text-muted-foreground">
@@ -187,7 +201,7 @@ function WindowBar({
       {/* Clip both layers so the gap exposes even a translucent composer surface. */}
       <div className="absolute inset-0" style={paceMark?.gap}>
         <div className="absolute inset-x-0 inset-y-1.5 rounded-full bg-muted" />
-        {remaining > 0 ? (
+        {remaining !== null && remaining > 0 ? (
           <div
             className="absolute inset-y-1.5 left-0 rounded-full"
             style={{ width: `${remaining}%`, backgroundColor: color }}
@@ -230,14 +244,23 @@ export function LimitWindows({
       }
     >
       {windows.map((window) => {
-        const pace = paceOf(window, now);
+        const remainder = usageRemainder(window);
+        const pace = remainder.kind === "percent" ? paceOf(window, now) : null;
         const resetsIn = formatResetsIn(window, now, m);
+        const value =
+          remainder.kind === "percent"
+            ? gt`${{ remaining: remainder.remaining }}% left`
+            : remainder.kind === "amount"
+              ? remainder.amount
+              : remainder.kind === "unlimited"
+                ? gt`Unlimited`
+                : gt`Not reported`;
         return (
           <Fragment key={window.id}>
             <span className="flex min-w-0 items-center gap-2 text-xs">
               <span className="truncate text-muted-foreground">{window.label}</span>
               <span className="ms-auto shrink-0 font-medium text-foreground tabular-nums">
-                {gt`${{ remaining: remainingPercent(window) }}% left`}
+                {value}
               </span>
             </span>
             <WindowBar color={color} window={window} now={now} />

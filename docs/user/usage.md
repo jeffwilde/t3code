@@ -41,7 +41,24 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
   - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched across environments, so it can appear once per environment.
   - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
   - Pure API-key accounts generally do not report subscription limits.
-- **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
+- **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen. The compact widget includes the included API row when a provider reports one.
+- **Included API**: A ChatGPT or Codex subscription can include a monthly API allowance that is separate from the 5-hour and weekly plan windows. When the provider reports that balance, **Usage → Limits**, thread details, and the mobile widget show it on its own row, labeled **Included API**, with the remaining amount. If the balance is unlimited, the row says so. If the account has the allowance but no amount, the row stays and does not invent a number. The **Monthly credit limit** is the spend cap and stays its own row. Plan windows do not replace or clear the included API row.
+- **Claude overage**: Claude extra usage and spend stay the **Monthly spend** cap. That cap is not the included API grant. The usage response T3 reads has no field for Claude's included monthly API credits, so Usage does not show that row.
+- **Spend the included allowance from another harness**: Add `includedApiAllowances` to `<t3-home>/userdata/settings.json`. Each entry names the subscription (`codex` or `claude`) and a provider. Add `modelIds` to bind only those models; omit it to bind the whole provider. The same list works for any harness, including OpenCode.
+
+```json
+{
+  "includedApiAllowances": [
+    {
+      "source": "codex",
+      "providerInstanceId": "opencode",
+      "modelIds": ["openai/gpt-5"]
+    }
+  ]
+}
+```
+
+A turn on a bound model draws that included allowance. It does not draw the Codex 5-hour or weekly window, or the Claude Code session or weekly window. A Codex or Claude Code turn still draws its plan windows, and an exhausted included API row does not block those turns.
 
 ## Connect a CLIProxyAPI hub
 

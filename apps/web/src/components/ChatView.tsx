@@ -4390,6 +4390,9 @@ export default function ChatView(props: ChatViewProps) {
                     model: activeUsageModel,
                     providers: providerStatuses,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
+                    ...(settings.includedApiAllowances
+                      ? { includedApiAllowances: settings.includedApiAllowances }
+                      : {}),
                     contextWindow: activeContextWindow,
                   }}
                   taskList={findLatestTaskList(serverProjection)}

@@ -17,6 +17,7 @@ import {
   paceRemainingPercent,
   remainingPercent,
   resetCountdown,
+  usageRemainder,
 } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
@@ -62,9 +63,19 @@ function WindowRow(props: {
   readonly now: number;
 }) {
   const { window, now } = props;
-  const remaining = remainingPercent(window);
-  const timeLeft = paceRemainingPercent(window, now);
-  const pace = paceOf(window, now);
+  const remainder = usageRemainder(window);
+  const remaining = remainder.kind === "percent" ? remainder.remaining : null;
+  const timeLeft = remaining === null ? null : paceRemainingPercent(window, now);
+  const pace = remaining === null ? null : paceOf(window, now);
+  const gt = useGT();
+  const amount =
+    remainder.kind === "amount"
+      ? remainder.amount
+      : remainder.kind === "unlimited"
+        ? gt("Unlimited")
+        : remainder.kind === "unreported" || remainder.kind === "mixed"
+          ? gt("Not reported")
+          : null;
   const m = useMessages();
   const resetsIn = resetLabels(window, now, m)?.full;
   const [barWidth, setBarWidth] = useState(0);
@@ -79,18 +90,20 @@ function WindowRow(props: {
     >
       <View
         className={
-          remaining <= 10
+          remaining !== null && remaining <= 10
             ? "h-full rounded-full bg-red-500"
-            : remaining <= 30
+            : remaining !== null && remaining <= 30
               ? "h-full rounded-full bg-amber-500"
               : "h-full rounded-full bg-foreground"
         }
         style={[
-          { flex: remaining },
-          remaining > 30 && props.color ? { backgroundColor: props.color } : null,
+          { flex: remaining ?? 0 },
+          remaining !== null && remaining > 30 && props.color
+            ? { backgroundColor: props.color }
+            : null,
         ]}
       />
-      <View style={{ flex: 100 - remaining }} />
+      <View style={{ flex: 100 - (remaining ?? 0) }} />
     </View>
   );
   return (
@@ -98,43 +111,47 @@ function WindowRow(props: {
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="text-sm text-foreground">{window.label}</Text>
         <Text className="text-sm font-t3-medium tabular-nums text-foreground">
-          <T>
-            <Var>{remaining}</Var>% left
-          </T>
+          {amount ?? (
+            <T>
+              <Var>{remaining}</Var>% left
+            </T>
+          )}
         </Text>
       </View>
-      <View
-        className="h-3 justify-center"
-        onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
-      >
-        {tickX === null ? (
-          bar
-        ) : (
-          <View className="h-1.5">
-            {/* Clip the same full-width bar so neither fill proportions nor corner radii change. */}
-            {(
-              [
-                [0, tickX - 3],
-                [tickX + 3, barWidth],
-              ] as const
-            ).map(([start, end]) => (
-              <View
-                key={start}
-                className="absolute top-0 bottom-0 overflow-hidden"
-                style={{ left: start, width: end - start }}
-              >
-                <View style={{ marginLeft: -start }}>{bar}</View>
-              </View>
-            ))}
-          </View>
-        )}
-        {tickX !== null ? (
-          <View
-            className="absolute top-px bottom-px w-0.5 rounded-full bg-foreground"
-            style={{ left: tickX - 1 }}
-          />
-        ) : null}
-      </View>
+      {remaining === null ? null : (
+        <View
+          className="h-3 justify-center"
+          onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
+        >
+          {tickX === null ? (
+            bar
+          ) : (
+            <View className="h-1.5">
+              {/* Clip the same full-width bar so neither fill proportions nor corner radii change. */}
+              {(
+                [
+                  [0, tickX - 3],
+                  [tickX + 3, barWidth],
+                ] as const
+              ).map(([start, end]) => (
+                <View
+                  key={start}
+                  className="absolute top-0 bottom-0 overflow-hidden"
+                  style={{ left: start, width: end - start }}
+                >
+                  <View style={{ marginLeft: -start }}>{bar}</View>
+                </View>
+              ))}
+            </View>
+          )}
+          {tickX !== null ? (
+            <View
+              className="absolute top-px bottom-px w-0.5 rounded-full bg-foreground"
+              style={{ left: tickX - 1 }}
+            />
+          ) : null}
+        </View>
+      )}
       {pace || resetsIn ? (
         <View className="flex-row justify-between gap-3">
           <Text className="text-xs text-foreground-tertiary">

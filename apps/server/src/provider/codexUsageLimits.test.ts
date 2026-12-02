@@ -314,6 +314,155 @@ describe("codexUsageLimitResetAt", () => {
     expect(
       codexUsageLimitResetAt({ primary: { usedPercent: 50, resetsAt: 2000000000 } }),
     ).toBeNull();
+    const planOnly = { primary: { usedPercent: 100, resetsAt: 2000000000 } };
+    expect(
+      codexUsageLimitResetAt({
+        ...planOnly,
+        credits: { balance: "0.00", hasCredits: true },
+      }),
+    ).toBe(codexUsageLimitResetAt(planOnly));
+    expect(codexUsageLimitResetAt({ credits: { balance: "0.00", hasCredits: true } })).toBeNull();
+  });
+});
+
+describe("included API allowance", () => {
+  const included = {
+    id: "included-api",
+    kind: "monthly" as const,
+    label: "Included API",
+  };
+
+  it("keeps a reported credit balance beside the monthly cap and the plan windows", () => {
+    expect(
+      codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: {
+          planType: "plus",
+          primary: { usedPercent: 12, resetsAt: 1_784_000_000, windowDurationMins: 300 },
+          secondary: { usedPercent: 47, resetsAt: 1_784_500_000, windowDurationMins: 10080 },
+          individualLimit: {
+            remaining_percent: 99,
+            reset_at: 1_784_500_000,
+            remaining: "963.20",
+          },
+          credits: { balance: "62500.00", has_credits: true, unlimited: false },
+        },
+      }).windows,
+    ).toEqual([
+      expect.objectContaining({ id: "primary", kind: "session", usedPercent: 12 }),
+      expect.objectContaining({ id: "secondary", kind: "weekly", usedPercent: 47 }),
+      {
+        ...included,
+        usedPercent: 0,
+        meter: "amount",
+        remainingAmount: "62500.00",
+      },
+      expect.objectContaining({
+        id: "individual",
+        label: "Monthly credit limit",
+        usedPercent: 1,
+        remainingAmount: "963.20",
+      }),
+    ]);
+    const cap = codexRateLimitsToLimits({
+      checkedAt,
+      snapshot: {
+        individualLimit: { remainingPercent: 99, remaining: "963.20", resetsAt: 1_784_500_000 },
+        credits: { balance: 62500, hasCredits: true },
+      },
+    }).windows;
+    expect(cap.find((window) => window.id === "individual")?.meter).toBeUndefined();
+    expect(cap.find((window) => window.id === "included-api")).toMatchObject({
+      remainingAmount: "62500",
+      meter: "amount",
+      usedPercent: 0,
+    });
+  });
+
+  it("reads unlimited, unreported, absent, and spent balances without inventing an amount", () => {
+    const row = (credits: {
+      balance?: string | number | null;
+      hasCredits?: boolean;
+      has_credits?: boolean;
+      unlimited?: boolean;
+    }) =>
+      codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: { primary: { usedPercent: 12, windowDurationMins: 300 }, credits },
+      }).windows.find((window) => window.id === "included-api");
+
+    expect(row({ unlimited: true, balance: null, hasCredits: true })).toEqual({
+      ...included,
+      usedPercent: 0,
+      meter: "unlimited",
+    });
+    expect(row({ hasCredits: true, balance: null })).toEqual({
+      ...included,
+      usedPercent: 0,
+      meter: "unreported",
+    });
+    expect(row({ has_credits: false, balance: null })).toBeUndefined();
+    expect(row({ balance: "0.00", hasCredits: true })).toEqual({
+      ...included,
+      usedPercent: 100,
+      meter: "amount",
+      remainingAmount: "0.00",
+    });
+    expect(
+      codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: { primary: { usedPercent: 12, windowDurationMins: 300 }, credits: null },
+      }).windows.map((window) => window.id),
+    ).toEqual(["primary"]);
+  });
+
+  it("copies credits from the outer snapshot only when the Codex bucket omits them", () => {
+    const credits = { balance: "62500.00", hasCredits: true };
+    const primary = { usedPercent: 1, windowDurationMins: 300 };
+    expect(
+      codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: { credits },
+        rateLimitsByLimitId: { codex: { primary } },
+      }).windows.find((window) => window.id === "included-api")?.remainingAmount,
+    ).toBe("62500.00");
+    expect(
+      codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: { credits },
+        rateLimitsByLimitId: { codex: { primary, credits: null } },
+      }).windows.map((window) => window.id),
+    ).toEqual(["primary"]);
+  });
+
+  it("retains credits across a partial notification and clears an explicit null", () => {
+    const previous = {
+      limitId: "codex",
+      primary: { usedPercent: 12, windowDurationMins: 300 },
+      credits: { balance: "62500.00", hasCredits: true as const },
+    };
+    const retained = mergeCodexRateLimits(previous, {
+      primary: { usedPercent: 13, windowDurationMins: 300 },
+    });
+    expect(retained?.credits).toEqual(previous.credits);
+    expect(codexRateLimitsToUpdate(retained!)?.windows.map((window) => window.id)).toEqual([
+      "primary",
+      "included-api",
+    ]);
+    expect(mergeCodexRateLimits(retained, { credits: null })?.credits).toBeNull();
+    expect(
+      codexRateLimitsToUpdate(
+        { ...previous, credits: { balance: "1", hasCredits: true } },
+        previous,
+      )?.windows,
+    ).toEqual([
+      {
+        ...included,
+        usedPercent: 0,
+        meter: "amount",
+        remainingAmount: "1",
+      },
+    ]);
   });
 });
 

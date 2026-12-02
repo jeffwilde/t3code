@@ -1,8 +1,11 @@
 import {
   EnvironmentId,
+  INCLUDED_API_WINDOW_ID,
+  type IncludedApiAllowance,
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUsageLimits,
+  type ServerProviderUsageWindow,
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
@@ -11,6 +14,7 @@ import {
   collectProviderUsageLimits,
   displayLimitWindows,
   hubRoutes,
+  includedApiWindowForSelection,
   instanceHubs,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
@@ -18,10 +22,22 @@ import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
 export type ThreadDetailsLimits =
   | { readonly kind: "instance"; readonly limits: ServerProviderUsageLimits }
-  | { readonly kind: "pool"; readonly windows: readonly LimitPoolWindow[] };
+  | {
+      readonly kind: "pool";
+      readonly windows: readonly LimitPoolWindow[];
+      readonly includedApi?: ServerProviderUsageWindow;
+    };
 
 // collectLimitAccounts keys its input by environment; the card reads one, so any id serves.
 const CARD_ENVIRONMENT = EnvironmentId.make("thread-details");
+
+function withIncludedApi(
+  limits: ServerProviderUsageLimits,
+  window: ServerProviderUsageWindow | undefined,
+): ServerProviderUsageLimits {
+  if (!window || limits.windows.some((candidate) => candidate.id === window.id)) return limits;
+  return { ...limits, windows: [...limits.windows, window] };
+}
 
 export function resolveThreadDetailsLimits(
   providerInstanceId: ProviderInstanceId | null,
@@ -29,20 +45,47 @@ export function resolveThreadDetailsLimits(
   providers: readonly ServerProvider[],
   sources: UsageLimitSourceSnapshots,
   now: number,
+  includedApiAllowances?: readonly IncludedApiAllowance[],
 ): ThreadDetailsLimits | null {
   const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
   if (!provider) return null;
+  const includedApi =
+    providerInstanceId !== null && model !== null
+      ? includedApiWindowForSelection(
+          providers,
+          { instanceId: providerInstanceId, model },
+          { includedApiAllowances },
+        )
+      : undefined;
   const report = collectProviderUsageLimits(provider.instanceId, providers, sources, now, model);
   // Only this instance's data: the report keeps one instance per login, and any other entry may be
   // a different login or workspace, so fall back to the instance's own snapshot.
   const own =
     report?.accounts.find((entry) => entry.instanceId === provider.instanceId)?.limits ??
     provider.usageLimits;
-  if (!own) return null;
+  if (!own) {
+    const checkedAt = providers.find((entry) => entry.usageLimits?.windows.includes(includedApi!))
+      ?.usageLimits?.checkedAt;
+    return includedApi && checkedAt
+      ? { kind: "instance", limits: { checkedAt, windows: [includedApi] } }
+      : null;
+  }
   const hubs = instanceHubs(provider, sources);
-  if (limitsNotice(own) === null || hubs.length === 0) return { kind: "instance", limits: own };
+  if (limitsNotice(own) === null || hubs.length === 0) {
+    return { kind: "instance", limits: withIncludedApi(own, includedApi) };
+  }
   // An instance sent to a hub reads no limits of its own; its hub pools the accounts it spends.
-  return hubPool(provider.driver, model, providers, hubs, now) ?? { kind: "instance", limits: own };
+  const pooled = hubPool(provider.driver, model, providers, hubs, now);
+  if (!pooled) return { kind: "instance", limits: withIncludedApi(own, includedApi) };
+  if (
+    !includedApi ||
+    pooled.windows.some((window) =>
+      window.members.some((member) => member.window.id === INCLUDED_API_WINDOW_ID),
+    )
+  ) {
+    return pooled;
+  }
+  return { ...pooled, includedApi };
 }
 
 export function resolveThreadHttpQuotas(
@@ -78,7 +121,7 @@ function hubPool(
   providers: readonly ServerProvider[],
   sources: UsageLimitSourceSnapshots,
   now: number,
-): ThreadDetailsLimits | null {
+): Extract<ThreadDetailsLimits, { readonly kind: "pool" }> | null {
   const routes = hubRoutes(sources, driver, model);
   const routed = sources.map((source) => ({
     ...source,

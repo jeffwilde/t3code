@@ -12,6 +12,9 @@ import {
   remainingPercent,
   type LimitAccount,
   type LimitPoolWindow,
+  type UsageRemainder,
+  usagePoolRemainder,
+  usageRemainder,
 } from "@t3tools/shared/usageLimits";
 import {
   collectExternalUsageLinks,
@@ -37,6 +40,20 @@ import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-con
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { refillLabel, ResetCredits, resetLabels } from "./UsageLimitsSection";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
+
+function amountLabel(remainder: UsageRemainder, gt: ReturnType<typeof useGT>): string | null {
+  switch (remainder.kind) {
+    case "percent":
+      return null;
+    case "amount":
+      return remainder.amount;
+    case "unlimited":
+      return gt("Unlimited");
+    case "unreported":
+    case "mixed":
+      return gt("Not reported");
+  }
+}
 
 const PACE_LABEL = {
   ahead: msg("Ahead of pace"),
@@ -198,6 +215,8 @@ function PoolWindowCard({
   const inlineLabels = wide && segmentWidth >= 96;
   const inlineReset = wide && segmentWidth >= 150;
   const inlineName = wide && segmentWidth >= 220;
+  const pooled = usagePoolRemainder(pool);
+  const headline = amountLabel(pooled, gt);
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   const openAccount = (account: LimitAccount) =>
     navigation.navigate("SettingsUsageAccount", {
@@ -215,12 +234,20 @@ function PoolWindowCard({
           ) : null}
           <View className="flex-row items-baseline gap-1.5">
             <Text className="text-sm leading-(--text-3xl--line-height) text-foreground-muted">
-              <T>
+              {pooled.kind === "percent" ? (
+                <T>
+                  <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
+                    <Var>{pool.remainingPercent}</Var>%
+                  </Text>{" "}
+                  left
+                </T>
+              ) : (
                 <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
-                  <Var>{pool.remainingPercent}</Var>%
-                </Text>{" "}
-                left
-              </T>
+                  {headline ?? ""}
+                  {pooled.kind === "amount" ? " " : ""}
+                  {pooled.kind === "amount" ? <T>left</T> : null}
+                </Text>
+              )}
             </Text>
           </View>
         </View>
@@ -270,7 +297,9 @@ function PoolWindowCard({
               <View className="absolute inset-0 rounded-md bg-subtle" />
               <View className="absolute inset-0 overflow-hidden rounded-md">
                 <AccountSegment
-                  remaining={remainingPercent(window)}
+                  remaining={
+                    amountLabel(usageRemainder(window), gt) === null ? remainingPercent(window) : 0
+                  }
                   color={normalizeProviderAccentColor(account.accentColor) ?? color}
                   refillPercent={window.resetsAt ? member.refillPercent : 0}
                 />
@@ -292,7 +321,7 @@ function PoolWindowCard({
                     </Text>
                   )}
                   <Text className="text-sm font-t3-bold tabular-nums text-foreground">
-                    {remainingPercent(window)}%
+                    {amountLabel(usageRemainder(window), gt) ?? `${remainingPercent(window)}%`}
                   </Text>
                 </View>
                 {inlineReset && (resetsIn || credits) ? (
@@ -392,7 +421,7 @@ function PoolWindowCard({
               {accountName(account, m)}
             </Text>
             <Text className="text-sm font-t3-medium tabular-nums text-foreground">
-              {remainingPercent(window)}%
+              {amountLabel(usageRemainder(window), gt) ?? `${remainingPercent(window)}%`}
             </Text>
             <View className="flex-row items-center gap-1">
               {resetsIn ? (
@@ -660,9 +689,11 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
             <View className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
               <Text className="text-sm font-t3-medium text-foreground">{window.label}</Text>
               <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
-                <T>
-                  <Var>{remainingPercent(window)}</Var>% left
-                </T>
+                {amountLabel(usageRemainder(window), gt) ?? (
+                  <T>
+                    <Var>{remainingPercent(window)}</Var>% left
+                  </T>
+                )}
               </Text>
               {window.resetsAt ? (
                 <Text selectable className="text-sm text-foreground-muted">

@@ -1,6 +1,7 @@
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
+  type IncludedApiAllowance,
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUsageLimits,
@@ -10,9 +11,11 @@ import {
 import {
   type LimitPace,
   type LimitPoolWindow,
+  type UsageRemainder,
   paceOf,
   paceRemainingPercent,
-  remainingPercent,
+  usagePoolRemainder,
+  usageRemainder,
 } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
@@ -49,6 +52,7 @@ export interface ThreadDetailsUsageInput {
   readonly model: string | null;
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
+  readonly includedApiAllowances?: readonly IncludedApiAllowance[];
   readonly contextWindow: ContextWindowSnapshot | null;
 }
 
@@ -60,6 +64,30 @@ function limitTone(left: number): UsageTone {
   return null;
 }
 
+function remainderParts(remainder: UsageRemainder, gt: ReturnType<typeof useGT>) {
+  switch (remainder.kind) {
+    case "percent":
+      return {
+        fill: remainder.remaining,
+        value: `${remainder.remaining}%`,
+        aria: gt`${{ left: remainder.remaining }}% left`,
+        tone: limitTone(remainder.remaining),
+      };
+    case "amount":
+      return { fill: null, value: remainder.amount, aria: remainder.amount, tone: null };
+    case "unlimited":
+      return {
+        fill: null,
+        value: gt`Unlimited`,
+        aria: gt`Unlimited`,
+        tone: null,
+      };
+    case "unreported":
+    case "mixed":
+      return { fill: null, value: gt`Not reported`, aria: gt`Not reported`, tone: null };
+  }
+}
+
 /** The selected provider's limit windows. Each row reads as room left and opens the usage page. */
 export function ThreadDetailsUsage({
   environmentId,
@@ -67,11 +95,19 @@ export function ThreadDetailsUsage({
   model,
   providers,
   sources,
+  includedApiAllowances,
 }: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
-  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
+  const resolved = resolveThreadDetailsLimits(
+    providerInstanceId,
+    model,
+    providers,
+    sources,
+    now,
+    includedApiAllowances,
+  );
   const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
   if (!resolved && quotas.length === 0) return null;
 
@@ -83,7 +119,14 @@ export function ThreadDetailsUsage({
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
         {resolved?.kind === "pool" ? (
-          resolved.windows.map((window) => <PoolRow key={window.id} window={window} now={now} />)
+          <>
+            {resolved.windows.map((window) => (
+              <PoolRow key={window.id} window={window} now={now} />
+            ))}
+            {resolved.includedApi ? (
+              <LimitRow key={resolved.includedApi.id} window={resolved.includedApi} now={now} />
+            ) : null}
+          </>
         ) : resolved?.limits.needsUsageAccess && providerInstanceId !== null ? (
           <UsageAccessRow
             environmentId={environmentId}
@@ -250,9 +293,9 @@ function LimitRow({
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const left = remainingPercent(window);
-  const pace = paceOf(window, now);
-  const timeLeft = paceRemainingPercent(window, now);
+  const shown = remainderParts(usageRemainder(window), gt);
+  const pace = shown.fill === null ? null : paceOf(window, now);
+  const timeLeft = shown.fill === null ? null : paceRemainingPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
   const details = [
     accountLabel || null,
@@ -266,17 +309,19 @@ function LimitRow({
   return (
     <UsageRow
       label={window.label}
-      fill={left}
-      tone={limitTone(left)}
+      fill={shown.fill}
+      tone={shown.tone}
       tick={timeLeft}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      value={shown.value}
+      ariaValue={shown.aria}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left`}
+            {shown.fill === null
+              ? gt`${{ label: window.label }}: ${{ value: shown.aria }}`
+              : gt`${{ label: window.label }}: ${{ left: shown.fill }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -293,7 +338,7 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const left = window.remainingPercent;
+  const shown = remainderParts(usagePoolRemainder(window), gt);
   const accounts = window.members.length;
   const from = poolSources(window);
   const sourceLabels = [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])];
@@ -318,19 +363,21 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   return (
     <UsageRow
       label={window.label}
-      fill={left}
-      tone={limitTone(left)}
-      tick={window.paceRemainingPercent}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      fill={shown.fill}
+      tone={shown.tone}
+      tick={shown.fill === null ? null : window.paceRemainingPercent}
+      value={shown.value}
+      ariaValue={shown.aria}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {accounts > 1
-              ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
-              : gt`${{ label: window.label }}: ${{ left }}% left`}
+            {shown.fill === null
+              ? gt`${{ label: window.label }}: ${{ value: shown.aria }}`
+              : accounts > 1
+                ? gt`${{ label: window.label }}: ${{ left: shown.fill }}% left across ${{ accounts }} accounts`
+                : gt`${{ label: window.label }}: ${{ left: shown.fill }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">

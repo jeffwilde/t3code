@@ -6,6 +6,7 @@ import {
   type LimitAccount,
   type LimitPoolWindow,
   type LimitPresentations,
+  usagePoolRemainder,
 } from "@t3tools/shared/usageLimits";
 import { msg, plural, part } from "gt-react-native";
 
@@ -33,6 +34,7 @@ export interface SubscriptionUsageText {
   tapToConnect: string;
   providerAccessibility: string;
   windowAccessibility: string;
+  windowValueAccessibility: string;
   moreInApp: Record<string, string>;
 }
 
@@ -60,6 +62,8 @@ export interface SubscriptionUsageSnapshot {
       kind?: string;
       label: string;
       remaining: number;
+      /** Shown instead of a percent. Present whenever this row is not a percent bar. */
+      remainingText?: string;
       reset: string;
       accounts?: WidgetLimitAccount[];
     }>;
@@ -189,6 +193,16 @@ function subscriptionUsageText(
       // oxlint-disable-next-line t3code/no-untranslated-copy -- placeholders the widget fills in
       msg`${{ provider: "{provider}" }}, ${{ window: "{window}" }}, ${{ remaining: "{remaining}" }} percent remaining. ${{ reset: "{reset}" }}. ${{ detail: "{detail}" }}.`,
     ),
+    windowValueAccessibility: resolve(
+      msg("{provider}, {window}, {value}. {reset}. {detail}.", {
+        provider: "{provider}",
+        window: "{window}",
+        value: "{value}",
+        reset: "{reset}",
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- placeholders the widget fills in
+        detail: "{detail}",
+      }),
+    ),
     moreInApp: Object.fromEntries(
       Array.from({ length: maxHiddenWindows }, (_, index) => [
         String(index + 1),
@@ -204,6 +218,17 @@ function subscriptionUsageText(
       ]),
     ),
   };
+}
+
+function snapshotRemainder(
+  window: LimitPoolWindow,
+  resolve: MessageResolver,
+): { readonly remainingText?: string } {
+  const remainder = usagePoolRemainder(window);
+  if (remainder.kind === "percent") return {};
+  if (remainder.kind === "amount") return { remainingText: remainder.amount };
+  if (remainder.kind === "unlimited") return { remainingText: resolve(msg("Unlimited")) };
+  return { remainingText: resolve(msg("Not reported")) };
 }
 
 function subscriptionUsageProps(
@@ -253,6 +278,7 @@ function subscriptionUsageProps(
           ...new Set([
             sortedWindows.find((window) => window.kind === "session"),
             sortedWindows.find((window) => window.kind === "weekly"),
+            sortedWindows.find((window) => window.meter !== undefined),
             ...sortedWindows,
           ]),
         ]
@@ -282,6 +308,7 @@ function subscriptionUsageProps(
                 kind: window.kind,
                 label: window.label,
                 remaining: Math.round(window.remainingPercent),
+                ...snapshotRemainder(window, resolve),
                 reset: window.resets[0]
                   ? isUpcoming(window.resets[0])
                     ? resolve(msg`Next reset ${{ time: resetTime(window.resets[0].at) }}`)

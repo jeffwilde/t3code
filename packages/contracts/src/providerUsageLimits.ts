@@ -9,6 +9,16 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 
+/** Included monthly API allowance. Distinct from plan windows and from spend caps. */
+export const INCLUDED_API_WINDOW_ID = "included-api";
+
+/**
+ * How to read a window. Absent means a percent bar.
+ * `amount`, `unlimited`, and `unreported` must not be drawn from `usedPercent`.
+ */
+export const ServerProviderUsageMeter = Schema.Literals(["amount", "unlimited", "unreported"]);
+export type ServerProviderUsageMeter = typeof ServerProviderUsageMeter.Type;
+
 /** Stable per-provider ids let sparse updates merge with full probes. */
 export const ServerProviderUsageWindow = Schema.Struct({
   id: TrimmedNonEmptyString,
@@ -18,6 +28,9 @@ export const ServerProviderUsageWindow = Schema.Struct({
   modelIds: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   providerIds: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   usedPercent: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
+  /** Provider-reported remaining balance, shown as-is. Never derived from `usedPercent`. */
+  remainingAmount: Schema.optional(TrimmedNonEmptyString),
+  meter: Schema.optional(ServerProviderUsageMeter),
   resetsAt: Schema.optional(IsoDateTime),
   windowDurationMins: Schema.optional(NonNegativeInt),
 });

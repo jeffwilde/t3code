@@ -234,6 +234,58 @@ describe("CLIProxyAPI built-in management API", () => {
       }),
   );
 
+  it.effect("reads the included API balance separately from the monthly credit cap", () =>
+    Effect.gen(function* () {
+      const test = fixture({
+        accounts: [accounts[0]!],
+        upstream: (request) =>
+          request.url?.endsWith("/rate-limit-reset-credits")
+            ? { status: 200, body: { credits: [] } }
+            : {
+                status: 200,
+                body: {
+                  plan_type: "plus",
+                  rate_limit: {
+                    primary_window: { used_percent: 12, limit_window_seconds: 18_000 },
+                    secondary_window: { used_percent: 47, limit_window_seconds: 604_800 },
+                  },
+                  credits: { balance: "62500.00", has_credits: true, unlimited: false },
+                  spend_control: {
+                    individual_limit: {
+                      remaining_percent: 99,
+                      reset_at: 1_784_500_000,
+                      remaining: "963.20",
+                    },
+                  },
+                },
+              },
+      });
+      const api = yield* test.api;
+      const { accounts: result } = yield* api.readAccounts(config);
+      const account = result[0];
+      expect(account?.usageLimits.windows).toEqual([
+        expect.objectContaining({ id: "primary", kind: "session", usedPercent: 12 }),
+        expect.objectContaining({ id: "secondary", kind: "weekly", usedPercent: 47 }),
+        expect.objectContaining({
+          id: "included-api",
+          label: "Included API",
+          meter: "amount",
+          remainingAmount: "62500.00",
+          usedPercent: 0,
+        }),
+        expect.objectContaining({
+          id: "individual",
+          label: "Monthly credit limit",
+          usedPercent: 1,
+          remainingAmount: "963.20",
+        }),
+      ]);
+      expect(
+        account?.usageLimits.windows.find((window) => window.id === "individual")?.meter,
+      ).toBeUndefined();
+    }),
+  );
+
   it.effect("names the models the hub routes to each account, when the hub lists them", () =>
     Effect.gen(function* () {
       const test = fixture({

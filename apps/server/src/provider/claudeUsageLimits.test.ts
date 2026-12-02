@@ -237,6 +237,17 @@ describe("claudeUsageResponseToLimits", () => {
     };
     expect(claudeUsageResponseToLimits({ checkedAt, response }).limits.windows).toEqual([]);
   });
+
+  it("keeps extra usage as the overage cap and does not invent an included API row", () => {
+    const windows = claudeUsageResponseToLimits({
+      checkedAt,
+      response: enterpriseResponse,
+    }).limits.windows;
+    expect(windows.map((window) => window.id)).toEqual(["monthly_spend"]);
+    expect(
+      windows.every((window) => window.meter === undefined && window.remainingAmount === undefined),
+    ).toBe(true);
+  });
 });
 
 describe("claudeRateLimitEventToUpdate", () => {

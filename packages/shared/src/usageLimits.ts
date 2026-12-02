@@ -1,5 +1,7 @@
 import {
   type EnvironmentId,
+  INCLUDED_API_WINDOW_ID,
+  type IncludedApiAllowance,
   type ModelSelection,
   type ServerSettings,
   type ProjectId,
@@ -12,6 +14,7 @@ import {
   PROVIDER_DISPLAY_NAMES,
   type ServerProvider,
   type ServerProviderUsageLimits,
+  type ServerProviderUsageMeter,
   type ServerProviderUsageWindow,
   type UsageLimitSourceAccount,
   type UsageLimitSourceSnapshot,
@@ -61,11 +64,15 @@ export function exhaustedUsageWindow(
       });
     }
     case "codex": {
-      // Seat-based plans spend credits only past their plan windows, so the credit cap blocks only plans without them.
+      // Seat-based plans spend the credit cap only past their plan windows.
+      // The included API allowance is a different pool and never blocks a Codex turn.
       const hasPlanWindows = windows.some(
         (window) => window.id === "primary" || window.id === "secondary",
       );
-      return exhausted.find((window) => window.id !== "individual" || !hasPlanWindows);
+      return exhausted.find(
+        (window) =>
+          window.id !== INCLUDED_API_WINDOW_ID && (window.id !== "individual" || !hasPlanWindows),
+      );
     }
     case "opencode":
       return exhausted.find(
@@ -74,6 +81,73 @@ export function exhaustedUsageWindow(
     default:
       return exhausted[0];
   }
+}
+
+const INCLUDED_API_SOURCE_DRIVER = {
+  codex: "codex",
+  claude: "claudeAgent",
+} as const;
+
+export function includedApiAllowanceFor(
+  allowances: readonly IncludedApiAllowance[] | undefined,
+  selection: { readonly instanceId: ProviderInstanceId; readonly model: string },
+): IncludedApiAllowance | undefined {
+  return allowances?.find(
+    (allowance) =>
+      allowance.providerInstanceId === selection.instanceId &&
+      (allowance.modelIds === undefined || allowance.modelIds.includes(selection.model)),
+  );
+}
+
+function sourceIncludedApi(
+  providers: readonly ServerProvider[],
+  source: IncludedApiAllowance["source"],
+): { readonly provider: ServerProvider; readonly window: ServerProviderUsageWindow } | undefined {
+  const driver = INCLUDED_API_SOURCE_DRIVER[source];
+  for (const provider of providers) {
+    if (provider.driver !== driver) continue;
+    const window = provider.usageLimits?.windows.find(
+      (candidate) => candidate.id === INCLUDED_API_WINDOW_ID,
+    );
+    if (window) return { provider, window };
+  }
+  return undefined;
+}
+
+function windowStillExhausted(window: ServerProviderUsageWindow, now: number): boolean {
+  if (window.meter === "unlimited" || window.meter === "unreported") return false;
+  if ((window.usedPercent ?? 0) < 100) return false;
+  if (!window.resetsAt) return true;
+  const at = Date.parse(window.resetsAt);
+  return !Number.isFinite(at) || at > now;
+}
+
+/** The window a selection spends. A bound harness spends only the source included API row. */
+export function exhaustedSelectionWindow(
+  providers: readonly ServerProvider[],
+  selection: { readonly instanceId: ProviderInstanceId; readonly model: string },
+  now: number,
+  settings?: Pick<ServerSettings, "includedApiAllowances">,
+): { readonly provider: ServerProvider; readonly window: ServerProviderUsageWindow } | undefined {
+  const allowance = includedApiAllowanceFor(settings?.includedApiAllowances, selection);
+  if (allowance) {
+    const source = sourceIncludedApi(providers, allowance.source);
+    if (!source || !windowStillExhausted(source.window, now)) return undefined;
+    return source;
+  }
+  const provider = providers.find((entry) => entry.instanceId === selection.instanceId);
+  const window = exhaustedUsageWindow(provider, now, selection.model);
+  return provider && window ? { provider, window } : undefined;
+}
+
+/** Included API row for a bound selection, whether or not it is exhausted. */
+export function includedApiWindowForSelection(
+  providers: readonly ServerProvider[],
+  selection: { readonly instanceId: ProviderInstanceId; readonly model: string },
+  settings?: Pick<ServerSettings, "includedApiAllowances">,
+): ServerProviderUsageWindow | undefined {
+  const allowance = includedApiAllowanceFor(settings?.includedApiAllowances, selection);
+  return allowance ? sourceIncludedApi(providers, allowance.source)?.window : undefined;
 }
 
 export function resolveNewThreadModelSelection(input: {
@@ -88,19 +162,17 @@ export function resolveNewThreadModelSelection(input: {
   const selection = input.explicitSelection ?? input.defaultSelection;
   const unchanged = { selection, fallback: null };
   if (input.explicitSelection || !selection || !input.fallbackSelection) return unchanged;
-  const provider = input.providers.find((entry) => entry.instanceId === selection.instanceId);
-  const window = exhaustedUsageWindow(provider, input.now, selection.model);
+  const exhausted = exhaustedSelectionWindow(input.providers, selection, input.now, input.settings);
   const fallback = input.providers.find(
     (entry) => entry.instanceId === input.fallbackSelection?.instanceId,
   );
   if (
-    !provider ||
-    !window ||
+    !exhausted ||
     !fallback?.enabled ||
     !fallback.installed ||
     fallback.auth.status === "unauthenticated" ||
     !isProviderAvailable(fallback) ||
-    exhaustedUsageWindow(fallback, input.now, input.fallbackSelection.model) ||
+    exhaustedSelectionWindow(input.providers, input.fallbackSelection, input.now, input.settings) ||
     (input.settings &&
       !resolveProjectProviderInstanceEnabled(
         input.settings,
@@ -111,7 +183,7 @@ export function resolveNewThreadModelSelection(input: {
     return unchanged;
   return {
     selection: input.fallbackSelection,
-    fallback: { provider, resetsAt: window.resetsAt ?? null },
+    fallback: { provider: exhausted.provider, resetsAt: exhausted.window.resetsAt ?? null },
   };
 }
 
@@ -519,6 +591,9 @@ export interface LimitPoolWindow {
   >;
   readonly remainingPercent: number;
   readonly usedPercent: number;
+  /** Set when the pool is not a percent bar. Differing amounts omit `remainingAmount`. */
+  readonly meter?: ServerProviderUsageMeter;
+  readonly remainingAmount?: string;
   readonly pace: LimitPace | null;
   readonly paceRemainingPercent: number | null;
   readonly resets: ReadonlyArray<{
@@ -627,9 +702,13 @@ function planCapacity(account: LimitAccount, kind: ServerProviderUsageWindow["ki
   return undefined;
 }
 
-// Codex ids name slots, so pool by kind; other drivers' ids identify distinct allowances.
+// Codex primary and secondary are plan slots, so they pool by kind.
+// Other Codex windows, including a second monthly allowance, stay distinct.
 function poolKey(driver: ServerProvider["driver"], window: ServerProviderUsageWindow): string {
-  return driver === "codex" ? window.kind : `${window.kind}:${window.id}`;
+  if (driver === "codex" && (window.id === "primary" || window.id === "secondary")) {
+    return window.kind;
+  }
+  return `${window.kind}:${window.id}`;
 }
 
 function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, now: number) {
@@ -686,6 +765,24 @@ function compensatedSum(values: readonly number[]): number {
     sum = next;
   }
   return sum + correction;
+}
+
+function poolMeter(members: readonly LimitPoolMember[]): {
+  readonly meter?: ServerProviderUsageMeter;
+  readonly remainingAmount?: string;
+} {
+  const meters = members.map((member) => member.window.meter);
+  if (meters.every((meter) => meter === undefined)) return {};
+  const first = meters[0];
+  if (first === undefined || !meters.every((meter) => meter === first)) {
+    return { meter: "unreported" };
+  }
+  if (first !== "amount") return { meter: first };
+  const amount = members[0]?.window.remainingAmount;
+  if (amount !== undefined && members.every((member) => member.window.remainingAmount === amount)) {
+    return { meter: "amount", remainingAmount: amount };
+  }
+  return { meter: "amount" };
 }
 
 function poolWindows(accounts: readonly LimitAccount[], now: number): readonly LimitPoolWindow[] {
@@ -748,6 +845,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
             ];
       })
       .sort((left, right) => left.at - right.at);
+    const presentation = poolMeter(members);
     return {
       id,
       kind: first.kind,
@@ -758,8 +856,15 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
       ),
       usedPercent: Math.round(usedPercent),
       remainingPercent: Math.round(100 - usedPercent),
-      pace: meanElapsed === null ? null : paceOfShares(timedUsed, meanElapsed),
-      paceRemainingPercent: meanElapsed === null ? null : Math.round((1 - meanElapsed) * 100),
+      ...presentation,
+      pace:
+        presentation.meter !== undefined || meanElapsed === null
+          ? null
+          : paceOfShares(timedUsed, meanElapsed),
+      paceRemainingPercent:
+        presentation.meter !== undefined || meanElapsed === null
+          ? null
+          : Math.round((1 - meanElapsed) * 100),
       resets,
     };
   });
@@ -776,8 +881,39 @@ function limitsNotice(limits: ServerProviderUsageLimits): string | null {
   return limits.windows.length === 0 ? "No limits reported." : null;
 }
 
-export function remainingPercent(window: ServerProviderUsageWindow): number {
+export function remainingPercent(window: Pick<ServerProviderUsageWindow, "usedPercent">): number {
   return Math.round(100 - Math.max(0, Math.min(100, window.usedPercent)));
+}
+
+export type UsageRemainder =
+  | { readonly kind: "percent"; readonly remaining: number }
+  | { readonly kind: "amount"; readonly amount: string }
+  | { readonly kind: "unlimited" }
+  | { readonly kind: "unreported" }
+  | { readonly kind: "mixed" };
+
+export function usageRemainder(
+  window: Pick<ServerProviderUsageWindow, "usedPercent" | "meter" | "remainingAmount">,
+): UsageRemainder {
+  if (window.meter === "unlimited") return { kind: "unlimited" };
+  if (window.meter === "unreported") return { kind: "unreported" };
+  if (window.meter === "amount") {
+    return window.remainingAmount
+      ? { kind: "amount", amount: window.remainingAmount }
+      : { kind: "mixed" };
+  }
+  return { kind: "percent", remaining: remainingPercent(window) };
+}
+
+export function usagePoolRemainder(
+  pool: Pick<LimitPoolWindow, "usedPercent" | "remainingPercent" | "meter" | "remainingAmount">,
+): UsageRemainder {
+  if (pool.meter === undefined) return { kind: "percent", remaining: pool.remainingPercent };
+  return usageRemainder({
+    usedPercent: pool.usedPercent,
+    meter: pool.meter,
+    ...(pool.remainingAmount !== undefined ? { remainingAmount: pool.remainingAmount } : {}),
+  });
 }
 
 function resetMillis(window: ServerProviderUsageWindow): number | null {

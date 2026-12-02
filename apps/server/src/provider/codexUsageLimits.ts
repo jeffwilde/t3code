@@ -1,8 +1,9 @@
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProviderResetCredits,
-  ServerProviderUsageLimits,
-  ServerProviderUsageWindow,
+import {
+  INCLUDED_API_WINDOW_ID,
+  type ProviderUsageLimitsUpdate,
+  type ServerProviderResetCredits,
+  type ServerProviderUsageLimits,
+  type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -16,16 +17,31 @@ interface CodexRateLimitWindow {
   readonly windowDurationMins?: number | null;
 }
 
+/** App-server camelCase or wham/usage snake_case. Balance is shown only when present. */
+export interface CodexCreditsSnapshot {
+  readonly balance?: string | number | null;
+  readonly hasCredits?: boolean;
+  readonly has_credits?: boolean;
+  readonly unlimited?: boolean;
+}
+
+export interface CodexIndividualLimitSnapshot {
+  readonly remainingPercent?: number;
+  readonly remaining_percent?: number;
+  readonly resetsAt?: number | null;
+  readonly reset_at?: number | null;
+  /** Reported remaining balance. Not computed from limit and used. */
+  readonly remaining?: string | number | null;
+}
+
 export interface CodexRateLimitSnapshot {
   readonly limitId?: string | null;
   readonly planType?: string | null;
   readonly rateLimitReachedType?: string | null;
   readonly primary?: CodexRateLimitWindow | null;
   readonly secondary?: CodexRateLimitWindow | null;
-  readonly individualLimit?: {
-    readonly remainingPercent: number;
-    readonly resetsAt: number;
-  } | null;
+  readonly individualLimit?: CodexIndividualLimitSnapshot | null;
+  readonly credits?: CodexCreditsSnapshot | null;
 }
 
 export interface CodexResetCreditsSummary {
@@ -56,6 +72,57 @@ function labelForKind(kind: ServerProviderUsageWindow["kind"]): string {
   return kind === "session" ? "Session" : kind === "weekly" ? "Weekly" : "Monthly";
 }
 
+/** The provider's own remaining figure. Empty and non-finite values are absent, not zero. */
+function reportedAmount(value: string | number | null | undefined): string | undefined {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? String(value) : undefined;
+  }
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function reportedBalanceIsSpent(amount: string): boolean {
+  const numeric = Number(amount);
+  return Number.isFinite(numeric) && numeric <= 0;
+}
+
+function includedApiWindow(
+  credits: CodexCreditsSnapshot | null | undefined,
+): ServerProviderUsageWindow | undefined {
+  if (!credits) return undefined;
+  if (credits.unlimited === true) {
+    return {
+      id: INCLUDED_API_WINDOW_ID,
+      kind: "monthly",
+      label: "Included API",
+      usedPercent: 0,
+      meter: "unlimited",
+    };
+  }
+  const balance = reportedAmount(credits.balance);
+  if (balance !== undefined) {
+    return {
+      id: INCLUDED_API_WINDOW_ID,
+      kind: "monthly",
+      label: "Included API",
+      usedPercent: reportedBalanceIsSpent(balance) ? 100 : 0,
+      meter: "amount",
+      remainingAmount: balance,
+    };
+  }
+  if (credits.hasCredits === true || credits.has_credits === true) {
+    return {
+      id: INCLUDED_API_WINDOW_ID,
+      kind: "monthly",
+      label: "Included API",
+      usedPercent: 0,
+      meter: "unreported",
+    };
+  }
+  return undefined;
+}
+
 /** primary/secondary are positions; without windowDurationMins, paid plans use 5-hour/weekly windows and Free/Go use monthly. */
 function codexRateLimitsToWindows(
   snapshot: CodexRateLimitSnapshot,
@@ -84,16 +151,25 @@ function codexRateLimitsToWindows(
     });
   }
   const individualLimit = snapshot.individualLimit;
-  if (individualLimit && Number.isFinite(individualLimit.remainingPercent)) {
-    const resetsAt = isoFromEpochSeconds(individualLimit.resetsAt);
+  const remainingPercent = individualLimit?.remainingPercent ?? individualLimit?.remaining_percent;
+  if (
+    individualLimit &&
+    typeof remainingPercent === "number" &&
+    Number.isFinite(remainingPercent)
+  ) {
+    const resetsAt = isoFromEpochSeconds(individualLimit.resetsAt ?? individualLimit.reset_at);
+    const remaining = reportedAmount(individualLimit.remaining);
     windows.push({
       id: "individual",
       kind: "monthly",
       label: "Monthly credit limit",
-      usedPercent: clampPercent(100 - individualLimit.remainingPercent),
+      usedPercent: clampPercent(100 - remainingPercent),
+      ...(remaining ? { remainingAmount: remaining } : {}),
       ...(resetsAt ? { resetsAt } : {}),
     });
   }
+  const included = includedApiWindow(snapshot.credits);
+  if (included) windows.push(included);
   return windows;
 }
 
@@ -123,7 +199,14 @@ export function codexRateLimitsToLimits(input: {
   readonly checkedAt: string;
 }): ServerProviderUsageLimits {
   const resetCredits = codexResetCreditsToContract(input.resetCredits);
-  const windows = codexRateLimitsToWindows(input.rateLimitsByLimitId?.codex ?? input.snapshot);
+  const selected = input.rateLimitsByLimitId?.codex ?? input.snapshot;
+  const snapshot =
+    selected.credits === undefined &&
+    input.snapshot.credits !== undefined &&
+    selected !== input.snapshot
+      ? { ...selected, credits: input.snapshot.credits }
+      : selected;
+  const windows = codexRateLimitsToWindows(snapshot);
   return {
     ...makeUsageLimits({
       checkedAt: input.checkedAt,
@@ -146,7 +229,9 @@ export function codexRateLimitsToUpdate(
       existing.kind !== window.kind ||
       existing.usedPercent !== window.usedPercent ||
       existing.resetsAt !== window.resetsAt ||
-      existing.windowDurationMins !== window.windowDurationMins
+      existing.windowDurationMins !== window.windowDurationMins ||
+      existing.remainingAmount !== window.remainingAmount ||
+      existing.meter !== window.meter
     );
   });
   return windows.length > 0 ? { windows } : undefined;
@@ -183,6 +268,7 @@ export function mergeCodexRateLimits(
     ...(update.primary !== undefined ? { primary: update.primary } : {}),
     ...(update.secondary !== undefined ? { secondary: update.secondary } : {}),
     ...(update.individualLimit !== undefined ? { individualLimit: update.individualLimit } : {}),
+    ...(update.credits !== undefined ? { credits: update.credits } : {}),
   };
 }
 
@@ -191,7 +277,9 @@ export function codexUsageLimitResetAt(
   snapshot: CodexRateLimitSnapshot | undefined,
 ): string | null {
   if (!snapshot) return null;
-  const windows = codexRateLimitsToWindows(snapshot).filter((window) => window.usedPercent >= 100);
+  const windows = codexRateLimitsToWindows(snapshot).filter(
+    (window) => window.usedPercent >= 100 && window.id !== INCLUDED_API_WINDOW_ID,
+  );
   if (windows.length === 0 || windows.some((window) => !window.resetsAt)) return null;
   return windows.reduce<string | null>(
     (latest, window) =>

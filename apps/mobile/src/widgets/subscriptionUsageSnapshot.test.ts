@@ -192,6 +192,93 @@ describe("subscription widget snapshots", () => {
     expect(snapshot.providers[0]?.totalWindows).toBe(20);
     expect(snapshot.providers[0]?.windows[0]?.remaining).toBe(5);
   });
+  it("keeps the included API amount when tighter percent windows would crowd it out", () => {
+    const windows = [
+      ...Array.from({ length: 8 }, (_, index) => ({
+        ...window,
+        id: `other-${index}`,
+        kind: "other" as const,
+        label: `Other ${index}`,
+        usedPercent: 95,
+      })),
+      {
+        id: "included-api",
+        kind: "monthly" as const,
+        label: "Included API",
+        usedPercent: 0,
+        meter: "amount" as const,
+        remainingAmount: "62500.00",
+      },
+    ];
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations([provider({ usageLimits: { checkedAt, windows } })]),
+      deepLink,
+    );
+    expect(snapshot.providers[0]?.windows).toHaveLength(6);
+    expect(snapshot.providers[0]?.windows.some((entry) => entry.remainingText === "62500.00")).toBe(
+      true,
+    );
+    const unlimited = buildSubscriptionUsageSnapshot(
+      presentations([
+        provider({
+          usageLimits: {
+            checkedAt,
+            windows: [
+              {
+                id: "included-api",
+                kind: "monthly",
+                label: "Included API",
+                usedPercent: 0,
+                meter: "unlimited",
+              },
+            ],
+          },
+        }),
+      ]),
+      deepLink,
+    );
+    expect(unlimited.providers[0]?.windows[0]?.remainingText).toBe("Unlimited");
+    const mixed = buildSubscriptionUsageSnapshot(
+      presentations([
+        provider({
+          instanceId: ProviderInstanceId.make("one"),
+          auth: { status: "authenticated", email: "one@example.com" },
+          usageLimits: {
+            checkedAt,
+            windows: [
+              {
+                id: "included-api",
+                kind: "monthly",
+                label: "Included API",
+                usedPercent: 0,
+                meter: "amount",
+                remainingAmount: "10",
+              },
+            ],
+          },
+        }),
+        provider({
+          instanceId: ProviderInstanceId.make("two"),
+          auth: { status: "authenticated", email: "two@example.com" },
+          usageLimits: {
+            checkedAt,
+            windows: [
+              {
+                id: "included-api",
+                kind: "monthly",
+                label: "Included API",
+                usedPercent: 0,
+                meter: "amount",
+                remainingAmount: "20",
+              },
+            ],
+          },
+        }),
+      ]),
+      deepLink,
+    );
+    expect(mixed.providers[0]?.windows[0]?.remainingText).toBe("Not reported");
+  });
   it("uses the freshest copy of an account across environments before pooling", () => {
     const input = presentations();
     input.set(EnvironmentId.make("other"), {

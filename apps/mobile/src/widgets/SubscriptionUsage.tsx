@@ -70,6 +70,7 @@ function SubscriptionUsage(
     tapToConnect: "Tap to connect in T3",
     providerAccessibility: "{provider}. {detail}.",
     windowAccessibility: "{provider}, {window}, {remaining} percent remaining. {reset}. {detail}.",
+    windowValueAccessibility: "{provider}, {window}, {value}. {reset}. {detail}.",
     moreInApp: {} as Record<string, string>,
   };
   const providers = props.providers ?? [
@@ -94,7 +95,11 @@ function SubscriptionUsage(
     const compactWindows = [
       windows.find((window) => window.kind === "session"),
       windows.find((window) => window.kind === "weekly"),
-    ].filter((window) => window !== undefined);
+      ...windows.filter((window) => window.remainingText),
+    ].filter(
+      (window, index, all): window is (typeof windows)[number] =>
+        window !== undefined && all.indexOf(window) === index,
+    );
     const shown =
       accessory || widgetEnvironment.levelOfDetail === "simplified"
         ? tightest
@@ -132,10 +137,14 @@ function SubscriptionUsage(
             accessibilityElement("ignore"),
             accessibilityLabel(
               tightest
-                ? text.windowAccessibility
+                ? (tightest.remainingText
+                    ? (text.windowValueAccessibility ?? text.windowAccessibility)
+                    : text.windowAccessibility
+                  )
                     .replace("{provider}", provider.name)
                     .replace("{window}", tightest.label)
                     .replace("{remaining}", String(tightest.remaining))
+                    .replace("{value}", tightest.remainingText ?? "")
                     .replace("{reset}", tightest.reset)
                     .replace("{detail}", provider.detail)
                 : text.providerAccessibility
@@ -165,13 +174,14 @@ function SubscriptionUsage(
               ]}
             >
               {tightest
-                ? text.percentLeft.replace("{remaining}", String(tightest.remaining))
+                ? (tightest.remainingText ??
+                  text.percentLeft.replace("{remaining}", String(tightest.remaining)))
                 : period !== "auto" && !stale && provider.windows.length > 0
                   ? text.notApplicable
                   : text.openApp}
             </Text>
           </HStack>
-          {tightest ? (
+          {tightest && !tightest.remainingText ? (
             <ProgressView value={tightest.remaining / 100} modifiers={barModifiers} />
           ) : null}
         </VStack>
@@ -211,10 +221,14 @@ function SubscriptionUsage(
             modifiers={[
               accessibilityElement("ignore"),
               accessibilityLabel(
-                text.windowAccessibility
+                (window.remainingText
+                  ? (text.windowValueAccessibility ?? text.windowAccessibility)
+                  : text.windowAccessibility
+                )
                   .replace("{provider}", provider.name)
                   .replace("{window}", window.label)
                   .replace("{remaining}", String(window.remaining))
+                  .replace("{value}", window.remainingText ?? "")
                   .replace("{reset}", window.reset)
                   .replace("{detail}", provider.detail),
               ),
@@ -240,17 +254,20 @@ function SubscriptionUsage(
                   lineLimit(1),
                   layoutPriority(1),
                   foregroundStyle(
-                    window.remaining <= 10 && !monochrome
+                    !window.remainingText && window.remaining <= 10 && !monochrome
                       ? (palette?.danger ??
                           (widgetEnvironment.colorScheme === "light" ? "#dc2626" : "#fca5a5"))
                       : primary,
                   ),
                 ]}
               >
-                {text.percentLeft.replace("{remaining}", String(window.remaining))}
+                {window.remainingText ??
+                  text.percentLeft.replace("{remaining}", String(window.remaining))}
               </Text>
             </HStack>
-            <ProgressView value={window.remaining / 100} modifiers={barModifiers} />
+            {window.remainingText ? null : (
+              <ProgressView value={window.remaining / 100} modifiers={barModifiers} />
+            )}
             {!compact ? (
               <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary), lineLimit(1)]}>
                 {window.reset}

@@ -89,6 +89,51 @@ describe("applyUsageLimitsUpdate", () => {
     ).toEqual({ checkedAt, windows: [weekly], unavailable: { reason: "probeFailed" } });
   });
 
+  it("publishes a change to an included API amount or meter", () => {
+    const included = {
+      id: "included-api",
+      kind: "monthly" as const,
+      label: "Included API",
+      usedPercent: 0,
+      meter: "amount" as const,
+      remainingAmount: "62500.00",
+    };
+    const previous = { checkedAt, windows: [included] };
+    expect(applyUsageLimitsUpdate({ previous, checkedAt, update: { windows: [included] } })).toBe(
+      previous,
+    );
+    expect(
+      applyUsageLimitsUpdate({
+        previous,
+        checkedAt,
+        update: { windows: [{ ...included, remainingAmount: "1" }] },
+      })?.windows[0]?.remainingAmount,
+    ).toBe("1");
+    expect(
+      applyUsageLimitsUpdate({
+        previous,
+        checkedAt,
+        update: {
+          windows: [
+            {
+              id: included.id,
+              kind: included.kind,
+              label: included.label,
+              usedPercent: 0,
+              meter: "unlimited",
+            },
+          ],
+        },
+      })?.windows[0],
+    ).toEqual({
+      id: "included-api",
+      kind: "monthly",
+      label: "Included API",
+      usedPercent: 0,
+      meter: "unlimited",
+    });
+  });
+
   it("preserves reset credits and a $0 cap when a streamed window update changes usage", () => {
     const resetCredits = { availableCount: 2, nextExpiresAt: "2026-10-01T00:00:00.000Z" };
     const next = applyUsageLimitsUpdate({

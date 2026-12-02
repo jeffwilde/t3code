@@ -158,6 +158,27 @@ describe("ServerSettings usage price overrides", () => {
     expect(settings.usageModelFilter).toBeUndefined();
     expect(settings.usageModelAliases).toEqual({ "drift-9": "orbit-1" });
   });
+
+  it("keeps included API bindings and drops an entry that does not name a subscription", () => {
+    expect(
+      decodeServerSettings({
+        includedApiAllowances: [
+          { source: "codex", providerInstanceId: "opencode", modelIds: ["openai/gpt-5"] },
+          { source: "claude", providerInstanceId: "pi" },
+          { source: "nope", providerInstanceId: "pi" },
+        ],
+      }).includedApiAllowances,
+    ).toEqual([
+      { source: "codex", providerInstanceId: "opencode", modelIds: ["openai/gpt-5"] },
+      { source: "claude", providerInstanceId: "pi" },
+    ]);
+    expect(
+      decodeServerSettings({
+        includedApiAllowances: "codex",
+        usageModelAliases: { "drift-9": "orbit-1" },
+      }).includedApiAllowances,
+    ).toBeUndefined();
+  });
 });
 
 it("drops a hand-edited non-string hidden tag and keeps the rest of the settings", () => {

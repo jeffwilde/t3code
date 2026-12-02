@@ -21,11 +21,14 @@ import {
   collectExternalUsageLinks,
   collectLimitPools,
   elapsedShare,
+  exhaustedSelectionWindow,
   exhaustedUsageWindow,
+  includedApiWindowForSelection,
   paceOf,
   paceRemainingPercent,
   usesChatGptSharing,
   resolveNewThreadModelSelection,
+  usagePoolRemainder,
 } from "./usageLimits.ts";
 import { collectLimitNotices } from "./usageLimitsCopy.ts";
 
@@ -972,6 +975,66 @@ describe("pools", () => {
         (window) => window.id,
       ),
     ).toEqual(["weekly", "weekly:secondary"]);
+  });
+
+  it("keeps the included API allowance out of the monthly plan window", () => {
+    const included = {
+      id: "included-api",
+      kind: "monthly" as const,
+      label: "Included API",
+      usedPercent: 0,
+      meter: "amount" as const,
+      remainingAmount: "62500.00",
+    };
+    const account = (id: string, remainingAmount: string) => ({
+      id,
+      driver: ProviderDriverKind.make("codex"),
+      usageLimits: {
+        checkedAt,
+        windows: [
+          { id: "primary", kind: "monthly" as const, label: "Monthly", usedPercent: 80 },
+          {
+            id: "individual",
+            kind: "monthly" as const,
+            label: "Monthly credit limit",
+            usedPercent: 1,
+          },
+          { ...included, remainingAmount },
+        ],
+      },
+    });
+    const windowsFor = (accounts: ReturnType<typeof account>[]) =>
+      collectLimitPools(
+        collectLimitAccounts(
+          new Map([
+            [
+              EnvironmentId.make("env-a"),
+              {
+                ...laptop,
+                serverConfig: { providers: [], usageLimitSources: [{ ...source, accounts }] },
+              },
+            ],
+          ]),
+        ),
+        now,
+      )[0]?.windows ?? [];
+    const together = windowsFor([account("a", "62500.00"), account("b", "62500.00")]);
+    expect(together.map((window) => window.id)).toEqual([
+      "monthly",
+      "monthly:individual",
+      "monthly:included-api",
+    ]);
+    expect(together[2]).toMatchObject({
+      meter: "amount",
+      remainingAmount: "62500.00",
+      pace: null,
+    });
+    expect(together[2]?.members).toHaveLength(2);
+    expect(usagePoolRemainder(together[2]!).kind).toBe("amount");
+    const mixed = windowsFor([account("a", "10"), account("b", "20")]);
+    expect(mixed[2]).toMatchObject({ meter: "amount", pace: null });
+    expect(mixed[2]?.remainingAmount).toBeUndefined();
+    expect(usagePoolRemainder(mixed[2]!).kind).toBe("mixed");
   });
 
   it("weights pooled Codex quota and resets by each account's plan capacity", () => {
@@ -2066,6 +2129,187 @@ describe("external usage settings", () => {
     ).toEqual([
       "Desktop · hub · claude-tg@example.com: The provider refused the hub request (HTTP 429).",
     ]);
+  });
+});
+
+describe("included API allowance selection", () => {
+  const checkedAt = "2026-09-03T11:00:00.000Z";
+  const plan = (id: "primary" | "secondary", usedPercent: number) => ({
+    id,
+    kind: id === "secondary" ? ("weekly" as const) : ("session" as const),
+    label: id === "secondary" ? "Weekly" : "Session",
+    usedPercent,
+    resetsAt: "2026-09-04T00:00:00.000Z",
+  });
+  const included = (usedPercent: number, remainingAmount = "62500.00") => ({
+    id: "included-api",
+    kind: "monthly" as const,
+    label: "Included API",
+    usedPercent,
+    meter: "amount" as const,
+    remainingAmount,
+  });
+  const codex = provider({
+    usageLimits: {
+      checkedAt,
+      windows: [plan("primary", 100), plan("secondary", 100), included(0)],
+    },
+  });
+  const claude = provider({
+    instanceId: ProviderInstanceId.make("claude"),
+    driver: ProviderDriverKind.make("claudeAgent"),
+    usageLimits: {
+      checkedAt,
+      windows: [
+        {
+          id: "five_hour",
+          kind: "session",
+          label: "Session",
+          usedPercent: 100,
+          resetsAt: "2026-09-04T00:00:00.000Z",
+        },
+        included(0, "50"),
+      ],
+    },
+  });
+  const opencodeId = ProviderInstanceId.make("opencode");
+  const piId = ProviderInstanceId.make("pi");
+  const opencode = provider({
+    instanceId: opencodeId,
+    driver: ProviderDriverKind.make("opencode"),
+    usageLimits: {
+      checkedAt,
+      windows: [{ id: "budget", kind: "monthly", label: "Budget", usedPercent: 100 }],
+    },
+  });
+  const pi = provider({
+    instanceId: piId,
+    driver: ProviderDriverKind.make("pi"),
+    usageLimits: {
+      checkedAt,
+      windows: [{ id: "budget", kind: "monthly", label: "Budget", usedPercent: 100 }],
+    },
+  });
+  const settings = {
+    ...DEFAULT_SERVER_SETTINGS,
+    providerInstances: {
+      ...DEFAULT_SERVER_SETTINGS.providerInstances,
+      [piId]: { driver: ProviderDriverKind.make("pi"), enabled: true, config: {} },
+    },
+    includedApiAllowances: [
+      { source: "codex" as const, providerInstanceId: opencodeId, modelIds: ["openai/gpt-5"] },
+      { source: "claude" as const, providerInstanceId: piId },
+    ],
+  };
+  const providers = [codex, claude, opencode, pi];
+  const openCodeModel = { instanceId: opencodeId, model: "openai/gpt-5" };
+
+  it("lets a bound OpenCode model spend the Codex included API row, not the plan windows", () => {
+    expect(exhaustedSelectionWindow(providers, openCodeModel, now, settings)).toBeUndefined();
+    expect(includedApiWindowForSelection(providers, openCodeModel, settings)?.remainingAmount).toBe(
+      "62500.00",
+    );
+    expect(
+      resolveNewThreadModelSelection({
+        defaultSelection: openCodeModel,
+        fallbackSelection: { instanceId: piId, model: "any-model" },
+        providers,
+        now,
+        settings,
+      }).selection,
+    ).toEqual(openCodeModel);
+
+    const spentCodex = {
+      ...codex,
+      usageLimits: {
+        checkedAt,
+        windows: [plan("primary", 0), plan("secondary", 0), included(100, "0")],
+      },
+    };
+    const spentProviders = [spentCodex, claude, opencode, pi];
+    expect(exhaustedSelectionWindow(spentProviders, openCodeModel, now, settings)).toMatchObject({
+      provider: { instanceId: codex.instanceId },
+      window: { id: "included-api", remainingAmount: "0" },
+    });
+    expect(
+      resolveNewThreadModelSelection({
+        defaultSelection: openCodeModel,
+        fallbackSelection: { instanceId: piId, model: "any-model" },
+        providers: spentProviders,
+        now,
+        settings,
+      }).selection,
+    ).toEqual({ instanceId: piId, model: "any-model" });
+    expect(
+      exhaustedSelectionWindow(
+        providers,
+        { instanceId: opencodeId, model: "openai/gpt-5.5" },
+        now,
+        settings,
+      )?.window.id,
+    ).toBe("budget");
+  });
+
+  it("keeps an exhausted included API row from blocking a native Codex turn", () => {
+    expect(
+      exhaustedSelectionWindow(
+        providers,
+        { instanceId: codex.instanceId, model: "gpt-5.5" },
+        now,
+        settings,
+      )?.window.id,
+    ).toBe("primary");
+    const apiOnly = provider({
+      usageLimits: { checkedAt, windows: [included(100, "0.00")] },
+    });
+    expect(
+      exhaustedSelectionWindow(
+        [apiOnly],
+        { instanceId: apiOnly.instanceId, model: "gpt-5.5" },
+        now,
+        settings,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("lets every model on a bound provider spend the Claude included API row", () => {
+    const selection = { instanceId: piId, model: "any-model" };
+    expect(exhaustedSelectionWindow(providers, selection, now, settings)).toBeUndefined();
+    expect(includedApiWindowForSelection(providers, selection, settings)?.remainingAmount).toBe(
+      "50",
+    );
+    const spentClaude = {
+      ...claude,
+      usageLimits: {
+        checkedAt,
+        windows: [
+          { id: "five_hour", kind: "session" as const, label: "Session", usedPercent: 0 },
+          included(100, "0"),
+        ],
+      },
+    };
+    expect(
+      exhaustedSelectionWindow([codex, spentClaude, opencode, pi], selection, now, settings)?.window
+        .id,
+    ).toBe("included-api");
+    const noGrant = {
+      ...claude,
+      usageLimits: {
+        checkedAt,
+        windows: [
+          {
+            id: "five_hour",
+            kind: "session" as const,
+            label: "Session",
+            usedPercent: 100,
+            resetsAt: "2026-09-04T00:00:00.000Z",
+          },
+        ],
+      },
+    };
+    expect(
+      exhaustedSelectionWindow([codex, noGrant, opencode, pi], selection, now, settings),
+    ).toBeUndefined();
   });
 });
 

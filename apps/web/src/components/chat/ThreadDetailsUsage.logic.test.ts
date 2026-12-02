@@ -148,6 +148,112 @@ describe("resolveThreadDetailsLimits", () => {
       rows: [{ label: "Session", left: 70, accounts: 1, from: { hubs: ["Hub"], signedIn: false } }],
     });
   });
+
+  it("appends the included API row for a bound model and leaves an unbound model alone", () => {
+    const opencodeId = ProviderInstanceId.make("opencode");
+    const included = {
+      id: "included-api",
+      kind: "monthly" as const,
+      label: "Included API",
+      usedPercent: 0,
+      meter: "amount" as const,
+      remainingAmount: "62500.00",
+    };
+    const codexProvider: ServerProvider = {
+      instanceId: ProviderInstanceId.make("codex"),
+      driver: codex,
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt,
+      models: [],
+      slashCommands: [],
+      skills: [],
+      usageLimits: { checkedAt, windows: [included] },
+    };
+    const openCode: ServerProvider = {
+      instanceId: opencodeId,
+      driver: ProviderDriverKind.make("opencode"),
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt,
+      models: [],
+      slashCommands: [],
+      skills: [],
+    };
+    const allowances = [
+      { source: "codex" as const, providerInstanceId: opencodeId, modelIds: ["openai/gpt-5"] },
+    ];
+    expect(
+      resolveThreadDetailsLimits(
+        opencodeId,
+        "openai/gpt-5",
+        [openCode, codexProvider],
+        [],
+        now,
+        allowances,
+      ),
+    ).toEqual({ kind: "instance", limits: { checkedAt, windows: [included] } });
+    const own = limitsAt(4);
+    expect(
+      resolveThreadDetailsLimits(
+        opencodeId,
+        "openai/gpt-5",
+        [{ ...openCode, usageLimits: own }, codexProvider],
+        [],
+        now,
+        allowances,
+      ),
+    ).toEqual({ kind: "instance", limits: { ...own, windows: [...own.windows, included] } });
+    expect(
+      resolveThreadDetailsLimits(
+        opencodeId,
+        "openai/gpt-5.5",
+        [openCode, codexProvider],
+        [],
+        now,
+        allowances,
+      ),
+    ).toBeNull();
+
+    const routed = {
+      ...openCode,
+      auth: {
+        status: "authenticated" as const,
+        type: "customEndpoint" as const,
+        label: "Custom API endpoint",
+        endpoint: "http://127.0.0.1:8317",
+      },
+      usageLimits: unsupported,
+    };
+    const pooled = resolveThreadDetailsLimits(
+      opencodeId,
+      "openai/gpt-5",
+      [routed, codexProvider],
+      [
+        hub("Hub", [
+          {
+            id: "a.json",
+            driver: ProviderDriverKind.make("opencode"),
+            models: ["openai/gpt-5"],
+            limits: limitsAt(10),
+          },
+        ]),
+      ],
+      now,
+      allowances,
+    );
+    expect(pooled?.kind).toBe("pool");
+    if (pooled?.kind === "pool") {
+      expect(pooled.windows.map((window) => window.label)).toEqual(["Session"]);
+      expect(pooled.includedApi).toEqual(included);
+    }
+  });
 });
 
 describe("resolveThreadHttpQuotas", () => {
