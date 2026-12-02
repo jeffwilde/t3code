@@ -81,9 +81,11 @@ function SubscriptionUsage(
   const columns = providers.map((provider) => {
     const stale = provider.windows.length > 0 && now >= provider.expiresAt;
     const period =
-      widgetEnvironment.configuration?.[
-        provider.name === "Claude" ? "claudePeriod" : "codexPeriod"
-      ] ?? "auto";
+      provider.name === "Claude"
+        ? (widgetEnvironment.configuration?.claudePeriod ?? "auto")
+        : provider.name === "Codex"
+          ? (widgetEnvironment.configuration?.codexPeriod ?? "auto")
+          : "auto";
     const windows = stale
       ? []
       : provider.windows.filter((window) => period === "auto" || window.kind === period);
@@ -120,7 +122,17 @@ function SubscriptionUsage(
     const barModifiers = [
       progressViewStyle("linear"),
       frame({ height: 4 }),
-      ...(monochrome ? [] : [tint(provider.name === "Claude" ? "#d97757" : "#8e8e93")]),
+      ...(monochrome
+        ? []
+        : [
+            tint(
+              provider.name === "Claude"
+                ? "#d97757"
+                : provider.name === "Mistral"
+                  ? "#ff6b1a"
+                  : "#8e8e93",
+            ),
+          ]),
     ];
     if (accessory) {
       return (
@@ -165,7 +177,8 @@ function SubscriptionUsage(
               ]}
             >
               {tightest
-                ? text.percentLeft.replace("{remaining}", String(tightest.remaining))
+                ? (tightest.amount ??
+                  text.percentLeft.replace("{remaining}", String(tightest.remaining)))
                 : period !== "auto" && !stale && provider.windows.length > 0
                   ? text.notApplicable
                   : text.openApp}
@@ -247,7 +260,7 @@ function SubscriptionUsage(
                   ),
                 ]}
               >
-                {text.percentLeft.replace("{remaining}", String(window.remaining))}
+                {window.amount ?? text.percentLeft.replace("{remaining}", String(window.remaining))}
               </Text>
             </HStack>
             <ProgressView value={window.remaining / 100} modifiers={barModifiers} />

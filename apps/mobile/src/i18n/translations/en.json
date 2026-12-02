@@ -5708,5 +5708,15 @@
   "99451a5d2d40440f": "Withdrawn by {by}.",
   "3ee30a50b70fffab": "Withdrawn by {by}: {reason}",
   "201490988858b511": "withdrawn by {by}",
-  "46d614fa7b4bf1e5": "Workflow runs"
+  "46d614fa7b4bf1e5": "Workflow runs",
+  "533a30d57a409033": "Mistral's own harness over ACP spends this pool.",
+  "e11587883e7544a4": "A third-party harness spends this pool.",
+  "21c7a0cbb7bc238f": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " remaining"
+  ]
 }

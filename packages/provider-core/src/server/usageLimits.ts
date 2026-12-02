@@ -70,6 +70,18 @@ export function applyUsageLimitsUpdate(input: {
       ...(window.windowDurationMins === undefined && existing?.windowDurationMins !== undefined
         ? { windowDurationMins: existing.windowDurationMins }
         : {}),
+      ...(window.remainingAmount === undefined && existing?.remainingAmount !== undefined
+        ? { remainingAmount: existing.remainingAmount }
+        : {}),
+      ...(window.allowanceAmount === undefined && existing?.allowanceAmount !== undefined
+        ? { allowanceAmount: existing.allowanceAmount }
+        : {}),
+      ...(window.currency === undefined && existing?.currency !== undefined
+        ? { currency: existing.currency }
+        : {}),
+      ...(window.spendPool === undefined && existing?.spendPool !== undefined
+        ? { spendPool: existing.spendPool }
+        : {}),
     };
     if (existing === undefined || !usageWindowEquals(existing, next)) {
       merged.set(window.id, next);
@@ -106,7 +118,11 @@ function usageWindowEquals(a: ServerProviderUsageWindow, b: ServerProviderUsageW
         a.providerIds.length === b.providerIds.length &&
         a.providerIds.every((id, index) => id === b.providerIds?.[index]))) &&
     a.resetsAt === b.resetsAt &&
-    a.windowDurationMins === b.windowDurationMins
+    a.windowDurationMins === b.windowDurationMins &&
+    a.remainingAmount === b.remainingAmount &&
+    a.allowanceAmount === b.allowanceAmount &&
+    a.currency === b.currency &&
+    a.spendPool === b.spendPool
   );
 }
 

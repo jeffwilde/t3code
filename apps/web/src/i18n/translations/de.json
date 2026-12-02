@@ -13021,5 +13021,17 @@
       "v": "v"
     },
     " weitere unter Verknüpfte Elemente"
-  ]
+  ],
+  "533a30d57a409033": "Mistrals eigenes Harness über ACP verbraucht dieses Kontingent.",
+  "e11587883e7544a4": "Ein Drittanbieter-Harness verbraucht dieses Kontingent.",
+  "21c7a0cbb7bc238f": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " übrig"
+  ],
+  "a887bcb6beb46bd7": "{amount} übrig, {left} % übrig",
+  "401b8ad2d6dbf7a1": "{label}: {amount} übrig, {left} % übrig"
 }

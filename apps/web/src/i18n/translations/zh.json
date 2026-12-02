@@ -13035,5 +13035,17 @@
       "v": "v"
     },
     " 项"
-  ]
+  ],
+  "533a30d57a409033": "Mistral 自己的 Harness 通过 ACP 消耗此额度。",
+  "e11587883e7544a4": "第三方 Harness 消耗此额度。",
+  "21c7a0cbb7bc238f": [
+    "剩余 ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "a887bcb6beb46bd7": "剩余 {amount}，剩余 {left}%",
+  "401b8ad2d6dbf7a1": "{label}：剩余 {amount}，剩余 {left}%"
 }

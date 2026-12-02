@@ -13021,5 +13021,17 @@
       "v": "v"
     },
     " de plus dans Éléments associés"
-  ]
+  ],
+  "533a30d57a409033": "Le harness de Mistral via ACP consomme ce quota.",
+  "e11587883e7544a4": "Un harness tiers consomme ce quota.",
+  "21c7a0cbb7bc238f": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " restant"
+  ],
+  "a887bcb6beb46bd7": "{amount} restant, {left} % restant",
+  "401b8ad2d6dbf7a1": "{label} : {amount} restant, {left} % restant"
 }

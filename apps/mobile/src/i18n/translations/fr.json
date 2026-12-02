@@ -5700,5 +5700,15 @@
   "99451a5d2d40440f": "Retirée par {by}.",
   "3ee30a50b70fffab": "Retirée par {by} : {reason}",
   "201490988858b511": "retirée par {by}",
-  "46d614fa7b4bf1e5": "Exécutions de workflow"
+  "46d614fa7b4bf1e5": "Exécutions de workflow",
+  "533a30d57a409033": "Le harness de Mistral via ACP consomme ce quota.",
+  "e11587883e7544a4": "Un harness tiers consomme ce quota.",
+  "21c7a0cbb7bc238f": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " restant"
+  ]
 }

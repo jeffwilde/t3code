@@ -13028,5 +13028,17 @@
       "v": "v"
     },
     " till i Länkade objekt"
-  ]
+  ],
+  "533a30d57a409033": "Mistrals eget harness över ACP förbrukar den här kvoten.",
+  "e11587883e7544a4": "Ett tredjepartsharness förbrukar den här kvoten.",
+  "21c7a0cbb7bc238f": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " kvar"
+  ],
+  "a887bcb6beb46bd7": "{amount} kvar, {left} % kvar",
+  "401b8ad2d6dbf7a1": "{label}: {amount} kvar, {left} % kvar"
 }

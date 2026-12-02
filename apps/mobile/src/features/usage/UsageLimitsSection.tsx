@@ -12,13 +12,19 @@ import {
   type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import {
+  formatAllowanceAmount,
   type ResetCreditChoice,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
   resetCountdown,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+import {
+  formatDuration,
+  limitsNotice,
+  MISTRAL_SPEND_POOL_COPY,
+  resetCreditChoices,
+} from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, useContext, useRef, useState } from "react";
 import { Atom } from "effect/reactivity";
@@ -51,6 +57,7 @@ type Driver = ServerProvider["driver"];
 
 function useBarColor(driver: Driver): string | null {
   const colors = useProviderColors();
+  if (String(driver) === "mistral") return "#ff6b1a";
   const kind = usageProviderKind(driver);
   return kind ? colors[kind] : null;
 }
@@ -62,9 +69,11 @@ function WindowRow(props: {
 }) {
   const { window, now } = props;
   const remaining = remainingPercent(window);
+  const amount = formatAllowanceAmount(window.remainingAmount, window.currency);
   const timeLeft = paceRemainingPercent(window, now);
   const pace = paceOf(window, now);
   const m = useMessages();
+  const spend = window.spendPool ? m(MISTRAL_SPEND_POOL_COPY[window.spendPool]) : undefined;
   const resetsIn = resetLabels(window, now, m)?.full;
   const [barWidth, setBarWidth] = useState(0);
   const tickX =
@@ -97,11 +106,18 @@ function WindowRow(props: {
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="text-sm text-foreground">{window.label}</Text>
         <Text className="text-sm font-t3-medium tabular-nums text-foreground">
-          <T>
-            <Var>{remaining}</Var>% left
-          </T>
+          {amount ? (
+            <T>
+              <Var>{amount}</Var> remaining
+            </T>
+          ) : (
+            <T>
+              <Var>{remaining}</Var>% left
+            </T>
+          )}
         </Text>
       </View>
+      {spend ? <Text className="text-xs text-foreground-muted">{spend}</Text> : null}
       <View
         className="h-3 justify-center"
         onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}

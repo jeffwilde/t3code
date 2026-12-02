@@ -13016,5 +13016,17 @@
       "v": "v"
     },
     " más en Elementos vinculados"
-  ]
+  ],
+  "533a30d57a409033": "El harness propio de Mistral a través de ACP gasta esta asignación.",
+  "e11587883e7544a4": "Un harness de terceros gasta esta asignación.",
+  "21c7a0cbb7bc238f": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " restante"
+  ],
+  "a887bcb6beb46bd7": "{amount} restante, {left} % restante",
+  "401b8ad2d6dbf7a1": "{label}: {amount} restante, {left} % restante"
 }
