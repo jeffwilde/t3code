@@ -114,6 +114,60 @@ describe("subscription widget snapshots", () => {
     ]);
     expect(JSON.stringify(snapshot)).not.toContain("example.com");
   });
+  it("shows Mistral allowance rows and leaves other drivers out of the widget", () => {
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations([
+        provider({
+          instanceId: ProviderInstanceId.make("mistral"),
+          driver: ProviderDriverKind.make("mistral"),
+          displayName: "Mistral",
+          usageLimits: {
+            checkedAt,
+            windows: [
+              {
+                id: "vibe",
+                kind: "monthly",
+                label: "Vibe allowance",
+                usedPercent: 0,
+                remainingAmount: 300,
+                allowanceAmount: 300,
+                currency: "USD",
+                spendPool: "vibe",
+                resetsAt: "2027-01-01T00:00:00.000Z",
+              },
+              {
+                id: "api",
+                kind: "monthly",
+                label: "API allowance",
+                usedPercent: 50,
+                remainingAmount: 15,
+                allowanceAmount: 30,
+                currency: "USD",
+                spendPool: "api",
+                modelIds: ["mistral/codestral-2508"],
+                resetsAt: "2027-01-01T00:00:00.000Z",
+              },
+            ],
+          },
+        }),
+        provider({
+          instanceId: ProviderInstanceId.make("grok"),
+          driver: ProviderDriverKind.make("grok"),
+          displayName: "Grok",
+        }),
+      ]),
+      deepLink,
+    );
+    expect(snapshot.providers.map((provider) => provider.name)).toEqual(["Mistral"]);
+    expect(snapshot.providers[0]?.windows.map((window) => window.label)).toEqual([
+      "API allowance",
+      "Vibe allowance",
+    ]);
+    expect(snapshot.providers[0]?.windows.map((window) => window.amount)).toEqual([
+      expect.stringContaining("15"),
+      expect.stringContaining("300"),
+    ]);
+  });
   it.each([
     [
       ["AB", "AB2", "AB"],

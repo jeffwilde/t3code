@@ -13030,5 +13030,17 @@
       "v": "v"
     },
     " more in Linked items"
-  ]
+  ],
+  "533a30d57a409033": "Mistral's own harness over ACP spends this pool.",
+  "e11587883e7544a4": "A third-party harness spends this pool.",
+  "21c7a0cbb7bc238f": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " remaining"
+  ],
+  "a887bcb6beb46bd7": "{amount} remaining, {left}% left",
+  "401b8ad2d6dbf7a1": "{label}: {amount} remaining, {left}% left"
 }

@@ -13021,5 +13021,17 @@
       "v": "v"
     },
     " mais em Itens vinculados"
-  ]
+  ],
+  "533a30d57a409033": "O harness do próprio Mistral via ACP consome esta cota.",
+  "e11587883e7544a4": "Um harness de terceiros consome esta cota.",
+  "21c7a0cbb7bc238f": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " restante"
+  ],
+  "a887bcb6beb46bd7": "{amount} restante, {left}% restante",
+  "401b8ad2d6dbf7a1": "{label}: {amount} restante, {left}% restante"
 }

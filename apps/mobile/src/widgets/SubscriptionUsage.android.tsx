@@ -257,13 +257,13 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
     );
   };
 
-  const percentText = (remaining: number, fontSize: number) => (
+  const percentText = (label: string, remaining: number, fontSize: number) => (
     <Text
       color={low(remaining) ? colors.error : colors.onSurface}
       maxLines={1}
       style={{ fontSize, fontWeight: "bold" }}
     >
-      {`${remaining}%`}
+      {label}
     </Text>
   );
 
@@ -297,7 +297,11 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
           </Text>
           {bar(line, contentWidth - labelWidth - 40, 6)}
           <Box contentAlignment="centerEnd" modifiers={[width(40)]}>
-            {percentText(line.window.remaining, 10)}
+            {percentText(
+              line.window.amount ?? `${line.window.remaining}%`,
+              line.window.remaining,
+              10,
+            )}
           </Box>
         </Row>
       );
@@ -308,7 +312,11 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
             {label}
           </Text>
           <Row verticalAlignment="bottom">
-            {percentText(line.window.remaining, 18)}
+            {percentText(
+              line.window.amount ?? `${line.window.remaining}%`,
+              line.window.remaining,
+              18,
+            )}
             <Text
               color={colors.muted}
               maxLines={1}

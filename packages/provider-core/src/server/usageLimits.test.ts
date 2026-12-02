@@ -73,6 +73,38 @@ describe("applyUsageLimitsUpdate", () => {
     });
   });
 
+  it("keeps a remaining amount when a percent-only tick omits it", () => {
+    const allowance = {
+      ...weekly,
+      id: "api",
+      kind: "monthly" as const,
+      label: "API allowance",
+      remainingAmount: 30,
+      allowanceAmount: 30,
+      currency: "USD",
+      spendPool: "api" as const,
+    };
+    const previous = { checkedAt, windows: [session, allowance] };
+    expect(
+      applyUsageLimitsUpdate({
+        previous,
+        checkedAt,
+        update: {
+          windows: [{ id: "api", kind: "monthly", label: "API allowance", usedPercent: 20 }],
+        },
+      }),
+    ).toBe(previous);
+    expect(
+      applyUsageLimitsUpdate({
+        previous,
+        checkedAt,
+        update: {
+          windows: [{ ...allowance, remainingAmount: 12 }],
+        },
+      })?.windows.find((window) => window.id === "api")?.remainingAmount,
+    ).toBe(12);
+  });
+
   it("leaves an unsupported account and an empty update alone", () => {
     const unsupported = { checkedAt, windows: [], unavailable: { reason: "unsupported" as const } };
     expect(

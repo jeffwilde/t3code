@@ -31,6 +31,7 @@ Providers enforce permissions differently, and some read-only actions proceed ev
 - **Grok**: No **Auto-accept edits** (falls back to Supervised). File approvals offer session-wide allow; command approvals do not.
 - **fx**: No **Auto-accept edits**; **Full access** requires fx 0.0.14+ (otherwise falls back to Supervised).
 - **Muse Code & Kiro**: Only **Supervised** and **Full access** (other modes fall back to Supervised). In Supervised, Kiro also asks you to review turn file changes; see [Kiro](./providers-kiro.md#permission-modes).
+- **Mistral**: A Vibe connection asks for approval and does not offer Auto or Full access. An API allowance connection does not run turns in T3 Code; another harness spends that pool. See [Mistral](./providers-mistral.md).
 - **Antigravity**: May still send native approval prompts in **Full access**.
 - **ACP Registry agents**: T3 Code answers their approval requests according to the selected mode; see [ACP Registry permissions](./providers-acp.md#permissions-and-terminals).
 

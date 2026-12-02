@@ -176,3 +176,78 @@ describe("resolveThreadHttpQuotas", () => {
     expect(resolveThreadHttpQuotas(null, [source])).toEqual([]);
   });
 });
+
+describe("Mistral allowance rows", () => {
+  const mistral = ProviderDriverKind.make("mistral");
+  const opencode = ProviderDriverKind.make("opencode");
+  const windows = [
+    {
+      id: "vibe",
+      kind: "monthly" as const,
+      label: "Vibe allowance",
+      usedPercent: 0,
+      remainingAmount: 300,
+      currency: "USD",
+      spendPool: "vibe" as const,
+    },
+    {
+      id: "api",
+      kind: "monthly" as const,
+      label: "API allowance",
+      usedPercent: 0,
+      remainingAmount: 30,
+      currency: "USD",
+      spendPool: "api" as const,
+      modelIds: ["mistral/codestral-2508"],
+    },
+  ];
+  function instance(
+    id: string,
+    driver: ReturnType<typeof ProviderDriverKind.make>,
+    usageLimits: ServerProviderUsageLimits | undefined,
+  ): ServerProvider {
+    return {
+      instanceId: ProviderInstanceId.make(id),
+      driver,
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt,
+      models: [],
+      slashCommands: [],
+      skills: [],
+      ...(usageLimits ? { usageLimits } : {}),
+    };
+  }
+
+  it("shows both Mistral pools on a Mistral thread and only the API pool on an OpenCode model", () => {
+    const providers = [
+      instance("mistral", mistral, { checkedAt, windows }),
+      instance("opencode", opencode, undefined),
+    ];
+    const own = resolveThreadDetailsLimits(
+      ProviderInstanceId.make("mistral"),
+      "default",
+      providers,
+      [],
+      now,
+    );
+    expect(own?.kind === "instance" && own.limits.windows.map((window) => window.id)).toEqual([
+      "vibe",
+      "api",
+    ]);
+    const selected = resolveThreadDetailsLimits(
+      ProviderInstanceId.make("opencode"),
+      "mistral/codestral-2508",
+      providers,
+      [],
+      now,
+    );
+    expect(selected).toEqual({
+      kind: "instance",
+      limits: { checkedAt, windows: [windows[1]] },
+    });
+  });
+});

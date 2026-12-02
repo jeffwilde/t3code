@@ -6,13 +6,18 @@ import type {
   UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
+  formatAllowanceAmount,
   type LimitPace,
   type LimitPoolWindow,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import {
+  formatDuration,
+  limitsNotice,
+  MISTRAL_SPEND_POOL_COPY,
+} from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import type { ReactNode } from "react";
@@ -198,20 +203,33 @@ function LimitRow({
   const pace = paceOf(window, now);
   const timeLeft = paceRemainingPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+  const amount = formatAllowanceAmount(window.remainingAmount, window.currency);
+  const spend = window.spendPool ? m(MISTRAL_SPEND_POOL_COPY[window.spendPool]) : undefined;
   return (
     <UsageRow
       label={window.label}
       fill={left}
       tone={limitTone(left)}
       tick={timeLeft}
-      value={`${left}%`}
-      ariaValue={gt("{left}% left", { left })}
+      value={amount ?? `${left}%`}
+      ariaValue={
+        amount
+          ? gt("{amount} remaining, {left}% left", { amount, left })
+          : gt("{left}% left", { left })
+      }
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {gt("{label}: {left}% left", { label: window.label, left })}
+            {amount
+              ? gt("{label}: {amount} remaining, {left}% left", {
+                  label: window.label,
+                  amount,
+                  left,
+                })
+              : gt("{label}: {left}% left", { label: window.label, left })}
           </span>
+          {spend ? <span className="text-muted-foreground">{spend}</span> : null}
           {accountLabel ? <span className="text-muted-foreground">{accountLabel}</span> : null}
           {pace && timeLeft !== null ? (
             <span className="text-muted-foreground">

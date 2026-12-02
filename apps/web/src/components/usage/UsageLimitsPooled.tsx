@@ -9,6 +9,8 @@ import {
   type LimitPoolMember,
   type LimitPoolWindow,
   paceRemainingPercent,
+  pooledAllowanceAmount,
+  pooledSpendPool,
   remainingPercent,
   type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
@@ -43,6 +45,7 @@ import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
+  MISTRAL_SPEND_POOL_COPY,
   formatDuration,
   formatResetsIn,
   resetCreditChoices,
@@ -608,6 +611,7 @@ function PoolWindowCard({
 }) {
   const m = useMessages();
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
+  const amount = pooledAllowanceAmount(pool);
   return (
     <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-1">
@@ -625,6 +629,13 @@ function PoolWindowCard({
             {pool.pace ? <PaceIcon pace={pool.pace} /> : null}
           </span>
         </span>
+        {amount ? (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            <T>
+              <Var>{amount}</Var> remaining
+            </T>
+          </span>
+        ) : null}
         {nextRefill && pool.columns.length > 1 ? (
           <span className="text-xs text-muted-foreground tabular-nums">
             <T context="usage limit refill">
@@ -664,6 +675,7 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
       {windows.map((window) => {
         const details =
           pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
+        const spend = pooledSpendPool(window);
         return (
           <PoolWindowCard
             key={`${window.kind}:${window.id}`}
@@ -671,7 +683,9 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
             color={color}
             now={now}
             label={details?.label}
-            description={details?.description}
+            description={
+              details?.description ?? (spend ? m(MISTRAL_SPEND_POOL_COPY[spend]) : undefined)
+            }
           />
         );
       })}
