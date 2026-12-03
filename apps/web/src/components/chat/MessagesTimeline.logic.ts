@@ -1050,7 +1050,7 @@ function lastLiveWorkBoundaryIndex(timelineEntries: ReadonlyArray<TimelineEntry>
 }
 
 /** Activity since the latest prompt. Pending approvals are not in-progress work. */
-export function timelineLiveWorkSample(input: {
+function timelineLiveWorkSample(input: {
   readonly timelineEntries: ReadonlyArray<TimelineEntry>;
 }): LiveWorkClockSample {
   const boundary = lastLiveWorkBoundaryIndex(input.timelineEntries);
