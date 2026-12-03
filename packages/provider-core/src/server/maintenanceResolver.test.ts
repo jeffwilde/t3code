@@ -40,6 +40,7 @@ import {
   parseChocolateyLatestVersion,
   parseHomebrewLatestVersion,
   ProviderMaintenanceDescribers,
+  describeProviderInstallEvidence,
   resolveLatestProviderVersion,
   resolvePackageManagedProviderMaintenance,
   resolveProviderMaintenanceCapabilitiesEffect,
@@ -393,7 +394,14 @@ it.layer(
           describeRepair: () => repair,
         }),
       );
-      expect(described.versionAdvisory).toEqual({ ...plain.versionAdvisory, evidence, repair });
+      // A descriptor replaces the instruction it describes.
+      expect(described.versionAdvisory).toEqual({
+        ...plain.versionAdvisory,
+        evidence,
+        repair,
+        message: null,
+        updateCommand: null,
+      });
     }).pipe(
       Effect.provide(ProviderLatestVersions.layer),
       Effect.provideService(
@@ -1434,6 +1442,12 @@ it.layer(
       const capabilities = yield* resolveInstall({ ...fixture, platform: "linux" });
 
       expect(capabilities.update).toBeNull();
+      expect(describeProviderInstallEvidence(capabilities)).toMatchObject({
+        manager: "nix-store",
+        executableRealPath: fixture.real,
+        storePrefix: fixture.real.split("/").slice(0, 4).join("/"),
+        readOnly: true,
+      });
     }),
   );
 

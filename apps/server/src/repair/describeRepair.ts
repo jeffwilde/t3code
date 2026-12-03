@@ -1,0 +1,125 @@
+import type {
+  ProviderDriverKind,
+  ProviderInstallEvidence,
+  RepairAction,
+  RepairDescriptor,
+  ServerProvider,
+  ServerProviderAuth,
+  ServerProviderVersionAdvisory,
+} from "@t3tools/contracts";
+import {
+  describeProviderInstallEvidence,
+  type ProviderMaintenanceDescribers,
+} from "@t3tools/provider-core/server/maintenanceResolver";
+
+import { redactFacts } from "./redact.ts";
+
+/**
+ * Fleet builds never tell the user to act outside the app (S3). Where the product would print an
+ * instruction, it publishes a repair descriptor instead: neutral, redacted facts that the client
+ * shows with a "Fix" action, which prepares a repair packet for an agent.
+ */
+
+const describe = (input: {
+  readonly kind: RepairDescriptor["kind"];
+  readonly subject: RepairDescriptor["subject"];
+  readonly facts: Readonly<Record<string, string | null | undefined>>;
+  readonly actions: ReadonlyArray<RepairAction>;
+}): RepairDescriptor => {
+  const present: Record<string, string> = {};
+  for (const [key, value] of Object.entries(input.facts)) {
+    if (value !== null && value !== undefined) present[key] = value;
+  }
+  return {
+    kind: input.kind,
+    subject: input.subject,
+    facts: redactFacts(present),
+    actions: [...input.actions],
+  };
+};
+
+const evidenceFacts = (evidence: ProviderInstallEvidence | undefined) => ({
+  manager: evidence?.manager,
+  storePrefix: evidence?.storePrefix,
+  executable: evidence?.executableRealPath,
+  package: evidence?.packageName,
+  readOnly: evidence?.readOnly === undefined ? undefined : String(evidence.readOnly),
+});
+
+/** A CLI behind its latest version that this host cannot update itself. */
+export const describeProviderVersionRepair = (input: {
+  readonly driver: ProviderDriverKind;
+  readonly advisory: ServerProviderVersionAdvisory;
+}): RepairDescriptor | undefined => {
+  const { advisory } = input;
+  if (advisory.status !== "behind_latest" || advisory.canUpdate) return undefined;
+  return describe({
+    kind: "provider.version",
+    subject: { driver: input.driver },
+    facts: {
+      installed: advisory.currentVersion,
+      latest: advisory.latestVersion,
+      ...evidenceFacts(advisory.evidence),
+    },
+    actions: ["fix-with-agent", "retry"],
+  });
+};
+
+/** The maintenance resolver's describers for fleet builds. */
+export const fleetMaintenanceDescribers: typeof ProviderMaintenanceDescribers.Service = {
+  describeEvidence: ({ capabilities }) => describeProviderInstallEvidence(capabilities),
+  describeRepair: ({ driver, advisory }) => describeProviderVersionRepair({ driver, advisory }),
+};
+
+const describeAuthRepair = (provider: ServerProvider): RepairDescriptor | undefined => {
+  if (provider.auth.status !== "unauthenticated") return undefined;
+  return describe({
+    kind: "provider.auth",
+    subject: { instanceId: provider.instanceId, driver: provider.driver },
+    facts: { auth: provider.auth.status, method: provider.auth.type },
+    actions: ["sign-in", "fix-with-agent"],
+  });
+};
+
+const withInstance = (
+  repair: RepairDescriptor,
+  provider: ServerProvider,
+): RepairDescriptor =>
+  repair.subject.instanceId === provider.instanceId
+    ? repair
+    : { ...repair, subject: { ...repair.subject, instanceId: provider.instanceId } };
+
+/**
+ * Applied to every provider snapshot a fleet build publishes. Idempotent, so a republished
+ * snapshot compares equal and does not loop.
+ */
+export const presentProviderForFleet = (provider: ServerProvider): ServerProvider => {
+  let next = provider;
+  const advisory = provider.versionAdvisory;
+  const versionRepair =
+    advisory === undefined
+      ? undefined
+      : (advisory.repair ?? describeProviderVersionRepair({ driver: provider.driver, advisory }));
+  if (advisory !== undefined && versionRepair !== undefined) {
+    const versionAdvisory: ServerProviderVersionAdvisory = {
+      ...advisory,
+      repair: withInstance(versionRepair, provider),
+      message: null,
+      updateCommand: null,
+    };
+    next = { ...next, versionAdvisory };
+  } else if (advisory && !advisory.canUpdate && advisory.updateCommand !== null) {
+    // A command only the user could run on the host. Commands the app runs itself stay: clients
+    // show their Update action only when one is present.
+    next = { ...next, versionAdvisory: { ...advisory, updateCommand: null } };
+  }
+  const authRepair = describeAuthRepair(next);
+  if (authRepair !== undefined && next.auth.repair === undefined) {
+    const auth: ServerProviderAuth = { ...next.auth, repair: authRepair };
+    next = { ...next, auth };
+  } else if (authRepair === undefined && next.auth.repair !== undefined) {
+    const { repair: _stale, ...auth } = next.auth;
+    next = { ...next, auth };
+  }
+  return next;
+};

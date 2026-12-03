@@ -1,0 +1,143 @@
+import { assert, describe, it } from "@effect/vitest";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  RepairDescriptor,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import {
+  createProviderVersionAdvisory,
+  makeManualOnlyProviderMaintenanceCapabilities,
+} from "@t3tools/provider-core/server/maintenanceResolver";
+import * as Schema from "effect/Schema";
+
+import { applyProviderCompatibility } from "../provider/providerCompatibility.ts";
+import { fleetMaintenanceDescribers, presentProviderForFleet } from "./describeRepair.ts";
+import { REDACTED } from "./redact.ts";
+
+const driver = ProviderDriverKind.make("claudeAgent");
+const instanceId = ProviderInstanceId.make("claude-work");
+const nixClaude = "/nix/store/0c2kbzqz3m0m4hcx2g7hq1n5wfs9a6xd-claude-code-1.0.92/bin/claude";
+const decodeDescriptor = Schema.decodeUnknownSync(RepairDescriptor);
+
+const nixAdvisory = (describers?: typeof fleetMaintenanceDescribers) =>
+  createProviderVersionAdvisory({
+    driver,
+    currentVersion: "1.0.92",
+    latestVersion: "1.0.100",
+    checkedAt: "2026-12-03T00:00:00.000Z",
+    maintenanceCapabilities: makeManualOnlyProviderMaintenanceCapabilities({
+      provider: driver,
+      packageName: "@anthropic-ai/claude-code",
+      installPath: nixClaude,
+    }),
+    ...(describers ? { describers } : {}),
+  });
+
+const snapshot = (overrides: Partial<ServerProvider> = {}): ServerProvider => ({
+  driver,
+  instanceId,
+  enabled: true,
+  installed: true,
+  version: "1.0.92",
+  status: "ready",
+  checkedAt: "2026-12-03T00:00:00.000Z",
+  auth: { status: "authenticated" },
+  models: [],
+  skills: [],
+  slashCommands: [],
+  ...overrides,
+});
+
+describe("repair descriptors", () => {
+  it("vendor builds keep the manual-update text for a Nix store install", () => {
+    const advisory = nixAdvisory();
+    assert.strictEqual(advisory.status, "behind_latest");
+    assert.include(advisory.message ?? "", "update it with the app or tool that installed it");
+    assert.isUndefined(advisory.repair);
+  });
+
+  it("a Nix store version mismatch produces a descriptor and no prose", () => {
+    const advisory = nixAdvisory(fleetMaintenanceDescribers);
+    assert.isNull(advisory.message);
+    assert.isNull(advisory.updateCommand);
+    assert.isFalse(advisory.canUpdate);
+    const repair = decodeDescriptor(advisory.repair);
+    assert.strictEqual(repair.kind, "provider.version");
+    assert.deepStrictEqual(repair.facts, {
+      installed: "1.0.92",
+      latest: "1.0.100",
+      manager: "nix-store",
+      storePrefix: "/nix/store/0c2kbzqz3m0m4hcx2g7hq1n5wfs9a6xd-claude-code-1.0.92",
+      executable: nixClaude,
+      package: "@anthropic-ai/claude-code",
+      readOnly: "true",
+    });
+    assert.deepStrictEqual(repair.actions, ["fix-with-agent", "retry"]);
+
+    // The published snapshot names the instance and carries no instruction either.
+    const published = applyProviderCompatibility(
+      snapshot({ versionAdvisory: advisory }),
+      undefined,
+      undefined,
+      true,
+    );
+    assert.strictEqual(published.versionAdvisory?.repair?.subject.instanceId, instanceId);
+    assert.isNull(published.versionAdvisory?.message);
+    assert.isNull(published.versionAdvisory?.updateCommand);
+  });
+
+  it("describes a behind advisory even when the resolver attached no descriptor", () => {
+    const published = applyProviderCompatibility(
+      snapshot({ versionAdvisory: nixAdvisory() }),
+      undefined,
+      undefined,
+      true,
+    );
+    assert.strictEqual(published.versionAdvisory?.repair?.kind, "provider.version");
+    assert.isNull(published.versionAdvisory?.message);
+  });
+
+  it("vendor builds publish snapshots unchanged", () => {
+    const provider = snapshot({
+      versionAdvisory: nixAdvisory(),
+      auth: { status: "unauthenticated" },
+    });
+    assert.deepStrictEqual(applyProviderCompatibility(provider, undefined, undefined, false), provider);
+  });
+
+  it("offers sign-in for an unauthenticated provider and clears it after sign-in", () => {
+    const signedOut = presentProviderForFleet(snapshot({ auth: { status: "unauthenticated" } }));
+    assert.strictEqual(signedOut.auth.repair?.kind, "provider.auth");
+    assert.deepStrictEqual(signedOut.auth.repair?.actions, ["sign-in", "fix-with-agent"]);
+    const signedIn = presentProviderForFleet({
+      ...signedOut,
+      auth: { ...signedOut.auth, status: "authenticated" },
+    });
+    assert.isUndefined(signedIn.auth.repair);
+  });
+
+  it("is idempotent, so republishing a presented snapshot changes nothing", () => {
+    const once = presentProviderForFleet(
+      snapshot({ versionAdvisory: nixAdvisory(), auth: { status: "unauthenticated" } }),
+    );
+    assert.deepStrictEqual(presentProviderForFleet(once), once);
+  });
+
+  it("never carries a token from provider output into descriptor facts", () => {
+    const fakeToken = "sk-ant-oat01-FAKEfakeFAKEfake0123456789abcdefABCDEF";
+    const advisory = nixAdvisory(fleetMaintenanceDescribers);
+    const published = presentProviderForFleet(
+      snapshot({
+        versionAdvisory: {
+          ...advisory,
+          evidence: { manager: "unknown", executableRealPath: `/tmp/claude --api-key=${fakeToken}` },
+          repair: undefined,
+        },
+      }),
+    );
+    const serialized = JSON.stringify(published.versionAdvisory?.repair);
+    assert.notInclude(serialized, fakeToken);
+    assert.include(serialized, REDACTED);
+  });
+});

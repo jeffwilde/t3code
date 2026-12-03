@@ -8,9 +8,11 @@ import {
   type ServerProviderCompatibilityAdvisory,
 } from "@t3tools/contracts";
 import { brokenVersionDetail } from "@t3tools/provider-core/server/compatibility";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { satisfiesSemverRange } from "@t3tools/shared/semver";
 import * as Schema from "effect/Schema";
 import packageJson from "../../package.json" with { type: "json" };
+import { presentProviderForFleet } from "../repair/describeRepair.ts";
 
 const StableVersion = TrimmedNonEmptyString.pipe(
   Schema.check(Schema.makeFilter((value) => /^\d+\.\d+\.\d+$/.test(value))),
@@ -122,10 +124,25 @@ export function brokenRuntimeError(input: {
     : new ProviderSetupError({ instanceId: input.instanceId, operation: "runtime", detail });
 }
 
+/**
+ * Runs on every provider snapshot the registry publishes. Fleet builds also replace instructions
+ * the user would carry out on the host with repair descriptors (`presentProviderForFleet`).
+ */
 export function applyProviderCompatibility(
   snapshot: ServerProvider,
   policies: ReadonlyArray<ProviderCompatibilityPolicy> | undefined,
   fallback: ReadonlyArray<ProviderCompatibilityPolicy> | undefined,
+  fleet: boolean = fleetPrivateBuild,
+): ServerProvider {
+  const compatible = applyCompatibilityAdvisory(snapshot, policies, fallback, fleet);
+  return fleet ? presentProviderForFleet(compatible) : compatible;
+}
+
+function applyCompatibilityAdvisory(
+  snapshot: ServerProvider,
+  policies: ReadonlyArray<ProviderCompatibilityPolicy> | undefined,
+  fallback: ReadonlyArray<ProviderCompatibilityPolicy> | undefined,
+  fleet: boolean,
 ): ServerProvider {
   const { compatibilityAdvisory: _previous, ...base } = snapshot;
   if (!snapshot.enabled || !snapshot.installed) return base;
@@ -137,7 +154,9 @@ export function applyProviderCompatibility(
   const latestAdvisory = latestVersion ? resolve(latestVersion) : undefined;
   const updateCommand = snapshot.versionAdvisory?.updateCommand;
   // The maintenance resolver emits this command only for confirmed Homebrew installs.
+  // Fleet builds publish a repair descriptor instead of a command to run on the host.
   const needsHomebrewRefresh =
+    !fleet &&
     updateCommand?.startsWith("brew upgrade ") &&
     (advisory?.status === "unsupported" || advisory?.status === "broken") &&
     (latestAdvisory?.status === "unsupported" || latestAdvisory?.status === "broken");
