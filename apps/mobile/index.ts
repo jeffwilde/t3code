@@ -1,5 +1,7 @@
 // Must stay first: the render counter and behavior probe wrap the DevTools hook before any React commit.
 import "./src/features/development/render-counter-entry";
+// Before the connection runtime captures fetch.
+import "./src/features/connection/fleetFixtureBridge";
 import "./src/features/development/behavior-probe-entry";
 // Crash reporting loads preferences, which can load GT and capture Hermes's Intl constructors.
 import "./src/i18n/intl-polyfills";

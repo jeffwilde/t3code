@@ -3,6 +3,8 @@ package expo.modules.t3nativecontrols
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -21,8 +23,25 @@ import java.io.File
 import java.net.URI
 
 private const val ROBO_AUDIENCE = "https://t3.robo.ai"
+private const val FIXTURE_PACKAGE = "com.t3tools.t3code.dev"
+private const val FIXTURE_META = "t3code.fleet.fixture"
+private const val FIXTURE_TOKEN = "fixture-operator-token-01"
+
+private fun fixtureEnabled(context: Context): Boolean {
+  if (context.packageName != FIXTURE_PACKAGE) return false
+  val info = context.packageManager.getApplicationInfo(
+    context.packageName,
+    PackageManager.GET_META_DATA,
+  )
+  return info.metaData?.getBoolean(FIXTURE_META) == true
+}
+
+private fun fixturePrefs(context: Context): SharedPreferences {
+  return context.getSharedPreferences("t3code.fleet.fixture", Context.MODE_PRIVATE)
+}
 
 private fun roboClient(context: Context): RoboAccountClient {
+  check(!fixtureEnabled(context)) { "The fixture build does not use Robo Auth." }
   return RoboAccountClient(context, setOf(ROBO_AUDIENCE), ExpectedAuthenticator.ROBO_AUTH)
 }
 
@@ -37,6 +56,9 @@ class T3NativeControlsModule : Module() {
     // AccountManager.getAuthToken blocks, so this stays off the main queue.
     AsyncFunction("roboSignedIn") {
       val context = appContext.reactContext ?: error("The app is not active.")
+      if (fixtureEnabled(context)) {
+        return@AsyncFunction fixturePrefs(context).getBoolean("signedIn", false)
+      }
       roboClient(context).accounts().isNotEmpty()
     }
 
@@ -46,6 +68,11 @@ class T3NativeControlsModule : Module() {
       val context = appContext.reactContext
       if (activity == null || context == null) {
         promise.reject("E_UNAVAILABLE", "The app is not active.", null)
+        return@AsyncFunction
+      }
+      if (fixtureEnabled(context)) {
+        fixturePrefs(context).edit().putBoolean("signedIn", true).apply()
+        promise.resolve()
         return@AsyncFunction
       }
       roboClient(context).signIn(activity) { result ->
@@ -60,11 +87,24 @@ class T3NativeControlsModule : Module() {
 
     AsyncFunction("roboAccountName") {
       val context = appContext.reactContext ?: error("The app is not active.")
+      if (fixtureEnabled(context)) {
+        return@AsyncFunction if (fixturePrefs(context).getBoolean("signedIn", false)) {
+          "Fixture operator"
+        } else {
+          null
+        }
+      }
       roboClient(context).accounts().firstOrNull()?.name
     }
 
     AsyncFunction("roboAccessToken") {
       val context = appContext.reactContext ?: error("The app is not active.")
+      if (fixtureEnabled(context)) {
+        if (!fixturePrefs(context).getBoolean("signedIn", false)) {
+          error("Sign in with the fixture authenticator.")
+        }
+        return@AsyncFunction FIXTURE_TOKEN
+      }
       val client = roboClient(context)
       val account = client.accounts().firstOrNull() ?: error("Sign in with Robo Auth.")
       client.accessToken(account, ROBO_AUDIENCE)
@@ -76,6 +116,11 @@ class T3NativeControlsModule : Module() {
       val context = appContext.reactContext
       if (activity == null || context == null) {
         promise.reject("E_UNAVAILABLE", "The app is not active.", null)
+        return@AsyncFunction
+      }
+      if (fixtureEnabled(context)) {
+        fixturePrefs(context).edit().putBoolean("signedIn", false).apply()
+        promise.resolve()
         return@AsyncFunction
       }
       val account = roboClient(context).accounts().firstOrNull()

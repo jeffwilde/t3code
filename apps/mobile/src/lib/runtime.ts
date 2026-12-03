@@ -19,7 +19,9 @@ function configuredRelayUrl(): string {
   return resolveCloudPublicConfig().relay.url ?? "http://relay.invalid";
 }
 
-const layerHttpClient = layerRemoteHttpClient(fetch);
+// Call-time lookup. This module is evaluated before the fixture bridge replaces
+// globalThis.fetch, and a captured fetch would send pairing RPCs to the real host.
+const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
 
 type RuntimeLayerSource =
   | ReturnType<typeof ManagedRelayLayer.layer>
