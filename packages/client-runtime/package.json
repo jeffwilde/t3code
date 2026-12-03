@@ -706,6 +706,14 @@
     "./fleet/pairing-minter": {
       "types": "./src/fleet/fleetPairingMinter.ts",
       "default": "./src/fleet/fleetPairingMinter.ts"
+    },
+    "./fleet": {
+      "types": "./src/fleet/index.ts",
+      "default": "./src/fleet/index.ts"
+    },
+    "./fleet/testing/fake-fleet-rpc": {
+      "types": "./src/fleet/testing/fakeFleetRpc.ts",
+      "default": "./src/fleet/testing/fakeFleetRpc.ts"
     }
   },
   "scripts": {

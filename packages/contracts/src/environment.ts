@@ -79,6 +79,23 @@ export const ServerInstallation = Schema.Union([
 ]);
 export type ServerInstallation = typeof ServerInstallation.Type;
 
+/**
+ * Facts about how this server was installed, beside the closed `ServerInstallation` kinds. The
+ * product records evidence; installation skills, not product code, name the route.
+ */
+export const InstallationEvidence = Schema.Struct({
+  executableRealPath: InstalledPath,
+  /** Set when the executable lives in a content-addressed store, such as `/nix/store`. */
+  storePrefix: Schema.optionalKey(TrimmedNonEmptyString),
+  serviceManager: Schema.optionalKey(
+    Schema.Literals(["launchd", "systemd-user", "t3-boot", "desktop"]),
+  ),
+  packageManager: Schema.optionalKey(TrimmedNonEmptyString),
+  /** The server user cannot write the executable, so the server never updates itself in place. */
+  readOnly: Schema.Boolean,
+});
+export type InstallationEvidence = typeof InstallationEvidence.Type;
+
 export const ServerSelfUpdateCapability = Schema.Literals([
   "boot-service",
   "respawn",
@@ -161,6 +178,9 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   npmReleaseLookup: Schema.optionalKey(Schema.Boolean),
   /** Manual commands must update this install, not the host's default global prefix. */
   serverInstallation: ForwardCompatibleOptional(ServerInstallation),
+  installationEvidence: ForwardCompatibleOptional(InstallationEvidence),
+  /** A fleet build: clients use the `fleet.*` RPCs. A host outside a fleet answers them "unavailable". */
+  fleet: Schema.optionalKey(Schema.Boolean),
   serverSelfUpdateProgress: Schema.optionalKey(Schema.Boolean),
   serverUpdateStaging: Schema.optionalKey(Schema.Boolean),
   serverUpdateThreadContinuation: Schema.optionalKey(Schema.Boolean),

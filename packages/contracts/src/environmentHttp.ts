@@ -97,6 +97,17 @@ import {
   RelayEnvironmentMintResponse,
   RelayLinkProofRequest,
 } from "./relay.ts";
+import {
+  FleetCredentialBrokerRequest,
+  FleetCredentialBrokerResult,
+  FleetCredentialOffer,
+  FleetCredentialOfferResult,
+  FleetHostRecord,
+  FleetHostRecordReadRequest,
+  FleetOperationDeliverRequest,
+  FleetOperationHost,
+  FleetProofHeaders,
+} from "./fleet.ts";
 
 const OptionalBearerHeaders = Schema.Struct({
   authorization: Schema.optionalKey(Schema.String),
@@ -1105,6 +1116,60 @@ class EnvironmentWebhooksHttpApi extends HttpApiGroup.make("webhooks")
   .add(HttpApiEndpoint.get("webhookGet", WEBHOOK_PATH, webhookEndpoint))
   .annotate(HttpApi.RedactedNames, { params: ["token"] }) {}
 
+/**
+ * Host to host over a fleet link: requests signed with a member's pinned host key, never a client
+ * or agent session. Every host refuses it until the fleet core replaces the handler.
+ */
+class EnvironmentFleetHttpApi extends HttpApiGroup.make("fleet")
+  .add(
+    HttpApiEndpoint.post("hostRecordRead", "/api/fleet/host-record", {
+      headers: FleetProofHeaders,
+      payload: FleetHostRecordReadRequest,
+      success: FleetHostRecord,
+      error: [
+        EnvironmentHttpUnauthorizedError,
+        EnvironmentHttpForbiddenError,
+        EnvironmentHttpInternalServerError,
+      ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("operationDeliver", "/api/fleet/operation/deliver", {
+      headers: FleetProofHeaders,
+      payload: FleetOperationDeliverRequest,
+      success: FleetOperationHost,
+      error: [
+        EnvironmentHttpUnauthorizedError,
+        EnvironmentHttpForbiddenError,
+        EnvironmentHttpInternalServerError,
+      ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("credentialOffer", "/api/fleet/credential/offer", {
+      headers: FleetProofHeaders,
+      payload: FleetCredentialOffer,
+      success: FleetCredentialOfferResult,
+      error: [
+        EnvironmentHttpUnauthorizedError,
+        EnvironmentHttpForbiddenError,
+        EnvironmentHttpInternalServerError,
+      ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("credentialBroker", "/api/fleet/credential/broker", {
+      headers: FleetProofHeaders,
+      payload: FleetCredentialBrokerRequest,
+      success: FleetCredentialBrokerResult,
+      error: [
+        EnvironmentHttpUnauthorizedError,
+        EnvironmentHttpForbiddenError,
+        EnvironmentHttpInternalServerError,
+      ],
+    }),
+  ) {}
+
 export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentMetadataHttpApi)
   .add(EnvironmentAuthHttpApi)
@@ -1115,4 +1180,5 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentConnectHttpApi)
   .add(EnvironmentWebhooksHttpApi)
-  .add(EnvironmentPeerLinkHttpApi) {}
+  .add(EnvironmentPeerLinkHttpApi)
+  .add(EnvironmentFleetHttpApi) {}

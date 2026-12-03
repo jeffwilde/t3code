@@ -273,6 +273,43 @@ it.effect("shows a device code only to its owner without treating it as authenti
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
+it.effect("tells the driver what the client renders and opens a code interaction's page", () =>
+  Effect.gen(function* () {
+    const interaction = {
+      type: "code",
+      id: "code",
+      url: "https://example.com/oauth",
+      label: "Authorization code",
+    } satisfies ProviderAuthInteraction;
+    const kinds =
+      yield* Deferred.make<ProviderAuthFlow.ProviderAuthFlowContext["interactionKinds"]>();
+    const controller = yield* ProviderAuthFlow.make({
+      instanceId,
+      credentialBinding: { owner: "provider", key: "code" },
+      methods: Effect.succeed([method]),
+      authenticate: (_, context) =>
+        Deferred.succeed(kinds, context.interactionKinds).pipe(
+          Effect.andThen(context.setInteraction(interaction)),
+          Effect.andThen(Effect.never),
+        ),
+      logout: Effect.void,
+    });
+    const start = yield* controller.start("owner", Effect.void, undefined, undefined, undefined, [
+      "code",
+      "terminal",
+    ]);
+    assert.deepStrictEqual(yield* Deferred.await(kinds), ["code", "terminal"]);
+    const waiting = yield* controller.subscribe("owner").pipe(
+      Stream.filter((state) => state.phase === "waiting"),
+      Stream.runHead,
+      Effect.map(Option.getOrThrow),
+    );
+    assert.deepStrictEqual(waiting.interaction, interaction);
+    assert.strictEqual(waiting.authorizationUrl, "https://example.com/oauth");
+    yield* controller.cancel("owner", start.flowId!);
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
 it.effect.each([
   {
     failure: Effect.fail(

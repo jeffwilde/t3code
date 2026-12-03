@@ -1699,10 +1699,36 @@ export const ServerSettings = Schema.Struct({
   /**
    * Harness models that spend a Codex or Claude included API allowance.
    * Omit `modelIds` to bind the whole provider. Edit in settings.json.
+   * @deprecated Becomes a binding to the subscription's `included-api` burn route
+   * (`ProviderInstanceConfig.defaultRouteId`, `ModelSelection.routeId`). Still read until migrated.
    */
   includedApiAllowances: ForwardCompatibleOptional(ForwardCompatibleArray(IncludedApiAllowance)),
 });
 export type ServerSettings = typeof ServerSettings.Type;
+
+const perHostServerSettingsKeys = [
+  "worktreesDirectory",
+  "previousWorktreesDirectories",
+  "addProjectBaseDirectory",
+  "environmentIcon",
+  "speechAcceleration",
+  "deviceHosts",
+  "easDeviceHosts",
+  "simlockDeviceHosts",
+  "deviceOnboardingCompleted",
+  "projectSettingsOverrides",
+  "projectScriptOverrides",
+  "projectAutoPullOverrides",
+  "projectAgentBrowserAccessOverrides",
+  "projectSettingsFolded",
+] as const satisfies ReadonlyArray<keyof ServerSettings>;
+
+/**
+ * Server settings that are inherently per host (paths, devices, per-project state). A fleet
+ * settings change never fans these out, and only these show a host picker.
+ */
+export const ServerSettingsPerHostKey = Schema.Literals(perHostServerSettingsKeys);
+export type ServerSettingsPerHostKey = typeof ServerSettingsPerHostKey.Type;
 
 export const DEFAULT_SERVER_SETTINGS: ServerSettings = Schema.decodeSync(ServerSettings)({});
 

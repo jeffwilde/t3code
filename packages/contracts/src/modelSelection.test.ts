@@ -84,3 +84,42 @@ it.effect(
       assert.deepStrictEqual(encoded.options, decoded.options);
     }),
 );
+
+it.effect("ModelSelection round-trips a burn route", () =>
+  Effect.gen(function* () {
+    const parsed = yield* decodeModelSelection({
+      instanceId: "codex",
+      model: "gpt-5",
+      routeId: "included-api",
+    });
+    assert.strictEqual(parsed.routeId, "included-api");
+    assert.deepStrictEqual(yield* encodeModelSelection(parsed), {
+      instanceId: "codex",
+      model: "gpt-5",
+      routeId: "included-api",
+    });
+  }),
+);
+
+it.effect("ModelSelection without a route keeps the old shape", () =>
+  Effect.gen(function* () {
+    const old = {
+      instanceId: "codex",
+      model: "gpt-5",
+      options: [{ id: "reasoningEffort", value: "high" }],
+    };
+    const parsed = yield* decodeModelSelection(old);
+    assert.isFalse("routeId" in parsed);
+    assert.deepStrictEqual(yield* encodeModelSelection(parsed), old);
+  }),
+);
+
+it.effect("ModelSelection drops an unreadable route instead of failing", () =>
+  Effect.gen(function* () {
+    const parsed = yield* decodeModelSelection({ instanceId: "codex", model: "gpt-5", routeId: 7 });
+    assert.deepStrictEqual(parsed, {
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-5",
+    });
+  }),
+);

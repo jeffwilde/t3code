@@ -1029,3 +1029,63 @@ it.effect("requires provider management to send /logout through chat", () =>
     ]);
   }).pipe(Effect.scoped),
 );
+
+it.effect("lets a fleet operation start only with the scopes its kind needs", () =>
+  Effect.gen(function* () {
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RPC_REQUIRED_SCOPES,
+          typeof WS_METHODS.fleetOperationStart
+        > => tag !== WS_METHODS.fleetOperationStart,
+      ),
+    );
+    let handled = 0;
+    const coordinator = EnvironmentId.make("environment-box");
+    const handlers = group.toLayerHandler(WS_METHODS.fleetOperationStart, (input) =>
+      Effect.sync(() => {
+        handled++;
+        return {
+          id: "operation-1",
+          kind: input.request.kind,
+          request: input.request,
+          requestedBy: { approver: "owner phone" },
+          createdAt: "2026-12-03T12:00:00.000Z",
+          coordinator,
+          hosts: {},
+          phase: "running" as const,
+        };
+      }),
+    );
+    const clientWith = (scopes: Parameters<typeof RpcAuthorization.layer>[0]) =>
+      RpcTest.makeClient(group).pipe(
+        Effect.provide(Layer.merge(handlers, RpcAuthorization.layer(scopes))),
+      );
+    const proof = { approval: "fake-approval" };
+    const instanceId = ProviderInstanceId.make("codex");
+
+    const signer = yield* clientWith([AuthProvidersManageScope]);
+    expect(
+      yield* signer[WS_METHODS.fleetOperationStart]({
+        request: { kind: "agent.enable", driver: ProviderDriverKind.make("codex") },
+        proof,
+      }).pipe(Effect.flip),
+    ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
+    yield* signer[WS_METHODS.fleetOperationStart]({
+      request: { kind: "credential.propagate", instanceId, methodId: "api-key" },
+      proof,
+    });
+    expect(handled).toBe(1);
+
+    const admin = yield* clientWith([AuthProvidersManageScope, AuthSettingsWriteScope]);
+    expect(
+      yield* admin[WS_METHODS.fleetOperationStart]({
+        request: { kind: "host.remove", environmentId: coordinator },
+        proof,
+      }).pipe(Effect.flip),
+    ).toMatchObject({ requiredPermission: AuthEnvironmentMaintainScope });
+    expect(handled).toBe(1);
+  }).pipe(Effect.scoped),
+);

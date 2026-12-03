@@ -471,6 +471,10 @@
       "types": "./src/fleetAttach.ts",
       "import": "./src/fleetAttach.ts"
     },
+    "./fleetFixtures": {
+      "types": "./src/fleetFixtures.ts",
+      "import": "./src/fleetFixtures.ts"
+    },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
       "import": "./src/desktopAppControl.ts"

@@ -27,11 +27,21 @@ function sortWindows(
   );
 }
 
+// Older clients read Mistral's Vibe and API pools only from `spendPool`.
+function withDerivedSpendPool(window: ServerProviderUsageWindow): ServerProviderUsageWindow {
+  return window.spendPool === undefined && (window.routeId === "vibe" || window.routeId === "api")
+    ? { ...window, spendPool: window.routeId }
+    : window;
+}
+
 export function makeUsageLimits(input: {
   readonly checkedAt: string;
   readonly windows: Iterable<ServerProviderUsageWindow>;
 }): ServerProviderUsageLimits {
-  return { checkedAt: input.checkedAt, windows: sortWindows(input.windows) };
+  return {
+    checkedAt: input.checkedAt,
+    windows: sortWindows(Array.from(input.windows, withDerivedSpendPool)),
+  };
 }
 
 export function makeUnavailableUsageLimits(input: {
@@ -61,7 +71,8 @@ export function applyUsageLimitsUpdate(input: {
   const merged = new Map(previous?.windows.map((window) => [window.id, window] as const));
   // Codex repeats unchanged limits on token ticks; avoid allocating snapshots for no-ops.
   let changed = false;
-  for (const window of update.windows) {
+  for (const reported of update.windows) {
+    const window = withDerivedSpendPool(reported);
     const existing = merged.get(window.id);
     const next: ServerProviderUsageWindow = {
       ...window,
@@ -84,6 +95,9 @@ export function applyUsageLimitsUpdate(input: {
       ...(window.spendPool === undefined && existing?.spendPool !== undefined
         ? { spendPool: existing.spendPool }
         : {}),
+      ...(window.routeId === undefined && existing?.routeId !== undefined
+        ? { routeId: existing.routeId }
+        : {}),
     };
     if (existing === undefined || !usageWindowEquals(existing, next)) {
       merged.set(window.id, next);
@@ -98,6 +112,7 @@ export function applyUsageLimitsUpdate(input: {
   return {
     ...makeUsageLimits({ checkedAt: input.checkedAt, windows: merged.values() }),
     ...(previous?.resetCredits !== undefined ? { resetCredits: previous.resetCredits } : {}),
+    ...(previous?.routes !== undefined ? { routes: previous.routes } : {}),
     ...(previous?.zeroSpendCap ? { zeroSpendCap: true } : {}),
     ...(unavailable !== undefined ? { unavailable } : {}),
   };
@@ -125,7 +140,8 @@ function usageWindowEquals(a: ServerProviderUsageWindow, b: ServerProviderUsageW
     a.meter === b.meter &&
     a.allowanceAmount === b.allowanceAmount &&
     a.currency === b.currency &&
-    a.spendPool === b.spendPool
+    a.spendPool === b.spendPool &&
+    a.routeId === b.routeId
   );
 }
 

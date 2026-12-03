@@ -274,6 +274,8 @@ import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
+import * as FleetService from "./fleet/FleetService.ts";
+import * as RepairService from "./repair/RepairService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
@@ -1665,6 +1667,8 @@ export const layerWsRpc = (
       const sessions = yield* SessionStore.SessionStore;
       const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
       const triage = yield* TriageService.TriageService;
+      const fleet = yield* FleetService.FleetService;
+      const repair = yield* RepairService.RepairService;
       const hostResources = yield* HostResources.HostResources;
       const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
       const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
@@ -3019,6 +3023,18 @@ export const layerWsRpc = (
         [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
         [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
         [WS_METHODS.serverPrepareTriage]: (input) => triage.prepare(input),
+        [WS_METHODS.fleetMembers]: (_input) => fleet.members,
+        [WS_METHODS.fleetHostRecord]: (input) => fleet.hostRecord(input),
+        [WS_METHODS.fleetOperationStart]: (input) => fleet.startOperation(input, currentSessionId),
+        [WS_METHODS.fleetOperationSubscribe]: (input) =>
+          fleet.subscribeOperation(input, currentSessionId),
+        [WS_METHODS.fleetOperationRespond]: (input) =>
+          fleet.respondOperation(input, currentSessionId),
+        [WS_METHODS.fleetOperationCancel]: (input) =>
+          fleet.cancelOperation(input, currentSessionId),
+        [WS_METHODS.fleetRepairPrepare]: (input) => repair.prepare(input, currentSessionId),
+        [WS_METHODS.fleetApprovalKeyRegister]: (input) =>
+          fleet.registerApprovalKey(input, currentSessionId),
         [WS_METHODS.serverSignalProcess]: (input) => processDiagnostics.signal(input),
         [WS_METHODS.serverReportClientActivity]: (input, metadata) =>
           Ref.update(rpcClientIds, (clientIds) => {

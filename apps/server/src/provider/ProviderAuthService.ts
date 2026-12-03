@@ -242,6 +242,7 @@ export const makeProviderAuthService = Effect.gen(function* () {
             input.methodId,
             input.returnUrl,
             input.callbackMode,
+            input.interactionKinds,
           );
         }),
       );

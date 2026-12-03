@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyUsageLimitsUpdate, resolveUsageLimitsAfterProbe } from "./usageLimits.ts";
+import {
+  applyUsageLimitsUpdate,
+  makeUsageLimits,
+  resolveUsageLimitsAfterProbe,
+} from "./usageLimits.ts";
 
 const checkedAt = "2026-09-03T12:00:00.000Z";
 const session = {
@@ -170,6 +174,51 @@ describe("applyUsageLimitsUpdate", () => {
       resetCredits,
       zeroSpendCap: true,
     });
+  });
+
+  it("keeps the routes and a window's route through a sparse update", () => {
+    const routes = [
+      {
+        id: "api",
+        kind: "payg" as const,
+        label: "API",
+        windowIds: [weekly.id],
+        setup: { state: "ready" as const },
+        credentialScope: "per-host" as const,
+        selectable: true,
+      },
+    ];
+    const next = applyUsageLimitsUpdate({
+      previous: { checkedAt, windows: [{ ...weekly, routeId: "api" }], routes },
+      checkedAt,
+      update: { windows: [{ ...weekly, usedPercent: 40 }] },
+    });
+    expect(next?.routes).toBe(routes);
+    expect(next?.windows[0]).toMatchObject({ usedPercent: 40, routeId: "api", spendPool: "api" });
+  });
+
+  it("derives a missing Mistral spend pool from the route for older clients", () => {
+    const windows = makeUsageLimits({
+      checkedAt,
+      windows: [
+        { ...weekly, id: "api", routeId: "api" },
+        { ...weekly, id: "vibe", routeId: "vibe", spendPool: "api" },
+        { ...weekly, id: "plan", routeId: "plan" },
+      ],
+    }).windows;
+    expect(Object.fromEntries(windows.map((window) => [window.id, window.spendPool]))).toEqual({
+      api: "api",
+      vibe: "api",
+      plan: undefined,
+    });
+    expect(windows.find((window) => window.id === "plan")).not.toHaveProperty("spendPool");
+    expect(
+      applyUsageLimitsUpdate({
+        previous: undefined,
+        checkedAt,
+        update: { windows: [{ ...session, routeId: "vibe" }] },
+      })?.windows[0]?.spendPool,
+    ).toBe("vibe");
   });
 });
 

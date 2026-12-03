@@ -125,6 +125,11 @@ export interface ProviderDriverCreateInput<Config> {
    * allowed. Read it on each probe: it changes without recreating the instance.
    */
   readonly usageAccess?: Effect.Effect<boolean>;
+  /**
+   * The instance's default burn route (`ProviderInstanceConfig.defaultRouteId`). Drivers pass
+   * `ModelSelection.routeId ?? defaultRouteId` to `BurnRouteResolver` where a session spawns.
+   */
+  readonly defaultRouteId?: string;
   readonly config: Config;
 }
 

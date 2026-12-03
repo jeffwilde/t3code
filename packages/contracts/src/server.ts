@@ -9,6 +9,7 @@ import {
 import { AuthClientPresentationMetadata, ServerAuthDescriptor } from "./auth.ts";
 import {
   ForwardCompatibleArray,
+  ForwardCompatibleOptional,
   IsoDateTime,
   NonNegativeInt,
   PositiveInt,
@@ -16,6 +17,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { ProviderInstallEvidence, RepairDescriptor } from "./fleet.ts";
 import {
   KeybindingCommand,
   KeybindingValue,
@@ -73,6 +75,8 @@ export const ServerProviderAuth = Schema.Struct({
   workspaceId: Schema.optional(TrimmedNonEmptyString),
   /** Origin of the custom endpoint the instance sends its requests to. */
   endpoint: Schema.optional(TrimmedNonEmptyString),
+  /** Set in fleet builds instead of telling the user to sign in outside the app. */
+  repair: ForwardCompatibleOptional(RepairDescriptor),
 });
 export type ServerProviderAuth = typeof ServerProviderAuth.Type;
 
@@ -234,6 +238,10 @@ export const ServerProviderVersionAdvisory = Schema.Struct({
   canInstallVersion: Schema.optionalKey(Schema.Boolean),
   checkedAt: Schema.NullOr(IsoDateTime),
   message: Schema.NullOr(TrimmedNonEmptyString),
+  /** How the CLI was installed, as the maintenance resolver classified it. */
+  evidence: ForwardCompatibleOptional(ProviderInstallEvidence),
+  /** Set in fleet builds instead of an update instruction the user would run outside the app. */
+  repair: ForwardCompatibleOptional(RepairDescriptor),
 });
 export type ServerProviderVersionAdvisory = typeof ServerProviderVersionAdvisory.Type;
 
@@ -325,6 +333,8 @@ export const ServerProvider = Schema.Struct({
    */
   workspaceRescannedAt: Schema.optionalKey(IsoDateTime),
   usageLimits: Schema.optional(ServerProviderUsageLimits),
+  /** Applies `ModelSelection.routeId` when a session starts; clients offer a route only where set. */
+  burnRoutes: Schema.optionalKey(Schema.Boolean),
   versionAdvisory: Schema.optionalKey(ServerProviderVersionAdvisory),
   compatibilityAdvisory: Schema.optionalKey(ServerProviderCompatibilityAdvisory),
   updateState: Schema.optionalKey(ServerProviderUpdateState),

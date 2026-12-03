@@ -14,6 +14,7 @@ import {
   mcpClientScopes,
 } from "./auth.ts";
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
+import { FLEET_OPERATION_REQUIRED_SCOPES, FleetOperationKind } from "./fleet.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
 
@@ -110,12 +111,24 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
   // Send stores and sends a report from a thread's turn: the bar of running that thread.
   [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
+  // A fleet operation's own scopes depend on its kind; see clientRpcRequiredScopes.
+  [WS_METHODS.fleetOperationStart]: AuthProvidersManageScope,
+  // An answer can carry a sign-in code or key, and either can end an operation's work.
+  [WS_METHODS.fleetOperationRespond]: AuthProvidersManageScope,
+  [WS_METHODS.fleetOperationCancel]: AuthProvidersManageScope,
+  // Prepares an agent session that may change this installation, as triage does.
+  [WS_METHODS.fleetRepairPrepare]: AuthOrchestrationOperateScope,
+  // An approval key decides whose approvals the fleet accepts, as a pairing grant does.
+  [WS_METHODS.fleetApprovalKeyRegister]: AuthAccessWriteScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 
 const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThreadInput);
 const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
 const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
+const decodeFleetOperationKind = Schema.decodeUnknownSync(
+  Schema.Struct({ request: Schema.Struct({ kind: FleetOperationKind }) }),
+);
 
 export function clientRpcRequiredScopes(
   method: string,
@@ -138,6 +151,10 @@ export function clientRpcRequiredScopes(
   if (method === WS_METHODS.peerLinksPairLink && input !== undefined) {
     const held = mcpClientScopes(decodeLinkPairing(input).access);
     return [AuthAccessWriteScope, ...held];
+  }
+  // A fleet operation needs what the same change needs on one host, checked again by each recipient.
+  if (method === WS_METHODS.fleetOperationStart && input !== undefined) {
+    return FLEET_OPERATION_REQUIRED_SCOPES[decodeFleetOperationKind(input).request.kind];
   }
   if (method === WS_METHODS.guestShareCreate) {
     return [AuthAccessWriteScope, AuthOrchestrationReadScope];

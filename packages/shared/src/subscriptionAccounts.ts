@@ -1,3 +1,5 @@
+import type { CredentialScope } from "@t3tools/contracts";
+
 import { codexAuthorizationRequest, codexCallbackUrl } from "./codexAuthHandoff.ts";
 
 /**
@@ -31,6 +33,7 @@ import { codexAuthorizationRequest, codexCallbackUrl } from "./codexAuthHandoff.
  *   is a different connection and does not use this sign-in.
  */
 
+// Sign-in method ids on the wire. Frozen: hosts and clients of different versions match on them.
 export const CODEX_DEVICE_CODE_METHOD_ID = "chatgpt-device-code";
 export const CLAUDE_HOST_LOGIN_METHOD_ID = "claude-host-login";
 export const MISTRAL_VIBE_METHOD_ID = "browser-auth-delegated";
@@ -77,7 +80,8 @@ export interface SubscriptionAccountLink {
   readonly kind: SubscriptionKind;
   readonly account: string | null;
   readonly label: string;
-  readonly custody: "host-local";
+  /** Where the credential lives; every link this module builds today is `per-host`. */
+  readonly custody: CredentialScope;
   readonly restriction: SubscriptionRestriction;
   readonly hosts: readonly SubscriptionHostRef[];
 }
@@ -283,7 +287,7 @@ function link(input: {
     kind: input.kind,
     account: input.account,
     label: DRIVER_LABEL[input.driver],
-    custody: "host-local",
+    custody: "per-host",
     restriction: input.restriction,
     hosts: [...input.hosts].sort(compareHosts),
   };

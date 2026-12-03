@@ -1,16 +1,21 @@
 import type {
   ChatGptReconnectProfile,
   ChatGptTransferredProfile,
+  CredentialScope,
+  ProviderAuthInteraction,
   ProviderAuthRespondInput,
   ProviderAuthState,
   ProviderSetupError,
 } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
+import type * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
 
 export interface ProviderAuthController {
   readonly credentialBinding?: { readonly owner: "provider" | "t3"; readonly key: string };
+  /** The scope this provider's sign-in achieves; its methods may say more on the wire. */
+  readonly credentialScope?: CredentialScope;
   readonly reconnectProfile?: (
     methodId: string,
   ) => Effect.Effect<ChatGptReconnectProfile | null, ProviderSetupError>;
@@ -20,6 +25,15 @@ export interface ProviderAuthController {
   ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
   readonly adoptCredentials?: (
     update: Effect.Effect<void, ProviderSetupError>,
+    stopSessions: Effect.Effect<void, ProviderSetupError>,
+  ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
+  /**
+   * For drivers whose key lives in the provider's own home or keyring, such as a Codex `auth.json`
+   * API key. Writes only there, wrapped in `adoptCredentials` where the controller has it.
+   */
+  readonly installStaticCredential?: (
+    methodId: string,
+    secret: Redacted.Redacted<string>,
     stopSessions: Effect.Effect<void, ProviderSetupError>,
   ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
   readonly isChangingCredentials?: Effect.Effect<boolean>;
@@ -37,6 +51,8 @@ export interface ProviderAuthController {
     methodId?: string,
     returnUrl?: string,
     callbackMode?: "server" | "client",
+    /** The interaction kinds the starting client renders. */
+    interactionKinds?: ReadonlyArray<ProviderAuthInteraction["type"]>,
   ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
   readonly complete: (
     ownerSessionId: string,

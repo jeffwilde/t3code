@@ -1600,6 +1600,46 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverPrepareTriage,
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
+    fleetMembers: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:fleet:members",
+      tag: WS_METHODS.fleetMembers,
+    }),
+    fleetHostRecord: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:fleet:host-record",
+      tag: WS_METHODS.fleetHostRecord,
+    }),
+    fleetOperationState: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:fleet:operation-state",
+      tag: WS_METHODS.fleetOperationSubscribe,
+      idleTtlMs: 0,
+    }),
+    startFleetOperation: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:fleet:operation-start",
+      tag: WS_METHODS.fleetOperationStart,
+      // Each click mints a new approval, so a double click is matched on what it approves.
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.request, input.hosts ?? null]),
+      },
+    }),
+    respondFleetOperation: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:fleet:operation-respond",
+      tag: WS_METHODS.fleetOperationRespond,
+    }),
+    cancelFleetOperation: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:fleet:operation-cancel",
+      tag: WS_METHODS.fleetOperationCancel,
+    }),
+    prepareFleetRepair: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:fleet:repair-prepare",
+      tag: WS_METHODS.fleetRepairPrepare,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
+    registerFleetApprovalKey: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:fleet:approval-key-register",
+      tag: WS_METHODS.fleetApprovalKeyRegister,
+    }),
     databaseStorage,
     databaseCompactionRecommendations,
     reclaimDatabaseSpace: createEnvironmentRpcCommand(runtime, {

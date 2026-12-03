@@ -27,6 +27,14 @@
       "types": "./src/server/auth.ts",
       "import": "./src/server/auth.ts"
     },
+    "./server/burnRoutes": {
+      "types": "./src/server/burnRoutes.ts",
+      "import": "./src/server/burnRoutes.ts"
+    },
+    "./server/burnRoutesResolver": {
+      "types": "./src/server/burnRoutesResolver.ts",
+      "import": "./src/server/burnRoutesResolver.ts"
+    },
     "./server/collectStreamText": {
       "types": "./src/server/collectStreamText.ts",
       "import": "./src/server/collectStreamText.ts"

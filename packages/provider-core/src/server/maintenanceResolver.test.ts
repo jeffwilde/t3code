@@ -5,7 +5,13 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ProviderInstallEvidence,
+  type RepairDescriptor,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -33,6 +39,7 @@ import {
   npmGlobalPrefixFromCommandPath,
   parseChocolateyLatestVersion,
   parseHomebrewLatestVersion,
+  ProviderMaintenanceDescribers,
   resolveLatestProviderVersion,
   resolvePackageManagedProviderMaintenance,
   resolveProviderMaintenanceCapabilitiesEffect,
@@ -360,6 +367,41 @@ it.layer(
           checkedAt: "2026-04-10T00:00:00.000Z",
         });
       }),
+    ),
+  );
+
+  it.effect("adds install evidence and a repair only when the build describes them", () =>
+    Effect.gen(function* () {
+      const evidence: ProviderInstallEvidence = { manager: "nix-store", readOnly: true };
+      const repair: RepairDescriptor = {
+        kind: "provider.version",
+        subject: { driver: driver("packageTool") },
+        facts: { manager: "nix-store" },
+        actions: ["fix-with-agent"],
+      };
+      const enrich = enrichProviderSnapshotWithVersionAdvisory(
+        installedPackageToolProvider,
+        manualPackageTool,
+        { enableProviderUpdateChecks: false },
+      );
+      const plain = yield* enrich;
+      expect(plain.versionAdvisory).not.toHaveProperty("evidence");
+      expect(plain.versionAdvisory).not.toHaveProperty("repair");
+      const described = yield* enrich.pipe(
+        Effect.provideService(ProviderMaintenanceDescribers, {
+          describeEvidence: () => evidence,
+          describeRepair: () => repair,
+        }),
+      );
+      expect(described.versionAdvisory).toEqual({ ...plain.versionAdvisory, evidence, repair });
+    }).pipe(
+      Effect.provide(ProviderLatestVersions.layer),
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make(() =>
+          Effect.die("disabled provider update checks should not make an HTTP request"),
+        ),
+      ),
     ),
   );
 

@@ -57,6 +57,21 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
+import {
+  FleetApprovalKeyRegisterInput,
+  FleetApprovalKeyRegisterResult,
+  FleetError,
+  FleetHostRecord,
+  FleetHostRecordInput,
+  FleetMembersInput,
+  FleetMembersResult,
+  FleetOperation,
+  FleetOperationInput,
+  FleetOperationRespondInput,
+  FleetOperationStartInput,
+  FleetRepairPrepareInput,
+  FleetRepairPrepareResult,
+} from "./fleet.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
   ProviderAuthCancelInput,
@@ -657,6 +672,15 @@ export const WS_METHODS = {
   serverCheckOtlpEndpoint: "server.checkOtlpEndpoint",
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
   serverPrepareTriage: "server.prepareTriage",
+
+  fleetMembers: "fleet.members",
+  fleetHostRecord: "fleet.hostRecord",
+  fleetOperationStart: "fleet.operation.start",
+  fleetOperationSubscribe: "fleet.operation.subscribe",
+  fleetOperationRespond: "fleet.operation.respond",
+  fleetOperationCancel: "fleet.operation.cancel",
+  fleetRepairPrepare: "fleet.repair.prepare",
+  fleetApprovalKeyRegister: "fleet.approvalKey.register",
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
@@ -1270,6 +1294,57 @@ const WsServerPrepareTriageRpc = Rpc.make(WS_METHODS.serverPrepareTriage, {
   payload: ServerPrepareTriageInput,
   success: ServerPrepareTriageResult,
   error: Schema.Union([ServerPrepareTriageError, EnvironmentAuthorizationError]),
+});
+
+const FleetRpcError = Schema.Union([FleetError, EnvironmentAuthorizationError]);
+
+const WsFleetMembersRpc = Rpc.make(WS_METHODS.fleetMembers, {
+  payload: FleetMembersInput,
+  success: FleetMembersResult,
+  error: FleetRpcError,
+});
+
+const WsFleetHostRecordRpc = Rpc.make(WS_METHODS.fleetHostRecord, {
+  payload: FleetHostRecordInput,
+  success: FleetHostRecord,
+  error: FleetRpcError,
+});
+
+const WsFleetOperationStartRpc = Rpc.make(WS_METHODS.fleetOperationStart, {
+  payload: FleetOperationStartInput,
+  success: FleetOperation,
+  error: FleetRpcError,
+});
+
+const WsFleetOperationSubscribeRpc = Rpc.make(WS_METHODS.fleetOperationSubscribe, {
+  payload: FleetOperationInput,
+  success: FleetOperation,
+  error: FleetRpcError,
+  stream: true,
+});
+
+const WsFleetOperationRespondRpc = Rpc.make(WS_METHODS.fleetOperationRespond, {
+  payload: FleetOperationRespondInput,
+  success: FleetOperation,
+  error: FleetRpcError,
+});
+
+const WsFleetOperationCancelRpc = Rpc.make(WS_METHODS.fleetOperationCancel, {
+  payload: FleetOperationInput,
+  success: FleetOperation,
+  error: FleetRpcError,
+});
+
+const WsFleetRepairPrepareRpc = Rpc.make(WS_METHODS.fleetRepairPrepare, {
+  payload: FleetRepairPrepareInput,
+  success: FleetRepairPrepareResult,
+  error: FleetRpcError,
+});
+
+const WsFleetApprovalKeyRegisterRpc = Rpc.make(WS_METHODS.fleetApprovalKeyRegister, {
+  payload: FleetApprovalKeyRegisterInput,
+  success: FleetApprovalKeyRegisterResult,
+  error: FleetRpcError,
 });
 
 const WsServerGetUsageSummaryRpc = Rpc.make(WS_METHODS.serverGetUsageSummary, {
@@ -2689,6 +2764,14 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerCheckOtlpEndpointRpc,
   WsServerListTextGeneratorModelsRpc,
   WsServerPrepareTriageRpc,
+  WsFleetMembersRpc,
+  WsFleetHostRecordRpc,
+  WsFleetOperationStartRpc,
+  WsFleetOperationSubscribeRpc,
+  WsFleetOperationRespondRpc,
+  WsFleetOperationCancelRpc,
+  WsFleetRepairPrepareRpc,
+  WsFleetApprovalKeyRegisterRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerSignalProcessRpc,

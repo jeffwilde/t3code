@@ -28,6 +28,8 @@ export interface ProviderAuthFlowContext {
   readonly expiresAt: number;
   readonly returnUrl?: string;
   readonly callbackMode?: "server" | "client";
+  /** What the starting client renders: emit `code` only when it is listed, `terminal` otherwise. */
+  readonly interactionKinds?: ReadonlyArray<ProviderAuthInteraction["type"]>;
   readonly setInteraction: (
     interaction: ProviderAuthInteraction,
     respond?: (response: ProviderAuthResponse) => Effect.Effect<void, ProviderSetupError>,
@@ -250,7 +252,14 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
           );
         }),
       ),
-    start: (owner, stopSessions = Effect.void, selectedMethodId, returnUrl, callbackMode) =>
+    start: (
+      owner,
+      stopSessions = Effect.void,
+      selectedMethodId,
+      returnUrl,
+      callbackMode,
+      interactionKinds,
+    ) =>
       lock.withPermit(
         Effect.gen(function* () {
           if (operation === "auth" && active?.owner === owner) return snapshot.value.state;
@@ -303,6 +312,7 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
               expiresAt: flow.expiresAt,
               ...(returnUrl ? { returnUrl } : {}),
               ...(callbackMode ? { callbackMode } : {}),
+              ...(interactionKinds ? { interactionKinds } : {}),
               // Terminal sign-in updates this for every output chunk within the auth operation.
               setInteraction: Effect.fnUntraced(function* (interaction, respond, complete) {
                 if (active !== flow) return;
@@ -314,7 +324,9 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
                   authorizationUrl:
                     interaction.type === "browser" || interaction.type === "deviceCode"
                       ? interaction.url
-                      : null,
+                      : interaction.type === "code"
+                        ? (interaction.url ?? null)
+                        : null,
                   message: "Complete sign-in to continue.",
                 });
               }),

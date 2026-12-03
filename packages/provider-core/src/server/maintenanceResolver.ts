@@ -10,6 +10,8 @@ import type {
 } from "@t3tools/provider-core/server/maintenance";
 import {
   ProviderDriverKind,
+  type ProviderInstallEvidence,
+  type RepairDescriptor,
   type ServerProvider,
   type ServerProviderVersionAdvisory,
 } from "@t3tools/contracts";
@@ -19,6 +21,7 @@ import { causeErrorTag } from "@t3tools/shared/observability";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Cache from "effect/Cache";
 import * as Config from "effect/Config";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -1481,12 +1484,28 @@ function deriveVersionAdvisory(input: {
   return { status: "current", message: null };
 }
 
+/** Describes nothing by default; fleet builds provide install evidence and repair descriptors. */
+export class ProviderMaintenanceDescribers extends Context.Reference<{
+  readonly describeEvidence: (input: {
+    readonly driver: ProviderDriverKind;
+    readonly capabilities: ProviderMaintenanceCapabilities;
+  }) => ProviderInstallEvidence | undefined;
+  readonly describeRepair: (input: {
+    readonly driver: ProviderDriverKind;
+    readonly advisory: ServerProviderVersionAdvisory;
+    readonly capabilities: ProviderMaintenanceCapabilities;
+  }) => RepairDescriptor | undefined;
+}>("t3/provider-core/ProviderMaintenanceDescribers", {
+  defaultValue: () => ({ describeEvidence: () => undefined, describeRepair: () => undefined }),
+}) {}
+
 export function createProviderVersionAdvisory(input: {
   readonly driver: ProviderDriverKind;
   readonly currentVersion: string | null;
   readonly latestVersion?: string | null;
   readonly checkedAt?: string | null;
   readonly maintenanceCapabilities?: ProviderMaintenanceCapabilities;
+  readonly describers?: typeof ProviderMaintenanceDescribers.Service;
 }): ServerProviderVersionAdvisory {
   const capabilities =
     input.maintenanceCapabilities ?? makeManualProviderMaintenanceCapabilities(input.driver);
@@ -1497,7 +1516,7 @@ export function createProviderVersionAdvisory(input: {
     capabilities,
   });
 
-  return {
+  const versionAdvisory: ServerProviderVersionAdvisory = {
     status: advisory.status,
     currentVersion: input.currentVersion,
     latestVersion,
@@ -1510,6 +1529,15 @@ export function createProviderVersionAdvisory(input: {
     checkedAt: input.checkedAt ?? null,
     message: advisory.message,
   };
+  if (!input.describers) return versionAdvisory;
+  const evidence = input.describers.describeEvidence({ driver: input.driver, capabilities });
+  const described = evidence === undefined ? versionAdvisory : { ...versionAdvisory, evidence };
+  const repair = input.describers.describeRepair({
+    driver: input.driver,
+    advisory: described,
+    capabilities,
+  });
+  return repair === undefined ? described : { ...described, repair };
 }
 
 const fetchNpmLatestVersion = Effect.fn("fetchNpmLatestVersion")(function* (packageName: string) {
@@ -1613,6 +1641,7 @@ export const enrichProviderSnapshotWithVersionAdvisory = Effect.fn(
 ) {
   const capabilities =
     maintenanceCapabilities ?? makeManualProviderMaintenanceCapabilities(snapshot.driver);
+  const describers = yield* ProviderMaintenanceDescribers;
   const currentVersion =
     snapshot.installedVersion !== undefined ? snapshot.installedVersion : snapshot.version;
   const shouldResolveLatestVersion =
@@ -1628,6 +1657,7 @@ export const enrichProviderSnapshotWithVersionAdvisory = Effect.fn(
         currentVersion,
         checkedAt: snapshot.checkedAt,
         maintenanceCapabilities: capabilities,
+        describers,
       }),
     };
   }
@@ -1643,6 +1673,7 @@ export const enrichProviderSnapshotWithVersionAdvisory = Effect.fn(
       latestVersion,
       checkedAt: DateTime.formatIso(yield* DateTime.now),
       maintenanceCapabilities: capabilities,
+      describers,
     }),
   };
 });

@@ -75,7 +75,7 @@ describe("subscription account links", () => {
       driver: "codex",
       kind: "account",
       account: "Ada@Example.com",
-      custody: "host-local",
+      custody: "per-host",
       restriction: "codex-host-session",
     });
     expect(first[0]?.hosts.map((host) => host.status)).toEqual(["signed-in", "signed-in"]);
@@ -200,7 +200,7 @@ describe("subscription account links", () => {
     expect(links.find((link) => link.driver === "mistral")).toMatchObject({
       kind: "api-key",
       restriction: "mistral-api-key",
-      custody: "host-local",
+      custody: "per-host",
     });
     expect(subscriptionHostReady(links, { driver: "mistral", environmentId: "host-a" })).toBe(
       false,
@@ -248,7 +248,7 @@ describe("subscription account links", () => {
     ).toMatchObject({
       account: "ada@example.com",
       restriction: "mistral-vibe",
-      custody: "host-local",
+      custody: "per-host",
       hosts: [
         expect.objectContaining({ environmentId: "host-a", status: "signed-in" }),
         expect.objectContaining({ environmentId: "host-b", status: "missing" }),

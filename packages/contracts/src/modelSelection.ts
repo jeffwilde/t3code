@@ -10,6 +10,11 @@ const ModelSelectionWire = Schema.Struct({
   instanceId: ProviderInstanceId,
   model: TrimmedNonEmptyString,
   options: Schema.optionalKey(ProviderOptionSelections),
+  /**
+   * The burn route a run spends (`ProviderBurnRoute.id`); absent means the instance's default.
+   * Older servers drop it, so clients offer a route only where the provider sets `burnRoutes`.
+   */
+  routeId: Schema.optionalKey(TrimmedNonEmptyString),
 });
 
 const ModelSelectionSource = Schema.Struct({
@@ -18,6 +23,7 @@ const ModelSelectionSource = Schema.Struct({
   model: Schema.Unknown,
   // Keep decoding array or object forms; advertised MCP JSON Schema uses the object map.
   options: Schema.optional(Schema.NullOr(ProviderOptionSelections)),
+  routeId: Schema.optional(Schema.Unknown),
 });
 
 export const ModelSelection = ModelSelectionSource.pipe(
@@ -36,6 +42,10 @@ export const ModelSelection = ModelSelectionSource.pipe(
           model: raw.model,
         };
         if (raw.options !== undefined && raw.options !== null) base.options = raw.options;
+        // An unreadable route falls back to the instance default instead of failing the selection.
+        if (typeof raw.routeId === "string" && raw.routeId.trim().length > 0) {
+          base.routeId = raw.routeId;
+        }
         return Effect.succeed(base as typeof ModelSelectionWire.Encoded);
       },
       encode: (value) => {
@@ -44,6 +54,7 @@ export const ModelSelection = ModelSelectionSource.pipe(
           model: value.model,
         };
         if (value.options !== undefined) base.options = value.options;
+        if (value.routeId !== undefined) base.routeId = value.routeId;
         return Effect.succeed(base as typeof ModelSelectionSource.Type);
       },
     }),

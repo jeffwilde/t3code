@@ -21,6 +21,18 @@ export const SignInUrl = TrimmedNonEmptyString.check(
   Schema.isPattern(/^https?:\/\//i),
 );
 
+/**
+ * Where a sign-in's credential can live. Sharing is preferred wherever it is allowed and workable:
+ * `fleet-replicable` is propagated to every host, `fleet-brokered` stays on one custodian host that
+ * hands out short-lived tokens, and `per-host` (the fallback) needs a sign-in on each host.
+ */
+export const CredentialScope = Schema.Literals(["fleet-replicable", "fleet-brokered", "per-host"]);
+export type CredentialScope = typeof CredentialScope.Type;
+
+/** What a client's platform must offer for a method; the controller hides methods it cannot meet. */
+export const ProviderAuthMethodRequirement = Schema.Literals(["loopbackCapture"]);
+export type ProviderAuthMethodRequirement = typeof ProviderAuthMethodRequirement.Type;
+
 export const ProviderAuthMethod = Schema.Struct({
   id: SetupOperationId,
   accountEmail: Schema.optional(TrimmedNonEmptyString),
@@ -28,6 +40,12 @@ export const ProviderAuthMethod = Schema.Struct({
   name: TrimmedNonEmptyString,
   description: Schema.NullOr(Schema.String),
   type: Schema.Literals(["agent", "terminal", "credentials"]),
+  credentialScope: ForwardCompatibleOptional(CredentialScope),
+  /** The UI half can run on a device other than the host. */
+  remoteCapable: ForwardCompatibleOptional(Schema.Boolean),
+  /** The method a client offers first. */
+  preferred: ForwardCompatibleOptional(Schema.Boolean),
+  requires: ForwardCompatibleOptional(Schema.Array(ProviderAuthMethodRequirement)),
 });
 export type ProviderAuthMethod = typeof ProviderAuthMethod.Type;
 
@@ -62,8 +80,29 @@ export const ProviderAuthInteraction = Schema.Union([
       }),
     ).check(Schema.isMaxLength(16)),
   }),
+  /**
+   * A code the provider's page shows, typed on the device that opened it and sent back to the
+   * host. Sent only to clients that list `code` in `interactionKinds`; others get `terminal`.
+   */
+  Schema.Struct({
+    type: Schema.Literal("code"),
+    id: SetupOperationId,
+    url: Schema.optionalKey(SignInUrl),
+    label: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+    /** A hint for the field, such as `XXXX-XXXX`. */
+    format: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+  }),
 ]);
 export type ProviderAuthInteraction = typeof ProviderAuthInteraction.Type;
+
+export const ProviderAuthInteractionKind = Schema.Literals([
+  "browser",
+  "deviceCode",
+  "terminal",
+  "credentials",
+  "code",
+]);
+export type ProviderAuthInteractionKind = typeof ProviderAuthInteractionKind.Type;
 
 export const ProviderAuthResponse = Schema.Union([
   Schema.Struct({
@@ -88,6 +127,10 @@ export const ProviderAuthResponse = Schema.Union([
       Schema.isMaxProperties(16),
     ),
   }),
+  Schema.Struct({
+    type: Schema.Literal("code"),
+    value: TrimmedNonEmptyString.check(Schema.isMaxLength(4_096)),
+  }),
 ]);
 export type ProviderAuthResponse = typeof ProviderAuthResponse.Type;
 
@@ -96,6 +139,8 @@ export const ProviderAuthStartInput = Schema.Struct({
   methodId: Schema.optionalKey(SetupOperationId),
   returnUrl: Schema.optionalKey(Schema.String),
   callbackMode: Schema.optionalKey(Schema.Literals(["server", "client"])),
+  /** Interaction kinds the client renders. Absent: an older client, which never gets `code`. */
+  interactionKinds: Schema.optionalKey(ForwardCompatibleArray(ProviderAuthInteractionKind)),
 });
 export type ProviderAuthStartInput = typeof ProviderAuthStartInput.Type;
 

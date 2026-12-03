@@ -84,6 +84,8 @@ export const ProviderInstanceConfig = Schema.Struct({
   enabled: Schema.optionalKey(Schema.Boolean),
   usageAccess: Schema.optionalKey(ProviderUsageAccess),
   config: Schema.optionalKey(Schema.Unknown),
+  /** The burn route a run spends when its model selection names none. Absent means the plan. */
+  defaultRouteId: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type ProviderInstanceConfig = typeof ProviderInstanceConfig.Type;
 

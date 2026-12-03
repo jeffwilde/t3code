@@ -5,6 +5,7 @@ import {
   type ExecutionEnvironmentDescriptor,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -285,6 +286,8 @@ export const make = Effect.gen(function* () {
       ignoredFileListing: true,
       ignoredFileSearch: true,
       triage: true,
+      // Fleet builds only: the vendor build advertises nothing new.
+      ...(fleetPrivateBuild ? { fleet: true } : {}),
       oneTimeSchedules: true,
       freshContext: true,
       scheduledTaskThreadModes: true,

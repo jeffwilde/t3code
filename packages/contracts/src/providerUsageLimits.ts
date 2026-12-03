@@ -7,10 +7,47 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
+import { CredentialScope } from "./providerSetup.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 
 /** Included monthly API allowance. Distinct from plan windows and from spend caps. */
 export const INCLUDED_API_WINDOW_ID = "included-api";
+
+export const ProviderBurnRouteKind = Schema.Literals([
+  "plan",
+  "included-api",
+  "payg",
+  "via-harness",
+]);
+export type ProviderBurnRouteKind = typeof ProviderBurnRouteKind.Type;
+
+export const ProviderBurnRouteSetupState = Schema.Literals([
+  "ready",
+  "needs-setup",
+  "unavailable",
+  "unreported",
+]);
+export type ProviderBurnRouteSetupState = typeof ProviderBurnRouteSetupState.Type;
+
+/**
+ * One way a subscription pays for usage, shown as a line inside that subscription, never as a
+ * separate account or agent. `id` is stable per subscription: "plan", "included-api", "vibe", "api".
+ */
+export const ProviderBurnRoute = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  kind: ProviderBurnRouteKind,
+  label: TrimmedNonEmptyString,
+  windowIds: Schema.Array(TrimmedNonEmptyString),
+  /** A `needs-setup` route names the sign-in method that sets it up. */
+  setup: Schema.Struct({
+    state: ProviderBurnRouteSetupState,
+    methodId: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  credentialScope: CredentialScope,
+  models: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  selectable: Schema.Boolean,
+});
+export type ProviderBurnRoute = typeof ProviderBurnRoute.Type;
 
 /**
  * How to read a window. Absent means a percent bar.
@@ -43,6 +80,8 @@ export const ServerProviderUsageWindow = Schema.Struct({
   currency: Schema.optional(TrimmedNonEmptyString),
   /** Which subscription pool a connection spends. Mistral reports Vibe and API separately. */
   spendPool: Schema.optional(Schema.Literals(["vibe", "api"])),
+  /** The burn route this window meters. Generalises `spendPool`, which is still derived for old clients. */
+  routeId: Schema.optional(TrimmedNonEmptyString),
 });
 export type ServerProviderUsageWindow = typeof ServerProviderUsageWindow.Type;
 
@@ -88,6 +127,8 @@ export const ServerProviderUsageLimits = Schema.Struct({
       message: Schema.optional(TrimmedNonEmptyString),
     }),
   ),
+  /** The subscription's ways to pay for usage; windows name theirs with `routeId`. */
+  routes: Schema.optional(ForwardCompatibleArray(ProviderBurnRoute)),
 });
 export type ServerProviderUsageLimits = typeof ServerProviderUsageLimits.Type;
 
