@@ -5,7 +5,13 @@
  *
  * @module FleetTransport
  */
-import { FleetError, type EnvironmentId, type FleetHostRecord } from "@t3tools/contracts";
+import {
+  FleetError,
+  type EnvironmentId,
+  type FleetCredentialOffer,
+  type FleetCredentialOfferResult,
+  type FleetHostRecord,
+} from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -15,7 +21,12 @@ import type { FleetStepResult } from "./FleetLedger.ts";
 
 /** What a coordinator carries to a member: an owner approval, or a proposal in automatic mode. */
 export type FleetDeliveryMessage =
-  | { readonly _tag: "approval"; readonly approval: string }
+  | {
+      readonly _tag: "approval";
+      readonly approval: string;
+      /** A credential sealed to this one recipient; never stored with the operation. */
+      readonly envelope?: string | undefined;
+    }
   | { readonly _tag: "proposal"; readonly payload: FleetApprovalPayload };
 
 /** What one member serves the others; `from` is the caller as the channel established it. */
@@ -25,6 +36,10 @@ export interface FleetPeerEndpoint {
     from: EnvironmentId,
   ) => Effect.Effect<FleetStepResult, FleetError>;
   readonly hostRecord: Effect.Effect<FleetHostRecord, FleetError>;
+  readonly offer: (
+    offer: FleetCredentialOffer,
+    from: EnvironmentId,
+  ) => Effect.Effect<FleetCredentialOfferResult, FleetError>;
 }
 
 export class FleetTransport extends Context.Service<
@@ -35,6 +50,10 @@ export class FleetTransport extends Context.Service<
       message: FleetDeliveryMessage,
     ) => Effect.Effect<FleetStepResult, FleetError>;
     readonly readHostRecord: (target: EnvironmentId) => Effect.Effect<FleetHostRecord, FleetError>;
+    readonly offer: (
+      target: EnvironmentId,
+      offer: FleetCredentialOffer,
+    ) => Effect.Effect<FleetCredentialOfferResult, FleetError>;
   }
 >()("t3/fleet/FleetTransport") {}
 
@@ -81,6 +100,14 @@ export const layerInProcess = (network: InProcessFleetNetwork, self: Environment
         if (endpoint === undefined) return yield* unreachable;
         return yield* endpoint.hostRecord;
       }),
+      offer: Effect.fn("FleetTransport.inProcess.offer")(function* (
+        target: EnvironmentId,
+        offer: FleetCredentialOffer,
+      ) {
+        const endpoint = network.endpoint(target);
+        if (endpoint === undefined) return yield* unreachable;
+        return yield* endpoint.offer(offer, self);
+      }),
     }),
   );
 
@@ -92,6 +119,9 @@ export const layerUnlinked = Layer.succeed(
       return yield* unreachable;
     }),
     readHostRecord: Effect.fn("FleetTransport.unlinked.readHostRecord")(function* () {
+      return yield* unreachable;
+    }),
+    offer: Effect.fn("FleetTransport.unlinked.offer")(function* () {
       return yield* unreachable;
     }),
   }),

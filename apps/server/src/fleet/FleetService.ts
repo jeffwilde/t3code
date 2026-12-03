@@ -31,6 +31,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
 import * as FleetApprovals from "./FleetApprovals.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
+import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
 import * as FleetHostRecords from "./FleetHostRecords.ts";
@@ -110,6 +111,7 @@ export const makeLayerCore = <E, R, E2, R2>(
   FleetOperations.layer.pipe(
     Layer.provideMerge(FleetHostRecords.layer),
     Layer.provideMerge(FleetDelivery.layer),
+    Layer.provideMerge(FleetCredentials.layer),
     Layer.provideMerge(FleetApprovals.layer),
     Layer.provideMerge(
       Layer.mergeAll(

@@ -1,0 +1,424 @@
+/**
+ * FleetCredentials - the fleet's shared credentials on this host (trust design 7): standing grants
+ * with their holders, sealing a held credential to another holder, and checking and installing one
+ * received. A static key is a sensitive provider-instance environment variable (`env:NAME`).
+ *
+ * @module FleetCredentials
+ */
+import {
+  CredentialScope,
+  EnvironmentId,
+  FleetError,
+  ProviderInstanceId,
+  TrimmedNonEmptyString,
+  type FleetCredentialOfferResult,
+  type ProviderInstanceConfig,
+} from "@t3tools/contracts";
+import { computeDpopJwkThumbprint } from "@t3tools/shared/dpop";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { credentialFingerprint, openSealed, sealForHost } from "./fleetCrypto.ts";
+import * as FleetHostKeys from "./FleetHostKeys.ts";
+import * as FleetLedger from "./FleetLedger.ts";
+import * as FleetMembership from "./FleetMembership.ts";
+import { vetSettingsChange } from "./fleetSettingsVetting.ts";
+import * as FleetStore from "./FleetStore.ts";
+import * as FleetTransport from "./FleetTransport.ts";
+
+/** The body of an approved `credential.propagate` (trust design 7.3). */
+export const CredentialGrant = Schema.Struct({
+  credentialId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  instanceId: ProviderInstanceId,
+  methodId: TrimmedNonEmptyString,
+  mode: CredentialScope,
+  fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
+  custodian: Schema.optionalKey(EnvironmentId),
+  chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
+  replacesLocal: Schema.optionalKey(Schema.Struct({ fingerprint: TrimmedNonEmptyString })),
+});
+export type CredentialGrant = typeof CredentialGrant.Type;
+
+const StandingGrant = Schema.Struct({
+  grant: CredentialGrant,
+  /** Learned from statements this host verified, never from a holder's own claim. */
+  holders: Schema.Array(EnvironmentId),
+  /** The `credential.propagate` this grant came from, answered once the credential arrives. */
+  approvalId: Schema.optionalKey(Schema.String),
+});
+export type StandingGrant = typeof StandingGrant.Type;
+
+type StepResult = FleetLedger.FleetStepResult;
+
+const ENV_METHOD = /^env:([A-Za-z_][A-Za-z0-9_]{0,127})$/;
+const WAITING = "Waiting for a host that holds the credential to send it.";
+
+const storeFailure = (cause: FleetStore.FleetStoreError) =>
+  new FleetError({ reason: "failed", detail: cause.message });
+
+const settingsFailure = (cause: { readonly message: string }) =>
+  new FleetError({ reason: "failed", detail: cause.message });
+
+const step = (
+  phase: StepResult["phase"],
+  detail?: string,
+  reason?: StepResult["reason"],
+): StepResult => ({
+  phase,
+  ...(reason === undefined ? {} : { reason }),
+  ...(detail === undefined ? {} : { detail }),
+});
+
+const LOCKED = step(
+  "needs-user",
+  "This host's policy manages that credential.",
+  "credential-locked-by-policy",
+);
+const IDENTITY_CHANGED = step(
+  "needs-user",
+  "This host's keys changed since it was added; add it again to share credentials with it.",
+  "identity-changed",
+);
+const LOCAL_DIFFERS = step(
+  "needs-user",
+  "This host has a different credential than the approval replaces; approve replacing it again.",
+);
+const REFUSED = step("failed", "The credential does not match the approved one.");
+
+function variableName(methodId: string): string | undefined {
+  return ENV_METHOD.exec(methodId)?.[1];
+}
+
+export class FleetCredentials extends Context.Service<
+  FleetCredentials,
+  {
+    readonly grants: Effect.Effect<ReadonlyArray<StandingGrant>, FleetError>;
+    /** Applies an approved grant; installs `envelope` when the coordinator sent one. */
+    readonly applyGrant: (input: {
+      readonly grant: CredentialGrant;
+      readonly holders: ReadonlyArray<EnvironmentId>;
+      readonly approvalId: string;
+      readonly envelope?: string | undefined;
+      readonly from?: EnvironmentId | undefined;
+    }) => Effect.Effect<StepResult, FleetError>;
+    /** A grant a joining host takes from its `host.add`, held with the hosts it joins. */
+    readonly adoptGrant: (
+      grant: CredentialGrant,
+      holders: ReadonlyArray<EnvironmentId>,
+    ) => Effect.Effect<void, FleetError>;
+    readonly addHolders: (
+      credentialIds: ReadonlyArray<string>,
+      holders: ReadonlyArray<EnvironmentId>,
+    ) => Effect.Effect<void, FleetError>;
+    readonly dropHolder: (environmentId: EnvironmentId) => Effect.Effect<void, FleetError>;
+    /** The envelope for `target`, when this host holds the credential the approved grant names. */
+    readonly sealFor: (
+      grant: CredentialGrant,
+      target: EnvironmentId,
+    ) => Effect.Effect<Option.Option<string>, FleetError>;
+    /** `credential.offer` as a recipient: `from` is the caller as the channel established it. */
+    readonly receiveOffer: (
+      offer: { readonly credentialId: string; readonly envelope: string },
+      from: EnvironmentId,
+    ) => Effect.Effect<FleetCredentialOfferResult, FleetError>;
+    /** Offers every credential this host holds to the other holders; no client needed (7.3). */
+    readonly reconcile: Effect.Effect<void, FleetError>;
+  }
+>()("t3/fleet/FleetCredentials") {}
+
+export const make = Effect.gen(function* () {
+  const store = yield* FleetStore.FleetStore;
+  const settings = yield* ServerSettings.ServerSettingsService;
+  const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+  const environment = yield* ServerEnvironment.ServerEnvironment;
+  const membership = yield* FleetMembership.FleetMembership;
+  const hostKeys = yield* FleetHostKeys.FleetHostKeys;
+  const ledger = yield* FleetLedger.FleetLedger;
+  const transport = yield* FleetTransport.FleetTransport;
+  const installs = yield* Semaphore.make(1);
+
+  const grants = store.list("grants", StandingGrant).pipe(Effect.mapError(storeFailure));
+
+  const standing = Effect.fn("FleetCredentials.standing")(function* (credentialId: string) {
+    return yield* store
+      .read("grants", credentialId, StandingGrant)
+      .pipe(Effect.mapError(storeFailure));
+  });
+
+  const write = Effect.fn("FleetCredentials.write")(function* (value: StandingGrant) {
+    yield* store
+      .write("grants", value.grant.credentialId, StandingGrant, value)
+      .pipe(Effect.mapError(storeFailure));
+  });
+
+  const adoptGrant = Effect.fn("FleetCredentials.adoptGrant")(function* (
+    grant: CredentialGrant,
+    holders: ReadonlyArray<EnvironmentId>,
+  ) {
+    yield* write({ grant, holders: [...new Set(holders)] });
+  });
+
+  const addHolders = Effect.fn("FleetCredentials.addHolders")(function* (
+    credentialIds: ReadonlyArray<string>,
+    holders: ReadonlyArray<EnvironmentId>,
+  ) {
+    for (const credentialId of credentialIds) {
+      const current = yield* standing(credentialId);
+      if (Option.isNone(current)) continue;
+      yield* write({
+        ...current.value,
+        holders: [...new Set([...current.value.holders, ...holders])],
+      });
+    }
+  });
+
+  const dropHolder = Effect.fn("FleetCredentials.dropHolder")(function* (
+    environmentId: EnvironmentId,
+  ) {
+    for (const entry of yield* grants) {
+      if (!entry.holders.includes(environmentId)) continue;
+      yield* write({ ...entry, holders: entry.holders.filter((id) => id !== environmentId) });
+    }
+  });
+
+  const instanceOf = Effect.fn("FleetCredentials.instanceOf")(function* (
+    instanceId: ProviderInstanceId,
+  ) {
+    const current = yield* settings.getSettings.pipe(Effect.mapError(settingsFailure));
+    return current.providerInstances[instanceId];
+  });
+
+  /** This host's copy of the credential the grant names, trimmed, if it holds one. */
+  const localValue = Effect.fn("FleetCredentials.localValue")(function* (grant: CredentialGrant) {
+    const name = variableName(grant.methodId);
+    if (name === undefined) return Option.none<string>();
+    const instance = yield* instanceOf(grant.instanceId);
+    const value = instance?.environment?.find((variable) => variable.name === name)?.value;
+    return typeof value === "string" && value.trim().length > 0
+      ? Option.some(value.trim())
+      : Option.none<string>();
+  });
+
+  const install = Effect.fn("FleetCredentials.install")(function* (
+    grant: CredentialGrant,
+    secret: string,
+  ) {
+    const name = variableName(grant.methodId);
+    if (name === undefined) {
+      return step("skipped", "This host cannot install that kind of credential yet.");
+    }
+    return yield* installs.withPermits(1)(
+      Effect.gen(function* () {
+        const existing = yield* localValue(grant);
+        if (Option.isSome(existing)) {
+          const local = credentialFingerprint(grant.methodId, existing.value);
+          // Already installed: a repeated offer never restarts the provider (7.3).
+          if (local === grant.fingerprint) return step("succeeded");
+          if (grant.replacesLocal?.fingerprint !== local) return LOCAL_DIFFERS;
+        }
+        const instance = yield* instanceOf(grant.instanceId);
+        const base: ProviderInstanceConfig = instance ?? {
+          driver: grant.instanceId as unknown as ProviderInstanceConfig["driver"],
+        };
+        const mutation = {
+          operation: "upsert" as const,
+          instanceId: grant.instanceId,
+          instance: {
+            ...base,
+            environment: [
+              ...(base.environment ?? []).filter((variable) => variable.name !== name),
+              { name, value: secret, sensitive: true },
+            ],
+          },
+        };
+        const current = yield* settings.getSettings.pipe(Effect.mapError(settingsFailure));
+        const vetting = vetSettingsChange({
+          policy: managedPolicy,
+          current,
+          patch: {},
+          providerInstanceMutation: mutation,
+        });
+        if (vetting._tag === "Refused") return LOCKED;
+        return yield* settings.updateProviderInstance(mutation).pipe(
+          Effect.as(step("succeeded")),
+          Effect.catchTags({
+            ServerSettingsError: (error) =>
+              error.operation === "write-managed-setting" ||
+              error.operation === "use-disallowed-provider"
+                ? Effect.succeed(LOCKED)
+                : Effect.fail(settingsFailure(error)),
+          }),
+        );
+      }),
+    );
+  });
+
+  const pins = Effect.fn("FleetCredentials.pins")(function* () {
+    const members = yield* membership.members;
+    const byId = new Map(
+      members.map((member) => [member.environmentId, computeDpopJwkThumbprint(member.signing)]),
+    );
+    return (environmentId: string) => byId.get(environmentId as EnvironmentId);
+  });
+
+  /** Checks an envelope against the standing grant and installs it (7.2 steps 1-4, 7.3). */
+  const receive = Effect.fn("FleetCredentials.receive")(function* (
+    entry: StandingGrant,
+    envelope: string,
+    from: EnvironmentId | undefined,
+  ) {
+    const self = yield* environment.getEnvironmentId;
+    const opened = openSealed({
+      envelope,
+      self,
+      pinnedSigningThumbprint: yield* pins(),
+      recipientSealingKey: hostKeys.keys.sealing,
+    });
+    if (!opened.ok) return opened.reason === "undecryptable" ? IDENTITY_CHANGED : REFUSED;
+    const { associatedData: ad, plaintext } = opened;
+    const sender = ad.from as EnvironmentId;
+    const grant = entry.grant;
+    if (
+      (from !== undefined && sender !== from) ||
+      ad.purpose !== "credential" ||
+      ad.credentialId !== grant.credentialId ||
+      grant.fingerprint === undefined ||
+      ad.fingerprint !== grant.fingerprint ||
+      !entry.holders.includes(sender) ||
+      !entry.holders.includes(self)
+    ) {
+      return REFUSED;
+    }
+    const secret = plaintext.toString("utf8").trim();
+    plaintext.fill(0);
+    if (credentialFingerprint(grant.methodId, secret) !== grant.fingerprint) return REFUSED;
+    return yield* install(grant, secret);
+  });
+
+  const applyGrant = Effect.fn("FleetCredentials.applyGrant")(function* (input: {
+    readonly grant: CredentialGrant;
+    readonly holders: ReadonlyArray<EnvironmentId>;
+    readonly approvalId: string;
+    readonly envelope?: string | undefined;
+    readonly from?: EnvironmentId | undefined;
+  }) {
+    const { grant } = input;
+    const entry: StandingGrant = {
+      grant,
+      holders: [...new Set(input.holders)],
+      approvalId: input.approvalId,
+    };
+    if (grant.mode !== "fleet-replicable") {
+      yield* write(entry);
+      return step("succeeded");
+    }
+    if (grant.fingerprint === undefined || variableName(grant.methodId) === undefined) {
+      return step("failed", "A shared key's grant names its fingerprint and variable.");
+    }
+    const local = yield* localValue(grant);
+    const localFingerprint = Option.map(local, (value) =>
+      credentialFingerprint(grant.methodId, value),
+    );
+    if (Option.isSome(localFingerprint) && localFingerprint.value !== grant.fingerprint) {
+      if (grant.replacesLocal?.fingerprint !== localFingerprint.value) return LOCAL_DIFFERS;
+    }
+    yield* write(entry);
+    if (Option.isSome(localFingerprint) && localFingerprint.value === grant.fingerprint) {
+      return step("succeeded");
+    }
+    if (input.envelope === undefined) return step("pending", WAITING);
+    return yield* receive(entry, input.envelope, input.from);
+  });
+
+  const sealFor = Effect.fn("FleetCredentials.sealFor")(function* (
+    grant: CredentialGrant,
+    target: EnvironmentId,
+  ) {
+    const self = yield* environment.getEnvironmentId;
+    if (grant.mode !== "fleet-replicable" || grant.fingerprint === undefined || target === self) {
+      return Option.none<string>();
+    }
+    const value = yield* localValue(grant);
+    if (Option.isNone(value)) return Option.none<string>();
+    if (credentialFingerprint(grant.methodId, value.value) !== grant.fingerprint) {
+      return Option.none<string>();
+    }
+    // Sealed only to the key this host pinned; a re-keyed host cannot open it (4.4).
+    const recipient = yield* membership.member(target);
+    if (Option.isNone(recipient)) return Option.none<string>();
+    return Option.some(
+      sealForHost({
+        senderSigningKey: hostKeys.keys.signing,
+        recipientSealingKey: recipient.value.sealing,
+        associatedData: {
+          v: 1,
+          from: self,
+          to: target,
+          purpose: "credential",
+          credentialId: grant.credentialId,
+          fingerprint: grant.fingerprint,
+        },
+        plaintext: Buffer.from(value.value, "utf8"),
+      }),
+    );
+  });
+
+  const receiveOffer = Effect.fn("FleetCredentials.receiveOffer")(function* (
+    offer: { readonly credentialId: string; readonly envelope: string },
+    from: EnvironmentId,
+  ) {
+    const entry = yield* standing(offer.credentialId);
+    if (Option.isNone(entry)) return { accepted: false } satisfies FleetCredentialOfferResult;
+    const result = yield* receive(entry.value, offer.envelope, from);
+    if (result.phase !== "succeeded") {
+      return {
+        accepted: false,
+        ...(result.reason === undefined ? {} : { reason: result.reason }),
+      } satisfies FleetCredentialOfferResult;
+    }
+    const approvalId = entry.value.approvalId;
+    if (approvalId !== undefined) {
+      yield* ledger.exclusive(
+        Effect.gen(function* () {
+          const done = yield* ledger.applied(approvalId);
+          if (Option.isNone(done)) yield* ledger.recordApplied(approvalId, step("succeeded"));
+        }),
+      );
+    }
+    return { accepted: true } satisfies FleetCredentialOfferResult;
+  });
+
+  const reconcile = Effect.gen(function* () {
+    const self = yield* environment.getEnvironmentId;
+    for (const entry of yield* grants) {
+      if (!entry.holders.includes(self)) continue;
+      for (const holder of entry.holders) {
+        const envelope = yield* sealFor(entry.grant, holder);
+        if (Option.isNone(envelope)) continue;
+        yield* transport
+          .offer(holder, { credentialId: entry.grant.credentialId, envelope: envelope.value })
+          .pipe(Effect.ignore({ log: true }));
+      }
+    }
+  }).pipe(Effect.withSpan("FleetCredentials.reconcile"));
+
+  return FleetCredentials.of({
+    grants,
+    applyGrant,
+    adoptGrant,
+    addHolders,
+    dropHolder,
+    sealFor,
+    receiveOffer,
+    reconcile,
+  });
+});
+
+export const layer = Layer.effect(FleetCredentials, make);

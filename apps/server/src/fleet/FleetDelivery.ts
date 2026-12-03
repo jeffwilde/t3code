@@ -6,8 +6,6 @@
 import {
   AuthAccessWriteScope,
   ChangePolicy,
-  CredentialScope,
-  TrimmedNonEmptyString,
   defaultInstanceIdForDriver,
   EnvironmentId,
   FleetError,
@@ -33,6 +31,8 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as FleetApprovals from "./FleetApprovals.ts";
 import type { FleetApprovalPayload } from "./fleetApproval.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
+import { CredentialGrant } from "./FleetCredentials.ts";
+import * as FleetCredentials from "./FleetCredentials.ts";
 import { asksBeforeApplying } from "./fleetChangePolicy.ts";
 import * as FleetLedger from "./FleetLedger.ts";
 import * as FleetMembership from "./FleetMembership.ts";
@@ -48,7 +48,13 @@ export const AUTOMATIC_ELIGIBLE: ReadonlySet<string> = new Set<FleetOperationKin
 
 /** One delivery: an owner approval, or a member's proposal under the owner's standing approval. */
 export type FleetDeliveryInput =
-  | { readonly _tag: "approval"; readonly approval: string }
+  | {
+      readonly _tag: "approval";
+      readonly approval: string;
+      readonly envelope?: string | undefined;
+      /** The coordinator as the channel established it; absent when this host coordinates. */
+      readonly from?: EnvironmentId | undefined;
+    }
   | {
       readonly _tag: "proposal";
       readonly payload: FleetApprovalPayload;
@@ -69,17 +75,7 @@ export const SettingsChangeBody = Schema.Struct({
   patch: ServerSettingsPatch,
   providerInstanceMutation: Schema.optionalKey(ProviderInstanceMutation),
 });
-/** The added host, and for that host the whole member list it joins (trust design 4.2). */
-export const CredentialGrant = Schema.Struct({
-  credentialId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
-  instanceId: ProviderInstanceId,
-  methodId: TrimmedNonEmptyString,
-  mode: CredentialScope,
-  fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
-  custodian: Schema.optionalKey(EnvironmentId),
-  chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
-});
-export type CredentialGrant = typeof CredentialGrant.Type;
+export { CredentialGrant };
 
 /** The added hosts, and for them the members they join and the grants they hold (trust design 4.2). */
 export const HostAddBody = Schema.Struct({
@@ -101,6 +97,8 @@ const decodeSettingsChange = Schema.decodeUnknownEffect(SettingsChangeBody);
 const decodeHostAdd = Schema.decodeUnknownEffect(HostAddBody);
 const decodeHostRemove = Schema.decodeUnknownEffect(HostRemoveBody);
 const decodePolicyChange = Schema.decodeUnknownEffect(PolicyChangeBody);
+const decodeGrant = Schema.decodeUnknownEffect(CredentialGrant);
+const optionalGrant = Schema.decodeUnknownOption(CredentialGrant);
 const optionalSettingsChange = Schema.decodeUnknownOption(SettingsChangeBody);
 const optionalAgentEnable = Schema.decodeUnknownOption(AgentEnableBody);
 const optionalAgentDisable = Schema.decodeUnknownOption(AgentDisableBody);
@@ -159,6 +157,10 @@ export function objectKeys(payload: FleetApprovalPayload): Option.Option<Readonl
       );
     case "policy.change":
       return optionalPolicyChange(payload.body).pipe(Option.map(() => ["change-policy"]));
+    case "credential.propagate":
+      return optionalGrant(payload.body).pipe(
+        Option.map((grant) => [`credential:${grant.credentialId}`]),
+      );
     default:
       return Option.none();
   }
@@ -179,6 +181,7 @@ export const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   const installation = yield* InstallationService.InstallationService;
   const policies = yield* FleetChangePolicyStore.FleetChangePolicyStore;
+  const credentials = yield* FleetCredentials.FleetCredentials;
 
   const upsertInstance = Effect.fn("FleetDelivery.upsertInstance")(function* (
     instanceId: ProviderInstanceId,
@@ -197,6 +200,7 @@ export const make = Effect.gen(function* () {
     payload: FleetApprovalPayload,
     live: ReadonlyArray<string>,
     approver: string | undefined,
+    input: FleetDeliveryInput,
   ) {
     const self = yield* environment.getEnvironmentId;
     switch (payload.kind) {
@@ -261,12 +265,19 @@ export const make = Effect.gen(function* () {
             ]),
           );
           yield* membership.replace([...joined.values()]);
+          for (const grant of body.newHost?.grants ?? []) {
+            yield* credentials.adoptGrant(grant, [...joined.keys()]);
+          }
         } else {
           // Each existing member pins exactly the added hosts; a host forming the fleet also its own entry.
           const ownEntry = Option.isNone(yield* membership.member(self))
             ? (body.newHost?.members ?? []).filter((host) => host.environmentId === self)
             : [];
           yield* membership.add([...ownEntry, ...body.hosts].map(pin));
+          yield* credentials.addHolders(
+            (body.newHost?.grants ?? []).map((grant) => grant.credentialId),
+            body.hosts.map((host) => host.environmentId),
+          );
         }
         return answer("succeeded");
       }
@@ -275,12 +286,24 @@ export const make = Effect.gen(function* () {
         // A cooperative removed host forgets the fleet; a hostile one is no worse off.
         if (body.environmentId === self) yield* membership.replace([]);
         else yield* membership.remove(body.environmentId);
+        // A removed host is no holder, so no member offers it a credential again (7.3).
+        yield* credentials.dropHolder(body.environmentId);
         return answer("succeeded");
       }
       case "policy.change": {
         const body = yield* decodePolicyChange(payload.body);
         yield* policies.set(body.policy);
         return answer("succeeded");
+      }
+      case "credential.propagate": {
+        const grant = yield* decodeGrant(payload.body);
+        return yield* credentials.applyGrant({
+          grant,
+          holders: payload.targets.map((target) => EnvironmentId.make(target)),
+          approvalId: payload.id,
+          envelope: input._tag === "approval" ? input.envelope : undefined,
+          from: input._tag === "approval" ? input.from : undefined,
+        });
       }
       default:
         return answer("skipped", NOT_YET);
@@ -338,6 +361,16 @@ export const make = Effect.gen(function* () {
     return { payload: input.payload, approver: undefined };
   });
 
+  /** Whether this host should offer what it holds once the change is applied (7.3). */
+  const reconcilesAfter = (
+    payload: FleetApprovalPayload,
+    input: FleetDeliveryInput,
+    outcome: StepResult,
+  ) =>
+    outcome.phase === "succeeded" &&
+    (payload.kind === "host.add" ||
+      (payload.kind === "credential.propagate" && input._tag === "approval" && input.from !== undefined));
+
   const deliver = Effect.fn("FleetDelivery.deliver")(function* (input: FleetDeliveryInput) {
     const admitted = yield* admit(input).pipe(Effect.result);
     if (admitted._tag === "Failure") {
@@ -345,6 +378,18 @@ export const make = Effect.gen(function* () {
       return yield* "phase" in failure ? Effect.succeed(failure) : Effect.fail(failure);
     }
     const { payload, approver } = admitted.success;
+    const outcome = yield* applyOnce(input, payload, approver);
+    if (reconcilesAfter(payload, input, outcome)) {
+      yield* credentials.reconcile.pipe(Effect.ignore({ log: true }));
+    }
+    return outcome;
+  });
+
+  const applyOnce = Effect.fn("FleetDelivery.applyOnce")(function* (
+    input: FleetDeliveryInput,
+    payload: FleetApprovalPayload,
+    approver: string | undefined,
+  ) {
     return yield* ledger.exclusive(
       Effect.gen(function* () {
         const done = yield* ledger.applied(payload.id);
@@ -366,7 +411,7 @@ export const make = Effect.gen(function* () {
           yield* ledger.recordApplied(payload.id, superseded);
           return superseded;
         }
-        const outcome = yield* apply(payload, live, approver).pipe(
+        const outcome = yield* apply(payload, live, approver, input).pipe(
           Effect.catchTags({
             ServerSettingsError: (error) =>
               error.operation === "write-managed-setting" ||
@@ -377,6 +422,8 @@ export const make = Effect.gen(function* () {
               Effect.succeed(answer("failed", "The change is not valid on this host.")),
           }),
         );
+        // Waiting for a credential is not an answer yet: the next delivery or offer completes it.
+        if (outcome.phase === "pending") return outcome;
         if (outcome.phase === "succeeded") yield* ledger.recordObjects(live, stamp);
         yield* ledger.recordApplied(payload.id, outcome);
         return outcome;

@@ -34,6 +34,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
 import { FLEET_APPROVAL_TYP, type FleetApprovalPayload } from "./fleetApproval.ts";
+import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
 import * as FleetHostRecords from "./FleetHostRecords.ts";
@@ -124,10 +125,11 @@ export const makeTestHost = Effect.fn("fleetTestHosts.makeTestHost")(function* (
   );
   const delivery = Context.get(context, FleetDelivery.FleetDelivery);
   const records = Context.get(context, FleetHostRecords.FleetHostRecords);
+  const credentials = Context.get(context, FleetCredentials.FleetCredentials);
   network.register(environmentId, {
-    deliver: (message, from) =>
-      delivery.deliver(message._tag === "approval" ? message : { ...message, from }),
+    deliver: (message, from) => delivery.deliver({ ...message, from }),
     hostRecord: records.own,
+    offer: credentials.receiveOffer,
   });
   return { environmentId, name: options.name, sessions, context } satisfies TestHost;
 });
