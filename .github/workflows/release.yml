@@ -919,6 +919,12 @@ jobs:
         if: needs.preflight.outputs.release_channel != 'preview'
         run: node scripts/merge-release-update-manifests.ts release-assets
 
+      # Absent on a normal release. Present only when this client build declares
+      # apps/desktop/client-release-backend.json.
+      - name: Record a session-server constraint
+        if: needs.preflight.outputs.release_channel != 'preview'
+        run: node scripts/stamp-client-release-backend.ts release-assets
+
       # Updater manifests and blockmaps are what electron-updater consumes.
       # They are only listed for channels an updater is meant to follow.
       - id: release_files

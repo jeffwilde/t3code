@@ -6,11 +6,92 @@ export interface UpdateManifestFile {
 
 export type UpdateManifestScalar = string | number | boolean;
 
+/**
+ * What one client build says about session servers it must not replace.
+ * Absent on a normal release.
+ */
+export interface ClientReleaseBackend {
+  readonly minServerVersion?: string;
+  readonly brokenServerVersions?: readonly string[];
+  readonly orchestrationProtocol?: number;
+}
+
 export interface UpdateManifest {
   readonly version: string;
   readonly releaseDate: string;
   readonly files: ReadonlyArray<UpdateManifestFile>;
   readonly extras: Readonly<Record<string, UpdateManifestScalar>>;
+  readonly backend?: ClientReleaseBackend;
+}
+
+const CLIENT_RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+function clientReleaseVersion(value: string, label: string): string {
+  const version = value.trim();
+  if (!CLIENT_RELEASE_VERSION.test(version) || version.length > 64) {
+    throw new Error(`${label} must be a session-server version.`);
+  }
+  return version;
+}
+
+/** The `backend` object an update announcement carries. An empty declaration is refused. */
+export function parseClientReleaseBackend(value: unknown): ClientReleaseBackend {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("A session-server constraint must be an object.");
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (
+      key !== "minServerVersion" &&
+      key !== "brokenServerVersions" &&
+      key !== "orchestrationProtocol"
+    ) {
+      throw new Error(`A session-server constraint cannot include '${key}'.`);
+    }
+  }
+  const minServerVersion =
+    record.minServerVersion === undefined
+      ? undefined
+      : clientReleaseVersion(String(record.minServerVersion), "minServerVersion");
+  let brokenServerVersions: string[] | undefined;
+  if (record.brokenServerVersions !== undefined) {
+    if (!Array.isArray(record.brokenServerVersions) || record.brokenServerVersions.length === 0) {
+      throw new Error("brokenServerVersions must list at least one version.");
+    }
+    if (record.brokenServerVersions.length > 16) {
+      throw new Error("brokenServerVersions lists too many versions.");
+    }
+    brokenServerVersions = record.brokenServerVersions
+      .map((version) => clientReleaseVersion(String(version), "brokenServerVersions"))
+      .toSorted();
+    if (new Set(brokenServerVersions).size !== brokenServerVersions.length) {
+      throw new Error("brokenServerVersions repeats a version.");
+    }
+  }
+  let orchestrationProtocol: number | undefined;
+  if (record.orchestrationProtocol !== undefined) {
+    if (
+      typeof record.orchestrationProtocol !== "number" ||
+      !Number.isInteger(record.orchestrationProtocol) ||
+      record.orchestrationProtocol < 1 ||
+      record.orchestrationProtocol > 1_000_000
+    ) {
+      throw new Error("orchestrationProtocol must be a positive integer.");
+    }
+    orchestrationProtocol = record.orchestrationProtocol;
+  }
+  if (
+    minServerVersion === undefined &&
+    brokenServerVersions === undefined &&
+    orchestrationProtocol === undefined
+  ) {
+    throw new Error("A session-server constraint declares nothing.");
+  }
+  return {
+    ...(brokenServerVersions === undefined ? {} : { brokenServerVersions }),
+    ...(minServerVersion === undefined ? {} : { minServerVersion }),
+    ...(orchestrationProtocol === undefined ? {} : { orchestrationProtocol }),
+  };
 }
 
 interface MutableUpdateManifestFile {
@@ -74,13 +155,33 @@ export function parseUpdateManifest(
   const extras: Record<string, UpdateManifestScalar> = {};
   let version: string | null = null;
   let releaseDate: string | null = null;
+  let backend: ClientReleaseBackend | undefined;
   let inFiles = false;
+  let parsingBackend = false;
+  const backendLines: string[] = [];
   let currentFile: MutableUpdateManifestFile | null = null;
+
+  const finishBackend = (lineNumber: number) => {
+    if (!parsingBackend) return;
+    parsingBackend = false;
+    if (backend !== undefined) {
+      throw new Error(
+        `Invalid ${platformLabel} update manifest at ${sourcePath}:${lineNumber}: repeated backend.`,
+      );
+    }
+    backend = parseBackendBlock(backendLines, sourcePath, platformLabel, lineNumber);
+    backendLines.length = 0;
+  };
 
   for (const [index, rawLine] of lines.entries()) {
     const lineNumber = index + 1;
     const line = rawLine.trimEnd();
     if (line.length === 0) continue;
+    if (parsingBackend && (line.startsWith(" ") || line.startsWith("\t"))) {
+      backendLines.push(line.trim());
+      continue;
+    }
+    finishBackend(lineNumber);
 
     const fileUrlMatch = line.match(/^  - url:\s*(.+)$/);
     if (fileUrlMatch?.[1]) {
@@ -115,6 +216,20 @@ export function parseUpdateManifest(
 
     if (line === "files:") {
       inFiles = true;
+      continue;
+    }
+
+    if (line === "backend:") {
+      const finalizedBackendFile = parseFileRecord(
+        currentFile,
+        sourcePath,
+        lineNumber,
+        platformLabel,
+      );
+      if (finalizedBackendFile) files.push(finalizedBackendFile);
+      currentFile = null;
+      inFiles = false;
+      parsingBackend = true;
       continue;
     }
 
@@ -162,6 +277,7 @@ export function parseUpdateManifest(
     extras[key] = value;
   }
 
+  finishBackend(lines.length);
   const finalized = parseFileRecord(currentFile, sourcePath, lines.length, platformLabel);
   if (finalized) files.push(finalized);
 
@@ -182,7 +298,50 @@ export function parseUpdateManifest(
     releaseDate,
     files,
     extras,
+    ...(backend === undefined ? {} : { backend }),
   };
+}
+
+function parseBackendBlock(
+  lines: ReadonlyArray<string>,
+  sourcePath: string,
+  platformLabel: string,
+  lineNumber: number,
+): ClientReleaseBackend {
+  const record: Record<string, unknown> = {};
+  let broken: string[] | undefined;
+  for (const line of lines) {
+    const item = line.match(/^- (.+)$/);
+    if (item?.[1]) {
+      if (broken === undefined) {
+        throw new Error(
+          `Invalid ${platformLabel} update manifest at ${sourcePath}:${lineNumber}: version outside brokenServerVersions.`,
+        );
+      }
+      broken.push(parseScalarValue(item[1]) as string);
+      continue;
+    }
+    const field = line.match(/^([A-Za-z][A-Za-z0-9]*):\s*(.*)$/);
+    if (!field?.[1]) {
+      throw new Error(
+        `Invalid ${platformLabel} update manifest at ${sourcePath}:${lineNumber}: unsupported backend line '${line}'.`,
+      );
+    }
+    if (field[1] === "brokenServerVersions") {
+      broken = [];
+      record.brokenServerVersions = broken;
+      continue;
+    }
+    record[field[1]] = parseScalarValue(field[2] ?? "");
+  }
+  try {
+    return parseClientReleaseBackend(record);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "invalid session-server constraint";
+    throw new Error(
+      `Invalid ${platformLabel} update manifest at ${sourcePath}:${lineNumber}: ${message}`,
+    );
+  }
 }
 
 function mergeExtras(
@@ -203,6 +362,25 @@ function mergeExtras(
   }
 
   return merged;
+}
+
+function mergeBackend(
+  primary: ClientReleaseBackend | undefined,
+  secondary: ClientReleaseBackend | undefined,
+  platformLabel: string,
+): ClientReleaseBackend | undefined {
+  if (primary === undefined && secondary === undefined) return undefined;
+  if (primary === undefined || secondary === undefined) {
+    throw new Error(
+      `Cannot merge ${platformLabel} update manifests: the session-server constraint is missing from one architecture.`,
+    );
+  }
+  if (JSON.stringify(primary) !== JSON.stringify(secondary)) {
+    throw new Error(
+      `Cannot merge ${platformLabel} update manifests: conflicting session-server constraints.`,
+    );
+  }
+  return primary;
 }
 
 export function mergeUpdateManifests(
@@ -233,7 +411,55 @@ export function mergeUpdateManifests(
       primary.releaseDate >= secondary.releaseDate ? primary.releaseDate : secondary.releaseDate,
     files: [...filesByUrl.values()],
     extras: mergeExtras(primary.extras, secondary.extras, platformLabel),
+    ...(() => {
+      const backend = mergeBackend(primary.backend, secondary.backend, platformLabel);
+      return backend === undefined ? {} : { backend };
+    })(),
   };
+}
+
+function backendBlock(backend: ClientReleaseBackend): string[] {
+  const lines = ["backend:"];
+  if (backend.minServerVersion !== undefined) {
+    lines.push(`  minServerVersion: ${quoteYamlString(backend.minServerVersion)}`);
+  }
+  if (backend.brokenServerVersions !== undefined && backend.brokenServerVersions.length > 0) {
+    lines.push("  brokenServerVersions:");
+    for (const version of backend.brokenServerVersions) {
+      lines.push(`    - ${quoteYamlString(version)}`);
+    }
+  }
+  if (backend.orchestrationProtocol !== undefined) {
+    lines.push(`  orchestrationProtocol: ${backend.orchestrationProtocol}`);
+  }
+  return lines;
+}
+
+/** Insert `backend` into an updater manifest, leaving every other line as it was. */
+export function stampUpdateManifest(raw: string, backend: ClientReleaseBackend): string {
+  const normalized = raw.replace(/\r\n/g, "\n");
+  const source = normalized.endsWith("\n") ? normalized.slice(0, -1) : normalized;
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of source.split("\n")) {
+    if (skipping) {
+      if (line.startsWith(" ") || line.startsWith("\t") || line.length === 0) continue;
+      skipping = false;
+    }
+    if (line === "backend:") {
+      skipping = true;
+      continue;
+    }
+    kept.push(line);
+  }
+  const block = backendBlock(backend);
+  const releaseDate = kept.findIndex((line) => line.startsWith("releaseDate:"));
+  if (releaseDate === -1) {
+    kept.push(...block);
+  } else {
+    kept.splice(releaseDate, 0, ...block);
+  }
+  return `${kept.join("\n")}\n`;
 }
 
 function quoteYamlString(value: string): string {
@@ -259,6 +485,10 @@ export function serializeUpdateManifest(
     lines.push(`  - url: ${file.url}`);
     lines.push(`    sha512: ${file.sha512}`);
     lines.push(`    size: ${file.size}`);
+  }
+
+  if (manifest.backend !== undefined) {
+    lines.push(...backendBlock(manifest.backend));
   }
 
   for (const key of Object.keys(manifest.extras).toSorted()) {

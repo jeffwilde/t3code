@@ -1000,6 +1000,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     releaseChannelOnly: true,
   },
   {
+    id: "client-upgrade-behavior",
+    title: msg("App updates"),
+    to: "/settings/about",
+    searchTerms: [msg("automatic delayed manual install idle upgrade restart")],
+    desktopOnly: true,
+  },
+  {
     id: "cli-command",
     title: msg("t3 command"),
     to: "/settings/about",

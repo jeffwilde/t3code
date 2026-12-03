@@ -123,6 +123,10 @@
       "types": "./src/envTrampoline.ts",
       "import": "./src/envTrampoline.ts"
     },
+    "./clientUpgrade": {
+      "types": "./src/clientUpgrade.ts",
+      "import": "./src/clientUpgrade.ts"
+    },
     "./semver": {
       "types": "./src/semver.ts",
       "import": "./src/semver.ts"
