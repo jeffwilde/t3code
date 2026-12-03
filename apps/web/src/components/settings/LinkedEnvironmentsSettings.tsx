@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { pairingCodeHint } from "../fleet/outOfAppCopy";
 import {
   linkBackBlockLabel,
   linkBatchFailureLabel,
@@ -572,11 +573,7 @@ export function LinkEnvironmentDialog({
                 <Input
                   value={pairingCode}
                   onChange={(event) => setPairingCode(event.target.value)}
-                  placeholder={
-                    machine === null
-                      ? gt`From Sharing & access there, or t3 pair`
-                      : gt`Paste the code`
-                  }
+                  placeholder={machine === null ? pairingCodeHint() : gt`Paste the code`}
                   disabled={busy}
                   autoComplete="one-time-code"
                   nativeInput

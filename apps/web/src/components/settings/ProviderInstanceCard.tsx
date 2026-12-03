@@ -1,4 +1,5 @@
 import { Spinner } from "~/components/ui/spinner";
+import { updateCommandCopiedDetail } from "../fleet/outOfAppCopy";
 
 import {
   AlertTriangleIcon,
@@ -929,7 +930,7 @@ export function ProviderInstanceCard({
       toastManager.add({
         type: "success",
         title: gt`${{ provider: providerName }} update command copied`,
-        description: gt`Run it in a terminal when you are ready to update.`,
+        description: updateCommandCopiedDetail(),
       });
     },
     onError: (error, { providerName }) => {
