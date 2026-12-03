@@ -88,6 +88,7 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
   const configuredKey = options.apiKey?.trim() || undefined;
   const storeLock = yield* Semaphore.make(1);
   const renewals = yield* Effect.serviceOption(CursorKeyRenewals);
+  const httpClient = yield* Effect.serviceOption(HttpClient.HttpClient);
   const failure = (operation: string, detail: string, cause?: unknown) =>
     new ProviderSetupError({ instanceId: options.instanceId, operation, detail, cause });
   const load = Effect.tryPromise({
@@ -157,7 +158,28 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
       catch: (cause) => failure("start", "Grok Build sign-in failed.", cause),
     });
     if (!credentials) return yield* failure("start", "Grok Build sign-in failed.");
-    yield* commit(credentials);
+    yield* commit(yield* withoutExpiry(credentials));
+  });
+
+  // The SDK always mints with an expiry; a key without one never needs fleet renewal (design 7.4
+  // step 4). If Grok refuses, the SDK's key stays and renewal (step 5) takes over.
+  const withoutExpiry = Effect.fn("CursorFleetAuth.withoutExpiry")(function* (
+    credentials: StoredSdkCredentials,
+  ) {
+    if (httpClient._tag === "None") return credentials;
+    const minted = yield* mintSuccessorCursorApiKey({
+      backendUrl: credentials.backendUrl,
+      apiKey: credentials.apiKey,
+      name: `T3 Code - ${options.displayName}`,
+    }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient.value), Effect.option);
+    if (minted._tag === "None") {
+      yield* Effect.logInfo("Grok Build did not mint a key without expiry; keeping the SDK's key", {
+        instanceId: options.instanceId,
+      });
+      return credentials;
+    }
+    const { apiKeyExpiresAtMs: _expiry, ...rest } = credentials;
+    return { ...rest, apiKey: minted.value, createdAtMs: yield* Clock.currentTimeMillis };
   });
 
   const pastedKey = Effect.fnUntraced(function* (

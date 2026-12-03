@@ -143,6 +143,45 @@ it.layer(
     }),
   );
 
+  it.effect("replaces the SDK's expiring key with one that does not expire", () =>
+    Effect.gen(function* () {
+      const calls: string[] = [];
+      const harness = yield* makeHarness("grok-no-expiry").pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          fakeBackend(calls, { exchange: 200, create: 200 }),
+        ),
+      );
+      yield* harness.auth.controller.start(owner, Effect.void, CURSOR_BROWSER_METHOD_ID);
+      yield* waitFor(harness, (state) => state.interaction?.type === "browser");
+      harness.complete.resolve();
+      yield* waitFor(harness, (state) => state.phase === "succeeded");
+      const saved = yield* stored(harness);
+      expect(saved?.apiKey).toBe("test-only-successor-key");
+      expect(saved?.apiKeyExpiresAtMs).toBeUndefined();
+      expect(saved?.email).toBe("grok@example.com");
+      expect(calls).toHaveLength(2);
+    }),
+  );
+
+  it.effect("keeps the SDK's key when Grok refuses a key without expiry", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness("grok-expiry-kept").pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          fakeBackend([], { exchange: 200, create: 400 }),
+        ),
+      );
+      yield* harness.auth.controller.start(owner, Effect.void, CURSOR_BROWSER_METHOD_ID);
+      yield* waitFor(harness, (state) => state.interaction?.type === "browser");
+      harness.complete.resolve();
+      yield* waitFor(harness, (state) => state.phase === "succeeded");
+      const saved = yield* stored(harness);
+      expect(saved?.apiKey).toBe("test-only-minted-key");
+      expect(saved?.apiKeyExpiresAtMs).toBe(MINTED_KEY_TTL_MS);
+    }),
+  );
+
   it.effect("saves nothing when browser sign-in is cancelled", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness("grok-cancel");
