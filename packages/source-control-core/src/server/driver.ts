@@ -8,6 +8,8 @@ import type {
 import type * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
+import type * as Option from "effect/Option";
+import type * as Redacted from "effect/Redacted";
 import type { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
@@ -50,6 +52,13 @@ export interface SourceControlSignIn {
   ) => Effect.Effect<SourceControlAppAccess["status"]>;
 }
 
+/** A credential the server pushes with itself. Never handed to an agent or written to a log. */
+export interface SourceControlPushCredential {
+  readonly token: Redacted.Redacted<string>;
+  /** Where the driver found it, e.g. GitHub's `settings`, `app`, `env` or `gh`. */
+  readonly source: string;
+}
+
 export interface SourceControlDriverInstance {
   readonly sourceControl: SourceControlProvider.SourceControlProvider["Service"];
   readonly discovery: SourceControlProviderDiscoverySpec;
@@ -73,6 +82,11 @@ export interface SourceControlDriverInstance {
   readonly isRepositoryStarred?: (host: string, repository: string) => Effect.Effect<boolean>;
   /** Stars `repository` as the server's account on `host`; false when the forge refused. */
   readonly starRepository?: (host: string, repository: string) => Effect.Effect<boolean>;
+  /** The server's credential for pushing to `repository` (`owner/name`) on `host`, if it has one. */
+  readonly pushCredentialFor?: (input: {
+    readonly host: string;
+    readonly repository: string;
+  }) => Effect.Effect<Option.Option<SourceControlPushCredential>>;
 }
 
 /** What the server gives every driver. A driver builds anything else it needs itself. */

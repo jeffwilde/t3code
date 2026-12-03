@@ -1,8 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 
-import { makeIsRepositoryStarred, makeStarRepository } from "./driver.ts";
+import { makeIsRepositoryStarred, makePushCredentialFor, makeStarRepository } from "./driver.ts";
+import * as GitHubCredentials from "./GitHubCredentials.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 
@@ -47,5 +50,43 @@ describe("starred", () => {
         "PUT user/starred/pingdotgg/uploadthing",
       ]);
     }).pipe(Effect.provide(api));
+  });
+});
+
+describe("pushCredentialFor", () => {
+  it.effect("returns the host's credential redacted, and none for bad input or no sign-in", () => {
+    const hosts: Array<string> = [];
+    const credentials = Layer.mock(GitHubCredentials.GitHubCredentials)({
+      get: (host) => {
+        hosts.push(host);
+        return host === "github.com"
+          ? Effect.succeed({
+              host,
+              token: Redacted.make("ghp_fake"),
+              source: "app" as const,
+              fingerprint: "fp",
+            })
+          : Effect.fail(new GitHubCredentials.GitHubNotSignedInError({ host }));
+      },
+    });
+    return Effect.gen(function* () {
+      const pushCredentialFor = yield* makePushCredentialFor;
+      const found = yield* pushCredentialFor({ host: "github.com", repository: "owner/config" });
+      assert.isTrue(Option.isSome(found));
+      const credential = Option.getOrThrow(found);
+      assert.strictEqual(credential.source, "app");
+      assert.strictEqual(Redacted.value(credential.token), "ghp_fake");
+      assert.notInclude(String(credential.token), "ghp_fake");
+      assert.isTrue(
+        Option.isNone(yield* pushCredentialFor({ host: "ghe.example.com", repository: "o/r" })),
+      );
+      assert.isTrue(
+        Option.isNone(yield* pushCredentialFor({ host: "evil.com/x", repository: "o/r" })),
+      );
+      assert.isTrue(
+        Option.isNone(yield* pushCredentialFor({ host: "github.com", repository: "../repos" })),
+      );
+      assert.deepStrictEqual(hosts, ["github.com", "ghe.example.com"]);
+    }).pipe(Effect.provide(credentials));
   });
 });
