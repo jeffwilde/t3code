@@ -18,15 +18,11 @@ import {
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
+import { isFleetBuild } from "../connection/fleetBuild";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { usePrepareTriage } from "./usePrepareTriage";
 
 const CLI_COMMAND = "npx t3 triage";
-
-declare const __T3CODE_FLEET_PRIVATE__: boolean | undefined;
-// Fleet builds never send the user to a terminal (S3); the vendor build keeps its hint.
-const fleetPrivate =
-  typeof __T3CODE_FLEET_PRIVATE__ !== "undefined" && __T3CODE_FLEET_PRIVATE__ === true;
 
 /**
  * In-app `t3 triage`, as on web: the server writes the session files and
@@ -40,7 +36,8 @@ export function useStartTriage() {
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
 
   const fail = (message: string) =>
-    fleetPrivate
+    // A fleet build keeps the user in the app: no command to run on the host.
+    isFleetBuild()
       ? Dialog.alert(gt`Could not start triage`, message)
       : Dialog.alert(
           gt`Could not start triage`,
