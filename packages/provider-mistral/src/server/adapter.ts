@@ -108,10 +108,11 @@ type MistralRuntimeInput = AcpAdapterV2RuntimeInput & {
 export const mistralSpawnEnvironment = Effect.fn("mistralSpawnEnvironment")(function* (
   settings: MistralSettings,
   routing: MistralRouting,
-  input: { readonly environment: NodeJS.ProcessEnv } & Pick<
-    MistralRuntimeInput,
-    "modelSelection" | "threadId"
-  >,
+  input: {
+    readonly environment: NodeJS.ProcessEnv;
+    readonly modelSelection?: ModelSelection | undefined;
+    readonly threadId?: ThreadId | undefined;
+  },
 ) {
   const routeId = resolveMistralRoute(
     input.modelSelection?.routeId,
