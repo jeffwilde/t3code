@@ -62,5 +62,19 @@ export async function verifyRoboIdentity({ token, issuer, audience, fetchJwks, n
   const normalSubject = typeof claims.sub === 'string' && /^(?:google:[a-f0-9]{64}|robo:[A-Za-z0-9_-]{16,64})$/.test(claims.sub);
   const explicitTestSubject = allowSyntheticTestSubject === true && issuer === 'https://auth-test.robo.ai' && audience === 'https://t3-test.robo.ai' && typeof claims.sub === 'string' && /^robo-test:[A-Za-z0-9_-]{1,64}$/.test(claims.sub);
   if ((!normalSubject && !explicitTestSubject) || claims.exp * 1000 <= nowMs) throw new Error('Robo identity is not eligible');
-  return { subject: claims.sub, audience, expiresAtMs: claims.exp * 1000 };
+  return { subject: claims.sub, audience, expiresAtMs: claims.exp * 1000, fleetOwner: fleetOwnerGrant(claims, audience) };
+}
+
+const FLEET_OWNER_CLIENTS = new Set(['robo-authenticator', 't3-desktop']);
+
+/** The Robo login carries a signed owner grant. A missing or default grant is not one. */
+function fleetOwnerGrant(claims, audience) {
+  if (audience !== 'https://t3.robo.ai') return false;
+  const ent = claims.ent;
+  if (ent === null || typeof ent !== 'object' || Array.isArray(ent)) return false;
+  if (ent.svc !== 't3:jeff' || ent.role !== 'owner' || ent.src !== 'grant') return false;
+  if (!Array.isArray(ent.roles) || ent.roles.length < 1 || ent.roles.length > 8) return false;
+  if (!ent.roles.every((role) => typeof role === 'string' && role.length > 0 && role.length <= 32)) return false;
+  if (!ent.roles.includes('owner')) return false;
+  return typeof claims.azp === 'string' && FLEET_OWNER_CLIENTS.has(claims.azp);
 }

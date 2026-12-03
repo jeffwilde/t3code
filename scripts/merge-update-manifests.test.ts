@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { Command } from "effect/cli";
 
+import { stampUpdateManifest } from "./lib/update-manifest.ts";
 import {
   mergePlatformUpdateManifests,
   mergeUpdateManifestsCommand,
@@ -140,6 +141,82 @@ releaseDate: '2026-03-07T10:36:07.540Z'
 
     const reparsed = parsePlatformUpdateManifest("win", serialized, "latest-win-x64.yml");
     assert.equal(reparsed.version, "1.0");
+  });
+
+  const constrained = `version: '0.1.13'
+files:
+  - url: RoboCode-0.1.13-arm64.zip
+    sha512: armsha
+    size: 10
+path: RoboCode-0.1.13-arm64.zip
+sha512: armsha
+backend:
+  minServerVersion: '0.1.12'
+  brokenServerVersions:
+    - '0.1.11'
+  orchestrationProtocol: 4
+releaseDate: '2026-03-07T10:36:07.540Z'
+`;
+
+  it("keeps a session-server constraint on the updater manifest", () => {
+    const manifest = parsePlatformUpdateManifest("mac", constrained, "latest-mac.yml");
+    assert.deepEqual(manifest.backend, {
+      minServerVersion: "0.1.12",
+      brokenServerVersions: ["0.1.11"],
+      orchestrationProtocol: 4,
+    });
+    const serialized = serializePlatformUpdateManifest("mac", manifest);
+    assert.deepEqual(
+      parsePlatformUpdateManifest("mac", serialized, "latest-mac.yml").backend,
+      manifest.backend,
+    );
+  });
+
+  it("omits backend from a normal updater manifest", () => {
+    const manifest = parsePlatformUpdateManifest(
+      "mac",
+      `version: '0.1.13'
+files:
+  - url: RoboCode-0.1.13-arm64.zip
+    sha512: armsha
+    size: 10
+releaseDate: '2026-03-07T10:36:07.540Z'
+`,
+      "latest-mac.yml",
+    );
+    assert.equal(manifest.backend, undefined);
+    assert.isFalse(serializePlatformUpdateManifest("mac", manifest).includes("backend:"));
+  });
+
+  it("stamps the constraint into the fetched manifest without removing its other lines", () => {
+    const original = `version: '0.1.13'
+files:
+  - url: RoboCode-0.1.13-arm64.zip
+    sha512: armsha
+    size: 10
+path: RoboCode-0.1.13-arm64.zip
+sha512: armsha
+releaseDate: '2026-03-07T10:36:07.540Z'
+`;
+    const stamped = stampUpdateManifest(original, {
+      minServerVersion: "0.1.12",
+      brokenServerVersions: ["0.1.11"],
+      orchestrationProtocol: 4,
+    });
+    assert.ok(stamped.includes("path: RoboCode-0.1.13-arm64.zip"));
+    assert.deepEqual(parsePlatformUpdateManifest("mac", stamped, "latest-mac.yml").backend, {
+      minServerVersion: "0.1.12",
+      brokenServerVersions: ["0.1.11"],
+      orchestrationProtocol: 4,
+    });
+    assert.equal(
+      stampUpdateManifest(stamped, {
+        minServerVersion: "0.1.12",
+        brokenServerVersions: ["0.1.11"],
+        orchestrationProtocol: 4,
+      }),
+      stamped,
+    );
   });
 });
 

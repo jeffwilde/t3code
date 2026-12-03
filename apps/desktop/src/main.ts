@@ -19,6 +19,9 @@ import * as Layer from "effect/Layer";
 
 import * as Electron from "electron";
 
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
+import { ensureFleetMockKeychainArgument } from "./app/fleetStorageCanary.ts";
+
 import * as NetService from "@t3tools/shared/Net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
@@ -81,6 +84,18 @@ import * as DesktopWindow from "./window/DesktopWindow.ts";
 import * as DesktopWslBackend from "./wsl/DesktopWslBackend.ts";
 import * as DesktopWslEnvironment from "./wsl/DesktopWslEnvironment.ts";
 import * as DesktopWslServerTree from "./wsl/DesktopWslServerTree.ts";
+
+// A double-clicked fleet app has no launcher arguments. Select the mock keychain
+// before ready so startup does not touch the macOS login keychain or stop.
+if (
+  ensureFleetMockKeychainArgument({
+    fleet: fleetPrivateBuild,
+    platform: process.platform,
+    argv: process.argv,
+  })
+) {
+  Electron.app.commandLine.appendSwitch("use-mock-keychain");
+}
 
 if (process.argv.includes("--version")) {
   try {

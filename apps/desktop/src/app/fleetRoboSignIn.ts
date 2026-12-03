@@ -28,6 +28,27 @@ export interface FleetSecretStore {
   get(name: string): Promise<string | null>;
 }
 
+/** Persist Robo tokens in the fleet state directory. Files are owner-only and do not use the macOS keychain. */
+export async function fileFleetSecretStore(stateDir: string): Promise<FleetSecretStore> {
+  const directory = NodePath.join(stateDir, "fleet-robo");
+  return {
+    async put(name, value) {
+      await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
+      const destination = NodePath.join(directory, name);
+      const temporary = NodePath.join(directory, `${NodeCrypto.randomBytes(8).toString("hex")}.tmp`);
+      await NodeFSP.writeFile(temporary, value, { mode: 0o600 });
+      await NodeFSP.rename(temporary, destination);
+    },
+    async get(name) {
+      try {
+        return await NodeFSP.readFile(NodePath.join(directory, name), "utf8");
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
 /** Persist Robo tokens with Electron safeStorage. The plaintext is not written. */
 export async function electronFleetSecretStore(stateDir: string): Promise<FleetSecretStore> {
   const { safeStorage } = await import("electron");
@@ -84,7 +105,98 @@ function html(status: number, body: string, response: NodeHttp.ServerResponse): 
 }
 
 const RETURN_PAGE =
-  '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>T3 Code</title></head><body><main><h1>Return to T3 Code</h1><p>Your sign-in response has been received. You can close this tab.</p></main></body></html>';
+  '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboCode</title></head><body><main><h1>Return to RoboCode</h1><p>Your sign-in response has been received. You can close this tab.</p></main></body></html>';
+
+function issuedResourceToken(
+  body: unknown,
+  audience: string,
+): { readonly accessToken: string; readonly refreshToken: string } | null {
+  if (typeof body !== "object" || body === null) return null;
+  const record = body as Record<string, unknown>;
+  const tokens = record.resource_tokens;
+  if (typeof tokens !== "object" || tokens === null) return null;
+  const accessToken = (tokens as Record<string, unknown>)[audience];
+  const refreshToken = record.refresh_token;
+  if (typeof accessToken !== "string" || accessToken.length === 0) return null;
+  if (typeof refreshToken !== "string" || refreshToken.length < 16 || /\s/.test(refreshToken)) {
+    return null;
+  }
+  return { accessToken, refreshToken };
+}
+
+/**
+ * Exchange a stored refresh token. The access token is resource_tokens[audience].
+ * The replacement refresh token is stored before the access token is used.
+ * A 400 or 401 discards the session.
+ */
+export async function refreshFleetRoboAccess(input: {
+  readonly store: FleetSecretStore;
+  readonly config: FleetRoboConfig;
+  readonly fetchImpl?: typeof fetch;
+  readonly now?: () => number;
+}): Promise<VerifiedFleetIdentity | null> {
+  const refreshToken = await input.store.get(REFRESH_SECRET);
+  if (
+    refreshToken === null ||
+    refreshToken.length < 16 ||
+    refreshToken.trim() !== refreshToken ||
+    /\s/.test(refreshToken)
+  ) {
+    return null;
+  }
+  let response: Response;
+  try {
+    response = await (input.fetchImpl ?? fetch)(new URL("/token", input.config.issuer), {
+      method: "POST",
+      redirect: "error",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: input.config.clientId,
+        refresh_token: refreshToken,
+        resource: input.config.audience,
+      }),
+    });
+  } catch {
+    return null;
+  }
+  if (response.status === 400 || response.status === 401) {
+    await input.store.put(ACCESS_SECRET, "");
+    await input.store.put(REFRESH_SECRET, "");
+    await input.store.put(IDENTITY_SECRET, "");
+    clearVerifiedFleetIdentity();
+    return null;
+  }
+  if (!response.ok) return null;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return null;
+  }
+  const issued = issuedResourceToken(body, input.config.audience);
+  if (issued === null) return null;
+  await input.store.put(REFRESH_SECRET, issued.refreshToken);
+  const now = input.now ?? Date.now;
+  try {
+    const identity = await verifyRoboIdentity({
+      token: issued.accessToken,
+      issuer: input.config.issuer,
+      audience: input.config.audience,
+      now,
+      fetchJwks: async (url) => {
+        if (url !== `${input.config.issuer}/jwks.json`) throw new Error("Robo signing keys unavailable");
+        return (input.fetchImpl ?? fetch)(url);
+      },
+    });
+    await input.store.put(ACCESS_SECRET, issued.accessToken);
+    await input.store.put(IDENTITY_SECRET, encodeFleetIdentity(identity));
+    rememberVerifiedFleetIdentity(identity);
+    return identity;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Open the system browser for Robo PKCE. Nothing is stored until the token

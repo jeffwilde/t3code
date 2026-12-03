@@ -6,7 +6,12 @@ import {
   signAccessToken,
 } from "../../../../packages/client-runtime/src/fleet/testJwtFixture.mjs";
 import { clearVerifiedFleetIdentity, currentFleetIdentity, rememberVerifiedFleetIdentity } from "./fleetRoboSession.ts";
-import { restoreFleetIdentity, startFleetRoboSignIn, type FleetSecretStore } from "./fleetRoboSignIn.ts";
+import {
+  refreshFleetRoboAccess,
+  restoreFleetIdentity,
+  startFleetRoboSignIn,
+  type FleetSecretStore,
+} from "./fleetRoboSignIn.ts";
 
 const config = {
   issuer: "https://auth-test.robo.ai",
@@ -204,4 +209,75 @@ it("drops an expired, mismatched, or unreadable sealed subject", async () => {
   expect(
     await restoreFleetIdentity({ store, nowMs: now, audience: config.audience }),
   ).toBeNull();
+});
+
+it("replaces the refresh token before keeping a verified access token", async () => {
+  const key = await generateSigningKey("test-key");
+  const now = 1_800_000_000_000;
+  const accessToken = await signAccessToken(
+    {
+      iss: config.issuer,
+      aud: config.audience,
+      sub: "robo:abcdefghijklmnop",
+      nbf: Math.floor(now / 1000) - 10,
+      exp: Math.floor(now / 1000) + 600,
+    },
+    key,
+  );
+  const store = memoryStore();
+  await store.put("fleet-robo-refresh", "refresh-token-old");
+  let storedRefreshBeforeAccess = false;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/token") {
+      const body = String(init?.body);
+      expect(body).toContain("grant_type=refresh_token");
+      expect(body).toContain("resource=https%3A%2F%2Ft3-test.robo.ai");
+      expect(body).not.toContain("access_token");
+      return new Response(
+        JSON.stringify({
+          access_token: "not-the-resource-token",
+          resource_tokens: { [config.audience]: accessToken },
+          refresh_token: "refresh-token-new",
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.pathname === "/jwks.json") {
+      storedRefreshBeforeAccess = store.saved.get("fleet-robo-refresh") === "refresh-token-new";
+      expect(store.saved.has("fleet-robo-access")).toBe(false);
+      return new Response(JSON.stringify({ keys: [publicJwk(key)] }), { status: 200 });
+    }
+    return new Response("missing", { status: 404 });
+  };
+  const identity = await refreshFleetRoboAccess({
+    config,
+    store,
+    fetchImpl,
+    now: () => now,
+  });
+  expect(storedRefreshBeforeAccess).toBe(true);
+  expect(identity?.subject).toBe("robo:abcdefghijklmnop");
+  expect(store.saved.get("fleet-robo-refresh")).toBe("refresh-token-new");
+  expect(store.saved.get("fleet-robo-access")).toBe(accessToken);
+  expect(store.saved.get("fleet-robo-identity")).not.toContain(accessToken);
+});
+
+it("discards the session when refresh is rejected", async () => {
+  const now = 1_800_000_000_000;
+  rememberVerifiedFleetIdentity({
+    subject: "robo:abcdefghijklmnop",
+    audience: config.audience,
+    expiresAtMs: now + 60_000,
+  });
+  const store = memoryStore();
+  await store.put("fleet-robo-refresh", "refresh-token-old");
+  await store.put("fleet-robo-access", "access-token-old");
+  const fetchImpl: typeof fetch = async () => new Response("no", { status: 400 });
+  expect(
+    await refreshFleetRoboAccess({ config, store, fetchImpl, now: () => now }),
+  ).toBeNull();
+  expect(store.saved.get("fleet-robo-refresh")).toBe("");
+  expect(store.saved.get("fleet-robo-access")).toBe("");
+  expect(currentFleetIdentity(now)).toBeNull();
 });

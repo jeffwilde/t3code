@@ -10,6 +10,7 @@ import {
   authScopeResponse,
   AuthSessionState,
   sessionGrantsScope,
+  sessionHasLegacyPermissions,
 } from "./auth.ts";
 
 describe("authorization grants", () => {
@@ -128,5 +129,67 @@ describe("authorization grants", () => {
     },
   ] as const)("sessionGrantsScope accepts $label", ({ session, scope, expected }) => {
     expect(sessionGrantsScope(session, scope)).toBe(expected);
+  });
+
+  it("keeps a deliberate read-only grant current and still notices a deprecated grant", () => {
+    // Issued DPoP session state: stored scopes are exactly orchestration:read, and the
+    // server echoes them as permissions. Both current server versions do this.
+    const viewer = {
+      authenticated: true,
+      scopes: ["orchestration:read"],
+      permissions: ["orchestration:read"],
+      auth: { serverUpdateScope: "environment:maintain" },
+    } as const;
+    expect(sessionHasLegacyPermissions(viewer)).toBe(false);
+    expect(sessionGrantsScope(viewer, "orchestration:read")).toBe(true);
+    expect(sessionGrantsScope(viewer, "orchestration:operate")).toBe(false);
+    expect(sessionGrantsScope(viewer, "filesystem:read")).toBe(false);
+
+    // A still-issued narrow role is not legacy just because split children are absent.
+    expect(
+      sessionHasLegacyPermissions({
+        authenticated: true,
+        scopes: ["orchestration:read", "orchestration:operate"],
+        permissions: ["orchestration:read", "orchestration:operate"],
+        auth: { serverUpdateScope: "environment:maintain" },
+      }),
+    ).toBe(false);
+
+    // Pre-split standard client set. review:write can no longer be granted.
+    const deprecated = {
+      authenticated: true,
+      scopes: [
+        "orchestration:read",
+        "orchestration:operate",
+        "terminal:operate",
+        "review:write",
+        "relay:read",
+      ],
+      permissions: [
+        "orchestration:read",
+        "orchestration:operate",
+        "terminal:operate",
+        "review:write",
+        "relay:read",
+      ],
+      auth: { serverUpdateScope: "environment:maintain" },
+    } as const;
+    expect(sessionHasLegacyPermissions(deprecated)).toBe(true);
+    expect(
+      sessionHasLegacyPermissions({
+        authenticated: true,
+        permissions: ["review:write"],
+        auth: { serverUpdateScope: "environment:maintain" },
+      }),
+    ).toBe(true);
+
+    // An old server omits permissions. Parent expansion stays in sessionGrantsScope.
+    expect(
+      sessionHasLegacyPermissions({
+        authenticated: true,
+        scopes: ["orchestration:read", "review:write"],
+        auth: {},
+      }),
+    ).toBe(false);
   });
 });

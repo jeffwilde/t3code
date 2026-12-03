@@ -65,9 +65,11 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 const DESKTOP_APP_ID = "com.t3tools.t3code";
 const FLEET_DESKTOP_APP_ID = "ai.robo.t3code.fleet";
-const FLEET_DESKTOP_PRODUCT_NAME = "T3 Code Fleet";
+const FLEET_DESKTOP_PRODUCT_NAME = "RoboCode";
 
-/** A fleet package must not reuse the vendor app id or claim the vendor URL scheme. */
+const LINK_ROUTER_SCHEME = /^[a-z][a-z0-9+.-]*$/;
+
+/** A fleet package must not reuse the vendor app id. Its URL scheme comes from the link router. */
 export function resolvePackagedDesktopIdentity(
   env: Readonly<Record<string, string | undefined>>,
 ): {
@@ -76,10 +78,14 @@ export function resolvePackagedDesktopIdentity(
   readonly protocolSchemes: readonly string[];
 } {
   if (env.T3CODE_FLEET_NO_CLOUD === "1") {
+    const scheme = env.T3CODE_LINK_ROUTER_SCHEME?.trim() ?? "";
+    if (!LINK_ROUTER_SCHEME.test(scheme)) {
+      throw new Error("T3CODE_LINK_ROUTER_SCHEME must be set for a fleet package.");
+    }
     return {
       appId: FLEET_DESKTOP_APP_ID,
       productName: FLEET_DESKTOP_PRODUCT_NAME,
-      protocolSchemes: ["t3code-fleet"],
+      protocolSchemes: [scheme],
     };
   }
   return {
@@ -2790,7 +2796,18 @@ export function resolveDesktopWebAssetBrand(version: string): WebAssetBrand {
   return resolveWebAssetBrandForChannel(resolveDesktopUpdateChannel(version));
 }
 
-export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIconAssets {
+export function resolveDesktopBuildIconAssets(
+  version: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): DesktopBuildIconAssets {
+  if (env.T3CODE_FLEET_NO_CLOUD === "1") {
+    return {
+      macIconPng: BRAND_ASSET_PATHS.fleetIconPng,
+      linuxIconPng: BRAND_ASSET_PATHS.fleetIconPng,
+      windowsIconIco: BRAND_ASSET_PATHS.fleetWindowsIconIco,
+    };
+  }
+
   if (resolveDesktopUpdateChannel(version) === "nightly") {
     return {
       macIconPng: BRAND_ASSET_PATHS.nightlyMacIconPng,
@@ -2894,6 +2911,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac") {
     const path = yield* Path.Path;
     const repoRoot = yield* RepoRoot;
+    const desktopProductName = packagedIdentity.productName ?? "T3 Code";
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
       icon: "icon.icns",
@@ -2901,24 +2919,15 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       extendInfo: {
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
-        NSLocalNetworkUsageDescription:
-          "T3 Code connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
-        NSCalendarsUsageDescription:
-          "Commands you run in T3 Code may need access to your calendars.",
-        NSCalendarsFullAccessUsageDescription:
-          "Commands you run in T3 Code may need to read and write your calendar events.",
-        NSCalendarsWriteOnlyAccessUsageDescription:
-          "Commands you run in T3 Code may need to add events to your calendars.",
-        NSScreenCaptureUsageDescription:
-          "T3 Code captures the active window when you use the window capture shortcut.",
-        NSCameraUsageDescription:
-          "T3 Code lets commands run by terminals and coding agents use the camera.",
-        NSMicrophoneUsageDescription:
-          "T3 Code lets commands run by terminals and coding agents use the microphone.",
-        NSAppleEventsUsageDescription:
-          "T3 Code lets commands run by terminals and coding agents control other apps.",
-        NSSpeechRecognitionUsageDescription:
-          "T3 Code transcribes your dictation on this Mac when you choose Apple Speech.",
+        NSLocalNetworkUsageDescription: `${desktopProductName} connects to devices on your local network for remote environments and commands run by terminals and coding agents.`,
+        NSCalendarsUsageDescription: `Commands you run in ${desktopProductName} may need access to your calendars.`,
+        NSCalendarsFullAccessUsageDescription: `Commands you run in ${desktopProductName} may need to read and write your calendar events.`,
+        NSCalendarsWriteOnlyAccessUsageDescription: `Commands you run in ${desktopProductName} may need to add events to your calendars.`,
+        NSScreenCaptureUsageDescription: `${desktopProductName} captures the active window when you use the window capture shortcut.`,
+        NSCameraUsageDescription: `${desktopProductName} lets commands run by terminals and coding agents use the camera.`,
+        NSMicrophoneUsageDescription: `${desktopProductName} lets commands run by terminals and coding agents use the microphone.`,
+        NSAppleEventsUsageDescription: `${desktopProductName} lets commands run by terminals and coding agents control other apps.`,
+        NSSpeechRecognitionUsageDescription: `${desktopProductName} transcribes your dictation on this Mac when you choose Apple Speech.`,
         // macOS lists an app under Default web browser only when it opens web
         // pages as documents as well as http and https links (see protocols).
         CFBundleDocumentTypes: [
@@ -2954,7 +2963,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       // Finder caches DMG backgrounds by volume name; give each installer its own.
-      title: `${resolveDesktopProductName(version)} ${version} Installer`,
+      title: `${packagedIdentity.productName ?? resolveDesktopProductName(version)} ${version} Installer`,
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
@@ -3850,6 +3859,19 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
 
   const webAssetBrand = resolveDesktopWebAssetBrand(appVersion);
   yield* applyWebBrandAssets(webAssetBrand, "apps/server/dist/client");
+  if (process.env.T3CODE_FLEET_NO_CLOUD === "1") {
+    const clientDir = path.join(repoRoot, "apps/server/dist/client");
+    const fleetWebIcons = [
+      ["assets/fleet/web/favicon-16.png", "favicon-16x16.png"],
+      ["assets/fleet/web/favicon-32.png", "favicon-32x32.png"],
+      ["assets/fleet/web/apple-touch.png", "apple-touch-icon.png"],
+      ["assets/fleet/web/icon-192.png", "icon-192x192.png"],
+      ["assets/fleet/web/icon-512.png", "icon-512x512.png"],
+    ] as const;
+    for (const [source, name] of fleetWebIcons) {
+      yield* fs.copyFile(path.join(repoRoot, source), path.join(clientDir, name));
+    }
+  }
   yield* Effect.log(`[desktop-artifact] Applied ${webAssetBrand} web client branding.`);
   yield* validateBundledClientAssets(path.dirname(bundledClientEntry));
 

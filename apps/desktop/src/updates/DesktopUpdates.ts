@@ -44,7 +44,17 @@ import {
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import {
+  decideClientUpgrade,
+  readClientReleaseBackend,
+  type ClientReleaseBackend,
+  type ClientUpdateBehavior,
+  type ClientUpgradeDecision,
+  type RunningBackend,
+} from "@t3tools/shared/clientUpgrade";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { compareSemverVersions } from "@t3tools/shared/semver";
+import { clientWindowActivity } from "./clientUpgradeActivity.ts";
 import {
   createInitialDesktopUpdateState,
   reduceDesktopUpdateStateOnCheckFailure,
@@ -59,6 +69,7 @@ import {
   reduceDesktopUpdateStateOnUpdateAvailable,
   resolveNotAppliedInstallVersion,
 } from "./updateMachine.ts";
+import { brand } from "../i18n/brandCopy.ts";
 
 const CHANNEL_CHANGE_RETRY_DELAY = Duration.seconds(1);
 const CHANNEL_CHANGE_RETRIES = 30;
@@ -223,6 +234,12 @@ export class DesktopUpdates extends Context.Service<
     readonly installPrepared: (
       expectedVersion: string,
     ) => Effect.Effect<DesktopPreparedUpdateInstallResult>;
+    readonly noteClientUpdateBehavior: (
+      behavior: ClientUpdateBehavior,
+    ) => Effect.Effect<DesktopUpdateState>;
+    readonly reportRunningBackends: (
+      servers: readonly RunningBackend[],
+    ) => Effect.Effect<void>;
   }
 >()("@t3tools/desktop/updates/DesktopUpdates") {}
 
@@ -831,10 +848,48 @@ export const make = Effect.gen(function* () {
     ),
   );
 
+  const clientUpdateBehaviorRef = yield* Ref.make<ClientUpdateBehavior>("automatic");
+  const runningBackendsRef = yield* Ref.make<readonly RunningBackend[] | null>(null);
+  const releaseBackendRef = yield* Ref.make<ReadonlyMap<string, ClientReleaseBackend>>(new Map());
+
+  const rememberReleaseBackend = (raw: unknown, version: string) =>
+    Ref.update(releaseBackendRef, (current) => {
+      const next = new Map(current);
+      const constraint = readClientReleaseBackend(raw);
+      if (constraint === null) next.delete(version);
+      else next.set(version, constraint);
+      return next;
+    });
+
+  const fleetUpgradeMessage = (version: string, decision: ClientUpgradeDecision): string | null => {
+    if (decision.action === "upgrade") return null;
+    if (decision.action === "hold") {
+      return decision.serverVersion === "unknown"
+        ? `RoboCode ${version} is waiting until this app can see the session servers that would stay running.`
+        : `RoboCode ${version} stays on this version. It would break session server ${decision.serverVersion}, which this upgrade does not replace.`;
+    }
+    if (decision.reason === "active") {
+      return `You're using this window, so RoboCode ${version} will wait. Click the update notice to install it now.`;
+    }
+    if (decision.reason === "delayed") {
+      return `RoboCode ${version} is ready. It waits until you click the update notice.`;
+    }
+    return `RoboCode ${version} is available. Choose it from the update notice when you want it.`;
+  };
+
   const baseUpdateState = (channel: DesktopUpdateChannel, disabledReason: Option.Option<string>) =>
     Ref.get(notAppliedVersionRef).pipe(
-      Effect.map((notAppliedVersion) => ({
+      Effect.flatMap((notAppliedVersion) =>
+        Ref.get(clientUpdateBehaviorRef).pipe(
+          Effect.map((clientUpdateBehavior) => ({
+            notAppliedVersion,
+            clientUpdateBehavior,
+          })),
+        ),
+      ),
+      Effect.map(({ notAppliedVersion, clientUpdateBehavior }) => ({
         ...createBaseUpdateState(channel, disabledReason, environment),
+        ...(fleetPrivateBuild ? { clientUpdateBehavior } : {}),
         // Callers fall back to the channel's reason only when nothing else turns updates off.
         ...(Option.isSome(disabledReason) &&
         disabledReason.value === Option.getOrUndefined(channelBlockedReason(channel))
@@ -1011,9 +1066,74 @@ export const make = Effect.gen(function* () {
     ),
   );
 
+  const fleetUpgradeDecision = Effect.fn("desktop.updates.fleetUpgradeDecision")(function* (
+    userRequested: boolean,
+  ) {
+    const state = yield* Ref.get(updateStateRef);
+    const version = state.downloadedVersion ?? state.availableVersion;
+    const behavior = (yield* desktopSettings.get).clientUpdateBehavior;
+    const backends = yield* Ref.get(runningBackendsRef);
+    const constraint =
+      version === null ? null : ((yield* Ref.get(releaseBackendRef)).get(version) ?? null);
+    return {
+      version,
+      decision: decideClientUpgrade({
+        behavior,
+        userRequested,
+        window: clientWindowActivity(),
+        runningBackends: backends,
+        constraint,
+      }),
+    };
+  });
+
+  const applyFleetUpgradeMessage = (version: string | null, decision: ClientUpgradeDecision) =>
+    updateState((current) => {
+      const message = version === null ? current.message : fleetUpgradeMessage(version, decision);
+      return current.message === message ? current : { ...current, message };
+    });
+
+  // Downloads a fleet update ahead of an idle install. A click still installs.
+  // The Nix session server is not one of the pooled backends this install stops.
+  const followFleetUpgradePolicy = Effect.fn("desktop.updates.followFleetUpgradePolicy")(
+    function* () {
+      if (!fleetPrivateBuild) return;
+      if (!(yield* Ref.get(updaterConfiguredRef))) return;
+      const behavior = (yield* desktopSettings.get).clientUpdateBehavior;
+      yield* Ref.set(clientUpdateBehaviorRef, behavior);
+      const before = yield* fleetUpgradeDecision(false);
+      if (before.version !== null) {
+        yield* applyFleetUpgradeMessage(before.version, before.decision);
+      }
+      if (behavior === "manual" || before.decision.action === "hold") return;
+      const state = yield* Ref.get(updateStateRef);
+      if (state.status === "available") {
+        yield* downloadAvailableUpdate(false);
+      }
+      if (behavior !== "automatic") return;
+      const ready = yield* fleetUpgradeDecision(false);
+      if (ready.decision.action !== "upgrade") return;
+      if ((yield* Ref.get(updateStateRef)).status !== "downloaded") return;
+      yield* installWithExpectedVersion(ready.version ?? undefined, false);
+    },
+  );
+
   const installWithExpectedVersion = Effect.fn("desktop.updates.install")(function* (
     expectedVersion?: string,
+    userRequested = true,
   ) {
+    if (fleetPrivateBuild) {
+      const pending = yield* fleetUpgradeDecision(userRequested);
+      if (pending.decision.action !== "upgrade") {
+        yield* applyFleetUpgradeMessage(pending.version, pending.decision);
+        return {
+          accepted: false,
+          completed: false,
+          failed: false,
+          state: yield* Ref.get(updateStateRef),
+        };
+      }
+    }
     if (yield* Ref.get(desktopState.quitting)) {
       return {
         accepted: false,
@@ -1090,6 +1210,7 @@ export const make = Effect.gen(function* () {
   const startUpdatePollers: Effect.Effect<void, never, Scope.Scope> = Effect.gen(function* () {
     yield* Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(
       Effect.andThen(checkForUpdates("startup")),
+      Effect.andThen(fleetPrivateBuild ? followFleetUpgradePolicy() : Effect.void),
       Effect.catchCause((cause) => {
         if (Cause.hasInterruptsOnly(cause)) {
           return Effect.void;
@@ -1103,8 +1224,25 @@ export const make = Effect.gen(function* () {
       }),
       Effect.forkScoped,
     );
+    if (fleetPrivateBuild) {
+      yield* Effect.sleep("30 seconds").pipe(
+        Effect.andThen(
+          followFleetUpgradePolicy().pipe(
+            Effect.catchCause((cause) => {
+              if (Cause.hasInterruptsOnly(cause)) return Effect.void;
+              return logUpdaterWarning("fleet update policy did not run", {
+                cause: describeUpdateErrorCause(cause),
+              });
+            }),
+          ),
+        ),
+        Effect.forever,
+        Effect.forkScoped,
+      );
+    }
     yield* Effect.sleep(AUTO_UPDATE_POLL_INTERVAL).pipe(
       Effect.andThen(checkForUpdates("poll")),
+      Effect.andThen(fleetPrivateBuild ? followFleetUpgradePolicy() : Effect.void),
       Effect.forever,
       Effect.catchCause((cause) => {
         if (Cause.hasInterruptsOnly(cause)) {
@@ -1125,6 +1263,7 @@ export const make = Effect.gen(function* () {
     raw: unknown,
   ) {
     yield* decodeUpdateInfo(raw).pipe(
+      Effect.tap((info) => rememberReleaseBackend(raw, info.version)),
       Effect.flatMap(
         Effect.fn("desktop.updates.applyUpdateAvailable")(function* (info) {
           const state = yield* Ref.get(updateStateRef);
@@ -1351,6 +1490,7 @@ export const make = Effect.gen(function* () {
       }
 
       const settings = yield* desktopSettings.get;
+      yield* Ref.set(clientUpdateBehaviorRef, settings.clientUpdateBehavior);
       const disabledReason = yield* resolveDisabledReason;
       // A blocked nightly channel still lets the user switch back to stable, so it stays updatable.
       yield* Ref.set(desktopState.canInstallUpdates, Option.isNone(disabledReason));
@@ -1411,7 +1551,7 @@ export const make = Effect.gen(function* () {
       if (Option.isSome(channelBlockedReason(nextChannel))) {
         return yield* new DesktopUpdateChannelManagedError({
           channel: nextChannel,
-          policyMessage: policy.message ?? "Your administrator manages T3 Code updates.",
+          policyMessage: policy.message ?? brand("Your administrator manages T3 Code updates."),
         });
       }
       // A background check holds the updater only briefly, so wait it out instead of refusing.
@@ -1500,6 +1640,19 @@ export const make = Effect.gen(function* () {
     ),
     installPrepared: Effect.fn("DesktopUpdates.installPrepared")(function (expectedVersion) {
       return installWithExpectedVersion(expectedVersion);
+    }),
+    noteClientUpdateBehavior: Effect.fn("DesktopUpdates.noteClientUpdateBehavior")(function* (
+      behavior,
+    ) {
+      yield* Ref.set(clientUpdateBehaviorRef, behavior);
+      const state = yield* Ref.get(updateStateRef);
+      const next = fleetPrivateBuild ? { ...state, clientUpdateBehavior: behavior } : state;
+      if (next !== state) yield* setState(next);
+      yield* followFleetUpgradePolicy();
+      return yield* Ref.get(updateStateRef);
+    }),
+    reportRunningBackends: Effect.fn("DesktopUpdates.reportRunningBackends")(function* (servers) {
+      yield* Ref.set(runningBackendsRef, servers);
     }),
   });
 });

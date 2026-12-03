@@ -16,6 +16,19 @@ android {
   namespace 'expo.modules.t3nativecontrols'
   compileSdk rootProject.ext.compileSdkVersion
 
+  sourceSets {
+    main {
+      // The Robo account client stays in its own tree. Web login is excluded:
+      // this app asks the installed Robo Auth app for a token.
+      kotlin {
+        srcDir("../../../../../../../../../airlock/robo-account-client/src/main/kotlin")
+        exclude("**/RoboWebLogin.kt")
+        exclude("**/RoboSignIn.kt")
+        exclude("**/WebFlow.kt")
+      }
+    }
+  }
+
   defaultConfig {
     minSdkVersion rootProject.ext.minSdkVersion
     targetSdkVersion rootProject.ext.targetSdkVersion

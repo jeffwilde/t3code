@@ -11,12 +11,20 @@ import android.text.format.DateFormat
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
+import ai.robo.account.client.ExpectedAuthenticator
+import ai.robo.account.client.RoboAccountClient
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.net.URI
+
+private const val ROBO_AUDIENCE = "https://t3.robo.ai"
+
+private fun roboClient(context: Context): RoboAccountClient {
+  return RoboAccountClient(context, setOf(ROBO_AUDIENCE), ExpectedAuthenticator.ROBO_AUTH)
+}
 
 class T3NativeControlsModule : Module() {
   private var filePreviewPromise: Promise? = null
@@ -26,6 +34,71 @@ class T3NativeControlsModule : Module() {
     Name("T3NativeControls")
 
     // React Native sets this once, at launch, from the system theme rather than the app's.
+    // AccountManager.getAuthToken blocks, so this stays off the main queue.
+    AsyncFunction("roboSignedIn") {
+      val context = appContext.reactContext ?: error("The app is not active.")
+      roboClient(context).accounts().isNotEmpty()
+    }
+
+    // AccountManager shows the Robo Auth sign-in on the current activity.
+    AsyncFunction("roboSignIn") { promise: Promise ->
+      val activity = appContext.currentActivity
+      val context = appContext.reactContext
+      if (activity == null || context == null) {
+        promise.reject("E_UNAVAILABLE", "The app is not active.", null)
+        return@AsyncFunction
+      }
+      roboClient(context).signIn(activity) { result ->
+        result.fold(
+          onSuccess = { promise.resolve() },
+          onFailure = { error ->
+            promise.reject("E_ROBO_SIGN_IN", error.message ?: "Sign-in did not finish.", error)
+          },
+        )
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("roboAccountName") {
+      val context = appContext.reactContext ?: error("The app is not active.")
+      roboClient(context).accounts().firstOrNull()?.name
+    }
+
+    AsyncFunction("roboAccessToken") {
+      val context = appContext.reactContext ?: error("The app is not active.")
+      val client = roboClient(context)
+      val account = client.accounts().firstOrNull() ?: error("Sign in with Robo Auth.")
+      client.accessToken(account, ROBO_AUDIENCE)
+    }
+
+    // Removing the account does not delete this app's saved computers or conversations.
+    AsyncFunction("roboSignOut") { promise: Promise ->
+      val activity = appContext.currentActivity
+      val context = appContext.reactContext
+      if (activity == null || context == null) {
+        promise.reject("E_UNAVAILABLE", "The app is not active.", null)
+        return@AsyncFunction
+      }
+      val account = roboClient(context).accounts().firstOrNull()
+      if (account == null) {
+        promise.resolve()
+        return@AsyncFunction
+      }
+      val manager = android.accounts.AccountManager.get(context)
+      @Suppress("DEPRECATION")
+      manager.removeAccount(account, activity, { future ->
+        val result = runCatching {
+          val removed = future.result.getBoolean(android.accounts.AccountManager.KEY_BOOLEAN_RESULT)
+          if (!removed) error("Sign-out did not finish.")
+        }
+        result.fold(
+          onSuccess = { promise.resolve() },
+          onFailure = { error ->
+            promise.reject("E_ROBO_SIGN_OUT", error.message ?: "Sign-out did not finish.", error)
+          },
+        )
+      }, null)
+    }.runOnQueue(Queues.MAIN)
+
     AsyncFunction("setNavigationBarStyle") { light: Boolean ->
       // Below Android 10, React Native paints the navigation bar color itself.
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@AsyncFunction

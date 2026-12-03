@@ -16,7 +16,7 @@ const sign = changes => signAccessToken({ iss: issuer, aud: audience, sub, nbf: 
 const verify = async (token, overrides = {}) => verifyRoboIdentity({ token, issuer, audience, fetchJwks, now: () => nowMs, ...overrides });
 
 test('verifies an actual Robo-format ES256 token against fixed issuer keys and audience', async () => {
-  assert.deepEqual(await verify(await sign({})), { subject: sub, audience, expiresAtMs: 2_100_000 });
+  assert.deepEqual(await verify(await sign({})), { subject: sub, audience, expiresAtMs: 2_100_000, fleetOwner: false });
 });
 test('rejects altered signature, incorrect claims, expired token and untrusted keys', async () => {
   const token = await sign({});
@@ -41,4 +41,39 @@ test('test subject requires explicit exact test issuer and audience', async () =
   await assert.rejects(verify(testToken, { issuer: testIssuer, audience: testAudience, fetchJwks: fetchTestKeys }));
   assert.equal((await verify(testToken, { issuer: testIssuer, audience: testAudience, fetchJwks: fetchTestKeys, allowSyntheticTestSubject: true })).subject, 'robo-test:alpha');
   await assert.rejects(verify(await sign({ sub: 'robo-test:alpha' }), { allowSyntheticTestSubject: true }));
+});
+
+test('a signed fleet owner grant is the Robo login and a default grant is not', async () => {
+  const fleetIssuer = 'https://auth.robo.ai';
+  const fleetAudience = 'https://t3.robo.ai';
+  const owner = {
+    iss: fleetIssuer,
+    aud: fleetAudience,
+    sub,
+    azp: 'robo-authenticator',
+    nbf: 1900,
+    exp: 2100,
+    ent: { svc: 't3:jeff', role: 'owner', roles: ['owner'], src: 'grant', v: 1 },
+  };
+  const fetchFleet = async (url) => {
+    assert.equal(url, `${fleetIssuer}/jwks.json`);
+    return Response.json({ keys: [publicJwk(key)] });
+  };
+  const check = async (claims) => verifyRoboIdentity({
+    token: await signAccessToken(claims, key),
+    issuer: fleetIssuer,
+    audience: fleetAudience,
+    fetchJwks: fetchFleet,
+    now: () => nowMs,
+  });
+  assert.equal((await check(owner)).fleetOwner, true);
+  assert.equal((await check(owner)).subject, sub);
+  assert.equal((await check({ ...owner, azp: 't3-desktop' })).fleetOwner, true);
+  assert.equal((await check({ ...owner, ent: { ...owner.ent, src: 'default' } })).fleetOwner, false);
+  assert.equal((await check({ ...owner, azp: 'stillpoint-android' })).fleetOwner, false);
+  assert.equal((await check({ ...owner, ent: { svc: 't3:jeff', role: 'member', roles: ['member'], src: 'grant' } })).fleetOwner, false);
+  assert.equal((await verify(await sign({
+    azp: 'robo-authenticator',
+    ent: { svc: 't3:jeff', role: 'owner', roles: ['owner'], src: 'grant' },
+  }))).fleetOwner, false);
 });

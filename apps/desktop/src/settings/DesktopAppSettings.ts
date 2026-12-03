@@ -25,6 +25,10 @@ import {
   type LinuxPasswordStorePreference,
 } from "../linuxSecretStorage.ts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import {
+  isClientUpdateBehavior,
+  type ClientUpdateBehavior,
+} from "@t3tools/shared/clientUpgrade";
 import { isValidDistroName } from "../wsl/wslPathParsing.ts";
 
 export interface DesktopSettings {
@@ -37,6 +41,7 @@ export interface DesktopSettings {
   readonly tailscaleServePort: number;
   readonly updateChannel: DesktopUpdateChannel;
   readonly updateChannelConfiguredByUser: boolean;
+  readonly clientUpdateBehavior: ClientUpdateBehavior;
   readonly wslBackendEnabled: boolean;
   readonly wslDistro: string | null;
   // Requires restart because the pool chooses its primary spec at layer initialization.
@@ -78,6 +83,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   tailscaleServePort: DEFAULT_TAILSCALE_SERVE_PORT,
   updateChannel: "latest",
   updateChannelConfiguredByUser: false,
+  clientUpdateBehavior: "automatic",
   wslBackendEnabled: false,
   wslDistro: null,
   wslOnly: false,
@@ -105,6 +111,9 @@ const DesktopSettingsDocument = Schema.Struct({
   tailscaleServePort: optionalReadableKey(Schema.Number),
   updateChannel: optionalReadableKey(DesktopUpdateChannelSchema),
   updateChannelConfiguredByUser: optionalReadableKey(Schema.Boolean),
+  clientUpdateBehavior: optionalReadableKey(
+    Schema.Literals(["automatic", "delayed", "manual"]),
+  ),
   wslBackendEnabled: optionalReadableKey(Schema.Boolean),
   wslMode: optionalReadableKey(Schema.Literals(["local", "wsl"])),
   wslDistro: optionalReadableKey(Schema.NullOr(Schema.String)),
@@ -169,6 +178,9 @@ export class DesktopAppSettings extends Context.Service<
     }) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
     readonly setUpdateChannel: (
       channel: DesktopUpdateChannel,
+    ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
+    readonly setClientUpdateBehavior: (
+      behavior: ClientUpdateBehavior,
     ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
     readonly setWslBackendEnabled: (
       enabled: boolean,
@@ -237,6 +249,9 @@ function normalizeDesktopSettingsDocument(
       ? Option.getOrElse(parsedUpdateChannel, () => defaultSettings.updateChannel)
       : defaultSettings.updateChannel,
     updateChannelConfiguredByUser,
+    clientUpdateBehavior: isClientUpdateBehavior(parsed.clientUpdateBehavior)
+      ? parsed.clientUpdateBehavior
+      : defaultSettings.clientUpdateBehavior,
     wslBackendEnabled,
     wslDistro: normalizeWslDistro(parsed.wslDistro),
     wslOnly: parsed.wslOnly === true,
@@ -276,6 +291,9 @@ function toDesktopSettingsDocument(
   }
   if (settings.updateChannelConfiguredByUser !== defaults.updateChannelConfiguredByUser) {
     document.updateChannelConfiguredByUser = settings.updateChannelConfiguredByUser;
+  }
+  if (settings.clientUpdateBehavior !== defaults.clientUpdateBehavior) {
+    document.clientUpdateBehavior = settings.clientUpdateBehavior;
   }
   if (settings.wslBackendEnabled !== defaults.wslBackendEnabled) {
     document.wslBackendEnabled = settings.wslBackendEnabled;
@@ -333,6 +351,15 @@ function setTailscaleServe(
         tailscaleServeEnabled: input.enabled,
         tailscaleServePort: port,
       };
+}
+
+function setClientUpdateBehavior(
+  settings: DesktopSettings,
+  behavior: ClientUpdateBehavior,
+): DesktopSettings {
+  return settings.clientUpdateBehavior === behavior
+    ? settings
+    : { ...settings, clientUpdateBehavior: behavior };
 }
 
 function setUpdateChannel(
@@ -577,6 +604,13 @@ export const make = Effect.gen(function* () {
 
       return yield* persist((settings) => setUpdateChannel(settings, channel));
     }),
+    setClientUpdateBehavior: Effect.fn("desktop.settings.setClientUpdateBehavior")(function* (
+      behavior,
+    ) {
+      yield* Effect.annotateCurrentSpan({ behavior });
+
+      return yield* persist((settings) => setClientUpdateBehavior(settings, behavior));
+    }),
     setWslBackendEnabled: Effect.fn("desktop.settings.setWslBackendEnabled")(function* (enabled) {
       yield* Effect.annotateCurrentSpan({ enabled });
 
@@ -646,6 +680,11 @@ export const layerTest = (initialSettings: DesktopSettings = DEFAULT_DESKTOP_SET
         setUpdateChannel: Effect.fn("DesktopAppSettings.setUpdateChannel")(function (channel) {
           return update((settings) => setUpdateChannel(settings, channel));
         }),
+        setClientUpdateBehavior: Effect.fn("DesktopAppSettings.setClientUpdateBehavior")(
+          function (behavior) {
+            return update((settings) => setClientUpdateBehavior(settings, behavior));
+          },
+        ),
         setWslBackendEnabled: Effect.fn("DesktopAppSettings.setWslBackendEnabled")(
           function (enabled) {
             return update((settings) => setWslBackendEnabled(settings, enabled));
