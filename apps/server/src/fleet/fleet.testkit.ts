@@ -62,8 +62,16 @@ export interface TestHostOptions {
   readonly custodian?: FleetCredentials.FleetBrokerCustodian["Service"];
   /** Provider-side seams built over this host's settings, as the server's glue layers are. */
   readonly providerLayer?:
-    | Layer.Layer<FleetCredentials.FleetCredentialMethods, never, ServerSettings.ServerSettingsService>
-    | Layer.Layer<FleetCredentials.FleetBrokerCustodian, never, ServerSettings.ServerSettingsService>
+    | Layer.Layer<
+        FleetCredentials.FleetCredentialMethods,
+        never,
+        ServerSettings.ServerSettingsService
+      >
+    | Layer.Layer<
+        FleetCredentials.FleetBrokerCustodian,
+        never,
+        ServerSettings.ServerSettingsService
+      >
     | Layer.Layer<FleetCredentials.FleetCredentialSeams>;
   /** `http` sends every fleet call through the members' real fleet API handlers. */
   readonly transport?: "in-process" | "http";
@@ -267,6 +275,8 @@ export const onHost = <A, E>(host: TestHost, effect: Effect.Effect<A, E, TestHos
 
 /** An owner client app with one device key, holding sessions on the hosts it pairs with. */
 export interface TestOwner {
+  /** The device key's public half, as the apps register it. */
+  readonly jwk: DpopPublicJwk;
   readonly sign: (payload: FleetApprovalPayload) => string;
   /** Opens a session on `host` with `scopes` and registers the device key from it. */
   readonly pair: (
@@ -301,7 +311,7 @@ export function makeTestOwner(): TestOwner {
       yield* keys.register({ jwk }, sessionId);
       return sessionId;
     });
-  return { sign, pair };
+  return { jwk, sign, pair };
 }
 
 export function approvalPayload(input: {

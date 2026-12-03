@@ -29,11 +29,13 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
+import * as ProcessRunner from "../processRunner.ts";
 import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
 import * as FleetApprovals from "./FleetApprovals.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
+import * as FleetDirectory from "./FleetDirectory.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
 import * as FleetHostRecords from "./FleetHostRecords.ts";
 import * as FleetLedger from "./FleetLedger.ts";
@@ -110,6 +112,7 @@ const makeLive = Effect.gen(function* () {
   const records = yield* FleetHostRecords.FleetHostRecords;
   const membership = yield* FleetMembership.FleetMembership;
   const keys = yield* FleetApprovalKeys.FleetApprovalKeys;
+  const directory = yield* Effect.serviceOption(FleetDirectory.FleetDirectory);
   // Codex instances, built below the fleet core, reach its credentials through the relay.
   const relay = yield* Effect.serviceOption(ProviderCredentials.FleetCredentialsRelay);
   if (Option.isSome(relay)) {
@@ -118,9 +121,17 @@ const makeLive = Effect.gen(function* () {
   // Operations a restart interrupted are delivered again; recipients apply each id once.
   yield* operations.resume.pipe(Effect.ignore({ log: true }), Effect.forkScoped);
   return FleetService.of({
-    members: membership.members.pipe(
-      Effect.map((members) => ({ members: members.map(FleetMembership.publicMember) })),
-    ),
+    members: Effect.gen(function* () {
+      const members = yield* membership.members;
+      const pinned = new Set(members.map((member) => member.environmentId));
+      const candidates = Option.isSome(directory)
+        ? (yield* directory.value.candidates).filter((host) => !pinned.has(host.environmentId))
+        : [];
+      return {
+        members: members.map(FleetMembership.publicMember),
+        ...(candidates.length === 0 ? {} : { candidates }),
+      };
+    }),
     hostRecord: Effect.fn("FleetService.hostRecord")(function* (input: FleetHostRecordInput) {
       return yield* records.read(input.environmentId);
     }),
@@ -154,6 +165,7 @@ const makeLive = Effect.gen(function* () {
  * keys this host pinned. With no members yet, every operation applies on this host alone.
  */
 export const layer = Layer.merge(Layer.effect(FleetService, makeLive), FleetHttp.layerPeerApi).pipe(
+  Layer.provide(FleetDirectory.layer.pipe(Layer.provide(ProcessRunner.layer))),
   Layer.provide(makeLayerCore(FleetTransport.layerHttp, FleetHostKeys.layer)),
 );
 

@@ -11,6 +11,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
+import {
+  joinAttachedHosts,
+  type FleetApprover,
+  type FleetJoinRpc,
+} from "../../../../packages/client-runtime/src/fleet/joinAttachedHosts.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   approvalPayload,
@@ -23,6 +28,7 @@ import {
   type TestOwner,
 } from "./fleet.testkit.ts";
 import type { FleetApprovalPayload } from "./fleetApproval.ts";
+import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
 import * as FleetHostRecords from "./FleetHostRecords.ts";
@@ -697,5 +703,128 @@ it.effect("each host publishes its own record without account addresses", () =>
       ),
     );
     assert.strictEqual(remote.name, "beta");
+  }).pipe(Effect.scoped),
+);
+
+/** The owner client's fleet calls, each answered by the addressed host in that client's session. */
+const clientRpc = (
+  hosts: ReadonlyArray<TestHost>,
+  sessions: ReadonlyMap<EnvironmentId, string>,
+) => {
+  const host = (environmentId: EnvironmentId) =>
+    hosts.find((candidate) => candidate.environmentId === environmentId)!;
+  const rpc: FleetJoinRpc = {
+    members: (environmentId) =>
+      onHost(
+        host(environmentId),
+        Effect.flatMap(FleetMembership.FleetMembership, (membership) => membership.members),
+      ).pipe(Effect.map((members) => ({ members: members.map(FleetMembership.publicMember) }))),
+    hostRecord: (environmentId, input) =>
+      onHost(
+        host(environmentId),
+        Effect.flatMap(FleetHostRecords.FleetHostRecords, (records) =>
+          records.read(input.environmentId),
+        ),
+      ),
+    startOperation: (environmentId, input) =>
+      onHost(
+        host(environmentId),
+        Effect.flatMap(FleetOperations.FleetOperations, (operations) => operations.start(input)),
+      ),
+    registerApprovalKey: (environmentId, input) =>
+      onHost(
+        host(environmentId),
+        Effect.flatMap(FleetApprovalKeys.FleetApprovalKeys, (keys) =>
+          keys.register(input, sessions.get(environmentId) as never),
+        ),
+      ),
+  };
+  return rpc;
+};
+
+/** The owner's device key, signing as the apps do. */
+const approverOf = (owner: TestOwner): FleetApprover => ({
+  jwk: owner.jwk,
+  sign: (statement) => Effect.succeed(owner.sign(statement as FleetApprovalPayload)),
+});
+
+it.effect("one client attach makes three hosts members of one another, with no user step", () =>
+  Effect.gen(function* () {
+    const { alpha, all } = yield* threeHosts({
+      alpha: { transport: "http" },
+      beta: { transport: "http" },
+      gamma: { transport: "http" },
+    });
+    const owner = makeTestOwner();
+    const sessions = new Map<EnvironmentId, string>();
+    for (const host of all) sessions.set(host.environmentId, yield* owner.pair(host));
+    for (const host of all) assert.deepStrictEqual(yield* memberIds(host), []);
+
+    const join = joinAttachedHosts({
+      rpc: clientRpc(all, sessions),
+      hosts: all.map((host) => ({
+        environmentId: host.environmentId,
+        origin: member(host).origin,
+      })),
+      approver: approverOf(owner),
+    });
+    const started = yield* join;
+    assert.isDefined(started);
+    const joined = yield* settled(alpha, started!.id);
+    assert.strictEqual(joined.phase, "succeeded");
+    const everyone = all.map((host) => host.environmentId).toSorted();
+    for (const host of all) assert.deepStrictEqual(yield* memberIds(host), everyone);
+
+    // Attaching again changes nothing; the hosts now act together over their fleet links.
+    assert.isUndefined(yield* join);
+    const iat = yield* nowSeconds;
+    const enable = owner.sign(
+      approvalPayload({
+        id: "op-after-join",
+        kind: "agent.enable",
+        targets: all,
+        body: { driver: "cursor" },
+        iat,
+      }),
+    );
+    const operation = yield* settled(
+      alpha,
+      (yield* start(alpha, { kind: "agent.enable", driver: "cursor" } as never, enable)).id,
+    );
+    assert.deepStrictEqual(hostPhases(operation, all), ["succeeded", "succeeded", "succeeded"]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a host down while a client vouches for a new one stays a member of the others", () =>
+  Effect.gen(function* () {
+    const { network, alpha, beta, gamma, all } = yield* threeHosts();
+    const delta = yield* makeTestHost(network, { name: "delta" });
+    const owner = makeTestOwner();
+    const sessions = new Map<EnvironmentId, string>();
+    for (const host of [...all, delta]) sessions.set(host.environmentId, yield* owner.pair(host));
+    const attached = (hosts: ReadonlyArray<TestHost>) =>
+      hosts.map((host) => ({ environmentId: host.environmentId, origin: member(host).origin }));
+    const approver = approverOf(owner);
+    const first = yield* joinAttachedHosts({
+      rpc: clientRpc(all, sessions),
+      hosts: attached(all),
+      approver,
+    });
+    assert.strictEqual((yield* settled(alpha, first!.id)).phase, "succeeded");
+
+    // Gamma is down when the client next attaches, now also to delta; nobody forgets gamma.
+    network.setDown(gamma.environmentId, true);
+    const reachable = [alpha, beta, delta];
+    const second = yield* joinAttachedHosts({
+      rpc: clientRpc(reachable, sessions),
+      hosts: attached(reachable),
+      approver,
+    });
+    assert.strictEqual((yield* settled(alpha, second!.id)).phase, "succeeded");
+    const ids = (hosts: ReadonlyArray<TestHost>) =>
+      hosts.map((host) => host.environmentId).toSorted();
+    for (const host of [alpha, beta])
+      assert.deepStrictEqual(yield* memberIds(host), ids([...all, delta]));
+    assert.deepStrictEqual(yield* memberIds(delta), ids(reachable));
   }).pipe(Effect.scoped),
 );

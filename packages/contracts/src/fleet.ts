@@ -564,7 +564,11 @@ export const FleetOperation = Schema.Struct({
 export type FleetOperation = typeof FleetOperation.Type;
 
 export const FleetMembersInput = Schema.Struct({});
-export const FleetMembersResult = Schema.Struct({ members: ForwardCompatibleArray(FleetMember) });
+export const FleetMembersResult = Schema.Struct({
+  members: ForwardCompatibleArray(FleetMember),
+  /** Hosts the installation's directory lists that this host has not pinned: never members. */
+  candidates: Schema.optionalKey(ForwardCompatibleArray(FleetMember)),
+});
 export type FleetMembersResult = typeof FleetMembersResult.Type;
 
 /** Absent `environmentId` reads this host's own record; a member's is its last published one. */
