@@ -9587,12 +9587,6 @@
   "5ddd22b70b76ed3e": "Otwórz w panelu bocznym",
   "8d739f39efade9eb": ["Nie udało się skopiować. Wpisz zamiast tego ", ["command"], "."],
   "5d3ec9d6b326fe06": "Nie udało się rozpocząć triażu",
-  "39c2d2c7b54388eb": [
-    ["description"],
-    " Uruchom zamiast tego ",
-    ["command"],
-    " w terminalu na tym komputerze."
-  ],
   "540d71acaee1e158": "T3 Code nie mógł otworzyć nowego wątku.",
   "6e01e12de3f3f856": "Ten komputer nie może rozpoczynać wątków bez projektu.",
   "2154e532c4f5d9e7": "Rozpoczynanie triażu…",
@@ -13635,6 +13629,16 @@
   "f900541e10525d02": "No host reports an agent yet.",
   "53bccf3c9de3d635": "Enable on fleet",
   "bae50a65d0e54fe2": "Fix",
+  "44f1c008744de51a": "Pays through",
+  "bfeb10aa59dd7dea": "From Sharing & access there",
+  "d7417ba9f3a49bf5": "Tam w sekcji Udostępnianie i dostęp, albo t3 pair",
+  "f8629709823c09c4": "Uruchom je w terminalu, gdy będziesz gotowy do aktualizacji.",
+  "39c2d2c7b54388eb": [
+    ["description"],
+    " Uruchom zamiast tego ",
+    ["command"],
+    " w terminalu na tym komputerze."
+  ],
   "d498e8e9a32fe62b": "Nie udało się połączyć z serwerem.",
   "0f6d03b1323bca27": "Coś poszło nie tak. Spróbuj ponownie.",
   "7227c80299491e90": "Wysłano",
@@ -18842,7 +18846,6 @@
     ["target"],
     " z pełnym dostępem, więc to on dostaje kod parowania. Brak kodu do wklejenia."
   ],
-  "d7417ba9f3a49bf5": "Tam w sekcji Udostępnianie i dostęp, albo t3 pair",
   "6cb06b0b48367329": ["Powiąż także ", ["target"], " z powrotem z ", ["source"]],
   "0af6c0790a164197": [
     "Agenci na ",
@@ -19253,7 +19256,6 @@
   "33c02c55555d380f": "W tej instalacji brakuje plików potrzebnych do uruchomienia. Zainstaluj ją ponownie, aby rozwiązać problem.",
   "ec1f688f2993ccac": "Rozpoczynanie aktualizacji",
   "965f8441ae89f0ab": ["Skopiowano polecenie aktualizacji ", ["provider"]],
-  "f8629709823c09c4": "Uruchom je w terminalu, gdy będziesz gotowy do aktualizacji.",
   "1dab73615bc88ab3": ["Nie udało się skopiować polecenia aktualizacji ", ["provider"]],
   "d756b352c0ab8b98": "Niekompatybilny",
   "cefb1c0307768675": "Nieobsługiwany",
@@ -23217,6 +23219,11 @@
   "4e3651869ea68676": "Postęp konfiguracji",
   "e7bc1ae8c3cc7ad1": [["step"], ", krok ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", krok ", ["number"]],
+  "e1f224abfc083296": "Ways this subscription pays",
+  "7a61de67b92b7847": "Use by default",
+  "86e16a74c0b62f4c": [["window"], ": ", ["left"], "% left"],
+  "01196832b4596651": [["window"], ": ", ["left"]],
+  "d882534a4bae8f80": "Needs setup",
   "8d802467f2a7f93b": "Pokazać użycie agentów?",
   "7722abfa18e471c0": "T3 Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
   "d0eb90f0a42166b7": "Nie zezwalaj",

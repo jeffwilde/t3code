@@ -8616,12 +8616,6 @@
   "5ddd22b70b76ed3e": "Öppna i sidopanelen",
   "8d739f39efade9eb": ["Kunde inte kopiera. Skriv ", ["command"], " i stället."],
   "5d3ec9d6b326fe06": "Kunde inte starta felsökningen",
-  "39c2d2c7b54388eb": [
-    ["description"],
-    " Kör ",
-    ["command"],
-    " i en terminal på den datorn i stället."
-  ],
   "540d71acaee1e158": "T3 Code kunde inte öppna en ny tråd.",
   "6e01e12de3f3f856": "Den här datorn kan inte starta trådar utan ett projekt.",
   "2154e532c4f5d9e7": "Startar felsökning…",
@@ -12523,6 +12517,16 @@
   "f900541e10525d02": "No host reports an agent yet.",
   "53bccf3c9de3d635": "Enable on fleet",
   "bae50a65d0e54fe2": "Fix",
+  "44f1c008744de51a": "Pays through",
+  "bfeb10aa59dd7dea": "From Sharing & access there",
+  "d7417ba9f3a49bf5": "Från Delning och åtkomst där, eller t3 pair",
+  "f8629709823c09c4": "Kör det i en terminal när du är redo att uppdatera.",
+  "39c2d2c7b54388eb": [
+    ["description"],
+    " Kör ",
+    ["command"],
+    " i en terminal på den datorn i stället."
+  ],
   "d498e8e9a32fe62b": "Kunde inte nå servern.",
   "0f6d03b1323bca27": "Något gick fel. Försök igen.",
   "7227c80299491e90": "Skickat",
@@ -17361,7 +17365,6 @@
     ["target"],
     " med full åtkomst och hämtar därför parkopplingskoden. Ingen kod att klistra in."
   ],
-  "d7417ba9f3a49bf5": "Från Delning och åtkomst där, eller t3 pair",
   "6cb06b0b48367329": ["Länka även ", ["target"], " tillbaka till ", ["source"]],
   "0af6c0790a164197": ["Agenter på ", ["target"], " kan då också arbeta på ", ["source"], "."],
   "390b19792f7b1601": [
@@ -17769,7 +17772,6 @@
   "33c02c55555d380f": "Den här installationen saknar filer som behövs för att starta. Installera om den för att åtgärda problemet.",
   "ec1f688f2993ccac": "Startar uppdatering",
   "965f8441ae89f0ab": ["Uppdateringskommandot för ", ["provider"], " kopierades"],
-  "f8629709823c09c4": "Kör det i en terminal när du är redo att uppdatera.",
   "1dab73615bc88ab3": ["Kunde inte kopiera uppdateringskommandot för ", ["provider"]],
   "d756b352c0ab8b98": "Inkompatibel",
   "cefb1c0307768675": "Stöds inte",
@@ -21507,6 +21509,11 @@
   "4e3651869ea68676": "Konfigurationsförlopp",
   "e7bc1ae8c3cc7ad1": [["step"], ", steg ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", steg ", ["number"]],
+  "e1f224abfc083296": "Ways this subscription pays",
+  "7a61de67b92b7847": "Use by default",
+  "86e16a74c0b62f4c": [["window"], ": ", ["left"], "% left"],
+  "01196832b4596651": [["window"], ": ", ["left"]],
+  "d882534a4bae8f80": "Needs setup",
   "8d802467f2a7f93b": "Visa agenternas användning?",
   "7722abfa18e471c0": "T3 Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "d0eb90f0a42166b7": "Tillåt inte",

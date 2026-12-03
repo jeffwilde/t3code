@@ -8517,12 +8517,6 @@
   "5ddd22b70b76ed3e": "Open in side panel",
   "8d739f39efade9eb": ["Could not copy. Type ", ["command"], " instead."],
   "5d3ec9d6b326fe06": "Could not start triage",
-  "39c2d2c7b54388eb": [
-    ["description"],
-    " Run ",
-    ["command"],
-    " in a terminal on that machine instead."
-  ],
   "540d71acaee1e158": "T3 Code could not open a new thread.",
   "6e01e12de3f3f856": "This machine cannot start threads without a project.",
   "2154e532c4f5d9e7": "Starting triage…",
@@ -12376,6 +12370,16 @@
   "f900541e10525d02": "No host reports an agent yet.",
   "53bccf3c9de3d635": "Enable on fleet",
   "bae50a65d0e54fe2": "Fix",
+  "44f1c008744de51a": "Pays through",
+  "bfeb10aa59dd7dea": "From Sharing & access there",
+  "d7417ba9f3a49bf5": "From Sharing & access there, or t3 pair",
+  "f8629709823c09c4": "Run it in a terminal when you are ready to update.",
+  "39c2d2c7b54388eb": [
+    ["description"],
+    " Run ",
+    ["command"],
+    " in a terminal on that machine instead."
+  ],
   "d498e8e9a32fe62b": "Could not reach the server.",
   "0f6d03b1323bca27": "Something went wrong. Try again.",
   "7227c80299491e90": "Sent",
@@ -17236,7 +17240,6 @@
     ["target"],
     " at full access, so it gets the pairing code. No code to paste."
   ],
-  "d7417ba9f3a49bf5": "From Sharing & access there, or t3 pair",
   "6cb06b0b48367329": ["Also link ", ["target"], " back to ", ["source"]],
   "0af6c0790a164197": ["Agents on ", ["target"], " can then work on ", ["source"], " too."],
   "390b19792f7b1601": [
@@ -17639,7 +17642,6 @@
   "33c02c55555d380f": "This installation is missing files it needs to start. Reinstall it to fix it.",
   "ec1f688f2993ccac": "Starting update",
   "965f8441ae89f0ab": [["provider"], " update command copied"],
-  "f8629709823c09c4": "Run it in a terminal when you are ready to update.",
   "1dab73615bc88ab3": ["Could not copy ", ["provider"], " update command"],
   "d756b352c0ab8b98": "Incompatible",
   "cefb1c0307768675": "Unsupported",
@@ -21336,6 +21338,11 @@
   "4e3651869ea68676": "Setup progress",
   "e7bc1ae8c3cc7ad1": [["step"], ", step ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", step ", ["number"]],
+  "e1f224abfc083296": "Ways this subscription pays",
+  "7a61de67b92b7847": "Use by default",
+  "86e16a74c0b62f4c": [["window"], ": ", ["left"], "% left"],
+  "01196832b4596651": [["window"], ": ", ["left"]],
+  "d882534a4bae8f80": "Needs setup",
   "8d802467f2a7f93b": "Show agent usage?",
   "7722abfa18e471c0": "T3 Code reads these from each agent, system-wide. Pick which agents to allow.",
   "d0eb90f0a42166b7": "Don't allow",

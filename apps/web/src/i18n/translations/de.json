@@ -8750,12 +8750,6 @@
   "5ddd22b70b76ed3e": "In Seitenleiste öffnen",
   "8d739f39efade9eb": ["Kopieren fehlgeschlagen. Gib stattdessen ", ["command"], " ein."],
   "5d3ec9d6b326fe06": "Einordnung konnte nicht gestartet werden",
-  "39c2d2c7b54388eb": [
-    ["description"],
-    " Führe stattdessen ",
-    ["command"],
-    " in einem Terminal auf diesem Rechner aus."
-  ],
   "540d71acaee1e158": "T3 Code konnte keinen neuen Thread öffnen.",
   "6e01e12de3f3f856": "Dieser Rechner kann keine Threads ohne Projekt starten.",
   "2154e532c4f5d9e7": "Einordnung wird gestartet…",
@@ -12703,6 +12697,16 @@
   "f900541e10525d02": "No host reports an agent yet.",
   "53bccf3c9de3d635": "Enable on fleet",
   "bae50a65d0e54fe2": "Fix",
+  "44f1c008744de51a": "Pays through",
+  "bfeb10aa59dd7dea": "From Sharing & access there",
+  "d7417ba9f3a49bf5": "Unter „Freigabe & Zugriff“ dort oder mit t3 pair",
+  "f8629709823c09c4": "Führe ihn in einem Terminal aus, wenn du bereit für das Update bist.",
+  "39c2d2c7b54388eb": [
+    ["description"],
+    " Führe stattdessen ",
+    ["command"],
+    " in einem Terminal auf diesem Rechner aus."
+  ],
   "d498e8e9a32fe62b": "Der Server ist nicht erreichbar.",
   "0f6d03b1323bca27": "Etwas ist schiefgelaufen. Versuche es erneut.",
   "7227c80299491e90": "Gesendet",
@@ -17514,7 +17518,6 @@
     ["target"],
     " verknüpft und holt daher den Kopplungscode. Kein Code zum Einfügen nötig."
   ],
-  "d7417ba9f3a49bf5": "Unter „Freigabe & Zugriff“ dort oder mit t3 pair",
   "6cb06b0b48367329": ["Auch ", ["target"], " zurück mit ", ["source"], " verknüpfen"],
   "0af6c0790a164197": [
     "Agenten auf ",
@@ -17931,7 +17934,6 @@
   "33c02c55555d380f": "Dieser Installation fehlen Dateien, die zum Starten benötigt werden. Installiere sie erneut, um das Problem zu beheben.",
   "ec1f688f2993ccac": "Update wird gestartet",
   "965f8441ae89f0ab": ["Update-Befehl für ", ["provider"], " kopiert"],
-  "f8629709823c09c4": "Führe ihn in einem Terminal aus, wenn du bereit für das Update bist.",
   "1dab73615bc88ab3": ["Update-Befehl für ", ["provider"], " konnte nicht kopiert werden"],
   "d756b352c0ab8b98": "Inkompatibel",
   "cefb1c0307768675": "Nicht unterstützt",
@@ -21689,6 +21691,11 @@
   "4e3651869ea68676": "Einrichtungsfortschritt",
   "e7bc1ae8c3cc7ad1": [["step"], ", Schritt ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", Schritt ", ["number"]],
+  "e1f224abfc083296": "Ways this subscription pays",
+  "7a61de67b92b7847": "Use by default",
+  "86e16a74c0b62f4c": [["window"], ": ", ["left"], "% left"],
+  "01196832b4596651": [["window"], ": ", ["left"]],
+  "d882534a4bae8f80": "Needs setup",
   "8d802467f2a7f93b": "Agenten-Nutzung anzeigen?",
   "7722abfa18e471c0": "T3 Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "d0eb90f0a42166b7": "Nicht erlauben",
