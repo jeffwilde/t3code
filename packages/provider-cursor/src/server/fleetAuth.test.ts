@@ -230,6 +230,9 @@ it.layer(
       expect(saved?.apiKeyExpiresAtMs).toBe(MINTED_KEY_TTL_MS);
       expect(saved?.email).toBe("grok@example.com");
       expect(second.changes).toEqual([true]);
+      // Every holder exports the same text, so the fleet's fingerprint matches on any member.
+      const again = yield* readCursorSharedCredential(second.instanceId);
+      expect(Redacted.value(again!)).toBe(Redacted.value(shared!));
     }),
   );
 

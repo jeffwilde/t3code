@@ -38,6 +38,7 @@ import { BurnRouteResolver } from "@t3tools/provider-core/server/burnRoutes";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { MISTRAL_API_KEY_ENV } from "./billing.ts";
 import { MISTRAL_API_ROUTE, resolveMistralRoute } from "./routes.ts";
+import { MISTRAL_API_ROUTE_KEY_ENV } from "./studioKey.ts";
 import { VIBE_CLIENT_CAPABILITIES_META, vibeRuntimeEnvironment } from "./vibeAuthContract.ts";
 import type * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
@@ -121,8 +122,8 @@ export const mistralSpawnEnvironment = Effect.fn("mistralSpawnEnvironment")(func
   );
   const base = vibeRuntimeEnvironment(input.environment);
   let environment: NodeJS.ProcessEnv = base;
+  const key = routeId === MISTRAL_API_ROUTE ? yield* routing.studioKey : undefined;
   if (routeId === MISTRAL_API_ROUTE) {
-    const key = yield* routing.studioKey;
     if (!key) {
       return yield* new MistralRouteUnavailableError({
         routeId,
@@ -133,14 +134,20 @@ export const mistralSpawnEnvironment = Effect.fn("mistralSpawnEnvironment")(func
   }
   const resolver = yield* Effect.serviceOption(BurnRouteResolver);
   if (resolver._tag === "None") return environment;
+  const stored = (routing.instanceEnvironment ?? []).flatMap((variable) =>
+    typeof variable.value === "string" ? [{ ...variable, value: variable.value }] : [],
+  );
+  // A key entered in the app lives in T3's store; the resolver reads route keys by W6's name.
+  const routeEnvironment =
+    key && !stored.some((variable) => variable.name === MISTRAL_API_ROUTE_KEY_ENV)
+      ? [...stored, { name: MISTRAL_API_ROUTE_KEY_ENV, value: key, sensitive: true }]
+      : stored;
   const overlay = yield* resolver.value
     .resolveRoute({
       instanceId: routing.instanceId,
       routeId,
       threadId: input.threadId,
-      environment: (routing.instanceEnvironment ?? []).flatMap((variable) =>
-        typeof variable.value === "string" ? [{ ...variable, value: variable.value }] : [],
-      ),
+      environment: routeEnvironment,
     })
     .pipe(
       Effect.mapError(

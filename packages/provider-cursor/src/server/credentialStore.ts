@@ -21,6 +21,17 @@ const Credentials = Schema.fromJsonString(
 );
 
 const decodeCredentials = Schema.decodeUnknownEffect(Credentials);
+// Field order here is the shared text's order.
+const encodeShared = Schema.encodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      apiKey: Schema.String,
+      backendUrl: Schema.String,
+      apiKeyExpiresAtMs: Schema.optionalKey(Schema.Finite),
+      email: Schema.optionalKey(Schema.String),
+    }),
+  ),
+);
 const encodeCredentials = Schema.encodeEffect(Credentials);
 
 export const makeCursorCredentialStore = Effect.fn("makeCursorCredentialStore")(function* (
@@ -112,8 +123,9 @@ export const readStoredCursorApiKey = Effect.fn("readStoredCursorApiKey")(functi
 });
 
 /**
- * This instance's Grok Build sign-in as the fleet propagates it: the stored JSON, so every host
- * learns the key's expiry. Recipients pass it to `installStaticCredential("browser", secret)`.
+ * This instance's Grok Build sign-in as the fleet propagates it, with the key's expiry. Canonical
+ * (fixed fields and order, no per-host `createdAtMs`), so every holder of one key exports the same
+ * text and fingerprint. Recipients pass it to `installStaticCredential("browser", secret)`.
  */
 export const readCursorSharedCredential = Effect.fn("readCursorSharedCredential")(function* (
   instanceId: ProviderInstanceId,
@@ -123,11 +135,18 @@ export const readCursorSharedCredential = Effect.fn("readCursorSharedCredential"
     instanceId,
   )).get;
   if (Option.isNone(stored)) return undefined;
-  const text = new TextDecoder().decode(stored.value);
-  const credentials = yield* decodeCredentials(text).pipe(Effect.option);
+  const credentials = yield* decodeCredentials(new TextDecoder().decode(stored.value)).pipe(
+    Effect.option,
+  );
   if (Option.isNone(credentials)) return undefined;
-  const { apiKeyExpiresAtMs } = credentials.value;
+  const { apiKey, backendUrl, apiKeyExpiresAtMs, email } = credentials.value;
   if (apiKeyExpiresAtMs !== undefined && apiKeyExpiresAtMs <= (yield* Clock.currentTimeMillis))
     return undefined;
-  return Redacted.make(text);
+  const shared = yield* encodeShared({
+    apiKey,
+    backendUrl,
+    ...(apiKeyExpiresAtMs === undefined ? {} : { apiKeyExpiresAtMs }),
+    ...(email === undefined ? {} : { email }),
+  }).pipe(Effect.option);
+  return Option.isSome(shared) ? Redacted.make(shared.value) : undefined;
 });
