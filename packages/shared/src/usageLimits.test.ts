@@ -493,6 +493,140 @@ describe("pools", () => {
     ).toEqual(["Codex is not signed in."]);
   });
 
+  describe("unnamed login identity", () => {
+    const unnamed = (overrides: Partial<ServerProvider> = {}) =>
+      provider({
+        auth: { status: "authenticated" },
+        usageLimits: { checkedAt, windows: [window] },
+        ...overrides,
+      });
+    const host = (label: string, providers: readonly ServerProvider[]) =>
+      [
+        EnvironmentId.make(label.toLowerCase()),
+        { entry: { target: { label } }, serverConfig: { providers } },
+      ] as const;
+
+    it("keeps two unnamed instances of one driver on one host as separate rows", () => {
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Mack", [unnamed(), unnamed({ instanceId: ProviderInstanceId.make("codex-work") })]),
+        ]),
+      );
+      expect(accounts).toHaveLength(2);
+    });
+
+    it("keeps unnamed logins with different plans on two hosts as separate rows", () => {
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Macked", [unnamed({ auth: { status: "authenticated", label: "Plus" } })]),
+          host("Mack", [unnamed({ auth: { status: "authenticated", label: "Pro" } })]),
+        ]),
+      );
+      expect(accounts.map((account) => account.plan)).toEqual(["Plus", "Pro"]);
+      expect(accounts.map((account) => account.environments.map(({ label }) => label))).toEqual([
+        ["Macked"],
+        ["Mack"],
+      ]);
+    });
+
+    it("merges unnamed logins whose plan differs only by case or spacing", () => {
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Macked", [unnamed({ auth: { status: "authenticated", label: "Pro" } })]),
+          host("Mack", [unnamed({ auth: { status: "authenticated", label: " pro " } })]),
+        ]),
+      );
+      expect(accounts).toHaveLength(1);
+      expect(accounts[0]?.environments).toHaveLength(2);
+    });
+
+    it("does not fold an unnamed login into another host's named account", () => {
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Macked", [
+            unnamed({ auth: { status: "authenticated", email: "known@example.com" } }),
+          ]),
+          host("Mack", [unnamed()]),
+        ]),
+      );
+      expect(accounts).toHaveLength(2);
+      const unknown = accounts.find((account) => account.email === undefined);
+      expect(unknown?.environments.map(({ label }) => label)).toEqual(["Mack"]);
+      expect(
+        accounts
+          .find((account) => account.email === "known@example.com")
+          ?.environments.map(({ label }) => label),
+      ).toEqual(["Macked"]);
+    });
+
+    it("shows one verified account once across four hosts with the freshest windows", () => {
+      const named = (minute: string, usedPercent: number) =>
+        unnamed({
+          auth: { status: "authenticated", email: "fleet@example.com" },
+          usageLimits: {
+            checkedAt: `2026-09-03T11:${minute}:00.000Z`,
+            windows: [{ ...window, usedPercent }],
+          },
+        });
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Macked", [named("10", 11)]),
+          host("Mack", [named("40", 44)]),
+          host("Apex", [named("20", 22)]),
+          host("P1", [named("30", 33)]),
+        ]),
+      );
+      expect(accounts).toHaveLength(1);
+      expect(accounts[0]?.limits.windows[0]?.usedPercent).toBe(44);
+      expect(accounts[0]?.environments.map(({ label }) => label)).toEqual([
+        "Macked",
+        "Mack",
+        "Apex",
+        "P1",
+      ]);
+      expect(collectLimitPools(accounts, now)[0]?.windows[0]?.members).toHaveLength(1);
+    });
+
+    it("adds no row and no shell text for a signed-out second instance", () => {
+      const signedOut = (message: string) =>
+        provider({
+          displayName: "Codex",
+          instanceId: ProviderInstanceId.make("codex-work"),
+          auth: { status: "unauthenticated" },
+          usageLimits: { checkedAt, windows: [], unavailable: { reason: "probeFailed", message } },
+        });
+      for (const message of [
+        "Codex CLI is not authenticated. Run `codex login` and try again.",
+        "No credentials found. Run `codex login` with CODEX_HOME set.",
+      ]) {
+        const presentations = new Map([
+          host("Macked", [unnamed()]),
+          host("P1", [signedOut(message)]),
+        ]);
+        expect(collectLimitAccounts(presentations)).toHaveLength(1);
+        expect(collectLimitNotices(presentations)).toEqual([]);
+      }
+    });
+
+    it("says a signed-out provider is not signed in whatever its probe message says", () => {
+      const signedOut = provider({
+        displayName: "Codex",
+        auth: { status: "unauthenticated" },
+        usageLimits: {
+          checkedAt,
+          windows: [],
+          unavailable: {
+            reason: "probeFailed",
+            message: "No credentials found. Run `codex login` with CODEX_HOME set.",
+          },
+        },
+      });
+      const presentations = new Map([host("P1", [signedOut]), host("Mack", [signedOut])]);
+      expect(collectLimitAccounts(presentations)).toEqual([]);
+      expect(collectLimitNotices(presentations)).toEqual(["Codex is not signed in."]);
+    });
+  });
+
   it("merges a local Antigravity login with its hub account by Google account fingerprint", () => {
     const antigravity = ProviderDriverKind.make("antigravity");
     const local = provider({

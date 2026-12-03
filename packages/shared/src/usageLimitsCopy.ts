@@ -1,5 +1,6 @@
 import type {
   ProviderConsumeResetCreditInput,
+  ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
@@ -83,8 +84,14 @@ export function limitsNotice(
   return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
 }
 
-function isCliLoginGap(message: string | undefined): boolean {
-  return message !== undefined && /not authenticated/i.test(message);
+/** A report that has no limits because nobody is signed in on that host. */
+function isCliLoginGap(provider: ServerProvider): boolean {
+  const unavailable = provider.usageLimits?.unavailable;
+  if (!unavailable) return false;
+  return (
+    provider.auth.status === "unauthenticated" ||
+    (unavailable.message !== undefined && /not authenticated/i.test(unavailable.message))
+  );
 }
 
 /** @public */
@@ -121,12 +128,12 @@ export function collectLimitNotices(
       // missing login is not another plan and is not an error on this screen.
       if (
         shownDrivers.has(String(provider.driver)) &&
-        (isCliLoginGap(limits?.unavailable?.message) || limits?.unavailable?.reason === "probeFailed")
+        (isCliLoginGap(provider) || limits?.unavailable?.reason === "probeFailed")
       ) {
         continue;
       }
-      if (isCliLoginGap(limits?.unavailable?.message)) {
-        notices.add(resolve(msg("{provider} is not signed in.", { provider: name })));
+      if (isCliLoginGap(provider)) {
+        notices.add(resolve(msg`${{ provider: name }} is not signed in.`));
         continue;
       }
       const notice = limits ? limitsNotice(limits, resolve) : null;

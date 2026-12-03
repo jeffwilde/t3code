@@ -349,9 +349,11 @@ const nativeRowKey = (
   _environmentId: EnvironmentId,
   provider: ServerProvider,
 ) =>
-  // A named account or credential stays distinct. An unnamed login is one
-  // subscription shared by every host, not a second bar per computer.
-  resolveKey(nativeReport(provider)) ?? `${provider.driver}:subscription`;
+  // A named account or credential stays distinct. An unnamed login has no
+  // verified identity, so hosts share a row only when the instance and plan
+  // agree; it never joins a named account or another instance's login.
+  resolveKey(nativeReport(provider)) ??
+  `${provider.driver}:subscription:${provider.instanceId}:${provider.auth.label?.trim().toLowerCase() ?? ""}`;
 
 const hubRowKey = (
   resolveKey: ReturnType<typeof accountKeyResolver>,
