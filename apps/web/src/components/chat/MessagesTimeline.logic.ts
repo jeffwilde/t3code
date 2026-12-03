@@ -67,6 +67,10 @@ import {
 } from "@t3tools/contracts";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
+import {
+  liveWorkClockStopped,
+  type LiveWorkClockSample,
+} from "@t3tools/client-runtime/state/models";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
@@ -1019,6 +1023,56 @@ function lastResponseBoundaryIndex(timelineEntries: ReadonlyArray<TimelineEntry>
   return timelineEntries.findLastIndex(timelineEntryStartsResponse);
 }
 
+function timelineWorkKeepsClock(entry: WorkLogEntry): boolean {
+  if (
+    entry.itemType === "approval_request" ||
+    entry.itemType === "user_input_request" ||
+    entry.questionAnswer !== undefined
+  ) {
+    return false;
+  }
+  const item = entry.structuredPayload;
+  if (item !== undefined && isLiveSubagentTurnItem(item)) return true;
+  if (entry.toolLifecycleStatus === "inProgress") return true;
+  return (
+    entry.toolLifecycleStatus === undefined &&
+    (entry.sourceActivityKind === "task.progress" || workLogEntryIsToolLike(entry))
+  );
+}
+
+/** The latest prompt, steer, or wake. Work before it belongs to the previous reply. */
+function lastLiveWorkBoundaryIndex(timelineEntries: ReadonlyArray<TimelineEntry>): number {
+  return timelineEntries.findLastIndex(
+    (entry) =>
+      (entry.kind === "message" && entry.message.role === "user") ||
+      (entry.kind === "work" && entry.entry.itemType === "notification"),
+  );
+}
+
+/** Activity since the latest prompt. Pending approvals are not in-progress work. */
+export function timelineLiveWorkSample(input: {
+  readonly timelineEntries: ReadonlyArray<TimelineEntry>;
+}): LiveWorkClockSample {
+  const boundary = lastLiveWorkBoundaryIndex(input.timelineEntries);
+  let replyStreaming = false;
+  let workInProgress = false;
+  let replyLanded = false;
+  for (let index = boundary + 1; index < input.timelineEntries.length; index += 1) {
+    const entry = input.timelineEntries[index]!;
+    if (entry.kind === "message" && entry.message.role === "assistant") {
+      if (entry.message.streaming) replyStreaming = true;
+      else if (entry.message.text.trim().length > 0) replyLanded = true;
+      continue;
+    }
+    if (entry.kind === "event" && isLiveSubagentTurnItem(entry.projectedItem.item)) {
+      workInProgress = true;
+      continue;
+    }
+    if (entry.kind === "work" && timelineWorkKeepsClock(entry.entry)) workInProgress = true;
+  }
+  return { replyStreaming, workInProgress, replyLanded };
+}
+
 function deriveActiveVisualResponseRunIds(input: {
   timelineEntries: ReadonlyArray<TimelineEntry>;
   unsettledRunId: RunId | null;
@@ -1574,7 +1628,10 @@ function timelineRowEntries(
   const entries = input.timelineEntries;
   let shown = entries;
   if (visibility === "zen") {
-    const answering = input.isWorking && input.latestRun?.turnEnded !== true;
+    const answering =
+      input.isWorking &&
+      input.latestRun?.turnEnded !== true &&
+      !liveWorkClockStopped(timelineLiveWorkSample({ timelineEntries: entries }));
     const answeringRunId = answering
       ? deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null)
       : null;
@@ -1923,7 +1980,11 @@ export function deriveMessagesTimelineRows(
     endedRunId !== null &&
     timelineEntries.findLastIndex((entry) => timelineEntryRunId(entry) === endedRunId) >=
       activeTurnHeaderIndex;
+  const liveWorkClockIsStopped = liveWorkClockStopped(
+    timelineLiveWorkSample({ timelineEntries: input.timelineEntries }),
+  );
   const workingRowSuppressed =
+    liveWorkClockIsStopped ||
     compactionOnlyRunFinished ||
     zenAnswerLanded ||
     (runningCompactionRunId !== null && activeCompactionRunId === null);
@@ -2459,6 +2520,7 @@ export function deriveMessagesTimelineRows(
   }
   if (
     input.isWorking &&
+    !liveWorkClockIsStopped &&
     input.latestRun?.turnEnded !== true &&
     !replyIsStreaming &&
     !setupOwnsWorkingSlot &&
