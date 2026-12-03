@@ -152,6 +152,182 @@ describe("cached thread activity while the environment cannot report progress", 
   });
 });
 
+describe("the disconnected thread scenarios from the report, with sanitized fixtures", () => {
+  // One thread followed through the reported sequence. Only the connection and the
+  // projection freshness change; the cached run fields stay as the last snapshot left them.
+  const cachedRunningSnapshot = {
+    ...running,
+    environmentLabel: "Sample Host",
+    runlessWorkActive: false,
+  } as const;
+
+  it("connected live activity: shows Working, Thinking and the stop control", () => {
+    const presented = presentCachedThreadActivity({
+      ...cachedRunningSnapshot,
+      connectionState: "connected",
+      detailStatus: "live",
+    });
+    expect(presented).toEqual({
+      authoritative: true,
+      primaryLabel: null,
+      activeWorkStartedAt: cachedRunningSnapshot.activeWorkStartedAt,
+      runlessWorkActive: false,
+      interruptible: true,
+      runStatus: "running",
+    });
+  });
+
+  it("disconnect after a running snapshot: hides stale Working, Thinking and stop, and names the environment", () => {
+    const presented = presentCachedThreadActivity({
+      ...cachedRunningSnapshot,
+      runlessWorkActive: true,
+      connectionState: "error",
+      detailStatus: "cached",
+      connectionError: "The private route closed",
+    });
+    expect(presented).toEqual({
+      authoritative: false,
+      primaryLabel: "Disconnected from Sample Host",
+      // The Working timer and the Thinking row both key off these two fields.
+      activeWorkStartedAt: null,
+      runlessWorkActive: false,
+      // The stop control keys off this one.
+      interruptible: false,
+      // The run is not assumed interrupted: its stored status is left alone.
+      runStatus: "running",
+    });
+  });
+
+  it("disconnect after a running snapshot: falls back to a generic name without an environment label", () => {
+    expect(
+      presentCachedThreadActivity({
+        ...cachedRunningSnapshot,
+        environmentLabel: null,
+        connectionState: "offline",
+        detailStatus: "cached",
+      }).primaryLabel,
+    ).toBe("Disconnected from Environment");
+  });
+
+  it("attempting to connect: says Reconnecting and never Retrying connection, even with a retry error", () => {
+    for (const connectionError of [null, "The private route closed"]) {
+      const presented = presentCachedThreadActivity({
+        ...cachedRunningSnapshot,
+        connectionState: "connecting",
+        detailStatus: "cached",
+        connectionError,
+      });
+      expect(presented.primaryLabel).toBe("Reconnecting");
+      expect(presented.authoritative).toBe(false);
+      expect(presented.activeWorkStartedAt).toBeNull();
+      expect(presented.interruptible).toBe(false);
+    }
+  });
+
+  it("transient reconnect: hides cached work for the whole drop, however short", () => {
+    const states = [
+      ["connected", "live"],
+      ["reconnecting", "live"],
+      ["reconnecting", "cached"],
+      ["connected", "synchronizing"],
+      ["connected", "live"],
+    ] as const;
+    expect(
+      states.map(([connectionState, detailStatus]) => {
+        const presented = presentCachedThreadActivity({
+          ...cachedRunningSnapshot,
+          connectionState,
+          detailStatus,
+        });
+        return [presented.primaryLabel, presented.activeWorkStartedAt !== null];
+      }),
+    ).toEqual([
+      [null, true],
+      ["Reconnecting", false],
+      ["Reconnecting", false],
+      [null, false],
+      [null, true],
+    ]);
+  });
+
+  it("device offline: names the environment and offers no stop control", () => {
+    const presented = presentCachedThreadActivity({
+      ...cachedRunningSnapshot,
+      connectionState: "offline",
+      detailStatus: "cached",
+    });
+    expect(presented).toMatchObject({
+      authoritative: false,
+      primaryLabel: "Disconnected from Sample Host",
+      activeWorkStartedAt: null,
+      runlessWorkActive: false,
+      interruptible: false,
+    });
+  });
+
+  it("reconnect with the old snapshot: the returned socket alone does not revive cached work", () => {
+    for (const detailStatus of ["cached", "synchronizing", "empty"] as const) {
+      expect(
+        presentCachedThreadActivity({
+          ...cachedRunningSnapshot,
+          connectionState: "connected",
+          detailStatus,
+        }),
+      ).toEqual({
+        authoritative: false,
+        // The header's own sync label covers this window.
+        primaryLabel: null,
+        activeWorkStartedAt: null,
+        runlessWorkActive: false,
+        interruptible: false,
+        runStatus: "running",
+      });
+    }
+  });
+
+  it("settled replacement: the fresh projection's completed run is shown as it arrived", () => {
+    const presented = presentCachedThreadActivity({
+      ...cachedRunningSnapshot,
+      activeWorkStartedAt: null,
+      interruptible: false,
+      runStatus: "completed",
+      connectionState: "connected",
+      detailStatus: "live",
+    });
+    expect(presented).toEqual({
+      authoritative: true,
+      primaryLabel: null,
+      activeWorkStartedAt: null,
+      runlessWorkActive: false,
+      interruptible: false,
+      runStatus: "completed",
+    });
+  });
+
+  it("settled replacement: a run still going on the server is shown again after the sync", () => {
+    expect(
+      presentCachedThreadActivity({
+        ...cachedRunningSnapshot,
+        connectionState: "connected",
+        detailStatus: "live",
+      }),
+    ).toMatchObject({
+      authoritative: true,
+      activeWorkStartedAt: cachedRunningSnapshot.activeWorkStartedAt,
+      interruptible: true,
+    });
+  });
+
+  it("locally unsent message: reads Waiting for connection until the route is back, then Pending", () => {
+    const unsent = { acknowledged: false } as const;
+    expect(pendingMessageCaption({ ...unsent, deliverable: false })).toBe("Waiting for connection");
+    expect(pendingMessageCaption({ ...unsent, deliverable: true })).toBe("Pending");
+    // Once the server has it, the caption gives way to the timestamp in either state.
+    expect(pendingMessageCaption({ acknowledged: true, deliverable: false })).toBeNull();
+    expect(pendingMessageCaption({ acknowledged: true, deliverable: true })).toBeNull();
+  });
+});
+
 describe("pending delivery while disconnected", () => {
   const pending = (id: string): QueuedThreadMessage => ({
     environmentId: EnvironmentId.make("env"),
@@ -177,5 +353,25 @@ describe("pending delivery while disconnected", () => {
     expect(appendTurn(accepted, { zen: true }).at(-1)).toMatchObject({ label: "Starting…" });
     const echoed = { ...sent[0]!, pendingMessage: undefined, acknowledged: undefined };
     expect(appendPendingThreadMessages([echoed], [echoed], [pending("sent")])).toEqual([echoed]);
+  });
+
+  it("keeps the unsent message in the outbox row, once, across the drop and the resync", () => {
+    const appendTurn = createPendingTurnAppender();
+    const history = appendPendingThreadMessages([], [], []);
+    // Composed while disconnected: one row, flagged as a pending outbox message.
+    const queued = appendPendingThreadMessages(history, history, [pending("unsent")]);
+    const offline = appendTurn(queued, { zen: false, deliverable: false });
+    expect(offline.map((entry) => entry.id)).toEqual(["unsent"]);
+    expect(offline[0]).toMatchObject({ pendingMessage: { text: "unsent" } });
+    expect(offline[0]).not.toHaveProperty("acknowledged", true);
+    // Route restored, outbox not flushed yet: the same row, now followed by Sending.
+    const restored = appendTurn(queued, { zen: false, deliverable: true });
+    expect(restored.filter((entry) => entry.id === "unsent")).toHaveLength(1);
+    expect(restored.at(-1)).toMatchObject({ label: "Sending…" });
+    // The server echo replaces the outbox row instead of adding a second one.
+    const echoed = { ...queued[0]!, pendingMessage: undefined, acknowledged: undefined };
+    expect(
+      appendPendingThreadMessages([echoed], [echoed], [pending("unsent")]).map((entry) => entry.id),
+    ).toEqual(["unsent"]);
   });
 });
