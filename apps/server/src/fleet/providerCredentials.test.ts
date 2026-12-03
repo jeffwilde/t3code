@@ -9,6 +9,7 @@ import {
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -31,6 +32,8 @@ import {
   type TestOwner,
 } from "./fleet.testkit.ts";
 import type { FleetApprovalPayload } from "./fleetApproval.ts";
+import { CursorKeyRenewals } from "@t3tools/provider-cursor/server";
+
 import { credentialFingerprint } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetOperations from "./FleetOperations.ts";
@@ -305,5 +308,40 @@ it.effect("seams filled after the fleet core starts are used from then on", () =
     );
     assert.deepStrictEqual(phases(operation, all), ["succeeded", "succeeded"]);
     assert.deepStrictEqual(betaInstalls.map((entry) => entry.secret), [SETUP_TOKEN]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("W5's Grok renewal hook tells the fleet core which approved key was replaced", () =>
+  Effect.gen(function* () {
+    const told = yield* Deferred.make<{
+      readonly instanceId: string;
+      readonly methodId: string;
+      readonly predecessorFingerprint: string;
+    }>();
+    const context = yield* Layer.build(ProviderCredentials.layerBelowProviders);
+    const hook = Context.get(context, CursorKeyRenewals);
+    // Before the fleet core has started, a renewal stays local.
+    yield* hook.renewed({
+      instanceId: ProviderInstanceId.make("cursor"),
+      methodId: "browser",
+      predecessor: Redacted.make("{\"apiKey\":\"grok-0\"}"),
+    });
+    const renewed: FleetCredentials.FleetCredentials["Service"]["renewed"] = (input) =>
+      Deferred.succeed(told, input).pipe(Effect.asVoid);
+    yield* Ref.set(
+      Context.get(context, ProviderCredentials.FleetCredentialsRelay),
+      // Only `renewed` is reached by the hook.
+      Option.some({ renewed } as unknown as FleetCredentials.FleetCredentials["Service"]),
+    );
+    yield* hook.renewed({
+      instanceId: ProviderInstanceId.make("cursor"),
+      methodId: "browser",
+      predecessor: Redacted.make("{\"apiKey\":\"grok-1\"}"),
+    });
+    assert.deepStrictEqual(yield* Deferred.await(told), {
+      instanceId: "cursor",
+      methodId: "browser",
+      predecessorFingerprint: credentialFingerprint("browser", "{\"apiKey\":\"grok-1\"}"),
+    });
   }).pipe(Effect.scoped),
 );

@@ -14,6 +14,7 @@ import {
 import {
   CURSOR_API_KEY_METHOD_ID,
   CURSOR_BROWSER_METHOD_ID,
+  CursorKeyRenewals,
   readCursorSharedCredential,
 } from "@t3tools/provider-cursor/server";
 import {
@@ -46,6 +47,7 @@ import {
 } from "../provider/CodexChatGptBroker.ts";
 import { CLAUDE_SETUP_TOKEN_METHOD_ID, readClaudeOAuthToken } from "../provider/ClaudeSetupToken.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { credentialFingerprint } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 
 type ProviderMethod = "claude" | "codex-brokered" | "cursor" | "mistral-vibe" | "mistral-studio";
@@ -205,8 +207,14 @@ export class FleetCredentialsRelay extends Context.Service<
 const notLinked = (instanceId: ProviderInstanceId, detail: string) =>
   new ProviderSetupError({ instanceId, operation: "broker", detail });
 
-/** The Codex driver's broker client over the fleet API, and the relay the fleet core fills. */
-export const layerBrokerClient = Layer.effect(
+/** One relay per server: the fleet core fills it, the provider-side hooks read it. */
+export const layerRelay = Layer.effect(
+  FleetCredentialsRelay,
+  Ref.make(Option.none<FleetCredentials.FleetCredentials["Service"]>()),
+);
+
+/** The Codex driver's broker client over the fleet API. */
+const layerBrokerClientOverRelay = Layer.effect(
   CodexChatGptBrokerClient,
   Effect.gen(function* () {
     const relay = yield* FleetCredentialsRelay;
@@ -236,7 +244,39 @@ export const layerBrokerClient = Layer.effect(
       }),
     });
   }),
-).pipe(Layer.provideMerge(Layer.effect(FleetCredentialsRelay, Ref.make(Option.none()))));
+);
+
+/** The broker client with its own relay, as tests build it. */
+export const layerBrokerClient = layerBrokerClientOverRelay.pipe(Layer.provideMerge(layerRelay));
+
+/**
+ * W5's Grok Build renewal hook: when the sign-in host's key is renewed, the fleet core offers the
+ * successor to the grant's holders (trust design 7.4 step 5). Forked, so the status check that
+ * renewed the key is not held up by the hosts it reaches.
+ */
+export const layerCursorRenewals = Layer.effect(
+  CursorKeyRenewals,
+  Effect.gen(function* () {
+    const relay = yield* FleetCredentialsRelay;
+    const scope = yield* Effect.scope;
+    return CursorKeyRenewals.of({
+      renewed: Effect.fn("CursorKeyRenewals.fleet.renewed")(function* (event) {
+        const credentials = yield* Ref.get(relay);
+        if (Option.isNone(credentials)) return;
+        yield* credentials.value
+          .renewed({
+            instanceId: event.instanceId,
+            methodId: event.methodId,
+            predecessorFingerprint: credentialFingerprint(
+              event.methodId,
+              Redacted.value(event.predecessor),
+            ),
+          })
+          .pipe(Effect.ignore({ log: true }), Effect.forkIn(scope));
+      }),
+    });
+  }),
+);
 
 /**
  * Below the providers: W4's custodian and the Codex broker client (the Codex driver reads both
@@ -244,7 +284,9 @@ export const layerBrokerClient = Layer.effect(
  */
 export const layerBelowProviders = Layer.mergeAll(
   CodexChatGptCustodianLayer,
-  layerBrokerClient,
+  Layer.mergeAll(layerBrokerClientOverRelay, layerCursorRenewals).pipe(
+    Layer.provideMerge(layerRelay),
+  ),
   FleetCredentials.layerSeams,
 );
 
