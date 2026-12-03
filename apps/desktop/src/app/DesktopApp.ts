@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
+import { applyDiscoveredFleetTargetDocument } from "@t3tools/shared/fleetTopology";
 import * as NetService from "@t3tools/shared/Net";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -17,6 +18,7 @@ import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 import { installDesktopIpcHandlers } from "../ipc/DesktopIpcHandlers.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
+import { rememberFleetTargetDocument } from "./fleetTargetDocument.ts";
 import {
   ciphertextHidesPlaintext,
   FLEET_STORAGE_CANARY_FILE,
@@ -327,6 +329,12 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
     Effect.catch((error) => logStartupError("desktop app control socket unavailable", { error })),
   );
   if (settings.localEnvironmentEnabled && (!backendStarted || (yield* Ref.get(state.quitting)))) {
+    // The Nix session servers stay up on their own home. Robo pairing still
+    // has to reach this window when the app's local server does not start.
+    if (fleetPrivateBuild && !(yield* Ref.get(state.quitting))) {
+      yield* desktopWindow.ensureMain;
+      yield* startAppActivation;
+    }
     return;
   }
 
@@ -383,6 +391,26 @@ const startup = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const previewPasskeys = yield* PreviewPasskeys.PreviewPasskeys;
 
+  if (fleetPrivateBuild) {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const home = yield* HostProcess.HomeDirectory;
+    const candidates = [
+      path.join(environment.stateDir, "fleet-targets.json"),
+      path.join(home, ".local", "share", "t3code-fleet", "fleet-targets.json"),
+    ];
+    let raw: string | null = null;
+    for (const candidate of candidates) {
+      const contents = yield* fileSystem.readFileString(candidate).pipe(Effect.option);
+      if (Option.isSome(contents)) {
+        raw = contents.value;
+        break;
+      }
+    }
+    applyDiscoveredFleetTargetDocument(raw);
+    rememberFleetTargetDocument(raw);
+  }
+
   yield* shellEnvironment.installIntoProcess;
   const hasCommandLinePasswordStore =
     preReadyElectronOptions.linuxPasswordStoreCommandLine !== null;
@@ -433,10 +461,12 @@ const startup = Effect.gen(function* () {
   yield* logStartupInfo("app ready");
   const launchArguments = yield* HostProcess.Arguments;
   const mockStorageFlag = mockStorageArgument(launchArguments);
-  if (fleetPrivateBuild && mockStorageFlag !== null) {
+  if (fleetPrivateBuild && environment.platform === "darwin" && mockStorageFlag === null) {
     return yield* fatalStartupCause(
       "fleet-storage",
-      Cause.fail(new Error(`Fleet desktop refused mock storage flag ${mockStorageFlag}.`)),
+      Cause.fail(
+        new Error("Fleet desktop refused to start because it would touch the macOS login keychain."),
+      ),
     );
   }
   if ((yield* HostProcess.Environment).T3CODE_FLEET_STORAGE_CANARY === "1") {

@@ -142,13 +142,14 @@ export function sessionGrantsScope(
   return parent !== undefined && session.scopes?.includes(parent) === true;
 }
 
+// A missing child scope is not an old grant: current roles, including read-only, omit scopes on purpose.
+// `review:write` is the scope current servers can no longer issue, so its presence is the old grant.
 export function sessionHasLegacyPermissions(session: SessionGrantInput): boolean {
   const permissions = session.permissions;
   return (
     session.authenticated &&
     permissions !== undefined &&
-    permissions.every((scope) => legacyScopes.has(scope)) &&
-    Object.values(legacyParents).some((parent) => permissions.includes(parent))
+    permissions.includes(AuthReviewWriteScope)
   );
 }
 

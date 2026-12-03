@@ -4,6 +4,21 @@ import * as NodePath from "node:path";
 export const FLEET_STORAGE_CANARY_PLAINTEXT = "synthetic-fleet-storage-canary";
 export const FLEET_STORAGE_CANARY_FILE = "fleet-storage-canary.bin";
 
+/**
+ * LaunchServices starts the packaged app with no extra arguments. The fleet Mac
+ * build still has to select Chromium's mock keychain, or startup refuses.
+ * Returns whether the caller must append the switch before the app is ready.
+ */
+export function ensureFleetMockKeychainArgument(input: {
+  readonly fleet: boolean;
+  readonly platform: NodeJS.Platform;
+  readonly argv: string[];
+}): boolean {
+  if (!input.fleet || input.platform !== "darwin") return false;
+  if (mockStorageArgument(input.argv) === null) input.argv.push("--use-mock-keychain");
+  return true;
+}
+
 /** Flags that select Chromium's fake keychain or plaintext password store. */
 export function mockStorageArgument(argv: readonly string[]): string | null {
   for (const argument of argv) {

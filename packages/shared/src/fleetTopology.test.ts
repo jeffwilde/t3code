@@ -30,4 +30,24 @@ it("permits only an exact build-pinned identity and origin", async () => {
   expect(policy.permitsFleetTarget("one", "https://host.example:8445")).toBe(true);
   expect(policy.permitsFleetTarget("other", "https://host.example:8445")).toBe(false);
   expect(policy.permitsFleetTarget("one", "https://other.example:8445")).toBe(false);
+  policy.rememberDiscoveredFleetTargets([
+    { environmentId: "fed", origin: "https://fed.example:8445" },
+  ]);
+  expect(policy.permitsFleetTarget("one", "https://host.example:8445")).toBe(false);
+  expect(policy.permitsFleetTarget("fed", "https://fed.example:8445")).toBe(true);
+  policy.rememberDiscoveredFleetTargets(null);
+  expect(policy.permitsFleetTarget("fed", "https://fed.example:8445")).toBe(false);
+  policy.rememberDiscoveredFleetTargets(undefined);
+  expect(policy.permitsFleetTarget("one", "https://host.example:8445")).toBe(true);
+  policy.applyDiscoveredFleetTargetDocument(null);
+  expect(policy.permitsFleetTarget("one", "https://host.example:8445")).toBe(true);
+  policy.applyDiscoveredFleetTargetDocument("[]");
+  expect(policy.permitsFleetTarget("one", "https://host.example:8445")).toBe(false);
+  policy.applyDiscoveredFleetTargetDocument("not-json");
+  expect(policy.permitsFleetTarget("fed", "https://fed.example:8445")).toBe(false);
+  policy.applyDiscoveredFleetTargetDocument(
+    JSON.stringify([{ environmentId: "cache", origin: "https://cache.example:8445" }]),
+  );
+  expect(policy.permitsFleetTarget("cache", "https://cache.example:8445")).toBe(true);
+  expect(policy.permitsFleetTarget("one", "https://host.example:8445")).toBe(false);
 });

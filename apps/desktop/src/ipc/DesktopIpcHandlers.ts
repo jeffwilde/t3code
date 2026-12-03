@@ -82,6 +82,8 @@ import {
 } from "./methods/snapShot.ts";
 import * as PreviewIpc from "./methods/preview.ts";
 import * as AppActivationIpc from "./methods/appActivation.ts";
+import * as FleetTargetsIpc from "./methods/fleetTargets.ts";
+import * as FleetSignInIpc from "./methods/fleetSignIn.ts";
 import * as WebLinksIpc from "./methods/webLinks.ts";
 import {
   completeLegacyLocalStorage,
@@ -100,6 +102,9 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* installNotificationBadge();
   yield* PreviewIpc.installPreviewEventForwarding();
 
+  yield* ipc.handleSync(FleetTargetsIpc.getFleetTargets);
+  yield* ipc.handle(FleetSignInIpc.getFleetSession);
+  yield* ipc.handle(FleetSignInIpc.startFleetSignIn);
   yield* ipc.handle(AppActivationIpc.setReady);
   yield* ipc.handle(AppActivationIpc.complete);
   yield* ipc.handle(WebLinksIpc.setReady);

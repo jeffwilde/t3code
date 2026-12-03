@@ -467,6 +467,10 @@
       "types": "./src/fleetLiveplaneFeed.ts",
       "import": "./src/fleetLiveplaneFeed.ts"
     },
+    "./fleetAttach": {
+      "types": "./src/fleetAttach.ts",
+      "import": "./src/fleetAttach.ts"
+    },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
       "import": "./src/desktopAppControl.ts"
