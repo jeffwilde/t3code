@@ -362,6 +362,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.removeListener(IpcChannels.UPDATE_STATE_CHANNEL, wrappedListener);
     };
   },
+  fleetSession: () => ipcRenderer.invoke(IpcChannels.GET_FLEET_SESSION_CHANNEL),
+  startFleetSignIn: () => ipcRenderer.invoke(IpcChannels.START_FLEET_SIGN_IN_CHANNEL),
   webLinks: {
     setReady: (ready) => ipcRenderer.invoke(IpcChannels.WEB_LINK_READY_CHANNEL, ready),
     onOpen: (listener) => {

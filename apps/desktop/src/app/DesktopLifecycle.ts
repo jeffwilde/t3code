@@ -13,6 +13,7 @@ import type * as Electron from "electron";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import { publicAppLinkScheme } from "./DesktopLinuxUrlHandler.ts";
 import { stopChildProcessesBeforeExit, stopZygotesBeforeExit } from "./DesktopExitChildren.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
@@ -232,11 +233,16 @@ export const make = DesktopLifecycle.of({
         return;
       }
       // Startup already acted on the app link that launched it; passing it on replays it.
-      const appLinkPrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}:`;
+      const electronPrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}:`;
+      const publicPrefix = `${publicAppLinkScheme(environment.isDevelopment)}:`;
       const args = yield* HostProcess.Arguments;
       yield* electronApp.relaunch({
         execPath: yield* HostProcess.ExecutablePath,
-        args: args.slice(1).filter((arg) => !arg.toLowerCase().startsWith(appLinkPrefix)),
+        args: args.slice(1).filter((arg) => {
+          const value = arg.toLowerCase();
+          if (value.startsWith(electronPrefix)) return false;
+          return publicPrefix.length <= 1 || !value.startsWith(publicPrefix);
+        }),
       });
       yield* electronApp.exit(0);
     }).pipe(

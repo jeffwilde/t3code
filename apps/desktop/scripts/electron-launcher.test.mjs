@@ -88,9 +88,9 @@ describe("electron development launcher", () => {
 
   it("gives the fleet app its own bundle and refuses an ad-hoc signature", () => {
     assert.deepEqual(resolveLauncherIdentity({ T3CODE_FLEET_NO_CLOUD: "1" }, "repo"), {
-      displayName: "T3 Code Fleet",
+      displayName: "RoboCode",
       bundleId: "ai.robo.t3code.fleet",
-      protocolSchemes: ["t3code-fleet"],
+      protocolSchemes: ["robocode"],
     });
     assert.equal(resolveLauncherIdentity({}, "repo").bundleId, "com.t3tools.t3code");
     assert.equal(

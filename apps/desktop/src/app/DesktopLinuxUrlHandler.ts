@@ -7,6 +7,8 @@ import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
+
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -146,6 +148,13 @@ export class DesktopLinuxUrlHandler extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopLinuxUrlHandler") {}
 
+/** Fleet OS links use the baked scheme. The Electron window origin stays t3code://app. */
+export function publicAppLinkScheme(isDevelopment: boolean): string {
+  if (!fleetPrivateBuild) return ElectronProtocol.getDesktopScheme(isDevelopment);
+  const scheme = process.env.T3CODE_LINK_ROUTER_SCHEME?.trim() ?? "";
+  return scheme.length > 0 ? scheme : "robocode";
+}
+
 /** @public */
 export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -153,7 +162,7 @@ export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const assets = yield* DesktopAssets.DesktopAssets;
 
-  const scheme = ElectronProtocol.getDesktopScheme(environment.isDevelopment);
+  const scheme = publicAppLinkScheme(environment.isDevelopment);
   const desktopEntryPath = environment.path.join(
     environment.linuxApplicationsDir,
     environment.linuxDesktopEntryName,

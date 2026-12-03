@@ -1628,8 +1628,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     });
     assert.deepStrictEqual(resolvePackagedDesktopIdentity({ T3CODE_FLEET_NO_CLOUD: "1" }), {
       appId: "ai.robo.t3code.fleet",
-      productName: "T3 Code Fleet",
-      protocolSchemes: ["t3code-fleet"],
+      productName: "RoboCode",
+      protocolSchemes: ["robocode"],
     });
   });
 

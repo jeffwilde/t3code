@@ -118,6 +118,27 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 }
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
+const fleetBuild = process.env.T3CODE_FLEET_NO_CLOUD === "1";
+const fleetAppName = "RoboCode";
+const visibleProduct = fleetBuild ? fleetAppName : "T3 Code";
+const fleetAndroidPackage = "ai.robo.t3code";
+
+function readFleetScheme(): string {
+  const direct = process.env.T3CODE_LINK_ROUTER_SCHEME?.trim();
+  if (direct) return direct;
+  const raw = process.env.T3CODE_LINK_ROUTER_JSON?.trim();
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw).scheme;
+      if (typeof parsed === "string" && parsed.length > 0) return parsed;
+    } catch {
+      // A bad router document still uses the fleet scheme, not t3code.
+    }
+  }
+  return "robocode";
+}
+
+const fleetScheme = readFleetScheme();
 // Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
 const HOSTED_APP_HOST = "app.t3.codes";
 const iosBundleIdentifier = isIosPersonalTeamBuild
@@ -148,7 +169,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected T3 Code environments.",
+        description: `Subscription quotas from your connected ${visibleProduct} environments.`,
         ios: {
           configuration: {
             title: "Subscription usage",
@@ -240,26 +261,26 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
 const config: ExpoConfig = {
-  name: variant.appName,
+  name: fleetBuild ? fleetAppName : variant.appName,
   slug: "t3-code",
   platforms: ["ios", "android"],
-  scheme: variant.scheme,
+  scheme: fleetBuild ? fleetScheme : variant.scheme,
   version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.4.0",
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
   },
   orientation: "portrait",
-  icon: variant.assets.appIcon,
+  icon: fleetBuild ? "./assets/robocode-icon.png" : variant.assets.appIcon,
   userInterfaceStyle: "automatic",
   updates: {
-    enabled: repoEnv.T3CODE_MOBILE_UPDATES_ENABLED !== "0",
+    enabled: fleetBuild ? false : repoEnv.T3CODE_MOBILE_UPDATES_ENABLED !== "0",
     url: "https://u.expo.dev/d763fcb8-d37c-41ea-a773-b54a0ab4a454",
     checkAutomatically: "ON_LOAD",
     fallbackToCacheTimeout: 0,
   },
   ios: {
-    icon: variant.assets.iosIcon,
+    icon: fleetBuild ? "./assets/robocode-icon.png" : variant.assets.iosIcon,
     supportsTablet: true,
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
@@ -268,7 +289,7 @@ const config: ExpoConfig = {
     associatedDomains: [
       `applinks:${variant.relyingParty}`,
       `webcredentials:${variant.relyingParty}`,
-      `applinks:${HOSTED_APP_HOST}`,
+      ...(fleetBuild ? [] : [`applinks:${HOSTED_APP_HOST}`]),
     ],
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
@@ -283,10 +304,10 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow T3 Code to connect to T3 Code servers on your local network or tailnet.",
+        `Allow ${visibleProduct} to connect to ${visibleProduct} servers on your local network or tailnet.`,
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
-      NSPhotoLibraryAddUsageDescription: "Allow T3 Code to save images to your photo library.",
+      NSPhotoLibraryAddUsageDescription: `Allow ${visibleProduct} to save images to your photo library.`,
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
@@ -304,34 +325,42 @@ const config: ExpoConfig = {
     },
   },
   android: {
-    icon: variant.assets.appIcon,
-    package: variant.androidPackage,
+    icon: fleetBuild ? "./assets/robocode-icon.png" : variant.assets.appIcon,
+    package: fleetBuild ? fleetAndroidPackage : variant.androidPackage,
     ...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE
       ? { googleServicesFile: repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE }
       : {}),
-    adaptiveIcon: {
-      backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
-      ...(variant.assets.androidAdaptiveBackgroundImage
-        ? { backgroundImage: variant.assets.androidAdaptiveBackgroundImage }
-        : {}),
-      foregroundImage: variant.assets.androidAdaptiveForeground,
-      monochromeImage: variant.assets.androidMonochromeIcon,
-    },
+    adaptiveIcon: fleetBuild
+      ? {
+          backgroundColor: "#000000",
+          foregroundImage: "./assets/android-icon-foreground-fleet.png",
+          monochromeImage: "./assets/android-icon-monochrome-fleet.png",
+        }
+      : {
+          backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
+          ...(variant.assets.androidAdaptiveBackgroundImage
+            ? { backgroundImage: variant.assets.androidAdaptiveBackgroundImage }
+            : {}),
+          foregroundImage: variant.assets.androidAdaptiveForeground,
+          monochromeImage: variant.assets.androidMonochromeIcon,
+        },
     // JS back dispatch needs RN's Android 16 shim and withAndroidPredictiveBackCompat on Android 13-15.
     predictiveBackGestureEnabled: true,
     // expo-sensors declares this for its pedometer, which the app does not use.
     blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],
-    intentFilters: [
-      {
-        action: "VIEW",
-        autoVerify: true,
-        data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],
-        category: ["BROWSABLE", "DEFAULT"],
-      },
-    ],
+    intentFilters: fleetBuild
+      ? []
+      : [
+          {
+            action: "VIEW",
+            autoVerify: true,
+            data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],
+            category: ["BROWSABLE", "DEFAULT"],
+          },
+        ],
   },
   web: {
-    favicon: variant.assets.appIcon,
+    favicon: fleetBuild ? "./assets/robocode-icon.png" : variant.assets.appIcon,
   },
   plugins: [
     "expo-asset",
@@ -386,8 +415,10 @@ const config: ExpoConfig = {
     [
       "expo-notifications",
       {
-        icon: variant.assets.androidNotificationIcon,
-        color: variant.assets.androidNotificationColor,
+        icon: fleetBuild
+          ? "./assets/android-icon-monochrome-fleet.png"
+          : variant.assets.androidNotificationIcon,
+        color: fleetBuild ? "#FFFFFF" : variant.assets.androidNotificationColor,
         mode: APP_VARIANT === "development" ? "development" : "production",
       },
     ],
@@ -399,9 +430,11 @@ const config: ExpoConfig = {
       {
         androidIcons: {
           shortcut_icon: {
-            foregroundImage: variant.assets.androidAdaptiveForeground,
-            backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
-            ...(variant.assets.androidAdaptiveBackgroundImage
+            foregroundImage: fleetBuild
+              ? "./assets/android-icon-foreground-fleet.png"
+              : variant.assets.androidAdaptiveForeground,
+            backgroundColor: fleetBuild ? "#000000" : variant.assets.androidAdaptiveBackgroundColor,
+            ...(!fleetBuild && variant.assets.androidAdaptiveBackgroundImage
               ? { backgroundImage: variant.assets.androidAdaptiveBackgroundImage }
               : {}),
           },
@@ -411,7 +444,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow T3 Code to use your microphone for voice input.",
+        microphonePermission: `Allow ${visibleProduct} to use your microphone for voice input.`,
         recordAudioAndroid: true,
         enableBackgroundPlayback: false,
         enableBackgroundRecording: false,
@@ -420,7 +453,7 @@ const config: ExpoConfig = {
     [
       "expo-camera",
       {
-        cameraPermission: "Allow T3 Code to access your camera so you can scan pairing QR codes.",
+        cameraPermission: `Allow ${visibleProduct} to access your camera so you can scan pairing QR codes.`,
         microphonePermission: false,
         barcodeScannerEnabled: true,
         recordAudioAndroid: false,
@@ -431,27 +464,47 @@ const config: ExpoConfig = {
       {
         photosPermission: false,
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
-        microphonePermission: "Allow T3 Code to use your microphone for voice input.",
+        microphonePermission: `Allow ${visibleProduct} to use your microphone for voice input.`,
       },
     ],
     [
       "expo-splash-screen",
-      {
-        image: variant.assets.splashIcon,
-        resizeMode: "contain",
-        backgroundColor: "#ffffff",
-        imageWidth: 220,
-        dark: {
-          image: variant.assets.splashIcon,
-          backgroundColor: "#0a0a0a",
-        },
-        android: {
-          // Android 12+ masks the central two thirds of the 288dp canvas; adaptive layers avoid clipped corners.
-          image: variant.assets.androidSplashIcon,
-          imageWidth: 288,
-          dark: { image: variant.assets.androidSplashIcon },
-        },
-      },
+      fleetBuild
+        ? {
+            image: "./assets/android-splash-icon-fleet.png",
+            resizeMode: "contain",
+            backgroundColor: "#000000",
+            imageWidth: 220,
+            dark: {
+              image: "./assets/android-splash-icon-fleet.png",
+              backgroundColor: "#000000",
+            },
+            android: {
+              // Android 12+ masks the central two thirds of the 288dp canvas. The mark sits inside that circle.
+              image: "./assets/android-splash-icon-fleet.png",
+              imageWidth: 288,
+              dark: {
+                image: "./assets/android-splash-icon-fleet.png",
+                backgroundColor: "#000000",
+              },
+            },
+          }
+        : {
+            image: variant.assets.splashIcon,
+            resizeMode: "contain",
+            backgroundColor: "#ffffff",
+            imageWidth: 220,
+            dark: {
+              image: variant.assets.splashIcon,
+              backgroundColor: "#0a0a0a",
+            },
+            android: {
+              // Android 12+ masks the central two thirds of the 288dp canvas; adaptive layers avoid clipped corners.
+              image: variant.assets.androidSplashIcon,
+              imageWidth: 288,
+              dark: { image: variant.assets.androidSplashIcon },
+            },
+          },
     ],
     [
       "expo-build-properties",

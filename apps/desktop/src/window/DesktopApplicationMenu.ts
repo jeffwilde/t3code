@@ -267,7 +267,7 @@ export const make = Effect.gen(function* () {
     };
     const fleetSignInItem = (): Electron.MenuItemConstructorOptions[] =>
       fleetPrivateBuild && fleetRoboConfigFromBuild() !== null
-        ? [{ label: m(msg("Sign In to Fleet...")), click: fleetSignInClick }]
+        ? [{ label: m(msg("Sign into Robo")), click: fleetSignInClick }]
         : [];
     const pasteAsTextClick = (
       _item: Electron.MenuItem,

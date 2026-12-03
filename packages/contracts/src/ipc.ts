@@ -1262,6 +1262,10 @@ export interface DesktopBridge {
     setReady: (ready: boolean) => Promise<void>;
     onOpen: (listener: (url: string) => void) => () => void;
   };
+  /** Whether this fleet app already has a verified Robo identity. Absent on older shells. */
+  fleetSession?: () => Promise<{ readonly signedIn: boolean }>;
+  /** Open the browser for Robo sign-in, then attach missing hosts. Absent on older shells. */
+  startFleetSignIn?: () => Promise<{ readonly ok: boolean }>;
   appActivation: {
     setReady: (
       ready: boolean | { readonly ready: boolean; readonly workspaceReady: boolean },

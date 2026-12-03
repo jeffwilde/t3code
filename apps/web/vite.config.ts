@@ -19,6 +19,7 @@ import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { parseFleetTargets } from "../../packages/shared/src/fleetTopology.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
+import { fleetProductCopyPlugin } from "./vite/fleetProductCopy";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
@@ -293,8 +294,15 @@ function bootstrapTitlePlugin(): Plugin {
         hostedAppChannel: configuredHostedAppChannel,
         development,
       });
-      const title = formatAppDisplayName({ baseName: "T3 Code", stageLabel });
-      return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+      const title = fleetNoCloud
+        ? "RoboCode"
+        : formatAppDisplayName({ baseName: "T3 Code", stageLabel });
+      const branded = html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+      if (!fleetNoCloud) return branded;
+      return branded
+        .replace('aria-label="T3 Code splash screen"', 'aria-label="RoboCode splash screen"')
+        .replace('src="/apple-touch-icon.png"', 'src="/robocode-apple-touch.png"')
+        .replace('alt="T3 Code"', 'alt="RoboCode"');
     },
   };
 }
@@ -326,6 +334,7 @@ export default defineConfig(({ command, mode }) => {
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
+      fleetProductCopyPlugin(),
       bootstrapTitlePlugin(),
       devCompressionPlugin(),
       chunkCycleGuardPlugin(),
@@ -364,6 +373,7 @@ export default defineConfig(({ command, mode }) => {
     },
     define: {
       __T3CODE_FLEET_TARGETS__: JSON.stringify(fleetTargets),
+      __T3CODE_FLEET_PRIVATE__: JSON.stringify(fleetNoCloud),
       "import.meta.env.VITE_WS_URL": JSON.stringify(configuredWsUrl ?? ""),
       // Override .env URLs with empty values in single-origin dev so clients use window.location.origin.
       "import.meta.env.VITE_HTTP_URL": JSON.stringify(configuredHttpUrl ?? ""),

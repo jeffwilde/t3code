@@ -132,10 +132,13 @@ export function WelcomePage({
   environmentId,
   onDone,
   reviewProjects = false,
+  embedded = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
   readonly reviewProjects?: boolean;
+  /** Renders the setup under another screen, without its own window shell. */
+  readonly embedded?: boolean;
 }) {
   const { environments } = useEnvironments();
   const gt = useGT();
@@ -279,17 +282,8 @@ export function WelcomePage({
     void projectImport.runImport(selected);
   };
 
-  return (
-    <SidebarInset
-      {...workspaceAreaProps("home", 1, gt`Welcome`)}
-      role="main"
-      className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
-    >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        {/* The desktop window only moves where CSS opts in, so keep a titlebar strip. */}
-        {isElectron ? <WorkspacePageHeader electron /> : null}
-        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
+  const setup = (
+    <>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
               <T>Welcome to T3 Code</T>
             </h1>
@@ -362,12 +356,30 @@ export function WelcomePage({
               </div>
             </div>
             <TelemetryNotice environmentId={environmentId} />
+    </>
+  );
+  if (embedded) {
+    return <div className="flex w-full flex-col pt-8">{setup}</div>;
+  }
+  return (
+    <SidebarInset
+      {...workspaceAreaProps("home", 1, gt`Welcome`)}
+      role="main"
+      className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+    >
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+        {/* The desktop window only moves where CSS opts in, so keep a titlebar strip. */}
+        {isElectron ? <WorkspacePageHeader electron /> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
+          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
+            {setup}
           </div>
         </div>
       </div>
     </SidebarInset>
   );
 }
+
 
 function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const messages = useMessages();

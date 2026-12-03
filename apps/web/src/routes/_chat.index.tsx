@@ -1,7 +1,7 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -10,10 +10,13 @@ import { NoProjectsHero } from "../components/NoProjectsHero";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
 import { HostedEmptyState } from "../components/HostedEmptyState";
+import { FleetWelcome } from "../components/onboarding/FleetWelcome";
+import { fleetPrivateWeb } from "../fleetPrivate";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useClientSettings } from "../hooks/useSettings";
 import {
   readProject,
   useAllEnvironmentShellsBootstrapped,
@@ -25,6 +28,31 @@ import { useEnvironments } from "../state/environments";
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
   const { environments, isReady } = useEnvironments();
+  const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
+  const navigate = useNavigate();
+  const openNewThread = useNewThreadHandler();
+
+  // The fleet client does not run the computer. Sign-in is the first offer.
+  if (
+    fleetPrivateWeb &&
+    authGateState.status === "hosted-static" &&
+    onboardingCompletedAt === null &&
+    (!isReady || environments.length === 0)
+  ) {
+    return (
+      <FleetWelcome
+        onDone={async (projectRef) => {
+          if (projectRef !== undefined) {
+            await openNewThread(projectRef, { replace: true }).catch(() =>
+              navigate({ to: "/", replace: true }),
+            );
+            return;
+          }
+          await navigate({ to: "/", replace: true });
+        }}
+      />
+    );
+  }
 
   if (authGateState.status === "hosted-static") {
     if (!isReady) return null;

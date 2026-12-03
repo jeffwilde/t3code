@@ -65,7 +65,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 const DESKTOP_APP_ID = "com.t3tools.t3code";
 const FLEET_DESKTOP_APP_ID = "ai.robo.t3code.fleet";
-const FLEET_DESKTOP_PRODUCT_NAME = "T3 Code Fleet";
+const FLEET_DESKTOP_PRODUCT_NAME = "RoboCode";
 
 /** A fleet package must not reuse the vendor app id or claim the vendor URL scheme. */
 export function resolvePackagedDesktopIdentity(
@@ -79,7 +79,7 @@ export function resolvePackagedDesktopIdentity(
     return {
       appId: FLEET_DESKTOP_APP_ID,
       productName: FLEET_DESKTOP_PRODUCT_NAME,
-      protocolSchemes: ["t3code-fleet"],
+      protocolSchemes: [(env.T3CODE_LINK_ROUTER_SCHEME || "").trim() || "robocode"],
     };
   }
   return {
@@ -2790,7 +2790,18 @@ export function resolveDesktopWebAssetBrand(version: string): WebAssetBrand {
   return resolveWebAssetBrandForChannel(resolveDesktopUpdateChannel(version));
 }
 
-export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIconAssets {
+export function resolveDesktopBuildIconAssets(
+  version: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): DesktopBuildIconAssets {
+  if (env.T3CODE_FLEET_NO_CLOUD === "1") {
+    return {
+      macIconPng: BRAND_ASSET_PATHS.fleetIconPng,
+      linuxIconPng: BRAND_ASSET_PATHS.fleetIconPng,
+      windowsIconIco: BRAND_ASSET_PATHS.fleetWindowsIconIco,
+    };
+  }
+
   if (resolveDesktopUpdateChannel(version) === "nightly") {
     return {
       macIconPng: BRAND_ASSET_PATHS.nightlyMacIconPng,
@@ -3865,6 +3876,19 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
 
   const webAssetBrand = resolveDesktopWebAssetBrand(appVersion);
   yield* applyWebBrandAssets(webAssetBrand, "apps/server/dist/client");
+  if (process.env.T3CODE_FLEET_NO_CLOUD === "1") {
+    const clientDir = path.join(repoRoot, "apps/server/dist/client");
+    const fleetWebIcons = [
+      ["assets/fleet/web/favicon-16.png", "favicon-16x16.png"],
+      ["assets/fleet/web/favicon-32.png", "favicon-32x32.png"],
+      ["assets/fleet/web/apple-touch.png", "apple-touch-icon.png"],
+      ["assets/fleet/web/icon-192.png", "icon-192x192.png"],
+      ["assets/fleet/web/icon-512.png", "icon-512x512.png"],
+    ] as const;
+    for (const [source, name] of fleetWebIcons) {
+      yield* fs.copyFile(path.join(repoRoot, source), path.join(clientDir, name));
+    }
+  }
   yield* Effect.log(`[desktop-artifact] Applied ${webAssetBrand} web client branding.`);
   yield* validateBundledClientAssets(path.dirname(bundledClientEntry));
 

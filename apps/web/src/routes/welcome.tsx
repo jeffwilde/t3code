@@ -5,7 +5,9 @@ import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
+import { FleetWelcome } from "../components/onboarding/FleetWelcome";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
+import { fleetPrivateWeb } from "../fleetPrivate";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 
@@ -46,6 +48,22 @@ function WelcomeRouteView() {
   const isWelcomeRoute = useLocation({ select: (location) => location.pathname === "/welcome" });
   const [dismissed, setDismissed] = useState(false);
   const openNewThread = useNewThreadHandler();
+  if (fleetPrivateWeb && isWelcomeRoute && !dismissed) {
+    return (
+      <FleetWelcome
+        onDone={async (projectRef) => {
+          setDismissed(true);
+          if (projectRef !== undefined) {
+            await openNewThread(projectRef, { replace: true }).catch(() =>
+              navigate({ to: "/", replace: true }),
+            );
+            return;
+          }
+          await navigate({ to: "/", replace: true });
+        }}
+      />
+    );
+  }
   if (waitingForCatalog) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
   return (

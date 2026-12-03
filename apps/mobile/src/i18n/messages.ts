@@ -1,5 +1,7 @@
 import { getCurrentMessages, mFallback, type M } from "gt-react-native";
 
+import { brand } from "./brandCopy";
+
 export type MessageResolver = M;
 
 /**
@@ -7,4 +9,7 @@ export type MessageResolver = M;
  * (alerts, stores, notifications). Components use `useMessages()` so they re-render on a switch.
  * English when no I18nProvider is mounted, which is also all a unit test without one gets.
  */
-export const m = ((message, values) => (getCurrentMessages() ?? mFallback)(message, values)) as M;
+export const m = ((message, values) => {
+  const resolved = (getCurrentMessages() ?? mFallback)(message, values);
+  return typeof resolved === "string" ? brand(resolved) : resolved;
+}) as M;

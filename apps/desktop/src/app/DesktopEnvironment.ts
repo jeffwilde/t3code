@@ -109,9 +109,9 @@ export function resolveDesktopAppBranding(input: {
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
   return {
-    baseName: APP_BASE_NAME,
+    baseName: fleetPrivateBuild ? "RoboCode" : APP_BASE_NAME,
     stageLabel,
-    displayName: fleetPrivateBuild ? "T3 Code Fleet" : `${APP_BASE_NAME} (${stageLabel})`,
+    displayName: fleetPrivateBuild ? "RoboCode" : `${APP_BASE_NAME} (${stageLabel})`,
   };
 }
 

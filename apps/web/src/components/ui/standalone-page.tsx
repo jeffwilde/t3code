@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { fleetPrivateWeb } from "../../fleetPrivate";
+import { brand } from "../../i18n/brandCopy";
 import { T3Wordmark } from "../T3Wordmark";
 
 export function StandalonePage({ children }: { readonly children: ReactNode }) {
@@ -23,11 +25,15 @@ export function StandalonePageHeader({
   return (
     <>
       <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
-        <span className="flex items-baseline gap-1.5" role="img" aria-label="T3 Code">
-          <T3Wordmark className="h-3 w-auto shrink-0 text-foreground" aria-hidden />
-          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
-          <span className="text-lg font-medium tracking-tight">Code</span>
-        </span>
+        {fleetPrivateWeb ? (
+          <img src="/robocode-code.svg" alt={brand("T3 Code")} className="h-36 w-auto" />
+        ) : (
+          <span className="flex items-baseline gap-1.5" role="img" aria-label={brand("T3 Code")}>
+            <T3Wordmark className="h-3 w-auto shrink-0 text-foreground" aria-hidden />
+            {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
+            <span className="text-lg font-medium tracking-tight">Code</span>
+          </span>
+        )}
         {context ? <span className="text-sm">{context}</span> : null}
       </div>
       <h1 className="mt-6 text-xl leading-tight font-semibold">{title}</h1>

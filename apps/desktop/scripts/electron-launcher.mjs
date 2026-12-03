@@ -29,9 +29,9 @@ export function resolveLauncherIdentity(
   }
   if (fleet) {
     return {
-      displayName: "T3 Code Fleet",
+      displayName: "RoboCode",
       bundleId: "ai.robo.t3code.fleet",
-      protocolSchemes: ["t3code-fleet"],
+      protocolSchemes: [(env.T3CODE_LINK_ROUTER_SCHEME || "").trim() || "robocode"],
     };
   }
   return {
