@@ -711,7 +711,8 @@ export const make = Effect.gen(function* () {
         exposedTo: entry.exposedTo ?? [],
       });
     }
-    return out;
+    // Stable order for records: the store lists documents by hashed name.
+    return out.toSorted((a, b) => a.credential.credentialId.localeCompare(b.credential.credentialId));
   }).pipe(Effect.withSpan("FleetCredentials.summaries"));
 
   const refuseBroker = (detail: string) => Effect.fail(new BrokerRefused({ detail }));

@@ -21,6 +21,7 @@ import type { FleetApprovalPayload } from "./fleetApproval.ts";
 import { credentialFingerprint, sealForHost } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
+import * as FleetHostRecords from "./FleetHostRecords.ts";
 import * as FleetOperations from "./FleetOperations.ts";
 import { InProcessFleetNetwork } from "./FleetTransport.ts";
 
@@ -386,6 +387,22 @@ it.effect("a removed host leaves what it held marked exposed until a new grant r
         "codex-chatgpt": [gamma.environmentId],
       });
     }
+    // Clients learn it from the host record, which never carries the credential itself.
+    const record = yield* onHost(
+      beta,
+      Effect.flatMap(FleetHostRecords.FleetHostRecords, (records) => records.own),
+    );
+    assert.deepStrictEqual(
+      record.credentials?.map((entry) => [
+        entry.credentialId,
+        entry.exposedTo?.map((exposed) => exposed.environmentId),
+      ]),
+      [
+        ["claude-subscription", [gamma.environmentId]],
+        ["codex-chatgpt", [gamma.environmentId]],
+      ],
+    );
+    assert.notInclude(JSON.stringify(record), SETUP_TOKEN);
     // Rotating: a new sign-in shared under a new grant is not exposed to the removed host.
     stores.alpha.secrets.set(SETUP_TOKEN_METHOD, "rotated-token");
     yield* signAndRun(

@@ -61,7 +61,11 @@ export const make = Effect.gen(function* () {
       // Declared versions reach the record once the installation snapshot carries them (W2).
       providers: list.map((provider) => projectProvider(provider, new Map())),
       hostKeys: { signing: { ...identity.signing }, sealing: { ...identity.sealing } },
-      credentials: (yield* credentials.summaries).map((summary) => summary.credential),
+      credentials: (yield* credentials.summaries).map((summary) =>
+        summary.exposedTo.length === 0
+          ? summary.credential
+          : { ...summary.credential, exposedTo: summary.exposedTo },
+      ),
     } satisfies FleetHostRecord;
   }).pipe(Effect.withSpan("FleetHostRecords.own"));
 
