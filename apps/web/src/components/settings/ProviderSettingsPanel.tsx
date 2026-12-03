@@ -1,4 +1,6 @@
 import { SettingsGroup } from "./SettingsGroup";
+import { fleetPrivateWeb } from "~/fleetPrivate";
+import { FleetArea } from "../fleet/FleetArea";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AuthSettingsWriteScope,
@@ -334,6 +336,7 @@ interface ProviderSettingsTarget {
 export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
   return (
     <SettingsPageContainer className="@container/providers gap-8">
+      {fleetPrivateWeb ? <FleetArea /> : null}
       <ProviderSettingsPanelContent
         key={`${target.environmentId ?? ""}:${target.instanceId ?? ""}`}
         {...target}

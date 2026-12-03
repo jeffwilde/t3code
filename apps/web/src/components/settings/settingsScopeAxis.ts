@@ -1,4 +1,5 @@
 import { fileDisplayName } from "@t3tools/shared/path";
+import { fleetPrivateWeb } from "~/fleetPrivate";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
 import type { ResolvedSettingsScope, SettingsScopeSearch } from "./settingsScope";
@@ -65,7 +66,9 @@ export function environmentAxisValue(
   search: SettingsScopeSearch,
   resolvedEnvironmentId?: string | null,
 ): string {
-  return search.machine ?? resolvedEnvironmentId ?? ALL_ENVIRONMENTS_VALUE;
+  return (
+    search.machine ?? (fleetPrivateWeb ? null : resolvedEnvironmentId) ?? ALL_ENVIRONMENTS_VALUE
+  );
 }
 
 export function projectAxisValue(search: SettingsScopeSearch): string {
