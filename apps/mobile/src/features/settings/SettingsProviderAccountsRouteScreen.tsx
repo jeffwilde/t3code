@@ -14,7 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { m } from "../../i18n/messages";
@@ -38,6 +38,13 @@ import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
+import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
+import {
+  isSubscriptionDriver,
+  subscriptionAccountLinks,
+  subscriptionSignInStep,
+  type SubscriptionRestriction,
+} from "@t3tools/shared/subscriptionAccounts";
 
 export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
@@ -59,29 +66,150 @@ export function SettingsProviderAccountsRouteScreen() {
             <T>Select a connected environment.</T>
           </Text>
         ) : (
-          selectedTargets.map((environment) => (
-            <SettingsSection key={environment.environmentId} title={environment.label}>
-              {!permittedEnvironments.has(environment.environmentId) ? (
-                <View className="gap-1 p-4">
-                  <Text className="text-base text-foreground">
-                    <T>Limited permissions</T>
-                  </Text>
-                  <Text className="text-sm text-foreground-muted">
-                    {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
-                  </Text>
-                </View>
-              ) : (
-                <EnvironmentProviders
-                  environment={environment}
-                  providers={managedProviders(environment, providersByEnvironment)}
-                />
+          <>
+            <SubscriptionAccountList
+              targets={selectedTargets.filter((environment) =>
+                permittedEnvironments.has(environment.environmentId),
               )}
-            </SettingsSection>
-          ))
+              providersByEnvironment={providersByEnvironment}
+            />
+            {selectedTargets.map((environment) => (
+              <SettingsSection key={environment.environmentId} title={environment.label}>
+                {!permittedEnvironments.has(environment.environmentId) ? (
+                  <View className="gap-1 p-4">
+                    <Text className="text-base text-foreground">
+                      <T>Limited permissions</T>
+                    </Text>
+                    <Text className="text-sm text-foreground-muted">
+                      {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
+                    </Text>
+                  </View>
+                ) : (
+                  <EnvironmentProviders
+                    environment={environment}
+                    providers={managedProviders(environment, providersByEnvironment)}
+                  />
+                )}
+              </SettingsSection>
+            ))}
+          </>
         )}
       </ScreenScrollView>
     </SettingsScreen>
   );
+}
+
+function SubscriptionAccountList({
+  targets,
+  providersByEnvironment,
+}: {
+  readonly targets: readonly SettingsTarget[];
+  readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
+}) {
+  const gt = useGT();
+  const snapshots = targets.flatMap((environment) =>
+    managedProviders(environment, providersByEnvironment)
+      .filter((provider) => isSubscriptionDriver(provider.driver))
+      .map((provider) => ({
+        environmentId: environment.environmentId,
+        environmentLabel: environment.label,
+        instanceId: provider.instanceId,
+        driver: provider.driver,
+        displayName: provider.displayName,
+        enabled: provider.enabled,
+        installed: provider.installed,
+        auth: {
+          status: provider.auth.status,
+          ...(provider.auth.type ? { type: provider.auth.type } : {}),
+          ...(provider.auth.email ? { email: provider.auth.email } : {}),
+          ...(provider.auth.label ? { label: provider.auth.label } : {}),
+          ...(provider.auth.profileId ? { profileId: provider.auth.profileId } : {}),
+        },
+      })),
+  );
+  const links = subscriptionAccountLinks(snapshots);
+  const accounts = links.filter((entry) => entry.kind === "account");
+  const apiKeys = links.filter((entry) => entry.kind === "api-key");
+  if (accounts.length === 0 && apiKeys.length === 0) return null;
+  const cards = (entries: typeof links) =>
+    entries.map((entry) => (
+      <View key={entry.key} className="border-t border-border-subtle">
+        <View className="gap-1 px-4 pt-3">
+          <Text className="text-base text-foreground">
+            {entry.account
+              ? gt`${{ provider: entry.label }} · ${{ account: entry.account }}`
+              : entry.label}
+          </Text>
+          <Text className="text-sm text-foreground-muted">
+            {subscriptionRestrictionCopy(entry.restriction, gt)}
+          </Text>
+        </View>
+        {entry.hosts.map((host) => {
+          const environment = targets.find(
+            (candidate) => candidate.environmentId === host.environmentId,
+          );
+          const provider = providersByEnvironment
+            .get(host.environmentId)
+            ?.find((candidate) => candidate.instanceId === host.instanceId);
+          if (!environment || !provider) return null;
+          if (provider.driver === CLAUDE_DRIVER) {
+            return (
+              <ClaudeAccount
+                key={`${host.environmentId}:${host.instanceId}`}
+                environment={environment}
+                provider={provider}
+              />
+            );
+          }
+          return (
+            <ProviderAccount
+              key={`${host.environmentId}:${host.instanceId}`}
+              environment={environment}
+              provider={provider}
+              divider={false}
+              hostLabel={host.environmentLabel}
+            />
+          );
+        })}
+        {entry.kind === "account" && entry.driver === "claudeAgent"
+          ? targets
+              .filter(
+                (environment) =>
+                  entry.hosts.some((host) => host.environmentId === environment.environmentId) &&
+                  isManagedDriverAllowed(environment.serverConfig.managedPolicy, CLAUDE_DRIVER),
+              )
+              .map((environment) => (
+                <AddClaudeAccount key={environment.environmentId} environment={environment} />
+              ))
+          : null}
+      </View>
+    ));
+  return (
+    <>
+      {accounts.length > 0 ? (
+        <SettingsSection title={gt`Subscriptions`}>{cards(accounts)}</SettingsSection>
+      ) : null}
+      {apiKeys.length > 0 ? (
+        <SettingsSection title={gt`API keys`}>{cards(apiKeys)}</SettingsSection>
+      ) : null}
+    </>
+  );
+}
+
+function subscriptionRestrictionCopy(
+  restriction: SubscriptionRestriction,
+  gt: ReturnType<typeof useGT>,
+) {
+  switch (restriction) {
+    case "codex-host-session":
+      return gt`ChatGPT sign-in finishes on this host. Another host needs its own sign-in. This is not device-code login, and the session is not copied.`;
+    case "claude-host-login":
+      return gt`Claude Code stores the subscription on this host. Sign in there with Claude Code. The app does not collect the session.`;
+    case "mistral-api-key":
+      return gt`This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.`;
+    case "api-key-fallback":
+      return gt`API key fallback. This is not a subscription account.`;
+  }
 }
 
 function EnvironmentProviders({
@@ -91,15 +219,11 @@ function EnvironmentProviders({
   readonly environment: SettingsTarget;
   readonly providers: ReadonlyArray<ServerProvider>;
 }) {
-  const accounts = providers.filter(canManageProvider);
-  // Claude has no in-app sign-in; each account is its own instance on a signed-in config folder.
-  const claudeAccounts = providers.filter(
-    (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
+  const accounts = providers.filter(
+    (provider) => canManageProvider(provider) && !isSubscriptionDriver(provider.driver),
   );
-  const canAddClaude = isManagedDriverAllowed(
-    environment.serverConfig.managedPolicy,
-    CLAUDE_DRIVER,
-  );
+  if (providers.length > 0 && providers.every((provider) => isSubscriptionDriver(provider.driver)))
+    return null;
   return (
     <>
       {accounts.map((provider, index) => (
@@ -115,10 +239,6 @@ function EnvironmentProviders({
           <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>
         </Text>
       ) : null}
-      {claudeAccounts.map((provider) => (
-        <ClaudeAccount key={provider.instanceId} environment={environment} provider={provider} />
-      ))}
-      {canAddClaude ? <AddClaudeAccount environment={environment} /> : null}
     </>
   );
 }
@@ -143,10 +263,12 @@ function ProviderAccount({
   environment,
   provider,
   divider,
+  hostLabel,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
   readonly divider: boolean;
+  readonly hostLabel?: string;
 }) {
   const gt = useGT();
   const environmentId = environment.environmentId;
@@ -193,6 +315,29 @@ function ProviderAccount({
     interaction?.type === "browser" || interaction?.type === "deviceCode"
       ? interaction.url
       : state?.authorizationUrl;
+  const signIn = subscriptionSignInStep({
+    driver: provider.driver,
+    phase: state?.phase ?? null,
+    message: state?.message ?? null,
+    authorizationUrl: state?.authorizationUrl ?? null,
+    interaction:
+      interaction?.type === "browser"
+        ? {
+            type: "browser",
+            url: interaction.url,
+            ...(interaction.acceptsCallback !== undefined
+              ? { acceptsCallback: interaction.acceptsCallback }
+              : {}),
+          }
+        : interaction?.type === "deviceCode"
+          ? { type: "deviceCode", url: interaction.url, userCode: interaction.userCode }
+          : interaction?.type === "terminal"
+            ? { type: "terminal", output: interaction.output }
+            : interaction?.type === "credentials"
+              ? { type: "credentials" }
+              : null,
+  });
+  const loopback = signIn.step === "browser" && signIn.capture === "loopback";
   const disabled = pending || auth.error !== null || isDiscovering;
   async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
     if (pendingRef.current) return false;
@@ -253,7 +398,9 @@ function ProviderAccount({
   const canSignOut =
     !active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate);
   const showCallback =
-    Boolean(url) && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction);
+    !loopback &&
+    Boolean(url) &&
+    (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction);
   const usesCredentials =
     provider.driver === "antigravity" &&
     (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
@@ -273,6 +420,7 @@ function ProviderAccount({
                 : usesCredentials
                   ? gt`Connect to load models`
                   : gt`Not signed in`;
+  const hostStatus = hostLabel ? `${hostLabel} · ${status}` : status;
   // A provider with several sign-in methods picks one from a menu on the same control.
   const methodActions: MenuAction[] = methods.map((method) => ({
     id: `method:${method.id}`,
@@ -427,7 +575,7 @@ function ProviderAccount({
             : "min-h-16 flex-row items-center gap-3 px-4 py-3"
         }
       >
-        <ProviderAccountSummary key={email} name={name} status={status} email={email} />
+        <ProviderAccountSummary key={email} name={name} status={hostStatus} email={email} />
         {trailing}
       </View>
       {interaction?.type === "deviceCode" ||
@@ -445,27 +593,31 @@ function ProviderAccount({
             </Text>
           ) : null}
           {interaction?.type === "terminal" ? (
-            <>
-              <ScrollView className="max-h-64" nestedScrollEnabled>
-                <Text selectable className="font-mono text-sm text-foreground">
-                  {interaction.output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")}
-                </Text>
-              </ScrollView>
-              {field("input", gt`Terminal response`, true)}
+            signIn.step === "browser" && signIn.capture === "external" ? (
               <SettingsActionRow
-                icon="arrow.up"
-                label={gt`Send response`}
+                icon="globe"
+                label={gt`Open sign-in page`}
                 disabled={disabled}
                 onPress={() => {
-                  void send({ type: "terminal", data: `${values.input ?? ""}\r` }).then((sent) => {
-                    if (sent) setDraft({ id: "", values: {} });
+                  void tryOpenExternalUrl(signIn.url, "provider-auth").then((opened) => {
+                    if (!opened) setError(gt`Could not open the sign-in page.`);
                   });
                 }}
               />
-            </>
+            ) : (
+              <Text className="text-sm text-foreground-muted">
+                {subscriptionRestrictionCopy(
+                  signIn.step === "host-local" ? signIn.restriction : "codex-host-session",
+                  gt,
+                )}
+              </Text>
+            )
           ) : null}
           {interaction?.type === "credentials" ? (
             <>
+              <Text className="text-sm text-foreground-muted">
+                {subscriptionRestrictionCopy("api-key-fallback", gt)}
+              </Text>
               {interaction.fields.map((entry) => (
                 <View key={entry.name}>{field(entry.name, entry.label, entry.secret)}</View>
               ))}
@@ -502,6 +654,14 @@ function ProviderAccount({
               />
             </>
           ) : null}
+          {signIn.step === "expired" || signIn.step === "failed" || signIn.step === "cancelled" ? (
+            <SettingsActionRow
+              icon="arrow.right"
+              label={gt`Try again`}
+              disabled={disabled}
+              onPress={() => startSignIn()}
+            />
+          ) : null}
           {error || auth.error ? (
             <Text accessibilityRole="alert" className="text-danger-foreground">
               {error ?? auth.error}
@@ -509,7 +669,25 @@ function ProviderAccount({
           ) : null}
         </View>
       ) : null}
-      {url ? (
+      {loopback && signIn.step === "browser" ? (
+        <SubscriptionSignInSheet
+          authorizationUrl={signIn.url}
+          onComplete={(callbackUrl) => {
+            if (!state?.flowId) return;
+            void run(() =>
+              complete({
+                environmentId,
+                input: { instanceId, flowId: state.flowId!, callbackUrl },
+              }),
+            );
+          }}
+          onCancel={() => {
+            if (!state?.flowId) return;
+            void run(() => cancel({ environmentId, input: { instanceId, flowId: state.flowId! } }));
+          }}
+        />
+      ) : null}
+      {url && !loopback ? (
         <SettingsActionRow
           icon="globe"
           label={gt`Open sign-in page`}

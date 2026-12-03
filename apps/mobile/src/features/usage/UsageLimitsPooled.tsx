@@ -17,7 +17,12 @@ import {
   type UsageRemainder,
   usagePoolRemainder,
   usageRemainder,
+  type LimitPresentations,
 } from "@t3tools/shared/usageLimits";
+import {
+  isSubscriptionDriver,
+  subscriptionAccountLinks,
+} from "@t3tools/shared/subscriptionAccounts";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -510,6 +515,7 @@ export function UsageLimitsSection({
   const gt = useGT();
   return (
     <View className="gap-6">
+      <MissingSubscriptionSignIn presentations={selected} />
       {pools.length === 0 &&
       notices.length === 0 &&
       failedLabels.length === 0 &&
@@ -633,6 +639,59 @@ export function UsageLimitsSection({
           </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function MissingSubscriptionSignIn({
+  presentations,
+}: {
+  readonly presentations: LimitPresentations;
+}) {
+  const navigation = useNavigation();
+  const gt = useGT();
+  const snapshots = [...presentations].flatMap(([environmentId, presentation]) =>
+    (presentation.serverConfig?.providers ?? [])
+      .filter((provider) => isSubscriptionDriver(provider.driver))
+      .map((provider) => ({
+        environmentId,
+        environmentLabel: presentation.entry.target.label,
+        instanceId: provider.instanceId,
+        driver: provider.driver,
+        displayName: provider.displayName,
+        enabled: provider.enabled,
+        installed: provider.installed,
+        auth: {
+          status: provider.auth.status,
+          ...(provider.auth.type ? { type: provider.auth.type } : {}),
+          ...(provider.auth.email ? { email: provider.auth.email } : {}),
+          ...(provider.auth.label ? { label: provider.auth.label } : {}),
+          ...(provider.auth.profileId ? { profileId: provider.auth.profileId } : {}),
+        },
+      })),
+  );
+  const missing = subscriptionAccountLinks(snapshots).filter(
+    (link) => link.kind === "account" && link.hosts.some((host) => host.status === "missing"),
+  );
+  if (missing.length === 0) return null;
+  return (
+    <View className="gap-3">
+      {missing.map((link) => (
+        <Pressable
+          key={link.key}
+          accessibilityRole="button"
+          accessibilityLabel={gt`Sign in to ${{ provider: link.label }}`}
+          className="gap-1 rounded-[24px] bg-grouped-card p-4"
+          onPress={() => navigation.navigate("SettingsProviderAccounts")}
+        >
+          <Text className="text-base font-t3-medium text-foreground">
+            {gt`Sign in to ${{ provider: link.label }}`}
+          </Text>
+          <Text className="text-sm text-foreground-muted">
+            {gt`The selected host is not signed in. Included allowance and an API key are separate from this account.`}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 }

@@ -543,6 +543,10 @@
       "types": "./src/providerAuthReturnUrl.ts",
       "import": "./src/providerAuthReturnUrl.ts"
     },
+    "./subscriptionAccounts": {
+      "types": "./src/subscriptionAccounts.ts",
+      "import": "./src/subscriptionAccounts.ts"
+    },
     "./codexAuthCallback": {
       "types": "./src/codexAuthCallback.ts",
       "import": "./src/codexAuthCallback.ts"

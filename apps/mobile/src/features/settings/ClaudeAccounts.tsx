@@ -82,7 +82,7 @@ export function ClaudeAccount({
     : provider.auth.status === "authenticated"
       ? gt`Signed in`
       : provider.auth.status === "unauthenticated"
-        ? gt`Not signed in`
+        ? gt`Not signed in on ${{ environment: environment.label }}. Claude Code keeps that session on this host.`
         : !provider.installed
           ? gt`Not installed`
           : null;
@@ -128,7 +128,7 @@ export function ClaudeAccount({
           <Text textRole="body" className="text-foreground" numberOfLines={1}>
             {name}
           </Text>
-          <Text textRole="footnote" className="text-foreground-muted" numberOfLines={2}>
+          <Text textRole="footnote" className="text-foreground-muted" numberOfLines={4}>
             {[status, configDir || gt`Default config folder`].filter(Boolean).join(" · ")}
           </Text>
         </View>
@@ -185,7 +185,7 @@ export function AddClaudeAccount({ environment }: { readonly environment: Settin
         <ListActionRow
           icon="plus"
           label={gt`Add ${{ provider: "Claude" }} account`}
-          description={gt`Use a ${{ provider: "Claude" }} config folder that is already signed in on this server.`}
+          description={gt`Use a ${{ provider: "Claude" }} config folder that is already signed in on this host. This does not copy a session from another host.`}
           onPress={() => setAdding(true)}
         />
       )}
@@ -240,7 +240,7 @@ function ClaudeAccountForm({
   return (
     <View className="gap-2 px-4 py-3">
       <Text textRole="footnote" className="text-foreground-muted">
-        {gt`Point at a ${{ variable: "CLAUDE_CONFIG_DIR" }} folder on ${{ environment: environment.label }} where ${{ product: "Claude Code" }} is already signed in. Sign in there with the ${{ cli: "Claude CLI" }} first.`}
+        {gt`Point at a ${{ variable: "CLAUDE_CONFIG_DIR" }} folder on ${{ environment: environment.label }} where ${{ product: "Claude Code" }} is already signed in. Run ${{ cli: "claude auth login" }} on that host first. The session stays there.`}
       </Text>
       {field("name", gt`Account name`, gt`Name, e.g. Work`)}
       {field(
