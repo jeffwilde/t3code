@@ -225,6 +225,7 @@ import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as FleetHttp from "./fleet/http.ts";
+import * as FleetProviderCredentials from "./fleet/providerCredentials.ts";
 import * as FleetService from "./fleet/FleetService.ts";
 import * as InstallationService from "./installation/InstallationService.ts";
 import * as RepairService from "./repair/RepairService.ts";
@@ -809,6 +810,10 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
   ProviderUsageLimitsIngestion.layer,
+  // Hands the fleet core its provider seams once the sign-in service exists.
+  FleetProviderCredentials.layerFillSeams.pipe(
+    Layer.provide(ProviderHostLive.layer.pipe(Layer.provide(ServerSecretStore.layer))),
+  ),
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,
   ReplayMarkers.layer,
@@ -854,6 +859,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Layer.provide(layerServerSettings),
       ),
       CodexInstallation.CodexInstallation.layer,
+      // Codex instances read W4's custodian and the fleet broker client when they are built.
+      FleetProviderCredentials.layerBelowProviders,
     ),
   ),
 );
