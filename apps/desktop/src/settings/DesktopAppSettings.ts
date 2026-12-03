@@ -25,6 +25,7 @@ import {
   type LinuxPasswordStorePreference,
 } from "../linuxSecretStorage.ts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { isValidDistroName } from "../wsl/wslPathParsing.ts";
 
 export interface DesktopSettings {
@@ -190,6 +191,8 @@ export class DesktopAppSettings extends Context.Service<
 export function resolveDefaultDesktopSettings(appVersion: string): DesktopSettings {
   return {
     ...DEFAULT_DESKTOP_SETTINGS,
+    // A fleet app is a shell: agents run only on fleet hosts, so it never starts a server of its own.
+    localEnvironmentEnabled: !fleetPrivateBuild,
     updateChannel: desktopUpdateChannelOf(appVersion),
   };
 }
@@ -225,7 +228,7 @@ function normalizeDesktopSettingsDocument(
     (parsed.wslBackendEnabled === undefined && parsed.wslMode === "wsl");
 
   return {
-    localEnvironmentEnabled: parsed.localEnvironmentEnabled !== false,
+    localEnvironmentEnabled: !fleetPrivateBuild && parsed.localEnvironmentEnabled !== false,
     linuxPasswordStore: normalizeLinuxPasswordStorePreference(parsed.linuxPasswordStore),
     mainWindowBounds,
     mainWindowMaximized: mainWindowBounds !== null && parsed.mainWindowMaximized === true,
@@ -377,7 +380,7 @@ function setWslOnly(settings: DesktopSettings, enabled: boolean): DesktopSetting
 }
 
 function setLocalEnvironmentEnabled(settings: DesktopSettings, enabled: boolean): DesktopSettings {
-  return settings.localEnvironmentEnabled === enabled
+  return settings.localEnvironmentEnabled === enabled || fleetPrivateBuild
     ? settings
     : { ...settings, localEnvironmentEnabled: enabled };
 }

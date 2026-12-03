@@ -4,6 +4,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
 
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
+
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
 
@@ -149,7 +151,8 @@ export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment[
 
 export const install = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
-  if (!environment.isPackaged) return Option.none<string>();
+  // A fleet app runs no server of its own, so a t3 command here would start one.
+  if (!environment.isPackaged || fleetPrivateBuild) return Option.none<string>();
   const fs = yield* FileSystem.FileSystem;
   const path = environment.path;
   const windows = environment.platform === "win32";

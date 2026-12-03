@@ -8,7 +8,7 @@ import { EnvironmentId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createLocalEnvironmentIdAtom } from "./primaryEnvironment";
+import { createLocalEnvironmentIdAtom, resolveDefaultHost } from "./primaryEnvironment";
 
 const PRIMARY = EnvironmentId.make("primary");
 const SERVICE = EnvironmentId.make("service");
@@ -43,6 +43,15 @@ describe("localEnvironmentIdAtom", () => {
   it("uses no environment when that service is not among the connections", () => {
     expect(localEnvironmentId({ primary: null, host: "service", catalog: [REMOTE] })).toBeNull();
     expect(localEnvironmentId({ primary: null, host: null, catalog: [REMOTE] })).toBeNull();
+  });
+});
+
+describe("resolveDefaultHost", () => {
+  it("keeps the owner's chosen host while it is connected, else takes the first connected host", () => {
+    expect(resolveDefaultHost(SERVICE, [REMOTE, SERVICE])).toBe(SERVICE);
+    expect(resolveDefaultHost(SERVICE, [REMOTE, PRIMARY])).toBe(REMOTE);
+    expect(resolveDefaultHost(null, [PRIMARY])).toBe(PRIMARY);
+    expect(resolveDefaultHost(SERVICE, [])).toBeNull();
   });
 });
 

@@ -1,9 +1,9 @@
 import * as Electron from "electron";
 
 import { attachMissingFleetHosts } from "./fleetAutoAttach.ts";
+import { fleetRoboConfig } from "./fleetClientBootstrap.ts";
 import {
   fileFleetSecretStore,
-  fleetRoboConfigFromBuild,
   restoreFleetIdentity,
   startFleetRoboSignIn,
 } from "./fleetRoboSignIn.ts";
@@ -27,7 +27,7 @@ export async function openFleetAuthBrowser(url: string): Promise<boolean> {
  */
 export async function fleetSessionSignedIn(stateDir: string): Promise<boolean> {
   if (currentFleetIdentity(Date.now()) !== null) return true;
-  const config = fleetRoboConfigFromBuild();
+  const config = fleetRoboConfig();
   if (config === null) return false;
   const store = await fileFleetSecretStore(stateDir);
   const restored = await restoreFleetIdentity({
@@ -46,7 +46,7 @@ export async function signInAndAttachFleet(input: {
   readonly userId: number | undefined;
   readonly openBrowser?: (url: string) => Promise<boolean>;
 }): Promise<boolean> {
-  if (fleetRoboConfigFromBuild() === null) return false;
+  if (fleetRoboConfig() === null) return false;
   const store = await fileFleetSecretStore(input.stateDir);
   try {
     await startFleetRoboSignIn({
