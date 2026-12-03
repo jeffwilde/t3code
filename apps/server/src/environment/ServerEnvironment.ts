@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import { resolveServerInstallation } from "../cli/invocation.ts";
+import { resolveServerInstallation, resolveServerInstallationEvidence } from "../cli/invocation.ts";
 import { readAgentActivityPublishingActive } from "../cloud/config.ts";
 import { resolveServerSelfUpdateCapability } from "../cloud/selfUpdate.ts";
 import { resolveServiceLauncherMode } from "../cloud/serviceLauncherClient.ts";
@@ -204,6 +204,12 @@ export const make = Effect.gen(function* () {
     launcherManaged: launcher.managed,
   });
   const serverInstallation = serverSelfUpdate === null ? yield* resolveServerInstallation : null;
+  const installationEvidence = fleetPrivateBuild
+    ? yield* resolveServerInstallationEvidence({
+        managedBy:
+          serverConfig.mode === "desktop" ? "desktop" : launcher.managed ? "t3-boot" : undefined,
+      })
+    : undefined;
   // The desktop reports whether it can install updates; requests travel over its control fd.
   const desktopAppUpdate =
     serverSelfUpdate === "desktop-managed" &&
@@ -288,6 +294,7 @@ export const make = Effect.gen(function* () {
       triage: true,
       // Fleet builds only: the vendor build advertises nothing new.
       ...(fleetPrivateBuild ? { fleet: true } : {}),
+      ...(installationEvidence === undefined ? {} : { installationEvidence }),
       oneTimeSchedules: true,
       freshContext: true,
       scheduledTaskThreadModes: true,

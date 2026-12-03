@@ -227,6 +227,9 @@ import * as TriageService from "./triage/TriageService.ts";
 import * as FleetHttp from "./fleet/http.ts";
 import * as FleetService from "./fleet/FleetService.ts";
 import * as InstallationService from "./installation/InstallationService.ts";
+import { describeProviderEvidence } from "./installation/providerEvidence.ts";
+import { ProviderMaintenanceDescribers } from "@t3tools/provider-core/server/maintenanceResolver";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as RepairService from "./repair/RepairService.ts";
 import * as DesktopTelemetryReceiver from "./resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as NativeTelemetryClient from "./resourceTelemetry/NativeTelemetryClient.ts";
@@ -763,6 +766,12 @@ const layerFleetServices = Layer.unwrap(
   }),
 );
 
+// Fleet builds publish how each provider CLI is installed beside its version advisory.
+const ProviderMaintenanceDescribersLive = Layer.succeed(ProviderMaintenanceDescribers, {
+  describeEvidence: fleetPrivateBuild ? describeProviderEvidence : () => undefined,
+  describeRepair: () => undefined,
+});
+
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
@@ -835,7 +844,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(Layer.mergeAll(layerTerminal, layerPreview, layerDevice)),
   Layer.provideMerge(layerPersistence),
   Layer.provideMerge(Layer.mergeAll(Keybindings.layer, UsageLimitSources.layer)),
-  Layer.provideMerge(ProviderRegistry.layer),
+  Layer.provideMerge(ProviderRegistry.layer.pipe(Layer.provide(ProviderMaintenanceDescribersLive))),
   Layer.provideMerge(
     ProviderInstanceRegistryHydration.layer.pipe(
       Layer.provide(SqlitePersistence.layerConfig),
