@@ -1266,6 +1266,8 @@ export interface DesktopBridge {
   fleetSession?: () => Promise<{ readonly signedIn: boolean }>;
   /** Open the browser for Robo sign-in, then attach missing hosts. Absent on older shells. */
   startFleetSignIn?: () => Promise<{ readonly ok: boolean }>;
+  /** The fleet members the main process authorizes, as a `fleet-targets.json` document. */
+  getFleetTargets?: () => string | null;
   appActivation: {
     setReady: (
       ready: boolean | { readonly ready: boolean; readonly workspaceReady: boolean },

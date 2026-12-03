@@ -17,6 +17,7 @@ import {
   type VerifiedFleetIdentity,
 } from "./fleetRoboSession.ts";
 import { fleetRoboConfig } from "./fleetClientBootstrap.ts";
+import { decryptMockKeychainString } from "./mockKeychainCiphertext.ts";
 
 const ACCESS_SECRET = "fleet-robo-access";
 const REFRESH_SECRET = "fleet-robo-refresh";
@@ -55,7 +56,7 @@ export async function fileFleetSecretStore(stateDir: string): Promise<FleetSecre
 async function electronFleetSecretStore(stateDir: string): Promise<FleetSecretStore> {
   const { safeStorage } = await import("electron");
   const directory = NodePath.join(stateDir, "fleet-robo");
-  return {
+  const store: FleetSecretStore = {
     async put(name, value) {
       if (!safeStorage.isEncryptionAvailable()) throw new Error("Secure storage is unavailable.");
       await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
@@ -68,13 +69,23 @@ async function electronFleetSecretStore(stateDir: string): Promise<FleetSecretSt
       await NodeFSP.rename(temporary, destination);
     },
     async get(name) {
+      let sealed: Buffer;
       try {
-        return safeStorage.decryptString(await NodeFSP.readFile(NodePath.join(directory, name)));
+        sealed = await NodeFSP.readFile(NodePath.join(directory, name));
       } catch {
         return null;
       }
+      try {
+        return safeStorage.decryptString(sealed);
+      } catch {
+        // Sealed by a build that ran on the mock keychain: reseal it under the real one.
+        const legacy = decryptMockKeychainString(sealed);
+        if (legacy !== null) await store.put(name, legacy).catch(() => undefined);
+        return legacy;
+      }
     },
   };
+  return store;
 }
 
 // What an older build left in plain text: printable ASCII. A sealed blob almost never is.

@@ -138,3 +138,67 @@ it("reads the target list from one Connect JSON call and falls back on a failed 
     }),
   ).toBeNull();
 });
+
+it("sends an enveloped request and reads the first streamed page's record value", async () => {
+  const subscription = prepareFleetFeedSubscription({
+    ref,
+    bearer: "capability-token-value",
+    nowUnixMs: 1,
+  });
+  if (subscription === null) throw new Error("subscription");
+  const document = JSON.stringify([{ environmentId: "one", origin: "https://one.example" }]);
+  const frame = (flags: number, value: unknown) => {
+    const bytes = new TextEncoder().encode(JSON.stringify(value));
+    const out = new Uint8Array(5 + bytes.byteLength);
+    out[0] = flags;
+    new DataView(out.buffer).setUint32(1, bytes.byteLength);
+    out.set(bytes, 5);
+    return out;
+  };
+  const page = {
+    page: {
+      view: {
+        entries: [
+          {
+            key: "t3.fleet.v1",
+            record: { canonicalValue: btoa(JSON.stringify({ members: JSON.parse(document) })) },
+          },
+        ],
+      },
+      last: true,
+    },
+  };
+  let sent: Uint8Array | undefined;
+  const streamed = (...frames: Uint8Array[]) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          for (const item of frames) controller.enqueue(item);
+          // Left open: a feed keeps streaming changes.
+        },
+      }),
+      { headers: { "content-type": "application/connect+json" } },
+    );
+  expect(
+    await readFleetFeedTargets({
+      subscription,
+      fetchImpl: async (_url, init) => {
+        sent = init?.body as Uint8Array;
+        return streamed(frame(0, page));
+      },
+    }),
+  ).toBe(document);
+  if (sent === undefined) throw new Error("body");
+  expect(sent[0]).toBe(0);
+  const length = new DataView(sent.buffer, sent.byteOffset).getUint32(1);
+  expect(JSON.parse(new TextDecoder().decode(sent.subarray(5, 5 + length)))).toMatchObject({
+    selector: { exactKeys: ["t3.fleet.v1"] },
+  });
+  expect(
+    await readFleetFeedTargets({
+      subscription,
+      fetchImpl: async () =>
+        streamed(frame(2, { error: { code: "unauthenticated", message: "denied" } })),
+    }),
+  ).toBeNull();
+});

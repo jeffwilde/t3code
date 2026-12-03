@@ -28,6 +28,7 @@ import * as Schema from "effect/Schema";
 
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 import * as DesktopSavedEnvironments from "../settings/DesktopSavedEnvironments.ts";
+import { decryptMockKeychainString } from "./mockKeychainCiphertext.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
 const EncryptedConnectionCatalogDocument = Schema.Struct({
@@ -490,10 +491,32 @@ export const make = Effect.gen(function* () {
       return yield* safeStorage.decryptString(encryptedCatalog).pipe(
         Effect.asSome,
         Effect.catchTags({
-          ElectronSafeStorageDecryptError: (error) =>
-            preserveUndecryptableCatalog(snapshot.raw, encryptedCatalog, error).pipe(
+          ElectronSafeStorageDecryptError: (error) => {
+            // A build that ran on the mock keychain sealed this with a public key. Reseal it
+            // under the real keychain rather than dropping the user's connections.
+            const legacy =
+              environment.platform === "darwin"
+                ? decryptMockKeychainString(encryptedCatalog)
+                : null;
+            if (legacy !== null) {
+              return writeCatalog(legacy).pipe(
+                Effect.tap(() =>
+                  Effect.logInfo("Resealed a mock-keychain connection catalog.", { catalogPath }),
+                ),
+                // The next save reseals it if this write fails.
+                Effect.catch((cause) =>
+                  Effect.logWarning("Could not reseal a mock-keychain connection catalog.", {
+                    catalogPath,
+                    cause,
+                  }),
+                ),
+                Effect.as(Option.some(legacy)),
+              );
+            }
+            return preserveUndecryptableCatalog(snapshot.raw, encryptedCatalog, error).pipe(
               Effect.as(Option.none<string>()),
-            ),
+            );
+          },
         }),
       );
     },

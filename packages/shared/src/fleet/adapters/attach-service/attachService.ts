@@ -15,24 +15,32 @@ export interface AttachServiceConfig {
 }
 
 const CONFIG_KEYS = new Set(["port", "path", "originPort", "hostnameSuffix"]);
+// Non-secret settings the installation writes for its own hosts and menus; clients ignore them.
+const IGNORED_KEYS = new Set(["label", "localPort"]);
 const PATH = /^\/[A-Za-z0-9._~/-]{0,255}$/;
 const HOSTNAME_SUFFIX = /^\.[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
 
-function validPort(value: unknown): value is string {
-  if (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value)) return false;
-  return Number(value) <= 65_535;
+/** A port as text. The installation writes it as a JSON number or a string. */
+function portText(value: unknown): string | null {
+  const text = typeof value === "number" && Number.isInteger(value) ? String(value) : value;
+  if (typeof text !== "string" || !/^[1-9][0-9]{0,4}$/.test(text)) return null;
+  return Number(text) <= 65_535 ? text : null;
 }
 
 /** Returns null for anything but a complete, non-secret service location. */
 export function parseAttachServiceConfig(value: unknown): AttachServiceConfig | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  if (Object.keys(record).some((key) => !CONFIG_KEYS.has(key))) return null;
-  if (!validPort(record.port)) return null;
+  if (Object.keys(record).some((key) => !CONFIG_KEYS.has(key) && !IGNORED_KEYS.has(key))) {
+    return null;
+  }
+  const port = portText(record.port);
+  if (port === null) return null;
   if (typeof record.path !== "string" || !PATH.test(record.path) || record.path.includes("//")) {
     return null;
   }
-  if (record.originPort !== undefined && !validPort(record.originPort)) return null;
+  const originPort = record.originPort === undefined ? undefined : portText(record.originPort);
+  if (originPort === null) return null;
   if (
     record.hostnameSuffix !== undefined &&
     (typeof record.hostnameSuffix !== "string" || !HOSTNAME_SUFFIX.test(record.hostnameSuffix))
@@ -40,9 +48,9 @@ export function parseAttachServiceConfig(value: unknown): AttachServiceConfig | 
     return null;
   }
   return {
-    port: record.port,
+    port,
     path: record.path,
-    ...(record.originPort === undefined ? {} : { originPort: record.originPort }),
+    ...(originPort === undefined ? {} : { originPort }),
     ...(record.hostnameSuffix === undefined
       ? {}
       : { hostnameSuffix: record.hostnameSuffix as string }),

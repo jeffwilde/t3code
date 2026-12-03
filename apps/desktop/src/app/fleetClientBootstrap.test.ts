@@ -6,7 +6,12 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 
-import { fleetRoboConfig, fleetTargetPin, readClientBootstrap } from "./fleetClientBootstrap.ts";
+import {
+  fleetLiveplaneRef,
+  fleetRoboConfig,
+  fleetTargetPin,
+  readClientBootstrap,
+} from "./fleetClientBootstrap.ts";
 
 interface Entry {
   readonly uid: number;
@@ -64,8 +69,17 @@ const robo = {
     },
   },
   directory: {
-    kind: "static",
-    config: { targets: [{ environmentId: "env-a", origin: "https://a.example" }] },
+    kind: "liveplane",
+    config: {
+      ref: {
+        audience: "https://directory.example",
+        exactKeys: ["t3.fleet.v1"],
+        governingAuthorityId: "robo",
+        liveplaneId: "fleet",
+        stateSetId: "fleet",
+      },
+      pinnedMembers: [{ environmentId: "env-a", origin: "https://a.example" }],
+    },
   },
 };
 
@@ -109,8 +123,9 @@ describe("fleet client bootstrap", () => {
       assert.deepEqual(fleetRoboConfig(result.bootstrap), robo.ownerIdentity.config);
       assert.strictEqual(
         fleetTargetPin(result.bootstrap),
-        JSON.stringify(robo.directory.config.targets),
+        JSON.stringify(robo.directory.config.pinnedMembers),
       );
+      assert.deepEqual(fleetLiveplaneRef(result.bootstrap), robo.directory.config.ref);
     }),
   );
 
