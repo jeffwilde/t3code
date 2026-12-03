@@ -1,4 +1,9 @@
-import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@t3tools/contracts";
+import {
+  PROVIDER_DISPLAY_NAMES,
+  type RepairDescriptor,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 import { mFallback, msg, select, part } from "gt-i18n";
 import { formatConjunctionList } from "./listFormat.ts";
@@ -62,11 +67,45 @@ export function providerUpdateChannelLags(
   );
 }
 
+/**
+ * In fleet builds the fix is a repair the app runs (S3): the host's own descriptor when it sends one,
+ * else neutral facts for an agent to act on. `null` when no listed model needs an update.
+ */
+export function providerUpdateRequiredRepair(
+  provider: UpdateRequiredProvider & Partial<Pick<ServerProvider, "instanceId">>,
+  searchQuery = "",
+): RepairDescriptor | null {
+  const models = matchingUpdateRequiredModels(provider, searchQuery);
+  if (models.length === 0) return null;
+  if (provider.versionAdvisory?.repair) return provider.versionAdvisory.repair;
+  const required = highestMinVersion(models);
+  const channelLatest = channelLatestVersionBelow(provider, required);
+  const installed = provider.versionAdvisory?.currentVersion;
+  return {
+    kind: channelLatest === null ? "provider.version" : "provider.compat",
+    subject: {
+      driver: provider.driver,
+      ...(provider.instanceId === undefined ? {} : { instanceId: provider.instanceId }),
+    },
+    facts: {
+      required,
+      models: models
+        .map((model) => model.slug)
+        .join(", ")
+        .slice(0, 2_000),
+      ...(installed ? { installed } : {}),
+      ...(channelLatest === null ? {} : { "channel-latest": channelLatest }),
+    },
+    actions: ["fix-with-agent", "retry"],
+  };
+}
+
 export function formatProviderUpdateRequiredNotice(
   provider: UpdateRequiredProvider,
   searchQuery = "",
   resolve: M = mFallback,
   locale = "en",
+  options: { readonly fleet?: boolean } = {},
 ): string | null {
   const models = matchingUpdateRequiredModels(provider, searchQuery);
   if (models.length === 0) return null;
@@ -81,6 +120,12 @@ export function formatProviderUpdateRequiredNotice(
     locale,
     resolve,
   );
+  // Fleet builds state the facts only; the repair button carries the fix.
+  if (options.fleet ?? fleetPrivateBuild) {
+    return resolve(
+      msg`Using ${{ names }} requires ${{ providerName }} ${{ version }} or newer on this host.`,
+    );
+  }
   const runtime = provider.driver === "codex" ? "codex" : "other";
   const latestVersion = channelLatestVersionBelow(provider, minVersion);
   if (

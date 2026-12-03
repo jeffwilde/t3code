@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   formatProviderUpdateRequiredNotice,
   providerUpdateChannelLags,
+  providerUpdateRequiredRepair,
 } from "./providerUpdateRequiredModels.ts";
 
 describe("formatProviderUpdateRequiredNotice", () => {
@@ -50,5 +51,60 @@ describe("formatProviderUpdateRequiredNotice", () => {
         versionAdvisory: { ...homebrewClaude.versionAdvisory, latestVersion: "2.1.330" },
       }),
     ).toBe(false);
+  });
+
+  it("states only the facts in fleet builds and hands the fix to a repair", () => {
+    const provider = {
+      driver: ProviderDriverKind.make("claudeAgent"),
+      updateRequiredModels: [
+        { slug: "claude-fable-5-2", name: "Claude Fable 5.2", minVersion: "2.1.321" },
+      ],
+      versionAdvisory: {
+        status: "current" as const,
+        currentVersion: "2.1.311",
+        latestVersion: "2.1.311",
+        updateCommand: "brew upgrade --cask claude-code",
+        canUpdate: true,
+        checkedAt: null,
+        message: null,
+      },
+    };
+    const notice = formatProviderUpdateRequiredNotice(provider, "", undefined, "en", {
+      fleet: true,
+    });
+    expect(notice).toBe(
+      "Using Claude Fable 5.2 requires Claude Code v2.1.321 or newer on this host.",
+    );
+    expect(notice).not.toMatch(/brew|another way|npm|in a terminal/);
+
+    expect(providerUpdateRequiredRepair(provider)).toEqual({
+      kind: "provider.compat",
+      subject: { driver: "claudeAgent" },
+      facts: {
+        required: "2.1.321",
+        models: "claude-fable-5-2",
+        installed: "2.1.311",
+        "channel-latest": "2.1.311",
+      },
+      actions: ["fix-with-agent", "retry"],
+    });
+    const current = {
+      ...provider,
+      versionAdvisory: { ...provider.versionAdvisory, latestVersion: "2.1.330" },
+    };
+    expect(providerUpdateRequiredRepair(current)?.kind).toBe("provider.version");
+    const hostRepair = {
+      kind: "provider.version" as const,
+      subject: {},
+      facts: { manager: "nix-store" },
+      actions: ["fix-with-agent" as const],
+    };
+    expect(
+      providerUpdateRequiredRepair({
+        ...provider,
+        versionAdvisory: { ...provider.versionAdvisory, repair: hostRepair },
+      }),
+    ).toBe(hostRepair);
+    expect(providerUpdateRequiredRepair({ ...provider, updateRequiredModels: [] })).toBeNull();
   });
 });

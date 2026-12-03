@@ -4,6 +4,14 @@
  */
 import {
   type BrowserImportFailureReason,
+  type CredentialScope,
+  type FleetOperationHostPhase,
+  type FleetOperationHostReason,
+  type FleetOperationKind,
+  type FleetOperationPhase,
+  type ProviderBurnRouteSetupState,
+  type RepairAction,
+  type RepairKind,
   isRuntimeModeAbove,
   managedCapabilityDenial as contractsManagedCapabilityDenial,
   managedUpdatesDenial as contractsManagedUpdatesDenial,
@@ -260,4 +268,123 @@ const INSTALL_HINTS = [
 export function sourceControlInstallHintText(hint: string, resolve: M = mFallback): string {
   const known = INSTALL_HINTS.find((entry) => mFallback(entry) === hint);
   return known === undefined ? hint : resolve(known);
+}
+
+const CREDENTIAL_SCOPE_LABELS: Record<CredentialScope, string> = {
+  "fleet-replicable": msg("Shared with every host"),
+  "fleet-brokered": msg("Lent to every host by one host"),
+  "per-host": msg("Signed in on each host"),
+};
+
+/** @public How a sign-in's credential reaches the fleet. */
+export function credentialScopeLabel(scope: CredentialScope, resolve: M = mFallback): string {
+  return resolve(CREDENTIAL_SCOPE_LABELS[scope]);
+}
+
+const BURN_ROUTE_SETUP_LABELS: Record<ProviderBurnRouteSetupState, string | Msg> = {
+  ready: msg({ context: "usage route" })`Ready`,
+  "needs-setup": msg({ context: "usage route" })`Needs setup`,
+  unavailable: msg({ context: "usage route" })`Unavailable`,
+  unreported: msg({ context: "usage route" })`Not reported`,
+};
+
+/** @public A burn route's setup state. */
+export function burnRouteSetupLabel(
+  state: ProviderBurnRouteSetupState,
+  resolve: M = mFallback,
+): string {
+  return resolve(BURN_ROUTE_SETUP_LABELS[state]);
+}
+
+const FLEET_OPERATION_KIND_LABELS: Record<FleetOperationKind, string> = {
+  "agent.enable": msg("Turn on an agent"),
+  "agent.disable": msg("Turn off an agent"),
+  "agent.configure": msg("Change an agent"),
+  "settings.change": msg("Change settings"),
+  "route.setup": msg("Set up a usage route"),
+  "credential.propagate": msg("Share a sign-in"),
+  "credential.rotate": msg("Replace a shared sign-in"),
+  "signin.walkthrough": msg("Sign in on each host"),
+  "config.change-request": msg("Propose a configuration change"),
+  "host.add": msg("Add a host"),
+  "host.remove": msg("Remove a host"),
+};
+
+/** @public What a fleet operation does. */
+export function fleetOperationKindLabel(kind: FleetOperationKind, resolve: M = mFallback): string {
+  return resolve(FLEET_OPERATION_KIND_LABELS[kind]);
+}
+
+const FLEET_OPERATION_PHASE_LABELS: Record<
+  FleetOperationPhase | FleetOperationHostPhase,
+  string | Msg
+> = {
+  pending: msg({ context: "fleet operation" })`Waiting`,
+  running: msg({ context: "fleet operation" })`In progress`,
+  succeeded: msg({ context: "fleet operation" })`Done`,
+  partial: msg({ context: "fleet operation" })`Done on some hosts`,
+  failed: msg({ context: "fleet operation" })`Failed`,
+  cancelled: msg({ context: "fleet operation" })`Cancelled`,
+  skipped: msg({ context: "fleet operation" })`Skipped`,
+  "needs-user": msg({ context: "fleet operation" })`Needs you`,
+};
+
+/** @public A fleet operation's phase, or one host row's. */
+export function fleetOperationPhaseLabel(
+  phase: FleetOperationPhase | FleetOperationHostPhase,
+  resolve: M = mFallback,
+): string {
+  return resolve(FLEET_OPERATION_PHASE_LABELS[phase]);
+}
+
+const FLEET_HOST_REASON_LABELS: Record<FleetOperationHostReason, string> = {
+  "unknown-approver": msg("This host does not know the device that approved the change."),
+  "insufficient-scope": msg("This device is not allowed to make that change on this host."),
+  expired: msg("The approval expired before this host acted on it."),
+  superseded: msg("A newer change replaced this one."),
+  "identity-changed": msg("This host's identity changed since it was added."),
+  "credential-locked-by-policy": msg(
+    "This host's configuration does not allow sharing this sign-in.",
+  ),
+};
+
+/** @public Why a host refused or stopped its step. */
+export function fleetHostReasonLabel(
+  reason: FleetOperationHostReason,
+  resolve: M = mFallback,
+): string {
+  return resolve(FLEET_HOST_REASON_LABELS[reason]);
+}
+
+const REPAIR_KIND_LABELS: Record<RepairKind, string> = {
+  "provider.version": msg("The agent needs a different version"),
+  "provider.missing": msg("The agent is not installed"),
+  "provider.auth": msg("The agent needs a sign-in"),
+  "provider.compat": msg("The agent's install cannot reach the version needed"),
+  "agent.enable": msg("The agent could not be turned on"),
+  "agent.disable": msg("The agent could not be turned off"),
+  "agent.configure": msg("The agent's settings could not be changed"),
+  "route.setup": msg("The usage route could not be set up"),
+  "settings.change": msg("The settings could not be changed"),
+  "server.version": msg("The host needs a different version"),
+  "client.version": msg("This app needs a different version"),
+  "host.add": msg("The host could not be added"),
+  "host.remove": msg("The host could not be removed"),
+};
+
+/** @public The problem a repair descriptor describes. */
+export function repairKindLabel(kind: RepairKind, resolve: M = mFallback): string {
+  return resolve(REPAIR_KIND_LABELS[kind]);
+}
+
+const REPAIR_ACTION_LABELS: Record<RepairAction, string | Msg> = {
+  "fix-with-agent": msg("Fix with an agent"),
+  "sign-in": msg({ context: "repair action" })`Sign in`,
+  retry: msg({ context: "repair action" })`Retry`,
+  "update-client": msg("Update this app"),
+};
+
+/** @public A repair button. */
+export function repairActionLabel(action: RepairAction, resolve: M = mFallback): string {
+  return resolve(REPAIR_ACTION_LABELS[action]);
 }
