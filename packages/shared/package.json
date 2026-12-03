@@ -563,6 +563,10 @@
       "types": "./src/subscriptionAccounts.ts",
       "import": "./src/subscriptionAccounts.ts"
     },
+    "./subscriptionRoutes": {
+      "types": "./src/subscriptionRoutes.ts",
+      "import": "./src/subscriptionRoutes.ts"
+    },
     "./codexAuthCallback": {
       "types": "./src/codexAuthCallback.ts",
       "import": "./src/codexAuthCallback.ts"
