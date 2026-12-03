@@ -1,5 +1,11 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import { CodexSettings, ProviderDriverKind, ProviderSetupError } from "@t3tools/contracts";
+import {
+  CodexSettings,
+  ProviderDriverKind,
+  ProviderSetupError,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as BurnRoutes from "@t3tools/provider-core/server/burnRoutes";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as Signature from "effect/crypto/Signature";
@@ -31,9 +37,20 @@ import {
   makeCodexAppServerHelper,
   makePendingCodexProvider,
   makeCodexSkillsProbe,
+  probeCodexAppServerProvider,
   probeCodexUsageLimits,
   withCodexAppServerClient,
+  type CodexClientAuthenticate,
 } from "../CodexProvider.ts";
+import {
+  CodexChatGptBrokerClient,
+  CodexChatGptCustodian,
+  issueCodexBrokeredTokens,
+  loginWithBrokeredTokens,
+  makeCodexBrokerBindingStore,
+} from "../CodexChatGptBroker.ts";
+import * as ProviderCredentialStore from "../ProviderCredentialStore.ts";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import {
   codexDeviceCodeConnection,
   makeCodexDeviceCodeAuth,
@@ -173,6 +190,7 @@ export const CodexDriver: ProviderDriver<
     accentColor,
     environment,
     enabled,
+    defaultRouteId,
     config,
   }) {
     if (config.setupMode === "managed")
@@ -182,8 +200,10 @@ export const CodexDriver: ProviderDriver<
         accentColor,
         environment,
         enabled,
+        ...(defaultRouteId === undefined ? {} : { defaultRouteId }),
         config,
       });
+    const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
     const fileSystem = yield* FileSystem.FileSystem;
@@ -249,6 +269,30 @@ export const CodexDriver: ProviderDriver<
         Effect.map((capabilities) => withCodexNativeLatestVersion(capabilities, httpClient)),
       );
 
+    // Fleet builds broker one ChatGPT sign-in: a host bound to another host's custodian login signs
+    // each app-server in with that custodian's short-lived tokens, read fresh at every spawn.
+    const ownEnvironmentId = yield* (yield* ServerEnvironment.ServerEnvironmentIdentity)
+      .getEnvironmentId;
+    const brokerClient = yield* Effect.serviceOption(CodexChatGptBrokerClient);
+    const brokerBindings = fleetPrivateBuild
+      ? makeCodexBrokerBindingStore(
+          yield* ProviderCredentialStore.make("codex-chatgpt-broker", instanceId),
+        )
+      : undefined;
+    const authenticate: CodexClientAuthenticate | undefined =
+      brokerBindings && Option.isSome(brokerClient)
+        ? (client) =>
+            brokerBindings.read.pipe(
+              Effect.flatMap((binding) =>
+                Option.isNone(binding) || binding.value.custodian === ownEnvironmentId
+                  ? Effect.void
+                  : loginWithBrokeredTokens(client, (reason) =>
+                      brokerClient.value.fetch({ ...binding.value, instanceId, reason }),
+                    ),
+              ),
+            )
+        : undefined;
+
     const orchestrationAdapter = yield* createCodexAdapterV2(
       {
         instanceId,
@@ -264,6 +308,18 @@ export const CodexDriver: ProviderDriver<
           Effect.map((value) => value.models),
         ),
         compatibility: installation.compatibility,
+        ...(authenticate ? { authenticateClient: authenticate } : {}),
+        ...(Option.isSome(routeResolver)
+          ? {
+              resolveRoute: (routeId: string | undefined, threadId: ThreadId | undefined) =>
+                routeResolver.value.resolveRoute({
+                  instanceId,
+                  routeId: routeId ?? defaultRouteId,
+                  threadId,
+                  environment,
+                }),
+            }
+          : {}),
       },
     ).pipe(
       Effect.mapError(
@@ -282,7 +338,13 @@ export const CodexDriver: ProviderDriver<
     const checkProvider = modelCatalog.refreshInBackground.pipe(
       Effect.andThen(
         Effect.zipWith(
-          checkCodexProviderStatus(effectiveConfig, undefined, processEnv),
+          checkCodexProviderStatus(
+            effectiveConfig,
+            authenticate
+              ? (input) => probeCodexAppServerProvider({ ...input, authenticate })
+              : undefined,
+            processEnv,
+          ),
           currentCatalog,
           (draft, catalog) =>
             stampIdentity(applyCodexModelCatalog(offerNativeCodexDeviceCode(draft), catalog)),
@@ -293,9 +355,42 @@ export const CodexDriver: ProviderDriver<
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, pathService),
     );
-    const codexHelper = yield* makeCodexAppServerHelper().pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-    );
+    const codexHelper = yield* makeCodexAppServerHelper(
+      authenticate ? { authenticate } : undefined,
+    ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+    // A custodian serves this instance's own ChatGPT login to members, never one it was lent.
+    const custodian = yield* Effect.serviceOption(CodexChatGptCustodian);
+    if (brokerBindings && Option.isSome(custodian) && effectiveConfig.enabled) {
+      const noSignIn = new ProviderSetupError({
+        instanceId,
+        operation: "broker",
+        detail: "This host has no ChatGPT sign-in for Codex to share.",
+      });
+      yield* custodian.value.register(instanceId, (reason) =>
+        brokerBindings.read.pipe(
+          Effect.flatMap((binding) =>
+            Option.isSome(binding) && binding.value.custodian !== ownEnvironmentId
+              ? Effect.fail(noSignIn)
+              : codexHelper
+                  .withClient(
+                    {
+                      binaryPath: effectiveConfig.binaryPath,
+                      homePath: effectiveConfig.homePath,
+                      launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
+                      environment: processEnv,
+                    },
+                    (client) => issueCodexBrokeredTokens(instanceId, client, reason),
+                  )
+                  .pipe(
+                    Effect.mapError((cause) =>
+                      cause._tag === "ProviderSetupError" ? cause : noSignIn,
+                    ),
+                    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+                  ),
+          ),
+        ),
+      );
+    }
     const checkUsageLimits = probeCodexUsageLimits({
       helper: codexHelper,
       codexSettings: effectiveConfig,
@@ -385,6 +480,7 @@ export const CodexDriver: ProviderDriver<
               launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
               cwd: process.cwd(),
               environment: processEnv,
+              authenticate,
             });
             const response = yield* client.request("account/rateLimitResetCredit/consume", {
               idempotencyKey,
@@ -443,6 +539,7 @@ export const CodexDriver: ProviderDriver<
     delete deviceCodeEnvironment.OPENAI_API_KEY;
     const deviceCodeAuth = yield* makeCodexDeviceCodeAuth({
       instanceId,
+      ...(brokerBindings ? { broker: brokerBindings } : {}),
       connect: withCodexAppServerClient({
         binaryPath: effectiveConfig.binaryPath,
         homePath: effectiveConfig.homePath,

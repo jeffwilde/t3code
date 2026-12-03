@@ -3,7 +3,9 @@ import {
   ProviderSetupError,
   TextGenerationError,
   type CodexSettings,
+  type ThreadId,
 } from "@t3tools/contracts";
+import * as BurnRoutes from "@t3tools/provider-core/server/burnRoutes";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -13,6 +15,8 @@ import { ChildProcessSpawner } from "effect/process";
 import { makeCodexTextGeneration } from "../../textGeneration/CodexTextGeneration.ts";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { chatGptModels } from "../CodexChatGptModels.ts";
+import { withoutClientProfileTransfer } from "../CodexChatGptHandoff.ts";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { makeCodexManagedRuntime } from "../CodexManagedRuntime.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { createCodexAdapterV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
@@ -243,10 +247,22 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
   // Launch settings bind the refresh command to the signed-in profile. The registry
   // already wraps openSession in withAccess, so resolve without re-entering it.
   const models = snapshot.getSnapshot.pipe(Effect.map((value) => value.models));
+  const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
   const orchestrationAdapter = yield* createCodexAdapterV2(input, {
     onUsageLimits: (update) => snapshot.applyUsageLimits(update),
     models,
     resolveRuntime: runtime.resolve,
+    ...(Option.isSome(routeResolver)
+      ? {
+          resolveRoute: (routeId: string | undefined, threadId: ThreadId | undefined) =>
+            routeResolver.value.resolveRoute({
+              instanceId,
+              routeId: routeId ?? input.defaultRouteId,
+              threadId,
+              environment: input.environment,
+            }),
+        }
+      : {}),
   }).pipe(
     Effect.mapError(
       (cause) =>
@@ -302,7 +318,9 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     snapshot,
     orchestrationAdapter,
     textGeneration,
-    auth: runtime.auth.controller,
+    auth: fleetPrivateBuild
+      ? withoutClientProfileTransfer(runtime.auth.controller)
+      : runtime.auth.controller,
     snapshotForCwd: (cwd: string) =>
       enabled
         ? resolveRuntime.pipe(

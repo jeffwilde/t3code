@@ -11,9 +11,9 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+import { makeClaudeAuth } from "./ClaudeAuth.ts";
 import {
   classifyClaudeAuthStatus,
-  makeClaudeHostLoginAuth,
   observeClaudeLoginChunk,
   offerClaudeHostLogin,
   type ClaudeAuthKind,
@@ -86,7 +86,7 @@ const waitFor = (controller: ProviderAuthController, phase: ProviderAuthState["p
   );
 
 const start = (connection: ClaudeHostLoginConnection, patch?: { readonly timeoutMs?: number }) =>
-  makeClaudeHostLoginAuth({
+  makeClaudeAuth({
     instanceId,
     connect: Effect.succeed(connection),
     statusPollMs: 20,

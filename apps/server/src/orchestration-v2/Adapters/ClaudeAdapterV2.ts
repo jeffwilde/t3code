@@ -255,6 +255,11 @@ import {
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type {
+  BurnRouteOverlay,
+  BurnRouteUnavailableError,
+} from "@t3tools/provider-core/server/burnRoutes";
+import { applyBurnRouteOverlay } from "../../provider/ClaudeBurnRoute.ts";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriverCreateInput,
@@ -6366,6 +6371,11 @@ export interface ClaudeAdapterV2Options {
     cwd: string | null,
     launchSettings?: ClaudeSdkSettings,
   ) => Effect.Effect<ClaudeModelCatalog>;
+  /** The burn route a thread's process spawns on (`ModelSelection.routeId`, else the default). */
+  readonly resolveRoute?: (
+    routeId: string | undefined,
+    threadId: ThreadId,
+  ) => Effect.Effect<BurnRouteOverlay, BurnRouteUnavailableError>;
   readonly continuationRequests?: {
     readonly offer: (
       request: ProviderContinuationRequests.ProviderContinuationRequest,
@@ -14351,11 +14361,23 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? {}
               : { allowedTools: queryPolicy.allowedTools }),
           });
-          const queryPolicyKey = claudeEffectiveQueryPolicyKey(
+          const route =
+            adapterOptions.resolveRoute === undefined
+              ? undefined
+              : yield* adapterOptions
+                  .resolveRoute(turnInput.modelSelection.routeId, turnInput.threadId)
+                  .pipe(
+                    Effect.mapError(
+                      (cause) =>
+                        new ClaudeAgentSdkQueryRunnerError({ method: "query.route", cause }),
+                    ),
+                  );
+          // A route's credentials load at process start, so a different route needs a new process.
+          const queryPolicyKey = `${claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,
             turnInput.runtimePolicy.workspace,
-          );
+          )}${route === undefined ? "" : `\u0000route:${turnInput.modelSelection.routeId ?? ""}`}`;
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
           // Continuations keep the live process regardless of selection; one the process can
@@ -14566,7 +14588,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
             ...(sdkSettings === undefined ? {} : { sdkSettings }),
             environment: claudeQueryEnvironment(
-              adapterOptions.environment,
+              route === undefined
+                ? adapterOptions.environment
+                : applyBurnRouteOverlay(adapterOptions.environment, route),
               turnInput.appThread,
               turnInput.appThread.lineage.relationshipToParent === "subagent"
                 ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
@@ -16473,7 +16497,12 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
     input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
     hooks: Pick<
       ClaudeAdapterV2Options,
-      "scopedLimitNames" | "onUsageLimits" | "onSessionInit" | "modelCatalog" | "routeModelCatalog"
+      | "scopedLimitNames"
+      | "onUsageLimits"
+      | "onSessionInit"
+      | "modelCatalog"
+      | "routeModelCatalog"
+      | "resolveRoute"
     > = {},
   ) {
     const { instanceId, environment, enabled, config } = input;

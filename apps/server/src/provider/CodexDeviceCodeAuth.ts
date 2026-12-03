@@ -1,14 +1,23 @@
-import { ProviderInstanceId, ProviderSetupError } from "@t3tools/contracts";
+import { ProviderInstanceId, ProviderSetupError, type CredentialScope } from "@t3tools/contracts";
+import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
 import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
 import { CODEX_DEVICE_CODE_METHOD_ID } from "@t3tools/shared/subscriptionAccounts";
 import type * as CodexClient from "effect-codex-app-server/client";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
 import type { ProviderAuthFlowContext } from "@t3tools/provider-core/server/providerAuthFlow";
+
+import {
+  CODEX_BROKERED_METHOD_ID,
+  CodexBrokerBinding,
+  type CodexBrokerBindingStore,
+} from "./CodexChatGptBroker.ts";
 
 export interface CodexDeviceCodeLogin {
   readonly loginId: string;
@@ -101,12 +110,20 @@ export const runCodexDeviceCodeSignIn = Effect.fn("runCodexDeviceCodeSignIn")(fu
   }
 });
 
+const decodeBinding = Schema.decodeUnknownOption(Schema.fromJsonString(CodexBrokerBinding));
+
 export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(function* (options: {
   readonly instanceId: ProviderInstanceId;
   readonly connect: Effect.Effect<CodexDeviceCodeConnection, ProviderSetupError, Scope.Scope>;
   readonly timeoutMs?: number;
+  /**
+   * Fleet builds: the device-code sign-in becomes the fleet's custodian login, and the fleet binds
+   * every other host's instance to it with `installStaticCredential(chatgpt-brokered, …)`.
+   */
+  readonly broker?: CodexBrokerBindingStore;
 }) {
-  return yield* ProviderAuthFlow.make({
+  const scope: CredentialScope = options.broker ? "fleet-brokered" : "per-host";
+  const controller = yield* ProviderAuthFlow.make({
     instanceId: options.instanceId,
     credentialBinding: { owner: "provider", key: `codex-device:${options.instanceId}` },
     defaultMethodId: CODEX_DEVICE_CODE_METHOD_ID,
@@ -115,9 +132,13 @@ export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(func
       {
         id: CODEX_DEVICE_CODE_METHOD_ID,
         name: "Sign in with device code",
-        description:
-          "Open the provider page on a trusted device and enter the code. This host keeps the ChatGPT session.",
+        description: options.broker
+          ? "Open the provider page on a trusted device and enter the code. This host keeps the ChatGPT session and shares short-lived tokens with the other hosts."
+          : "Open the provider page on a trusted device and enter the code. This host keeps the ChatGPT session.",
         type: "agent" as const,
+        credentialScope: scope,
+        remoteCapable: true,
+        preferred: true,
       },
     ]),
     authenticate: (method, context) =>
@@ -130,20 +151,58 @@ export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(func
         : Effect.fail(
             setupError(options.instanceId, "This host does not advertise that sign-in method."),
           ),
-    logout: Effect.scoped(
-      options.connect.pipe(
-        Effect.flatMap((connection) => connection.logout),
-        Effect.mapError(
-          () =>
-            new ProviderSetupError({
-              instanceId: options.instanceId,
-              operation: "logout",
-              detail: "Codex could not sign out of the ChatGPT account on this host.",
-            }),
+    logout: Effect.gen(function* () {
+      // A host on the fleet's shared sign-in leaves it first; its own login, if any, stays.
+      if (options.broker && Option.isSome(yield* options.broker.read))
+        return yield* options.broker.write(options.instanceId, undefined);
+      return yield* Effect.scoped(
+        options.connect.pipe(
+          Effect.flatMap((connection) => connection.logout),
+          Effect.mapError(
+            () =>
+              new ProviderSetupError({
+                instanceId: options.instanceId,
+                operation: "logout",
+                detail: "Codex could not sign out of the ChatGPT account on this host.",
+              }),
+          ),
         ),
-      ),
-    ),
+      );
+    }),
   });
+  const broker = options.broker;
+  return {
+    ...controller,
+    credentialScope: scope,
+    ...(broker
+      ? {
+          installStaticCredential: (
+            methodId: string,
+            secret: Redacted.Redacted<string>,
+            stopSessions: Effect.Effect<void, ProviderSetupError>,
+          ) =>
+            Option.match(
+              methodId === CODEX_BROKERED_METHOD_ID
+                ? decodeBinding(Redacted.value(secret))
+                : Option.none(),
+              {
+                onNone: () =>
+                  Effect.fail(
+                    setupError(
+                      options.instanceId,
+                      "This host does not accept that shared sign-in.",
+                    ),
+                  ),
+                onSome: (binding) =>
+                  controller.adoptCredentials!(
+                    broker.write(options.instanceId, binding),
+                    stopSessions,
+                  ),
+              },
+            ),
+        }
+      : {}),
+  } satisfies ProviderAuthController;
 });
 
 type AppServerClient = CodexClient.CodexAppServerClient["Service"];
