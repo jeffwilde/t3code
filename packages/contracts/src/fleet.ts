@@ -69,6 +69,7 @@ export const FleetOperationKind = Schema.Literals([
   "config.change-request",
   "host.add",
   "host.remove",
+  "policy.change",
 ]);
 export type FleetOperationKind = typeof FleetOperationKind.Type;
 
@@ -415,6 +416,8 @@ export const FleetOperationRequest = Schema.Union([
     member: Schema.optionalKey(FleetMember),
   }),
   Schema.Struct({ kind: Schema.Literal("host.remove"), environmentId: EnvironmentId }),
+  /** The installation's change policy (S9); every host asks first, whatever the policy says. */
+  Schema.Struct({ kind: Schema.Literal("policy.change"), policy: ChangePolicy }),
 ]);
 export type FleetOperationRequest = typeof FleetOperationRequest.Type;
 
@@ -650,6 +653,7 @@ export const FLEET_OPERATION_REQUIRED_SCOPES: {
   "config.change-request": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
   "host.add": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
   "host.remove": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
+  "policy.change": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
 };
 
 /** Owner identity adapter, named by the installation. The product default is a full-access session. */
