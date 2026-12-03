@@ -242,10 +242,11 @@ export const make = Effect.gen(function* () {
     (host.phase === "failed" && host.detail === UNANSWERED);
 
   /**
-   * Hosts a `host.add` admits apply it first, so members that then offer them credentials find
-   * the grants in place. The coordinator seals a credential it holds to each recipient (7.4).
+   * A `host.add` goes to the coordinator first, which pins every host from the statement and so
+   * can reach them; then to the hosts it admits, so members that offer them credentials find the
+   * grants in place. The coordinator seals a credential it holds to each recipient (7.4).
    */
-  const deliveryPlan = (message: FleetTransport.FleetDeliveryMessage) => {
+  const deliveryPlan = (message: FleetTransport.FleetDeliveryMessage, self: EnvironmentId) => {
     const payload =
       message._tag === "approval"
         ? Option.map(decodeFleetApproval(message.approval), (decoded) => decoded.payload)
@@ -269,10 +270,12 @@ export const make = Effect.gen(function* () {
         .pipe(Effect.orElseSucceed(() => Option.none<string>()));
       return Option.isNone(envelope) ? message : { ...message, envelope: envelope.value };
     });
+    const first = (target: EnvironmentId) => joining.size > 0 && target === self;
     const groups = (targets: ReadonlyArray<EnvironmentId>) =>
       [
-        targets.filter((target) => joining.has(target)),
-        targets.filter((target) => !joining.has(target)),
+        targets.filter(first),
+        targets.filter((target) => !first(target) && joining.has(target)),
+        targets.filter((target) => !first(target) && !joining.has(target)),
       ].filter((group) => group.length > 0);
     return { messageFor, groups };
   };
@@ -287,7 +290,7 @@ export const make = Effect.gen(function* () {
     const targets = Object.entries(operation.value.hosts)
       .filter(([, host]) => awaitingDelivery(host))
       .map(([target]) => target as EnvironmentId);
-    const plan = deliveryPlan(message);
+    const plan = deliveryPlan(message, yield* environment.getEnvironmentId);
     for (const group of plan.groups(targets)) {
       yield* Effect.forEach(
         group,

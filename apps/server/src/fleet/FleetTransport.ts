@@ -1,20 +1,34 @@
 /**
- * FleetTransport - how a coordinator reaches another member. The fleet API over pinned host keys
- * replaces `layerUnlinked` once the trust design's review is recorded; until then hosts in one
- * process reach each other through `layerInProcess`, which the fleet tests use.
+ * FleetTransport - how a coordinator reaches another member: `layerHttp` is the fleet API over
+ * pinned host keys, `layerInProcess` joins test hosts in one process, `layerUnlinked` reaches none.
  *
  * @module FleetTransport
  */
 import {
+  FleetCredentialOfferResult as FleetCredentialOfferResultSchema,
   FleetError,
+  FleetHostRecord as FleetHostRecordSchema,
+  FleetOperationHost,
   type EnvironmentId,
   type FleetCredentialOffer,
   type FleetCredentialOfferResult,
   type FleetHostRecord,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import type * as Schema from "effect/Schema";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { signFleetRequest } from "./fleetCrypto.ts";
+import * as FleetHostKeys from "./FleetHostKeys.ts";
+import * as FleetMembership from "./FleetMembership.ts";
 
 import type { FleetApprovalPayload } from "./fleetApproval.ts";
 import type { FleetStepResult } from "./FleetLedger.ts";
@@ -124,5 +138,104 @@ export const layerUnlinked = Layer.succeed(
     offer: Effect.fn("FleetTransport.unlinked.offer")(function* () {
       return yield* unreachable;
     }),
+  }),
+);
+
+const unpinnedTarget = new FleetError({
+  reason: "unavailable",
+  detail: "This host has not pinned that member.",
+});
+
+const FLEET_PATHS = {
+  deliver: "/api/fleet/operation/deliver",
+  hostRecord: "/api/fleet/host-record",
+  offer: "/api/fleet/credential/offer",
+} as const;
+
+/**
+ * The fleet API over HTTP: each request goes to the origin this host pinned for the member,
+ * signed with this host's signing key (trust design 3.1). Never a session or bearer token.
+ */
+export const layerHttp = Layer.effect(
+  FleetTransport,
+  Effect.gen(function* () {
+    const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
+    const membership = yield* FleetMembership.FleetMembership;
+    const hostKeys = yield* FleetHostKeys.FleetHostKeys;
+    const environment = yield* ServerEnvironment.ServerEnvironment;
+
+    const call = Effect.fn("FleetTransport.http.call")(function* <A>(
+      target: EnvironmentId,
+      path: string,
+      payload: unknown,
+      schema: Schema.Codec<A, unknown>,
+    ) {
+      const member = yield* membership.member(target);
+      if (Option.isNone(member)) return yield* unpinnedTarget;
+      const htu = new URL(path, member.value.origin).toString();
+      // @effect-diagnostics-next-line globalJsonInEffect:off -- the proof signs these exact bytes.
+      const body = JSON.stringify(payload);
+      const proof = signFleetRequest({
+        key: hostKeys.keys.signing,
+        iss: yield* environment.getEnvironmentId,
+        aud: target,
+        htm: "POST",
+        htu,
+        body,
+        nowSeconds: Math.floor((yield* Clock.currentTimeMillis) / 1_000),
+      });
+      const response = yield* client
+        .execute(
+          HttpClientRequest.post(htu).pipe(
+            HttpClientRequest.setHeader("t3-fleet-proof", proof),
+            HttpClientRequest.setBody(HttpBody.text(body, "application/json")),
+          ),
+        )
+        .pipe(Effect.mapError(() => unreachable));
+      return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
+        Effect.mapError(
+          () => new FleetError({ reason: "failed", detail: "The member's answer was not valid." }),
+        ),
+      );
+    });
+
+    return FleetTransport.of({
+      deliver: Effect.fn("FleetTransport.http.deliver")(function* (
+        target: EnvironmentId,
+        message: FleetDeliveryMessage,
+      ) {
+        if (message._tag !== "approval") {
+          return yield* new FleetError({
+            reason: "invalid",
+            detail: "Proposals reach other members once the fleet API carries them.",
+          });
+        }
+        const host = yield* call(
+          target,
+          FLEET_PATHS.deliver,
+          {
+            approval: message.approval,
+            ...(message.envelope === undefined ? {} : { envelope: message.envelope }),
+          },
+          FleetOperationHost,
+        );
+        return {
+          phase: host.phase,
+          ...(host.reason === undefined ? {} : { reason: host.reason }),
+          ...(host.detail === undefined ? {} : { detail: host.detail }),
+        } satisfies FleetStepResult;
+      }),
+      readHostRecord: Effect.fn("FleetTransport.http.readHostRecord")(function* (
+        target: EnvironmentId,
+      ) {
+        return yield* call(target, FLEET_PATHS.hostRecord, {}, FleetHostRecordSchema);
+      }),
+      offer: Effect.fn("FleetTransport.http.offer")(function* (
+        target: EnvironmentId,
+        offer: FleetCredentialOffer,
+      ) {
+        return yield* call(target, FLEET_PATHS.offer, offer, FleetCredentialOfferResultSchema);
+      }),
+    });
   }),
 );

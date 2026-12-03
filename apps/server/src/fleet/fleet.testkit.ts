@@ -11,6 +11,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthAdministrativeClientScopes,
   AuthSessionId,
+  EnvironmentHttpApi,
   EnvironmentId,
   type FleetError,
   type AuthEnvironmentScope,
@@ -21,7 +22,15 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import type { DpopPublicJwk } from "@t3tools/shared/dpop";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Etag from "effect/http/Etag";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpPlatform from "effect/http/HttpPlatform";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -38,6 +47,7 @@ import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
 import * as FleetHostRecords from "./FleetHostRecords.ts";
+import * as FleetHttp from "./http.ts";
 import * as FleetService from "./FleetService.ts";
 import * as FleetTransport from "./FleetTransport.ts";
 
@@ -47,7 +57,77 @@ export interface TestHostOptions {
   readonly changePolicy?: ChangePolicy;
   readonly policy?: ManagedPolicyDocument;
   readonly providers?: ReadonlyArray<ServerProvider>;
+  /** `http` sends every fleet call through the members' real fleet API handlers. */
+  readonly transport?: "in-process" | "http";
 }
+
+interface WebHandler {
+  readonly environmentId: EnvironmentId;
+  readonly handle: (request: Request) => Promise<Response>;
+}
+
+/** The fleet API of every HTTP test host, by the host name in its pinned origin. */
+const webHandlers = new WeakMap<FleetTransport.InProcessFleetNetwork, Map<string, WebHandler>>();
+
+const handlersOf = (network: FleetTransport.InProcessFleetNetwork) => {
+  let handlers = webHandlers.get(network);
+  if (handlers === undefined) {
+    handlers = new Map();
+    webHandlers.set(network, handlers);
+  }
+  return handlers;
+};
+
+/** Calls the handler for the request's host, or fails as an unreachable address would. */
+export const fleetTestHttpClient = (network: FleetTransport.InProcessFleetNetwork) =>
+  HttpClient.make((request) =>
+    Effect.gen(function* () {
+      const url = new URL(request.url);
+      const handler = handlersOf(network).get(url.host);
+      if (handler === undefined || network.endpoint(handler.environmentId) === undefined) {
+        return yield* Effect.die(new Error(`unreachable ${url.host}`));
+      }
+      const body = request.body._tag === "Uint8Array" ? request.body.body : undefined;
+      const response = yield* Effect.promise(() =>
+        handler.handle(
+          new Request(url, {
+            method: request.method,
+            // A web Request has no Host of its own; the server reads it as a real one would.
+            headers: { ...(request.headers as Record<string, string>), host: url.host },
+            ...(body === undefined ? {} : { body: new Uint8Array(body) }),
+          }),
+        ),
+      );
+      return HttpClientResponse.fromWeb(request, response);
+    }),
+  );
+
+class FleetTestApi extends HttpApi.make("environment").add(EnvironmentHttpApi.groups.fleet) {}
+
+/** This host's fleet API as a web handler, reachable at its test origin until the scope closes. */
+export const serveFleetApi = Effect.fn("fleetTestHosts.serveFleetApi")(function* (
+  network: FleetTransport.InProcessFleetNetwork,
+  host: TestHost,
+) {
+  // The handler runs outside the test's fiber; it keeps the test's clock so proofs are fresh.
+  const clock = yield* Clock.Clock;
+  const routes = HttpApiBuilder.layer(FleetTestApi).pipe(
+    Layer.provide(FleetHttp.layerLive),
+    Layer.provide(Layer.succeedContext(host.context)),
+    Layer.provide(Layer.succeed(Clock.Clock, clock)),
+    Layer.provideMerge(HttpPlatform.layer.pipe(Layer.provideMerge(Etag.layerWeak))),
+    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCryptoLayer.layer)),
+  );
+  const web = yield* Effect.acquireRelease(
+    Effect.sync(() => HttpRouter.toWebHandler(routes, { disableLogger: true })),
+    (served) => Effect.promise(() => served.dispose()),
+  );
+  handlersOf(network).set(`${host.name}.fleet.test`, {
+    environmentId: host.environmentId,
+    handle: web.handler,
+  });
+  return web.handler;
+});
 
 const makeHostLayer = (
   network: FleetTransport.InProcessFleetNetwork,
@@ -56,7 +136,11 @@ const makeHostLayer = (
   options: TestHostOptions,
 ) =>
   FleetService.makeLayerCore(
-    FleetTransport.layerInProcess(network, environmentId),
+    options.transport === "http"
+      ? FleetTransport.layerHttp.pipe(
+          Layer.provide(Layer.succeed(HttpClient.HttpClient, fleetTestHttpClient(network))),
+        )
+      : FleetTransport.layerInProcess(network, environmentId),
     FleetHostKeys.layerEphemeral,
   ).pipe(
     Layer.provideMerge(
@@ -131,7 +215,9 @@ export const makeTestHost = Effect.fn("fleetTestHosts.makeTestHost")(function* (
     hostRecord: records.own,
     offer: credentials.receiveOffer,
   });
-  return { environmentId, name: options.name, sessions, context } satisfies TestHost;
+  const host = { environmentId, name: options.name, sessions, context } satisfies TestHost;
+  if (options.transport === "http") yield* serveFleetApi(network, host);
+  return host;
 });
 
 /** This host as an owner's client reads it from the host: its address and public keys. */

@@ -113,6 +113,8 @@ export const makeLayerCore = <E, R, E2, R2>(
     Layer.provideMerge(FleetDelivery.layer),
     Layer.provideMerge(FleetCredentials.layer),
     Layer.provideMerge(FleetApprovals.layer),
+    // The transport reaches members at the addresses and keys membership pinned.
+    Layer.provideMerge(transport),
     Layer.provideMerge(
       Layer.mergeAll(
         FleetApprovalKeys.layer,
@@ -123,7 +125,6 @@ export const makeLayerCore = <E, R, E2, R2>(
     ),
     Layer.provideMerge(FleetApprovalKeys.layerSessions),
     Layer.provideMerge(FleetStore.layer),
-    Layer.provideMerge(transport),
     Layer.provideMerge(hostKeys),
   );
 
