@@ -1,8 +1,11 @@
 import type { SDKControlGetUsageResponse, SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk";
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProviderUsageLimits,
-  ServerProviderUsageWindow,
+import {
+  type CredentialScope,
+  INCLUDED_API_WINDOW_ID,
+  type ProviderBurnRoute,
+  type ProviderUsageLimitsUpdate,
+  type ServerProviderUsageLimits,
+  type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -18,6 +21,20 @@ import {
 
 const SESSION_MINS = 5 * 60;
 const WEEK_MINS = 7 * 24 * 60;
+const PLAN_ROUTE_ID = "plan";
+
+/** What the instance knows about one route; a hub account leaves it out. */
+export interface ClaudeRouteState {
+  readonly setup: ProviderBurnRoute["setup"];
+  readonly selectable: boolean;
+  readonly credentialScope: CredentialScope;
+}
+
+export interface ClaudeRouteStates {
+  readonly plan?: ClaudeRouteState;
+  /** `null` leaves the route out, for an account that cannot have one. */
+  readonly includedApi?: ClaudeRouteState | null;
+}
 
 const WINDOWS: Readonly<
   Record<string, Pick<ServerProviderUsageWindow, "kind" | "label" | "windowDurationMins">>
@@ -70,6 +87,7 @@ function scopedWindow(
 ): ServerProviderUsageWindow {
   return {
     id: scopedWindowId(displayName),
+    routeId: PLAN_ROUTE_ID,
     kind: "weekly",
     label: `Weekly · ${displayName}`,
     windowDurationMins: WEEK_MINS,
@@ -157,6 +175,7 @@ function makeWindow(
   const window = WINDOWS[id]!;
   return {
     id,
+    routeId: PLAN_ROUTE_ID,
     ...window,
     usedPercent: clampPercent(usedPercent),
     ...(resetsAt ? { resetsAt } : {}),
@@ -183,10 +202,44 @@ export function claudeRateLimitEventToUpdate(
   return undefined;
 }
 
+/**
+ * The plan, and the included API route, which no Claude endpoint meters yet: it is `unreported`
+ * until the instance says how it is set up.
+ */
+export function claudeBurnRoutes(
+  windows: ReadonlyArray<ServerProviderUsageWindow>,
+  states?: ClaudeRouteStates,
+): ReadonlyArray<ProviderBurnRoute> {
+  const routes: ProviderBurnRoute[] = [
+    {
+      id: PLAN_ROUTE_ID,
+      kind: "plan",
+      label: "Plan",
+      windowIds: windows.map((window) => window.id),
+      setup: states?.plan?.setup ?? { state: "ready" },
+      credentialScope: states?.plan?.credentialScope ?? "per-host",
+      selectable: states?.plan?.selectable ?? false,
+    },
+  ];
+  if (states?.includedApi !== null) {
+    routes.push({
+      id: INCLUDED_API_WINDOW_ID,
+      kind: "included-api",
+      label: "Included API",
+      windowIds: [],
+      setup: states?.includedApi?.setup ?? { state: "unreported" },
+      credentialScope: states?.includedApi?.credentialScope ?? "fleet-replicable",
+      selectable: states?.includedApi?.selectable ?? false,
+    });
+  }
+  return routes;
+}
+
 /** get_usage percentages are already 0-100. */
 export function claudeUsageResponseToLimits(input: {
   readonly response: Pick<SDKControlGetUsageResponse, "rate_limits_available" | "rate_limits">;
   readonly checkedAt: string;
+  readonly routes?: ClaudeRouteStates;
 }): { readonly limits: ServerProviderUsageLimits; readonly names: ClaudeScopedLimitNames } {
   const { response, checkedAt } = input;
   if (!response.rate_limits_available || !response.rate_limits) {
@@ -218,6 +271,8 @@ export function claudeUsageResponseToLimits(input: {
   if (spendPercent !== undefined) {
     windows.push({
       id: "monthly_spend",
+      // Extra usage is the plan's own overage, spent once its windows are.
+      routeId: PLAN_ROUTE_ID,
       kind: "monthly",
       label: "Monthly spend",
       usedPercent: spendPercent,
@@ -226,6 +281,7 @@ export function claudeUsageResponseToLimits(input: {
   return {
     limits: {
       ...makeUsageLimits({ checkedAt, windows }),
+      routes: claudeBurnRoutes(windows, input.routes),
       ...(extra?.is_enabled && extra.monthly_limit === 0 ? { zeroSpendCap: true } : {}),
     },
     names: { overageIncluded },
