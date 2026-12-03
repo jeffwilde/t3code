@@ -1,15 +1,17 @@
 import {
   EnvironmentId,
+  ProviderDriverKind,
   ProviderInstanceId,
   type ProviderAuthState,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   nativeTerminal: false,
+  fleet: false,
   terminal: null as null | { buffer: string; onInput: (data: string) => void },
   inputs: [] as string[],
   providers: new Map<string, ServerProvider[]>(),
@@ -92,9 +94,19 @@ vi.mock("react-native", () => ({
       {children}
     </button>
   ),
-  TextInput: (props: { accessibilityLabel?: string }) => {
+  TextInput: (props: {
+    accessibilityLabel?: string;
+    value?: string;
+    onChangeText?: (value: string) => void;
+  }) => {
     mocks.inputs.push(props.accessibilityLabel ?? "input");
-    return <input aria-label={props.accessibilityLabel} />;
+    return (
+      <input
+        aria-label={props.accessibilityLabel}
+        value={props.value ?? ""}
+        onChange={(event) => props.onChangeText?.(event.target.value)}
+      />
+    );
   },
   useWindowDimensions: () => ({ fontScale: 1, width: 390, height: 800 }),
 }));
@@ -134,6 +146,8 @@ vi.mock("../../state/session", () => ({
   useEnvironmentsWithScope: () => new Set(["nix-host", "managed-host"]),
 }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn(async () => true) }));
+vi.mock("../connection/fleetBuild", () => ({ isFleetBuild: () => mocks.fleet }));
+vi.mock("../connection/RepairActions", () => ({ RepairActions: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("../../components/ui/Menu", () => ({
@@ -216,12 +230,12 @@ const PROMPT = "https://claude.ai/login\nPaste code here if prompted";
 
 function provider(input: {
   readonly instanceId: string;
-  readonly driver: ServerProvider["driver"];
+  readonly driver: string;
   readonly auth?: ServerProvider["auth"];
-}): ServerProvider {
+}): { -readonly [Key in keyof ServerProvider]: ServerProvider[Key] } {
   return {
     instanceId: ProviderInstanceId.make(input.instanceId),
-    driver: input.driver,
+    driver: ProviderDriverKind.make(input.driver),
     displayName: input.driver === "claudeAgent" ? "Claude" : "Codex",
     enabled: true,
     installed: true,
@@ -236,7 +250,9 @@ function provider(input: {
   };
 }
 
-function auth(input: Partial<ProviderAuthState> & { instanceId: string }): ProviderAuthState {
+function auth(
+  input: Omit<Partial<ProviderAuthState>, "instanceId"> & { instanceId: string },
+): ProviderAuthState {
   return {
     instanceId: ProviderInstanceId.make(input.instanceId),
     phase: input.phase ?? "idle",
@@ -295,6 +311,7 @@ function button(container: HTMLElement, label: string) {
 describe("Android host sign-in", () => {
   afterEach(() => {
     mocks.nativeTerminal = false;
+    mocks.fleet = false;
     mocks.terminal = null;
     mocks.inputs = [];
     mocks.providers = new Map();
@@ -303,6 +320,7 @@ describe("Android host sign-in", () => {
     mocks.commands.start.mockClear();
     mocks.commands.respond.mockClear();
     mocks.commands.cancel.mockClear();
+    mocks.commands.respond.mockClear();
   });
 
   it("shows the selected host and device code, then the fixture account after approval", async () => {
@@ -485,5 +503,131 @@ describe("Android host sign-in", () => {
     expect(mocks.inputs).toEqual([]);
     expect(mocks.commands.respond).not.toHaveBeenCalled();
     await screen.unmount();
+  });
+
+  it("offers the method the host prefers and sends the code the provider page shows", async () => {
+    const claude = provider({ instanceId: "claude-fleet", driver: "claudeAgent" });
+    mocks.targets = [target("nix-host", "Nix host")];
+    mocks.providers = new Map([["nix-host", [claude]]]);
+    const methods = [
+      {
+        id: "host-terminal",
+        name: "Sign in on the host",
+        description: null,
+        type: "terminal" as const,
+        remoteCapable: false,
+      },
+      {
+        id: "claude-browser-code",
+        name: "Sign in with Claude",
+        description: null,
+        type: "agent" as const,
+        remoteCapable: true,
+        preferred: true,
+        credentialScope: "fleet-replicable" as const,
+      },
+    ];
+    mocks.auth.set("claude-fleet", auth({ instanceId: "claude-fleet", methods }));
+    const screen = await renderScreen();
+    await act(async () => {
+      button(screen.container, "Sign in to Claude").dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+    });
+    expect(mocks.commands.start).toHaveBeenCalledWith({
+      environmentId: EnvironmentId.make("nix-host"),
+      input: {
+        instanceId: ProviderInstanceId.make("claude-fleet"),
+        methodId: "claude-browser-code",
+        interactionKinds: ["browser", "deviceCode", "credentials", "code", "terminal"],
+      },
+    });
+
+    mocks.auth.set(
+      "claude-fleet",
+      auth({
+        instanceId: "claude-fleet",
+        phase: "waiting",
+        flowId: "flow-code",
+        methods,
+        interaction: {
+          type: "code",
+          id: "interaction-code",
+          url: "https://claude.ai/oauth/authorize",
+          label: "Authentication code",
+        },
+      }),
+    );
+    await screen.rerender();
+    expect(button(screen.container, "Continue").hasAttribute("disabled")).toBe(true);
+    const field = screen.container.querySelector<HTMLInputElement>(
+      'input[aria-label="Authentication code"]',
+    )!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        field,
+        " CODE-1234 ",
+      );
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      button(screen.container, "Continue").dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+    });
+    expect(mocks.commands.respond).toHaveBeenCalledWith({
+      environmentId: EnvironmentId.make("nix-host"),
+      input: {
+        instanceId: ProviderInstanceId.make("claude-fleet"),
+        flowId: "flow-code",
+        interactionId: "interaction-code",
+        response: { type: "code", value: "CODE-1234" },
+      },
+    });
+    button(screen.container, "Open sign-in page");
+    await screen.unmount();
+  });
+
+  describe("text that sends the user out of the app", () => {
+    const DOCS = "No in-app sign-in advertised. Follow the provider's docs to finish setup.";
+    const ELSEWHERE = "Configure a provider with in-app sign-in in web or desktop Settings.";
+    function externalSetupHost() {
+      const registry = provider({ instanceId: "registry", driver: "acpRegistry" });
+      registry.setup = {
+        canAuthenticate: false,
+        canInstall: false,
+        documentationUrl: "https://docs.example.invalid/setup",
+      };
+      const cursor = provider({ instanceId: "cursor", driver: "cursor" });
+      cursor.setup = { canAuthenticate: false, canInstall: false };
+      mocks.targets = [target("nix-host", "Nix host"), target("managed-host", "Other host")];
+      mocks.providers = new Map([
+        ["nix-host", [registry]],
+        ["managed-host", [cursor]],
+      ]);
+      mocks.auth.set("registry", auth({ instanceId: "registry", methods: [] }));
+    }
+
+    it("stays as upstream wrote it outside a fleet build", async () => {
+      externalSetupHost();
+      const screen = await renderScreen();
+      expect(screen.container.textContent).toContain(DOCS);
+      expect(screen.container.textContent).toContain(ELSEWHERE);
+      button(screen.container, "Docs");
+      await screen.unmount();
+    });
+
+    it("is not reachable in a fleet build", async () => {
+      mocks.fleet = true;
+      externalSetupHost();
+      const screen = await renderScreen();
+      const text = screen.container.textContent ?? "";
+      expect(text).not.toContain(DOCS);
+      expect(text).not.toContain(ELSEWHERE);
+      expect(text).toContain("This host has no sign-in the app can run yet.");
+      expect(text).toContain("No agent on this host offers a sign-in.");
+      expect(() => button(screen.container, "Docs")).toThrow();
+      await screen.unmount();
+    });
   });
 });

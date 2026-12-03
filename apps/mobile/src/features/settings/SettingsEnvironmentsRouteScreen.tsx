@@ -9,6 +9,7 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SettingsScreen } from "./components/SettingsScreen";
+import { FleetSection } from "./FleetSection";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
@@ -130,6 +131,11 @@ export function SettingsEnvironmentsRouteScreen() {
           ) : undefined
         }
       >
+        <FleetSection
+          connectedEnvironmentIds={connectedEnvironments.map(
+            (environment) => environment.environmentId,
+          )}
+        />
         {/* Its empty state would claim nothing is connected while saved T3 Connect rows are listed below. */}
         {localEnvironments.length > 0 || connectedCloudEnvironments.length === 0 ? (
           <LocalEnvironmentList

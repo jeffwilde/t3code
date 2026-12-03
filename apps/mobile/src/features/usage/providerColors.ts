@@ -12,3 +12,12 @@ export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKi
     muse: "#0866ff",
   };
 }
+
+// Brand colors for drivers that have no usage-chart kind above.
+const DRIVER_ACCENTS: Readonly<Record<string, string>> = { mistral: "#ff6b1a" };
+
+/** A driver's brand color for when its host advertises no accent color. */
+export function driverAccentColor(driver: string, scheme: "light" | "dark"): string | undefined {
+  const byKind: Readonly<Record<string, string>> = providerColors(scheme);
+  return byKind[driver === "claudeAgent" ? "claude" : driver] ?? DRIVER_ACCENTS[driver];
+}

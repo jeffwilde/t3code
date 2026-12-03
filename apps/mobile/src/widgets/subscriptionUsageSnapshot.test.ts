@@ -80,6 +80,36 @@ describe("subscription widget snapshots", () => {
     });
   });
 
+  it("lists the providers the hosts advertise with usage limits, in host order", () => {
+    const grok = provider({
+      instanceId: ProviderInstanceId.make("cursor"),
+      driver: ProviderDriverKind.make("cursor"),
+      accentColor: "#123456",
+      auth: { status: "authenticated" },
+    });
+    const { usageLimits: _unreported, ...silent } = provider({
+      instanceId: ProviderInstanceId.make("opencode"),
+      driver: ProviderDriverKind.make("opencode"),
+    });
+    const unsupported = provider({
+      instanceId: ProviderInstanceId.make("pi"),
+      driver: ProviderDriverKind.make("pi"),
+      usageLimits: { checkedAt, windows: [], unavailable: { reason: "unsupported" } },
+    });
+    const missing = provider({
+      instanceId: ProviderInstanceId.make("claude"),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      installed: false,
+    });
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations([grok, silent, unsupported, missing, provider()]),
+      deepLink,
+    );
+    expect(snapshot.providers.map((entry) => entry.name)).toEqual(["Grok Build", "Codex"]);
+    expect(snapshot.providers[0]?.colors).toEqual({ light: "#123456", dark: "#123456" });
+    expect(snapshot.providers[1]?.colors).toEqual({ light: "#3c3c43", dark: "#e6e6e6" });
+  });
+
   it("uses provider data and its observation time without exposing account emails", () => {
     const snapshot = buildSubscriptionUsageSnapshot(
       presentations([provider({ displayName: "private@example.com" })]),

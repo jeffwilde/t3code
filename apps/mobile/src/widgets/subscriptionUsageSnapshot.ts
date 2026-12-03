@@ -1,4 +1,5 @@
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
+import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@t3tools/contracts";
 import {
   collectLimitAccounts,
   collectLimitPools,
@@ -13,7 +14,7 @@ import { msg, plural, part } from "gt-react-native";
 
 import { m, type MessageResolver } from "../i18n/messages";
 
-import { providerColors } from "../features/usage/providerColors";
+import { driverAccentColor } from "../features/usage/providerColors";
 import type { WidgetTheme } from "./widgetTheme";
 
 /**
@@ -234,19 +235,47 @@ function snapshotRemainder(
   return { remainingText: resolve(msg("Not reported")) };
 }
 
+/** A provider some host advertises with usage limits. The widget lists these, not a fixed set. */
+interface AdvertisedUsageProvider {
+  readonly driver: ServerProvider["driver"];
+  readonly accentColor: string | undefined;
+}
+
+function advertisedUsageProviders(
+  presentations: LimitPresentations,
+): readonly AdvertisedUsageProvider[] {
+  const advertised = new Map<string, AdvertisedUsageProvider>();
+  for (const presentation of presentations.values()) {
+    for (const provider of presentation.serverConfig?.providers ?? []) {
+      // Servers report default-enabled drivers even when their CLI is missing.
+      if (!provider.enabled || !provider.installed || advertised.has(provider.driver)) continue;
+      if (!provider.usageLimits || provider.usageLimits.unavailable?.reason === "unsupported") {
+        continue;
+      }
+      advertised.set(provider.driver, {
+        driver: provider.driver,
+        accentColor: normalizeProviderAccentColor(provider.accentColor),
+      });
+    }
+  }
+  return [...advertised.values()];
+}
+
 function subscriptionUsageProps(
   accounts: readonly LimitAccount[],
   now: number,
-  configuredDrivers: ReadonlySet<string>,
+  advertised: readonly AdvertisedUsageProvider[],
   maxWindowsPerProvider: number,
   resolve: MessageResolver,
 ): SubscriptionUsageSnapshot {
   const pools = collectLimitPools(accounts, now);
-  const widgetDrivers = (["codex", "claudeAgent", "mistral"] as const).filter((driver) =>
-    driver === "mistral"
-      ? accounts.some((account) => account.driver === driver)
-      : configuredDrivers.has(driver) || accounts.some((account) => account.driver === driver),
-  );
+  // A hub can report an account whose driver no connected host lists.
+  const widgetDrivers = [
+    ...new Set([
+      ...advertised.map((provider) => provider.driver),
+      ...accounts.map((account) => account.driver),
+    ]),
+  ];
   const checked = accounts
     .filter((account) => widgetDrivers.some((driver) => account.driver === driver))
     .map((account) => Date.parse(account.limits.checkedAt));
@@ -254,18 +283,16 @@ function subscriptionUsageProps(
     checkedAt: checked.length > 0 && checked.every(Number.isFinite) ? Math.min(...checked) : 0,
     providers: widgetDrivers.map((driver) => {
       const pool = pools.find((candidate) => candidate.driver === driver);
-      const name = driver === "codex" ? "Codex" : driver === "claudeAgent" ? "Claude" : "Mistral";
-      const colors =
-        driver === "mistral"
-          ? { light: "#ff6b1a", dark: "#ff6b1a" }
-          : {
-              light: providerColors("light")[driver === "codex" ? "codex" : "claude"],
-              dark: providerColors("dark")[driver === "codex" ? "codex" : "claude"],
-            };
+      const name = PROVIDER_DISPLAY_NAMES[driver] ?? driver;
+      const accent = advertised.find((provider) => provider.driver === driver)?.accentColor;
+      const light = accent ?? driverAccentColor(driver, "light");
+      const dark = accent ?? driverAccentColor(driver, "dark");
+      // expo-widgets cannot convert an explicit undefined into a Kotlin value.
+      const colors = light && dark ? { colors: { light, dark } } : {};
       if (!pool)
         return {
           name,
-          colors,
+          ...colors,
           detail: resolve(msg("No limits available")),
           windows: [],
           expiresAt: 0,
@@ -295,7 +322,7 @@ function subscriptionUsageProps(
         .sort((a, b) => a.remainingPercent - b.remainingPercent);
       return {
         name,
-        colors,
+        ...colors,
         detail: !fresh
           ? resolve(msg`Open ${{ app: "T3" }} to refresh`)
           : pool.accounts.length > 1
@@ -341,23 +368,10 @@ export function buildSubscriptionUsageSnapshot(
   maxWindowsPerProvider = 6,
   resolve: MessageResolver = m,
 ): SubscriptionUsageSnapshot {
-  const configuredDrivers = new Set(
-    [...presentations.values()].flatMap((presentation) =>
-      (presentation.serverConfig?.providers ?? [])
-        // Servers report default-enabled drivers even when their CLI is missing.
-        .filter(
-          (provider) =>
-            provider.enabled &&
-            provider.installed &&
-            provider.usageLimits?.unavailable?.reason !== "unsupported",
-        )
-        .map((provider) => provider.driver),
-    ),
-  );
   const props = subscriptionUsageProps(
     collectLimitAccounts(presentations),
     0,
-    configuredDrivers,
+    advertisedUsageProviders(presentations),
     maxWindowsPerProvider,
     resolve,
   );
