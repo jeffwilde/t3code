@@ -35,6 +35,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
 import { FLEET_APPROVAL_TYP, type FleetApprovalPayload } from "./fleetApproval.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
+import * as FleetHostKeys from "./FleetHostKeys.ts";
 import * as FleetHostRecords from "./FleetHostRecords.ts";
 import * as FleetService from "./FleetService.ts";
 import * as FleetTransport from "./FleetTransport.ts";
@@ -53,7 +54,10 @@ const makeHostLayer = (
   sessions: Map<string, ReadonlyArray<AuthEnvironmentScope>>,
   options: TestHostOptions,
 ) =>
-  FleetService.makeLayerCore(FleetTransport.layerInProcess(network, environmentId)).pipe(
+  FleetService.makeLayerCore(
+    FleetTransport.layerInProcess(network, environmentId),
+    FleetHostKeys.layerEphemeral,
+  ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.succeed(
@@ -127,6 +131,18 @@ export const makeTestHost = Effect.fn("fleetTestHosts.makeTestHost")(function* (
   });
   return { environmentId, name: options.name, sessions, context } satisfies TestHost;
 });
+
+/** This host as an owner's client reads it from the host: its address and public keys. */
+export function identityOf(host: TestHost) {
+  const { identity } = Context.get(host.context, FleetHostKeys.FleetHostKeys);
+  return {
+    environmentId: host.environmentId,
+    name: host.name,
+    origin: `https://${host.name}.fleet.test`,
+    signing: identity.signing,
+    sealing: identity.sealing,
+  };
+}
 
 export const onHost = <A, E>(host: TestHost, effect: Effect.Effect<A, E, TestHostServices>) =>
   Effect.provide(effect, host.context);

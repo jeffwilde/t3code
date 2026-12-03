@@ -36,6 +36,7 @@ import { decodeFleetApproval, FleetApprovalPayload } from "./fleetApproval.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
 import { asksBeforeApplying } from "./fleetChangePolicy.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
+import * as FleetMembership from "./FleetMembership.ts";
 import type { FleetStepResult } from "./FleetLedger.ts";
 import { aggregateOperationPhase } from "./fleetPhase.ts";
 import { vetSettingsChange } from "./fleetSettingsVetting.ts";
@@ -80,8 +81,14 @@ export function requestFromApproval(
 ): Option.Option<FleetOperationRequest> {
   switch (payload.kind) {
     case "host.add":
+      // The request shows the first added host until the contract carries `hosts` (w1-004).
       return decodeHostAdd(payload.body).pipe(
-        Option.flatMap((body) => decodeRequest({ kind: "host.add", member: body.member })),
+        Option.flatMap((body) =>
+          decodeRequest({
+            kind: "host.add",
+            member: FleetMembership.publicMember(body.hosts[0]!),
+          }),
+        ),
       );
     case "agent.enable":
     case "agent.disable":

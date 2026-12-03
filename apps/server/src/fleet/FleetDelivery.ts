@@ -6,10 +6,11 @@
 import {
   AuthAccessWriteScope,
   ChangePolicy,
+  CredentialScope,
+  TrimmedNonEmptyString,
   defaultInstanceIdForDriver,
   EnvironmentId,
   FleetError,
-  FleetMember,
   ProviderDriverKind,
   ProviderInstanceConfig,
   ProviderInstanceId,
@@ -69,9 +70,26 @@ export const SettingsChangeBody = Schema.Struct({
   providerInstanceMutation: Schema.optionalKey(ProviderInstanceMutation),
 });
 /** The added host, and for that host the whole member list it joins (trust design 4.2). */
+export const CredentialGrant = Schema.Struct({
+  credentialId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  instanceId: ProviderInstanceId,
+  methodId: TrimmedNonEmptyString,
+  mode: CredentialScope,
+  fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
+  custodian: Schema.optionalKey(EnvironmentId),
+  chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type CredentialGrant = typeof CredentialGrant.Type;
+
+/** The added hosts, and for them the members they join and the grants they hold (trust design 4.2). */
 export const HostAddBody = Schema.Struct({
-  member: FleetMember,
-  members: Schema.Array(FleetMember),
+  hosts: Schema.Array(FleetMembership.FleetHostIdentity).check(Schema.isMinLength(1)),
+  newHost: Schema.optionalKey(
+    Schema.Struct({
+      members: Schema.Array(FleetMembership.FleetHostIdentity),
+      grants: Schema.Array(CredentialGrant),
+    }),
+  ),
 });
 const HostRemoveBody = Schema.Struct({ environmentId: EnvironmentId });
 const PolicyChangeBody = Schema.Struct({ policy: ChangePolicy });
@@ -133,7 +151,7 @@ export function objectKeys(payload: FleetApprovalPayload): Option.Option<Readonl
       );
     case "host.add":
       return optionalHostAdd(payload.body).pipe(
-        Option.map((body) => [`member:${body.member.environmentId}`]),
+        Option.map((body) => body.hosts.map((host) => `member:${host.environmentId}`)),
       );
     case "host.remove":
       return optionalHostRemove(payload.body).pipe(
@@ -227,20 +245,28 @@ export const make = Effect.gen(function* () {
       case "host.add": {
         const body = yield* decodeHostAdd(payload.body);
         const addedAt = DateTime.formatIso(yield* DateTime.now);
-        const stamp = (member: FleetMember): FleetMember => ({
-          ...member,
-          addedAt: member.addedAt ?? addedAt,
+        const pin = (
+          identity: FleetMembership.FleetHostIdentity,
+        ): FleetMembership.PinnedMember => ({
+          ...identity,
+          addedAt,
           ...(approver === undefined ? {} : { addedBy: { approver } }),
         });
-        if (body.member.environmentId === self) {
-          const others = body.members.filter((member) => member.environmentId !== self);
-          yield* membership.replace([stamp(body.member), ...others.map(stamp)]);
+        if (body.hosts.some((host) => host.environmentId === self)) {
+          // A joining host takes the whole list from the statement; addresses come only from statements.
+          const joined = new Map(
+            [...(body.newHost?.members ?? []), ...body.hosts].map((host) => [
+              host.environmentId,
+              pin(host),
+            ]),
+          );
+          yield* membership.replace([...joined.values()]);
         } else {
-          // A host bootstrapping a fleet joins it with its first addition.
+          // Each existing member pins exactly the added hosts; a host forming the fleet also its own entry.
           const ownEntry = Option.isNone(yield* membership.member(self))
-            ? body.members.filter((member) => member.environmentId === self)
+            ? (body.newHost?.members ?? []).filter((host) => host.environmentId === self)
             : [];
-          yield* membership.add([...ownEntry, body.member].map(stamp));
+          yield* membership.add([...ownEntry, ...body.hosts].map(pin));
         }
         return answer("succeeded");
       }

@@ -14,6 +14,7 @@ import * as Stream from "effect/Stream";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   approvalPayload,
+  identityOf,
   makeTestHost,
   makeTestOwner,
   onHost,
@@ -324,10 +325,13 @@ it.effect("every recipient refuses a forged, altered or foreign approval", () =>
   }).pipe(Effect.scoped),
 );
 
-const member = (host: TestHost) => ({
-  environmentId: host.environmentId,
-  name: host.name,
-  origin: `https://${host.name}.fleet.test`,
+/** A host as the owner's client reads it from that host, keys included. */
+const member = (host: TestHost) => identityOf(host);
+
+/** A `host.add` body that adds `added` to a fleet whose members are then `members`. */
+const hostAdd = (added: ReadonlyArray<TestHost>, members: ReadonlyArray<TestHost>) => ({
+  hosts: added.map(member),
+  newHost: { members: members.map(member), grants: [] },
 });
 
 const memberIds = (host: TestHost) =>
@@ -344,16 +348,16 @@ it.effect("hosts enrol only through the owner's approval", () =>
     const iat = yield* nowSeconds;
     const intruder = makeTestOwner();
     const mallory = {
+      ...member(beta),
       environmentId: "host-mallory" as EnvironmentId,
       name: "mallory",
-      origin: "https://mallory.fleet.test",
     };
     const unapproved = intruder.sign(
       approvalPayload({
         id: "op-mallory",
         kind: "host.add",
         targets: [alpha],
-        body: { member: mallory, members: [member(alpha), mallory] },
+        body: { hosts: [mallory], newHost: { members: [member(alpha), mallory], grants: [] } },
         iat,
       }),
     );
@@ -367,32 +371,74 @@ it.effect("hosts enrol only through the owner's approval", () =>
         id: "op-add-beta",
         kind: "host.add",
         targets: [alpha, beta],
-        body: { member: member(beta), members: [member(alpha), member(beta)] },
+        body: hostAdd([beta], [alpha, beta]),
         iat,
       }),
     );
-    const first = yield* settled(
-      alpha,
-      (yield* start(alpha, { kind: "host.add", member: member(beta) }, addBeta)).id,
-    );
+    const first = yield* settled(alpha, (yield* start(alpha, { kind: "host.add" }, addBeta)).id);
     assert.strictEqual(first.phase, "succeeded");
     const addGamma = owner.sign(
       approvalPayload({
         id: "op-add-gamma",
         kind: "host.add",
         targets: [alpha, beta, gamma],
-        body: { member: member(gamma), members: [member(alpha), member(beta), member(gamma)] },
+        body: hostAdd([gamma], [alpha, beta, gamma]),
         iat: iat + 1,
       }),
     );
-    const second = yield* settled(
-      alpha,
-      (yield* start(alpha, { kind: "host.add", member: member(gamma) }, addGamma)).id,
-    );
+    const second = yield* settled(alpha, (yield* start(alpha, { kind: "host.add" }, addGamma)).id);
     assert.strictEqual(second.phase, "succeeded");
     const everyone = all.map((host) => host.environmentId).toSorted();
     for (const host of all) assert.deepStrictEqual(yield* memberIds(host), everyone);
     assert.isFalse((yield* memberIds(alpha)).includes(mallory.environmentId));
+  }).pipe(Effect.scoped),
+);
+
+it.effect("three hosts that pin nobody form a fleet from one statement any of them carries", () =>
+  Effect.gen(function* () {
+    const { alpha, beta, all } = yield* threeHosts();
+    const owner = makeTestOwner();
+    yield* pairAll(owner, all);
+    const iat = yield* nowSeconds;
+    const formation = owner.sign(
+      approvalPayload({
+        id: "op-form",
+        kind: "host.add",
+        targets: all,
+        body: hostAdd(all, all),
+        iat,
+      }),
+    );
+    const formed = yield* settled(beta, (yield* start(beta, { kind: "host.add" }, formation)).id);
+    assert.strictEqual(formed.phase, "succeeded");
+    const everyone = all.map((host) => host.environmentId).toSorted();
+    for (const host of all) assert.deepStrictEqual(yield* memberIds(host), everyone);
+    const tampered = owner.sign(
+      approvalPayload({
+        id: "op-form-swapped",
+        kind: "host.add",
+        targets: all,
+        body: {
+          ...hostAdd(all, all),
+          hosts: [{ ...member(beta), signing: member(alpha).signing }],
+        },
+        iat,
+      }),
+    );
+    const [header, , signature] = tampered.split(".");
+    const forged = `${header}.${Buffer.from(
+      JSON.stringify(
+        approvalPayload({
+          id: "op-form",
+          kind: "host.add",
+          targets: all,
+          body: hostAdd(all, all),
+          iat,
+        }),
+      ),
+    ).toString("base64url")}.${signature}`;
+    for (const host of all)
+      assert.notStrictEqual((yield* deliver(host, forged)).phase, "succeeded");
   }).pipe(Effect.scoped),
 );
 
@@ -486,11 +532,11 @@ const enrol = (owner: TestOwner, hosts: readonly [TestHost, TestHost, TestHost],
           id: `op-enrol-${added.name}`,
           kind: "host.add",
           targets,
-          body: { member: member(added), members: targets.map(member) },
+          body: hostAdd([added], targets),
           iat: iat + index,
         }),
       );
-      const started = yield* start(alpha, { kind: "host.add", member: member(added) }, approval);
+      const started = yield* start(alpha, { kind: "host.add" }, approval);
       yield* settled(alpha, started.id);
     }
   });

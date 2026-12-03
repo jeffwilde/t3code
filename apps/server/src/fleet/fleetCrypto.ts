@@ -23,6 +23,10 @@ const publicJwkOf = (key: NodeCrypto.KeyObject): DpopPublicJwk => {
   return { kty: "EC", crv: "P-256", x: String(jwk.x), y: String(jwk.y) };
 };
 
+export function publicJwkFromPrivateKey(privateKeyPem: string): DpopPublicJwk {
+  return publicJwkOf(NodeCrypto.createPublicKey(NodeCrypto.createPrivateKey(privateKeyPem)));
+}
+
 export function generateHostKeyPair(): HostKeyPair {
   const { publicKey, privateKey } = NodeCrypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
   return {
