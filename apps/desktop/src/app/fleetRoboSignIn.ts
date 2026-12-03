@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 
 import { prepareRoboDesktopAuth } from "@t3tools/client-runtime/fleet/robo-desktop-auth";
 import { verifyRoboIdentity } from "@t3tools/client-runtime/fleet/verify-robo";
-import { parseFleetRoboConfig, type FleetRoboConfig } from "@t3tools/shared/fleetRoboConfig";
+import type { FleetRoboConfig } from "@t3tools/shared/fleetRoboConfig";
 
 import {
   clearVerifiedFleetIdentity,
@@ -16,8 +16,7 @@ import {
   rememberVerifiedFleetIdentity,
   type VerifiedFleetIdentity,
 } from "./fleetRoboSession.ts";
-
-declare const __T3CODE_FLEET_ROBO__: string | undefined;
+import { fleetRoboConfig } from "./fleetClientBootstrap.ts";
 
 const ACCESS_SECRET = "fleet-robo-access";
 const REFRESH_SECRET = "fleet-robo-refresh";
@@ -35,7 +34,10 @@ export async function fileFleetSecretStore(stateDir: string): Promise<FleetSecre
     async put(name, value) {
       await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
       const destination = NodePath.join(directory, name);
-      const temporary = NodePath.join(directory, `${NodeCrypto.randomBytes(8).toString("hex")}.tmp`);
+      const temporary = NodePath.join(
+        directory,
+        `${NodeCrypto.randomBytes(8).toString("hex")}.tmp`,
+      );
       await NodeFSP.writeFile(temporary, value, { mode: 0o600 });
       await NodeFSP.rename(temporary, destination);
     },
@@ -58,7 +60,10 @@ export async function electronFleetSecretStore(stateDir: string): Promise<FleetS
       if (!safeStorage.isEncryptionAvailable()) throw new Error("Secure storage is unavailable.");
       await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
       const destination = NodePath.join(directory, name);
-      const temporary = NodePath.join(directory, `${NodeCrypto.randomBytes(8).toString("hex")}.tmp`);
+      const temporary = NodePath.join(
+        directory,
+        `${NodeCrypto.randomBytes(8).toString("hex")}.tmp`,
+      );
       await NodeFSP.writeFile(temporary, safeStorage.encryptString(value), { mode: 0o600 });
       await NodeFSP.rename(temporary, destination);
     },
@@ -86,11 +91,6 @@ export async function restoreFleetIdentity(input: {
   }
   rememberVerifiedFleetIdentity(identity);
   return identity;
-}
-
-export function fleetRoboConfigFromBuild(): FleetRoboConfig | null {
-  const raw = typeof __T3CODE_FLEET_ROBO__ === "undefined" ? "" : __T3CODE_FLEET_ROBO__;
-  return parseFleetRoboConfig(raw);
 }
 
 function html(status: number, body: string, response: NodeHttp.ServerResponse): void {
@@ -185,7 +185,8 @@ export async function refreshFleetRoboAccess(input: {
       audience: input.config.audience,
       now,
       fetchJwks: async (url) => {
-        if (url !== `${input.config.issuer}/jwks.json`) throw new Error("Robo signing keys unavailable");
+        if (url !== `${input.config.issuer}/jwks.json`)
+          throw new Error("Robo signing keys unavailable");
         return (input.fetchImpl ?? fetch)(url);
       },
     });
@@ -211,7 +212,7 @@ export async function startFleetRoboSignIn(input: {
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
 }): Promise<VerifiedFleetIdentity> {
-  const config = input.config === undefined ? fleetRoboConfigFromBuild() : input.config;
+  const config = input.config === undefined ? fleetRoboConfig() : input.config;
   if (config === null) throw new Error("Fleet identity is not configured.");
   const now = input.now ?? Date.now;
   const previous = currentFleetIdentity(now());

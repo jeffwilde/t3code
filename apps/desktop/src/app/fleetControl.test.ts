@@ -12,11 +12,9 @@ afterEach(() => {
 
 it("binds fleet status to the pinned target and refuses all credentials until authorization exists", async () => {
   vi.stubGlobal("__T3CODE_FLEET_PRIVATE__", true);
-  vi.stubGlobal(
-    "__T3CODE_FLEET_TARGETS__",
-    JSON.stringify([{ environmentId: "env", origin: "https://host.example:8445" }]),
-  );
   vi.resetModules();
+  const { rememberDiscoveredFleetTargets } = await import("@t3tools/shared/fleetTopology");
+  rememberDiscoveredFleetTargets([{ environmentId: "env", origin: "https://host.example" }]);
   const { startDesktopAppControlServer } = await import("./DesktopAppActivation.ts");
   const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-fleet-control-"));
   const socketPath = NodePath.join(root, "app.sock");
@@ -58,7 +56,7 @@ it("binds fleet status to the pinned target and refuses all credentials until au
       requestId: "r1",
       type: "fleet-pair",
       environmentId: "env",
-      origin: "https://host.example:8445",
+      origin: "https://host.example",
     };
     await send(base);
     expect(forwarded).toBe(1);
@@ -75,14 +73,11 @@ it("binds fleet status to the pinned target and refuses all credentials until au
 
 it("forwards a pairing code after a verified Robo identity without echoing it", async () => {
   vi.stubGlobal("__T3CODE_FLEET_PRIVATE__", true);
-  vi.stubGlobal(
-    "__T3CODE_FLEET_TARGETS__",
-    JSON.stringify([{ environmentId: "env", origin: "https://host.example:8445" }]),
-  );
   vi.resetModules();
-  const { rememberVerifiedFleetIdentity, clearVerifiedFleetIdentity } = await import(
-    "./fleetRoboSession.ts"
-  );
+  const { rememberDiscoveredFleetTargets } = await import("@t3tools/shared/fleetTopology");
+  rememberDiscoveredFleetTargets([{ environmentId: "env", origin: "https://host.example" }]);
+  const { rememberVerifiedFleetIdentity, clearVerifiedFleetIdentity } =
+    await import("./fleetRoboSession.ts");
   const { startDesktopAppControlServer } = await import("./DesktopAppActivation.ts");
   rememberVerifiedFleetIdentity({
     subject: "robo:abcdefghijklmnop",
@@ -137,7 +132,7 @@ it("forwards a pairing code after a verified Robo identity without echoing it", 
       requestId: "r1",
       type: "fleet-pair",
       environmentId: "env",
-      origin: "https://host.example:8445",
+      origin: "https://host.example",
       pairingCode: "synthetic-secret",
     });
     expect(forwarded).toBe(1);
@@ -149,7 +144,7 @@ it("forwards a pairing code after a verified Robo identity without echoing it", 
       requestId: "r2",
       type: "fleet-pair",
       environmentId: "env",
-      origin: "https://host.example:8445",
+      origin: "https://host.example",
       pairingCode: "synthetic-secret",
     });
     expect(denied).toContain("authorization is not configured");

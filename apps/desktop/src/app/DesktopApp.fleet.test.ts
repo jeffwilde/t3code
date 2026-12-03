@@ -8,6 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as HttpClient from "effect/http/HttpClient";
 import { ChildProcessSpawner } from "effect/process";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -113,9 +114,12 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           stateDir: "/isolated/userdata",
           configuredBackendPort: Option.some(3773),
           appVersion: "0.1.14",
+          resolveResourcePathCandidates: () => [],
           defaultDesktopSettings: DesktopAppSettings.resolveDefaultDesktopSettings("0.1.14"),
           ...stub.environment,
         } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]),
+        Effect.provideService(HostProcess.HomeDirectory, "/isolated/home"),
+        Effect.provideService(HostProcess.Environment, {}),
         Effect.provideService(DesktopPreReadyPlatform.DesktopPreReadyElectronOptions, {
           linux: null,
           linuxPasswordStoreCommandLine: "basic",

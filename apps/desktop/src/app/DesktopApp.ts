@@ -9,7 +9,6 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
-import { applyDiscoveredFleetTargetDocument } from "@t3tools/shared/fleetTopology";
 import * as NetService from "@t3tools/shared/Net";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -18,7 +17,7 @@ import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 import { installDesktopIpcHandlers } from "../ipc/DesktopIpcHandlers.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
-import { rememberFleetTargetDocument } from "./fleetTargetDocument.ts";
+import { loadFleetClientConfiguration } from "./fleetClientBootstrap.ts";
 import {
   ciphertextHidesPlaintext,
   FLEET_STORAGE_CANARY_FILE,
@@ -385,25 +384,7 @@ const startup = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const previewPasskeys = yield* PreviewPasskeys.PreviewPasskeys;
 
-  if (fleetPrivateBuild) {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const home = yield* HostProcess.HomeDirectory;
-    const candidates = [
-      path.join(environment.stateDir, "fleet-targets.json"),
-      path.join(home, ".local", "share", "t3code-fleet", "fleet-targets.json"),
-    ];
-    let raw: string | null = null;
-    for (const candidate of candidates) {
-      const contents = yield* fileSystem.readFileString(candidate).pipe(Effect.option);
-      if (Option.isSome(contents)) {
-        raw = contents.value;
-        break;
-      }
-    }
-    applyDiscoveredFleetTargetDocument(raw);
-    rememberFleetTargetDocument(raw);
-  }
+  if (fleetPrivateBuild) yield* loadFleetClientConfiguration;
 
   yield* shellEnvironment.installIntoProcess;
   const hasCommandLinePasswordStore =
