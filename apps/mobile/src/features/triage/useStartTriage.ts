@@ -23,6 +23,11 @@ import { usePrepareTriage } from "./usePrepareTriage";
 
 const CLI_COMMAND = "npx t3 triage";
 
+declare const __T3CODE_FLEET_PRIVATE__: boolean | undefined;
+// Fleet builds never send the user to a terminal (S3); the vendor build keeps its hint.
+const fleetPrivate =
+  typeof __T3CODE_FLEET_PRIVATE__ !== "undefined" && __T3CODE_FLEET_PRIVATE__ === true;
+
 /**
  * In-app `t3 triage`, as on web: the server writes the session files and
  * clones the matching source, then a No project draft opens with the prompt.
@@ -35,20 +40,22 @@ export function useStartTriage() {
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
 
   const fail = (message: string) =>
-    Dialog.alert(
-      gt`Could not start triage`,
-      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in a terminal on that machine instead.`,
-      [
-        {
-          text: gt`Copy command`,
-          onPress: () =>
-            void Clipboard.setStringAsync(CLI_COMMAND).catch(() =>
-              Dialog.alert(gt`Could not copy`, gt`Type ${{ command: CLI_COMMAND }} instead.`),
-            ),
-        },
-        { text: gt`OK`, style: "cancel" },
-      ],
-    );
+    fleetPrivate
+      ? Dialog.alert(gt`Could not start triage`, message)
+      : Dialog.alert(
+          gt`Could not start triage`,
+          gt`${{ message }} Run ${{ command: CLI_COMMAND }} in a terminal on that machine instead.`,
+          [
+            {
+              text: gt`Copy command`,
+              onPress: () =>
+                void Clipboard.setStringAsync(CLI_COMMAND).catch(() =>
+                  Dialog.alert(gt`Could not copy`, gt`Type ${{ command: CLI_COMMAND }} instead.`),
+                ),
+            },
+            { text: gt`OK`, style: "cancel" },
+          ],
+        );
   const errorMessage = (error: unknown, fallback: string) =>
     error instanceof Error ? (errorDisplayMessage(error, m) ?? error.message) : fallback;
 
