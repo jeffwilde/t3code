@@ -40,6 +40,12 @@ import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
+import {
+  methodsCarryHints,
+  PHONE_INTERACTION_KINDS,
+  phoneSignInMethods,
+} from "./providerSignInMethods";
+import { RepairActions } from "../connection/RepairActions";
 import { TerminalSurface } from "../terminal/NativeTerminalSurface";
 import { hasNativeTerminalSurface } from "../terminal/nativeTerminalModule";
 import {
@@ -254,7 +260,7 @@ function EnvironmentProviders({
       ))}
       {accounts.length === 0 ? (
         <Text className="p-4 text-foreground-muted">
-          <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>
+          <T>No agent on this host offers a sign-in.</T>
         </Text>
       ) : null}
     </>
@@ -377,7 +383,9 @@ function ProviderAccount({
     (provider.setup?.canAuthenticate === false ||
       (provider.driver === "acpRegistry" && state?.methods?.length === 0));
   const url =
-    interaction?.type === "browser" || interaction?.type === "deviceCode"
+    interaction?.type === "browser" ||
+    interaction?.type === "deviceCode" ||
+    interaction?.type === "code"
       ? interaction.url
       : state?.authorizationUrl;
   const signIn = subscriptionSignInStep({
@@ -432,13 +440,12 @@ function ProviderAccount({
       }),
     );
   }
-  const promptAttempt = interaction?.type === "terminal" ? interaction.id : "";
-  if (terminalAttempt.current !== promptAttempt) {
-    terminalAttempt.current = promptAttempt;
-    terminalQueue.current = [];
-  }
   function drainTerminalQueue() {
     if (terminalSending.current || !state?.flowId || interaction?.type !== "terminal") return;
+    if (terminalAttempt.current !== interaction.id) {
+      terminalQueue.current = [];
+      return;
+    }
     terminalSending.current = true;
     const flowId = state.flowId;
     const interactionId = interaction.id;
@@ -472,6 +479,11 @@ function ProviderAccount({
   }
   function sendTerminalKey(data: string) {
     if (!state?.flowId || interaction?.type !== "terminal" || data.length === 0) return;
+    // Keys typed for an earlier prompt never reach a new one.
+    if (terminalAttempt.current !== interaction.id) {
+      terminalAttempt.current = interaction.id;
+      terminalQueue.current = [];
+    }
     for (let offset = 0; offset < data.length; offset += 4_096) {
       terminalQueue.current.push(data.slice(offset, offset + 4_096));
     }
@@ -498,9 +510,13 @@ function ProviderAccount({
   const email = signedIn && !active && provider.enabled ? provider.auth.email?.trim() : undefined;
   const methods = state?.methods ?? [];
   const mistralVibe = provider.driver === "mistral" && provider.auth.type === "vibe_subscription";
-  const mistralApiKey = provider.driver === "mistral" && !mistralVibe;
-  const visibleMethods =
-    provider.driver === "codex"
+  // A host that describes its methods decides what the phone offers; older hosts keep the
+  // per-provider choices below.
+  const hinted = state?.methods !== undefined && methodsCarryHints(methods);
+  const mistralApiKey = !hinted && provider.driver === "mistral" && !mistralVibe;
+  const visibleMethods = hinted
+    ? phoneSignInMethods(methods)
+    : provider.driver === "codex"
       ? methods.filter((method) => method.id === CODEX_DEVICE_CODE_METHOD_ID)
       : mistralVibe
         ? methods.filter((method) => method.id === MISTRAL_VIBE_METHOD_ID)
@@ -508,17 +524,22 @@ function ProviderAccount({
           ? []
           : methods;
   const codexDeviceMethod =
-    provider.driver === "codex" && state?.methods !== undefined
+    !hinted && provider.driver === "codex" && state?.methods !== undefined
       ? codexSignInMethodId(visibleMethods.map((method) => method.id))
       : undefined;
   const codexDeviceUnavailable =
-    provider.driver === "codex" && state?.methods !== undefined && codexDeviceMethod === undefined;
+    !hinted &&
+    provider.driver === "codex" &&
+    state?.methods !== undefined &&
+    codexDeviceMethod === undefined;
   const mistralVibeMethod =
-    mistralVibe && state?.methods !== undefined
+    !hinted && mistralVibe && state?.methods !== undefined
       ? mistralSignInMethodId(visibleMethods.map((method) => method.id))
       : undefined;
   const mistralVibeUnavailable =
-    mistralVibe && state?.methods !== undefined && mistralVibeMethod === undefined;
+    !hinted && mistralVibe && state?.methods !== undefined && mistralVibeMethod === undefined;
+  const hintedUnavailable = hinted && visibleMethods.length === 0;
+  const authRepair = provider.auth.repair;
   // The status line says why a provider that is missing or turned off can't sign in.
   const canSignIn =
     !active &&
@@ -526,11 +547,12 @@ function ProviderAccount({
     !codexDeviceUnavailable &&
     !mistralVibeUnavailable &&
     !mistralApiKey &&
+    !hintedUnavailable &&
     provider.setup?.canAuthenticate !== false &&
     provider.enabled &&
     provider.installed &&
-    (provider.driver !== "codex" || codexDeviceMethod !== undefined) &&
-    (!mistralVibe || mistralVibeMethod !== undefined);
+    (hinted || provider.driver !== "codex" || codexDeviceMethod !== undefined) &&
+    (hinted || !mistralVibe || mistralVibeMethod !== undefined);
   const signInDisabled = disabled || state === null;
   const canSignOut =
     !active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate);
@@ -550,7 +572,8 @@ function ProviderAccount({
           ? gt`Signed in`
           : isDiscovering
             ? gt`Discovering sign-in methods…`
-            : (provider.driver === "codex" || mistralVibe) &&
+            : !hinted &&
+                (provider.driver === "codex" || mistralVibe) &&
                 state?.methods === undefined &&
                 !signedIn
               ? gt`Checking this host's sign-in.`
@@ -558,13 +581,15 @@ function ProviderAccount({
                 ? gt`This host does not offer device-code sign-in from the phone.`
                 : mistralVibeUnavailable && !signedIn
                   ? gt`This host does not offer Mistral AI Studio sign-in from the phone.`
-                  : needsExternalSetup
-                  ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
-                  : !provider.installed
-                    ? gt`Not installed`
-                    : usesCredentials
-                      ? gt`Connect to load models`
-                      : gt`Not signed in`;
+                  : hintedUnavailable && !signedIn
+                    ? gt`This host offers no sign-in the phone can run.`
+                    : needsExternalSetup
+                      ? gt`This host has no sign-in the app can run yet.`
+                      : !provider.installed
+                        ? gt`Not installed`
+                        : usesCredentials
+                          ? gt`Connect to load models`
+                          : gt`Not signed in`;
   const hostStatus = hostLabel ? `${hostLabel} · ${status}` : status;
   // A provider with several sign-in methods picks one from a menu on the same control.
   const methodActions: MenuAction[] = visibleMethods.map((method) => ({
@@ -589,20 +614,42 @@ function ProviderAccount({
   function startSignIn(methodId?: string) {
     const advertised =
       methodId ??
-      (provider.driver === "codex"
-        ? codexDeviceMethod
-        : provider.driver === CLAUDE_DRIVER
-          ? claudeSignInMethodId(methods.map((method) => method.id))
-          : mistralVibe
-            ? mistralVibeMethod
-            : undefined);
+      (hinted
+        ? visibleMethods[0]?.id
+        : provider.driver === "codex"
+          ? codexDeviceMethod
+          : provider.driver === CLAUDE_DRIVER
+            ? claudeSignInMethodId(methods.map((method) => method.id))
+            : mistralVibe
+              ? mistralVibeMethod
+              : undefined);
+    if (hinted) {
+      void run(() =>
+        start({
+          environmentId,
+          input: {
+            instanceId,
+            ...(advertised ? { methodId: advertised } : {}),
+            interactionKinds: PHONE_INTERACTION_KINDS,
+          },
+        }),
+      );
+      return;
+    }
     if (provider.driver === "codex" && advertised !== CODEX_DEVICE_CODE_METHOD_ID) return;
     // Vibe starts only the Studio method the host advertised. An API key is a
     // different connection and must not fall through to another method.
     if (provider.driver === "mistral" && (!mistralVibe || advertised !== MISTRAL_VIBE_METHOD_ID))
       return;
     void run(() =>
-      start(advertised ? { environmentId, input: { instanceId, methodId: advertised } } : target),
+      start({
+        environmentId,
+        input: {
+          instanceId,
+          ...(advertised ? { methodId: advertised } : {}),
+          interactionKinds: PHONE_INTERACTION_KINDS,
+        },
+      }),
     );
   }
   function signOut() {
@@ -668,16 +715,6 @@ function ProviderAccount({
     <View className="h-11 w-11 items-center justify-center">
       <AppActivityIndicator colorClassName="accent-icon" />
     </View>
-  ) : needsExternalSetup && provider.setup?.documentationUrl ? (
-    <ControlPill
-      variant="pill"
-      label={gt`Docs`}
-      onPress={() => {
-        void tryOpenExternalUrl(provider.setup!.documentationUrl!).then((opened) => {
-          if (!opened) setError(gt`Could not open the provider docs.`);
-        });
-      }}
-    />
   ) : active && state?.flowId ? (
     <ControlPill
       variant="pill"
@@ -740,6 +777,8 @@ function ProviderAccount({
         {trailing}
       </View>
       {interaction?.type === "deviceCode" ||
+      interaction?.type === "code" ||
+      (authRepair && !signedIn && !active) ||
       interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||
       showCallback ||
@@ -752,6 +791,45 @@ function ProviderAccount({
                 Enter code <Var>{interaction.userCode}</Var> on the sign-in page.
               </T>
             </Text>
+          ) : null}
+          {interaction?.type === "code" ? (
+            <>
+              <Text className="text-sm text-foreground-muted">
+                {gt`Open the sign-in page, then enter the code it shows.`}
+              </Text>
+              <TextInput
+                accessibilityLabel={interaction.label}
+                className="rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
+                placeholderTextColorClassName="accent-foreground-muted"
+                placeholder={interaction.format ?? interaction.label}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!disabled}
+                maxLength={4_096}
+                value={values.code ?? ""}
+                onChangeText={(value) =>
+                  setDraft({ id: draftId, values: { ...values, code: value } })
+                }
+              />
+              <SettingsActionRow
+                icon="arrow.right"
+                label={gt`Continue`}
+                disabled={disabled || !values.code?.trim()}
+                onPress={() => {
+                  void send({ type: "code", value: values.code!.trim() }).then((sent) => {
+                    if (sent) setDraft({ id: "", values: {} });
+                  });
+                }}
+              />
+            </>
+          ) : null}
+          {authRepair && !signedIn && !active ? (
+            <RepairActions
+              environmentId={environmentId}
+              descriptor={authRepair}
+              disabled={disabled}
+              {...(canSignIn ? { onSignIn: () => startSignIn() } : {})}
+            />
           ) : null}
           {interaction?.type === "terminal" ? (
             signIn.step === "browser" && signIn.capture === "external" ? (
