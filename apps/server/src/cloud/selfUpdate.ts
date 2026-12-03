@@ -7,6 +7,7 @@ import {
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
 } from "@t3tools/contracts";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -191,14 +192,18 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
         );
       }
       return yield* failWith(
-        "This server is managed by the T3 Code desktop app on its machine; update the desktop app to update it.",
+        fleetPrivateBuild
+          ? "This server updates with the desktop app on its machine."
+          : "This server is managed by the T3 Code desktop app on its machine; update the desktop app to update it.",
       );
     }
     // The target must accept the launcher that will run it, which can be older than this server.
     const launcherProtocol = launcher.protocol;
     if (capability === null || launcherProtocol === undefined) {
       return yield* failWith(
-        "Remote updates require the T3 Code background service. Run `t3 service install` on the server machine.",
+        fleetPrivateBuild
+          ? "This server cannot update itself remotely yet. Use Fix on its card."
+          : "Remote updates require the T3 Code background service. Run `t3 service install` on the server machine.",
       );
     }
 
