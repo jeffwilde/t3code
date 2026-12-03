@@ -27,6 +27,7 @@ export const FleetStoreCollection = Schema.Literals([
   "applied",
   "objects",
   "policy",
+  "grants",
 ]);
 export type FleetStoreCollection = typeof FleetStoreCollection.Type;
 

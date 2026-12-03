@@ -1,0 +1,335 @@
+import { assert, it } from "@effect/vitest";
+import { EnvironmentId, ProviderInstanceId, type FleetOperation } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+
+import * as ServerSettings from "../serverSettings.ts";
+import {
+  approvalPayload,
+  identityOf,
+  makeTestHost,
+  makeTestOwner,
+  onHost,
+  type TestHost,
+  type TestHostOptions,
+  type TestOwner,
+} from "./fleet.testkit.ts";
+import type { FleetApprovalPayload } from "./fleetApproval.ts";
+import { credentialFingerprint, sealForHost } from "./fleetCrypto.ts";
+import * as FleetCredentials from "./FleetCredentials.ts";
+import * as FleetHostKeys from "./FleetHostKeys.ts";
+import * as FleetHostRecords from "./FleetHostRecords.ts";
+import * as FleetOperations from "./FleetOperations.ts";
+import * as FleetStore from "./FleetStore.ts";
+import { InProcessFleetNetwork } from "./FleetTransport.ts";
+
+const INSTANCE = ProviderInstanceId.make("claudeAgent");
+const VARIABLE = "ANTHROPIC_API_KEY";
+const METHOD = `env:${VARIABLE}`;
+const KEY = "sk-fleet-test-key-0001";
+const OTHER_KEY = "sk-someone-elses-key-0002";
+
+const grant = (overrides: Partial<FleetCredentials.CredentialGrant> = {}) =>
+  ({
+    credentialId: "claude-console",
+    instanceId: INSTANCE,
+    methodId: METHOD,
+    mode: "fleet-replicable",
+    fingerprint: credentialFingerprint(METHOD, KEY),
+    ...overrides,
+  }) satisfies FleetCredentials.CredentialGrant;
+
+const nowSeconds = Clock.currentTimeMillis.pipe(Effect.map((ms) => Math.floor(ms / 1_000)));
+
+const settledOn = (host: TestHost, operationId: string) =>
+  onHost(
+    host,
+    Effect.gen(function* () {
+      const operations = yield* FleetOperations.FleetOperations;
+      const last = yield* operations.subscribe(operationId).pipe(
+        Stream.takeUntil((operation) =>
+          Object.values(operation.hosts).every(
+            (row) => row.phase !== "pending" && row.phase !== "running",
+          ),
+        ),
+        Stream.runLast,
+      );
+      return Option.getOrThrow(last);
+    }),
+  );
+
+const signAndRun = (
+  owner: TestOwner,
+  coordinator: TestHost,
+  input: { readonly id: string; readonly kind: string; readonly targets: ReadonlyArray<TestHost> },
+  body: FleetApprovalPayload["body"],
+) =>
+  Effect.gen(function* () {
+    const approval = owner.sign(
+      approvalPayload({ ...input, body, iat: yield* nowSeconds, lifetimeSeconds: null }),
+    );
+    const started = yield* onHost(
+      coordinator,
+      Effect.flatMap(FleetOperations.FleetOperations, (operations) =>
+        operations.start({ request: { kind: input.kind } as never, proof: { approval } }),
+      ),
+    );
+    return yield* settledOn(coordinator, started.id);
+  });
+
+const hostAdd = (
+  added: ReadonlyArray<TestHost>,
+  members: ReadonlyArray<TestHost>,
+  grants: ReadonlyArray<FleetCredentials.CredentialGrant> = [],
+) => ({
+  hosts: added.map(identityOf),
+  newHost: { members: members.map(identityOf), grants },
+});
+
+const fleetOf = (options: Partial<Record<string, Partial<TestHostOptions>>> = {}) =>
+  Effect.gen(function* () {
+    const network = new InProcessFleetNetwork();
+    const hosts: Array<TestHost> = [];
+    for (const name of ["alpha", "beta", "gamma"]) {
+      hosts.push(yield* makeTestHost(network, { name, ...options[name] }));
+    }
+    const owner = makeTestOwner();
+    for (const host of hosts) yield* owner.pair(host);
+    const formed = yield* signAndRun(
+      owner,
+      hosts[0]!,
+      { id: "op-form", kind: "host.add", targets: hosts },
+      hostAdd(hosts, hosts),
+    );
+    assert.strictEqual(formed.phase, "succeeded");
+    const [alpha, beta, gamma] = hosts as [TestHost, TestHost, TestHost];
+    return { network, owner, alpha, beta, gamma, all: hosts };
+  });
+
+const setKey = (host: TestHost, value: string) =>
+  onHost(
+    host,
+    Effect.flatMap(ServerSettings.ServerSettingsService, (settings) =>
+      settings.updateProviderInstance({
+        operation: "upsert",
+        instanceId: INSTANCE,
+        instance: {
+          driver: "claudeAgent" as never,
+          environment: [{ name: VARIABLE, value, sensitive: true }],
+        },
+      }),
+    ),
+  );
+
+const keyOn = (host: TestHost) =>
+  onHost(
+    host,
+    Effect.flatMap(ServerSettings.ServerSettingsService, (settings) => settings.getSettings),
+  ).pipe(
+    Effect.map(
+      (settings) =>
+        settings.providerInstances[INSTANCE]?.environment?.find(
+          (variable) => variable.name === VARIABLE,
+        )?.value,
+    ),
+  );
+
+const phases = (operation: FleetOperation, hosts: ReadonlyArray<TestHost>) =>
+  hosts.map((host) => operation.hosts[host.environmentId]?.phase);
+
+/** Every record and stored document of a host, as text, to check a secret never lands in one. */
+const everythingStored = (host: TestHost) =>
+  onHost(
+    host,
+    Effect.gen(function* () {
+      const store = yield* FleetStore.FleetStore;
+      const records = yield* FleetHostRecords.FleetHostRecords;
+      const documents = yield* Effect.forEach(
+        ["operations", "deliveries", "applied", "grants", "members"] as const,
+        (collection) => store.list(collection, Schema.Unknown),
+      );
+      return JSON.stringify([documents, yield* records.own]);
+    }),
+  );
+
+it.effect("a key signed in on one host reaches every host, sealed, and nowhere else", () =>
+  Effect.gen(function* () {
+    const { owner, alpha, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    const operation = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    assert.deepStrictEqual(phases(operation, all), ["succeeded", "succeeded", "succeeded"]);
+    for (const host of all) assert.strictEqual(yield* keyOn(host), KEY);
+    for (const host of all) assert.notInclude(yield* everythingStored(host), KEY);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a host added later receives the key from the members with no client involved", () =>
+  Effect.gen(function* () {
+    const { network, owner, alpha, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    const delta = yield* makeTestHost(network, { name: "delta" });
+    yield* owner.pair(delta);
+    const everyone = [...all, delta];
+    const added = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-add-delta", kind: "host.add", targets: everyone },
+      hostAdd([delta], everyone, [grant()]),
+    );
+    assert.strictEqual(added.phase, "succeeded");
+    assert.strictEqual(yield* keyOn(delta), KEY);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a host keeps a different local key unless the approval names it", () =>
+  Effect.gen(function* () {
+    const { owner, alpha, beta, gamma, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    yield* setKey(gamma, OTHER_KEY);
+    const kept = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    assert.deepStrictEqual(phases(kept, all), ["succeeded", "succeeded", "needs-user"]);
+    assert.strictEqual(yield* keyOn(gamma), OTHER_KEY);
+    const replaced = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key-replace", kind: "credential.propagate", targets: all },
+      grant({ replacesLocal: { fingerprint: credentialFingerprint(METHOD, OTHER_KEY) } }),
+    );
+    assert.deepStrictEqual(phases(replaced, all), ["succeeded", "succeeded", "succeeded"]);
+    assert.strictEqual(yield* keyOn(gamma), KEY);
+    assert.strictEqual(yield* keyOn(beta), KEY);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a member cannot slip its own key into an offer under the fleet's grant", () =>
+  Effect.gen(function* () {
+    const { owner, alpha, beta, gamma, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    const betaKeys = Context.get(beta.context, FleetHostKeys.FleetHostKeys).keys;
+    const sealed = (fingerprint: string) =>
+      sealForHost({
+        senderSigningKey: betaKeys.signing,
+        recipientSealingKey: identityOf(gamma).sealing,
+        associatedData: {
+          v: 1,
+          from: beta.environmentId,
+          to: gamma.environmentId,
+          purpose: "credential",
+          credentialId: "claude-console",
+          fingerprint,
+        },
+        plaintext: Buffer.from(OTHER_KEY),
+      });
+    const offer = (envelope: string) =>
+      onHost(
+        gamma,
+        Effect.flatMap(FleetCredentials.FleetCredentials, (credentials) =>
+          credentials.receiveOffer(
+            { credentialId: "claude-console", envelope },
+            beta.environmentId,
+          ),
+        ),
+      );
+    assert.isFalse((yield* offer(sealed(grant().fingerprint))).accepted);
+    assert.isFalse((yield* offer(sealed(credentialFingerprint(METHOD, OTHER_KEY)))).accepted);
+    assert.strictEqual(yield* keyOn(gamma), KEY);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a host whose policy manages the variable answers needs-user, never a change request", () =>
+  Effect.gen(function* () {
+    const { owner, alpha, beta, gamma, all } = yield* fleetOf({
+      gamma: {
+        policy: {
+          schemaVersion: 1,
+          organization: "Example Corp",
+          limits: { maxRuntimeMode: "auto-accept-edits" },
+        },
+      },
+    });
+    yield* setKey(alpha, KEY);
+    const operation = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    assert.deepStrictEqual(phases(operation, [alpha, beta]), ["succeeded", "succeeded"]);
+    assert.strictEqual(operation.hosts[gamma.environmentId]?.phase, "needs-user");
+    assert.strictEqual(operation.hosts[gamma.environmentId]?.reason, "credential-locked-by-policy");
+    assert.strictEqual(yield* keyOn(gamma), undefined);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a host that came back with new keys receives nothing", () =>
+  Effect.gen(function* () {
+    const { network, owner, alpha, beta, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    const rekeyed = yield* makeTestHost(network, { name: "gamma" });
+    yield* owner.pair(rekeyed);
+    const operation = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    assert.deepStrictEqual(phases(operation, [alpha, beta]), ["succeeded", "succeeded"]);
+    assert.notStrictEqual(operation.hosts[rekeyed.environmentId]?.phase, "succeeded");
+    assert.strictEqual(yield* keyOn(rekeyed), undefined);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a removed host stops being a holder on every member", () =>
+  Effect.gen(function* () {
+    const { owner, alpha, beta, gamma, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-remove", kind: "host.remove", targets: all },
+      { environmentId: gamma.environmentId },
+    );
+    for (const host of [alpha, beta]) {
+      const grants = yield* onHost(
+        host,
+        Effect.flatMap(FleetCredentials.FleetCredentials, (credentials) => credentials.grants),
+      );
+      assert.deepStrictEqual(
+        grants.map((entry) => entry.holders.includes(EnvironmentId.make(gamma.environmentId))),
+        [false],
+      );
+    }
+  }).pipe(Effect.scoped),
+);

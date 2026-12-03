@@ -35,6 +35,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { decodeFleetApproval, FleetApprovalPayload } from "./fleetApproval.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
 import { asksBeforeApplying } from "./fleetChangePolicy.ts";
+import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
 import * as FleetMembership from "./FleetMembership.ts";
 import type { FleetStepResult } from "./FleetLedger.ts";
@@ -42,6 +43,9 @@ import { aggregateOperationPhase } from "./fleetPhase.ts";
 import { vetSettingsChange } from "./fleetSettingsVetting.ts";
 import * as FleetStore from "./FleetStore.ts";
 import * as FleetTransport from "./FleetTransport.ts";
+
+const optionalHostAdd = Schema.decodeUnknownOption(FleetDelivery.HostAddBody);
+const optionalGrant = Schema.decodeUnknownOption(FleetCredentials.CredentialGrant);
 
 /** What the coordinator carries for an operation; stays on this host, never shown to clients. */
 const Delivery = Schema.Union([
@@ -97,6 +101,19 @@ export function requestFromApproval(
     case "host.remove":
     case "policy.change":
       return decodeRequest({ ...payload.body, kind: payload.kind });
+    case "credential.propagate":
+      // The grant as the request shows it: method and fingerprint, never the credential.
+      return optionalGrant(payload.body).pipe(
+        Option.flatMap((grant) =>
+          decodeRequest({
+            kind: "credential.propagate",
+            instanceId: grant.instanceId,
+            methodId: grant.methodId,
+            ...(grant.fingerprint === undefined ? {} : { fingerprint: grant.fingerprint }),
+            ...(grant.replacesLocal === undefined ? {} : { replace: true }),
+          }),
+        ),
+      );
     default:
       return Option.none();
   }
@@ -130,6 +147,7 @@ export const make = Effect.gen(function* () {
   const store = yield* FleetStore.FleetStore;
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const delivery = yield* FleetDelivery.FleetDelivery;
+  const credentials = yield* FleetCredentials.FleetCredentials;
   const transport = yield* FleetTransport.FleetTransport;
   const settings = yield* ServerSettings.ServerSettingsService;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
@@ -223,6 +241,45 @@ export const make = Effect.gen(function* () {
     host.phase === "running" ||
     (host.phase === "failed" && host.detail === UNANSWERED);
 
+  /**
+   * A `host.add` goes to the coordinator first, which pins every host from the statement and so
+   * can reach them; then to the hosts it admits, so members that offer them credentials find the
+   * grants in place. The coordinator seals a credential it holds to each recipient (7.4).
+   */
+  const deliveryPlan = (message: FleetTransport.FleetDeliveryMessage, self: EnvironmentId) => {
+    const payload =
+      message._tag === "approval"
+        ? Option.map(decodeFleetApproval(message.approval), (decoded) => decoded.payload)
+        : Option.some(message.payload);
+    const joining = new Set(
+      Option.isSome(payload) && payload.value.kind === "host.add"
+        ? Option.match(optionalHostAdd(payload.value.body), {
+            onNone: () => [],
+            onSome: (body) => body.hosts.map((host) => host.environmentId),
+          })
+        : [],
+    );
+    const grant =
+      Option.isSome(payload) && payload.value.kind === "credential.propagate"
+        ? optionalGrant(payload.value.body)
+        : Option.none<FleetCredentials.CredentialGrant>();
+    const messageFor = Effect.fn("FleetOperations.messageFor")(function* (target: EnvironmentId) {
+      if (message._tag !== "approval" || Option.isNone(grant)) return message;
+      const envelope = yield* credentials
+        .sealFor(grant.value, target)
+        .pipe(Effect.orElseSucceed(() => Option.none<string>()));
+      return Option.isNone(envelope) ? message : { ...message, envelope: envelope.value };
+    });
+    const first = (target: EnvironmentId) => joining.size > 0 && target === self;
+    const groups = (targets: ReadonlyArray<EnvironmentId>) =>
+      [
+        targets.filter(first),
+        targets.filter((target) => !first(target) && joining.has(target)),
+        targets.filter((target) => !first(target) && !joining.has(target)),
+      ].filter((group) => group.length > 0);
+    return { messageFor, groups };
+  };
+
   /** Delivers to every target still waiting, at most a few at a time. */
   const run = Effect.fn("FleetOperations.run")(function* (
     operationId: string,
@@ -233,21 +290,25 @@ export const make = Effect.gen(function* () {
     const targets = Object.entries(operation.value.hosts)
       .filter(([, host]) => awaitingDelivery(host))
       .map(([target]) => target as EnvironmentId);
-    yield* Effect.forEach(
-      targets,
-      (target) =>
-        setHost(operationId, target, { phase: "running" }).pipe(
-          Effect.andThen(deliverTo(target, message)),
-          Effect.map(hostFromAnswer),
-          Effect.catchTags({
-            FleetError: (error) =>
-              Effect.succeed<FleetOperationHost>({ phase: "failed", detail: error.detail }),
-          }),
-          Effect.flatMap((host) => setHost(operationId, target, host)),
-          Effect.ignore({ log: true }),
-        ),
-      { concurrency: DELIVERY_CONCURRENCY, discard: true },
-    );
+    const plan = deliveryPlan(message, yield* environment.getEnvironmentId);
+    for (const group of plan.groups(targets)) {
+      yield* Effect.forEach(
+        group,
+        (target) =>
+          setHost(operationId, target, { phase: "running" }).pipe(
+            Effect.andThen(plan.messageFor(target)),
+            Effect.flatMap((targeted) => deliverTo(target, targeted)),
+            Effect.map(hostFromAnswer),
+            Effect.catchTags({
+              FleetError: (error) =>
+                Effect.succeed<FleetOperationHost>({ phase: "failed", detail: error.detail }),
+            }),
+            Effect.flatMap((host) => setHost(operationId, target, host)),
+            Effect.ignore({ log: true }),
+          ),
+        { concurrency: DELIVERY_CONCURRENCY, discard: true },
+      );
+    }
   });
 
   const fork = (operationId: string, message: FleetTransport.FleetDeliveryMessage) =>
