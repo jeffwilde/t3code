@@ -6326,6 +6326,8 @@
   ],
   "c0866aaf188ceac1": [["hour"], " dziś"],
   "0104ebdbc1ec7df1": [["hour"], " wczoraj"],
+  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
+  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
   "d940d01c67aba38b": "Ogółem",
   "94edf69eaf5edc87": "Całe użycie na Twoim planie w tym cyklu rozliczeniowym.",
   "9de99270831274a7": "Modele Cursor",
@@ -7533,6 +7535,7 @@
       }
     ]
   ],
+  "51b7a4502718bb66": "Unlimited",
   "3625dcd6c3fe7c45": "Brak dostępnych limitów",
   "2d5547e5bb344a77": [
     [
@@ -8649,6 +8652,7 @@
   "e5303c69b96c06dc": "Przejrzyj zmiany",
   "d06b4f34bb41ab30": "Skopiuj link PR lub wątek",
   "ee6c5844f9bfa854": "Udostępnij gościowi",
+  "37217296b2d03faf": "Przenieś do projektu…",
   "338147cdb95ab166": "Kontynuuj na innym komputerze",
   "4e5476e3ca5fb3ab": ["Nowy wątek · ", ["environment"]],
   "f101ed3586e8039c": "Zamknij paletę poleceń",
@@ -8691,6 +8695,7 @@
   "b7dc7d87177ab427": "Projekt został utworzony, ale jeszcze nie dotarł na to urządzenie. Pojawi się na liście projektów, gdy połączenie nadgoni.",
   "f547f83be0bbe900": "Utworzono bez pierwszego commita",
   "9311d191093f2b50": ["Nie udało się utworzyć repozytorium ", ["provider"]],
+  "3b89afbe41e33667": "Ścieżka folderu",
   "ea5758af01cd62b9": "Uruchom albo połącz ponownie środowisko przed dodaniem projektu.",
   "e0d8f72e5eb2c0a9": ["Repozytorium ", ["provider"]],
   "50202720d8a9c7b6": "Klonuj ze zdalnego adresu URL",
@@ -8714,6 +8719,9 @@
   "47d6ff1f1ce9259b": "Utwórz projekt",
   "773b27e0db18f18e": "Dodaj istniejący projekt",
   "ba013365eeb16a3c": "Otwórz folder albo sklonuj repozytorium",
+  "a2b6a9bf7a33afb7": "Zmień folder projektu",
+  "e7bd97e7e42f893c": "Wybierz folder roboczy",
+  "39db243430e8a76e": "Użyj folderu",
   "a0f6a0dbc5d114e1": "Wiadomość z tego urządzenia nadal czeka na wysłanie. Najpierw ją wyślij lub odrzuć.",
   "36ece9a6a959f73c": "Nie udało się rozpocząć klonowania.",
   "314c0ce228e82d6e": "Miejsce docelowe klonowania",
@@ -10238,7 +10246,11 @@
   "14e2cedff2cdec36": ["Nie udało się zapisać konta ", ["provider"], "."],
   "2b2a670d42a82cb0": "Wyłączone",
   "2c5ad3233c3687d6": "Zalogowano",
-  "2da10feda785e931": "Nie zalogowano",
+  "39038306c945e8b7": [
+    "Not signed in on ",
+    ["environment"],
+    ". Sign in starts Claude Code on this host."
+  ],
   "0ff2465b58b32b0c": "Niezainstalowane",
   "be53fcb88a74fd09": "Edytuj",
   "9b8cb359d2026cd5": ["Usunąć ", ["account"], "?"],
@@ -10250,21 +10262,19 @@
   "9b65a664cac0ff3b": "Domyślny folder konfiguracji",
   "01b8416f538d6481": ["Opcje ", ["account"]],
   "0ed4879986a0ea7c": ["Dodaj konto ", ["provider"]],
-  "b44ae3182f1aa316": [
-    "Użyj folderu konfiguracji ",
+  "56db76537d754288": [
+    "Use a ",
     ["provider"],
-    ", który jest już zalogowany na tym serwerze."
+    " config folder that is already signed in on this host. This does not copy a session from another host."
   ],
-  "f86c9de8d9bae612": [
-    "Wskaż folder ",
+  "ade940aa38bf4863": [
+    "Point at a ",
     ["variable"],
-    " na ",
+    " folder on ",
     ["environment"],
-    ", w którym ",
+    ". Sign in from this phone starts ",
     ["product"],
-    " jest już zalogowany. Najpierw zaloguj się tam za pomocą ",
-    ["cli"],
-    "."
+    " there. A folder that is already signed in is not copied from another host."
   ],
   "9c239cd8bbce4799": "Nazwa konta",
   "a68b246164e32833": "Nazwa, np. Praca",
@@ -10664,10 +10674,18 @@
     ["environment"],
     ", ale nie może zmieniać ich ustawień."
   ],
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "7b09352f3267f212": "Subscriptions",
+  "0a9da88de55937b9": "API keys",
   "caa7d94f4b91f896": "Nie udało się zaktualizować logowania dostawcy.",
+  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Wykrywanie metod logowania…",
+  "5a7fc2a11f70ca93": "Checking this host's sign-in.",
+  "0656957353430883": "This host does not offer device-code sign-in from the phone.",
+  "f8e4614e8deffc10": "This host does not offer Mistral AI Studio sign-in from the phone.",
   "706a381ab54273c1": "Brak obsługi logowania w aplikacji. Skorzystaj z dokumentacji dostawcy, aby dokończyć konfigurację.",
   "e127a4080352792f": "Połącz, aby wczytać modele",
+  "2da10feda785e931": "Nie zalogowano",
   "4a5edce8eacf5f5a": "Usuń niekompletne połączenie",
   "5f8eaa146e285169": "Wylogować się?",
   "8f1fce0f4909c836": [
@@ -10686,13 +10704,17 @@
   "d2c60c72dce56502": "Zaloguj się",
   "54696ff0d5fe1b8e": "Połącz",
   "ee2a86b9e8fc959c": ["Połącz z ", ["provider"]],
-  "19c9f7874920b6af": "Odpowiedź terminala",
-  "589f0207741dde84": "Wyślij odpowiedź",
-  "5124470f73c12ee5": "Końcowy adres URL localhost",
   "667cfc8bcb7590ba": "Otwórz stronę logowania",
   "46537f0d9f731ba8": "Nie udało się otworzyć strony logowania.",
+  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "5124470f73c12ee5": "Końcowy adres URL localhost",
   "f40cc9d7837350f8": "Ukrywa adres e-mail konta",
   "0adc7b8dee7ac46e": "Odsłania adres e-mail konta",
+  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
+  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
+  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
+  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "16bc6f6dc21e6167": "Wybierz połączone środowisko.",
   "229961ee1c32a532": "Ograniczone uprawnienia",
   "7cc151a4ae532ee7": "Skonfiguruj dostawcę z logowaniem w aplikacji w Ustawieniach webowych lub desktopowych.",
@@ -11019,6 +11041,7 @@
   "de8c535b20542f32": "Zapomnij",
   "c067130b3f0daf9d": ["Zapomnij ", ["title"]],
   "a71ffae963a09dca": "Wybierz ustawienie",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Góra",
   "0406a08168fb1f93": "Środek",
   "a115c2a37255cde3": "Dół",
@@ -12092,6 +12115,7 @@
   "2d70e3b344c65591": "Nie udało się wyświetlić rozmowy",
   "84f4cf2931251360": "Wyślij feedback, aby odrzucić to żądanie",
   "071b8c1c6ac06f60": "Wyślij wiadomość, aby odrzucić i przekierować agenta",
+  "4cf9f622f256004d": "Brak folderu roboczego",
   "3931dd33281646aa": "Uruchamianie zadania…",
   "1e4799a24780496c": "Kopiuj link do promptu",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokenów"],
@@ -12456,6 +12480,16 @@
   ],
   "ad759f5617a56aad": "Jego wątek nie jest jeszcze dostępny",
   "2a61b633ec5035a5": "Brak agentów",
+  "16b4c53c12aac779": "Wybierz folder",
+  "73ec94623d406aa9": "Kontynuuj bez projektu",
+  "82bae19370780d87": "Sprawdź ponownie",
+  "498701a5b08b60f0": "Przenieś wątek do projektu",
+  "fcd156036dc2d6e9": "Nie udało się zmienić obszaru roboczego.",
+  "6984eaf8ef935d1e": "Przenieś wątek",
+  "0ee67c40e79362f8": "Brak folderu roboczego",
+  "2df76011417604dd": "Ten wątek będzie kontynuowany w pustym folderze. Historia rozmowy zostanie tutaj.",
+  "9ed416604a3e6a5f": "Historia rozmowy zostanie w wątku. Pliki pozostaną w bieżącym folderze.",
+  "6837963e9a802a65": "Bieżący folder",
   "d78f456d2f703d4b": ["Wznawia ", ["date"], "."],
   "d9bd02973d2041d5": ["Resetuj ", ["date"], "."],
   "08dda9f2f412fd4b": ["Resetuje ", ["date"], "."],
@@ -12978,6 +13012,10 @@
   ],
   "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
   "51aa0219340d940c": "Żaden dostawca w wybranych środowiskach nie zgłasza limitów subskrypcji.",
+  "ad3c31fced43f7ba": [
+    ["host"],
+    " is not signed in. Included allowance and an API key are separate from this account."
+  ],
   "1d27750e85c2b8dc": "Konto",
   "d0fa717d49d42313": "Ukryj adres e-mail konta",
   "9028c87074e02483": "Odkryj adres e-mail konta",
@@ -12997,6 +13035,14 @@
     },
     " ",
     "pozostało"
+  ],
+  "3ff81a3f874ebb4b": "left",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
   ],
   "ef6f24ec951d5f6b": [
     {
@@ -13837,24 +13883,5 @@
   "729aee320c60dae6": "Ukryj wszystko",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Wywołania narzędzi na czacie",
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
-  "37217296b2d03faf": "Przenieś do projektu…",
-  "3b89afbe41e33667": "Ścieżka folderu",
-  "a2b6a9bf7a33afb7": "Zmień folder projektu",
-  "e7bd97e7e42f893c": "Wybierz folder roboczy",
-  "39db243430e8a76e": "Użyj folderu",
-  "4cf9f622f256004d": "Brak folderu roboczego",
-  "16b4c53c12aac779": "Wybierz folder",
-  "73ec94623d406aa9": "Kontynuuj bez projektu",
-  "82bae19370780d87": "Sprawdź ponownie",
-  "498701a5b08b60f0": "Przenieś wątek do projektu",
-  "fcd156036dc2d6e9": "Nie udało się zmienić obszaru roboczego.",
-  "6984eaf8ef935d1e": "Przenieś wątek",
-  "0ee67c40e79362f8": "Brak folderu roboczego",
-  "2df76011417604dd": "Ten wątek będzie kontynuowany w pustym folderze. Historia rozmowy zostanie tutaj.",
-  "9ed416604a3e6a5f": "Historia rozmowy zostanie w wątku. Pliki pozostaną w bieżącym folderze.",
-  "6837963e9a802a65": "Bieżący folder",
-  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
-  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
-  "6672ca5d2b59f467": [{"i":1,"v":"v"}," remaining"]
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
 }

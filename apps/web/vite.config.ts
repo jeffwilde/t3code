@@ -334,7 +334,7 @@ export default defineConfig(({ command, mode }) => {
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
-      fleetProductCopyPlugin(),
+      fleetNoCloud ? fleetProductCopyPlugin() : undefined,
       bootstrapTitlePlugin(),
       devCompressionPlugin(),
       chunkCycleGuardPlugin(),

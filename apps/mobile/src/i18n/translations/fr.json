@@ -5708,6 +5708,8 @@
   ],
   "c0866aaf188ceac1": [["hour"], " aujourd’hui"],
   "0104ebdbc1ec7df1": [["hour"], " hier"],
+  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
+  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
   "d940d01c67aba38b": "Global",
   "94edf69eaf5edc87": "Toute l’utilisation de votre forfait sur ce cycle de facturation.",
   "9de99270831274a7": "Modèles Cursor",
@@ -6712,6 +6714,7 @@
       }
     ]
   ],
+  "51b7a4502718bb66": "Unlimited",
   "3625dcd6c3fe7c45": "Aucune limite disponible",
   "2d5547e5bb344a77": [
     [
@@ -7781,6 +7784,7 @@
   "e5303c69b96c06dc": "Vérifier les modifications",
   "d06b4f34bb41ab30": "Copier le lien de la PR ou le fil",
   "ee6c5844f9bfa854": "Partager avec un invité",
+  "37217296b2d03faf": "Déplacer vers un projet…",
   "338147cdb95ab166": "Continuer sur une autre machine",
   "4e5476e3ca5fb3ab": ["Nouveau fil · ", ["environment"]],
   "f101ed3586e8039c": "Fermer la palette de commandes",
@@ -7823,6 +7827,7 @@
   "b7dc7d87177ab427": "Le projet a été créé mais n’est pas encore arrivé sur cet appareil. Il apparaîtra dans la liste des projets dès que la connexion aura rattrapé son retard.",
   "f547f83be0bbe900": "Créé sans premier commit",
   "9311d191093f2b50": ["Impossible de créer le dépôt ", ["provider"]],
+  "3b89afbe41e33667": "Chemin du dossier",
   "ea5758af01cd62b9": "Démarrez ou reconnectez un environnement avant d’ajouter un projet.",
   "e0d8f72e5eb2c0a9": ["Dépôt ", ["provider"]],
   "50202720d8a9c7b6": "Cloner depuis une URL distante",
@@ -7846,6 +7851,9 @@
   "47d6ff1f1ce9259b": "Créer le projet",
   "773b27e0db18f18e": "Ajouter un projet existant",
   "ba013365eeb16a3c": "Ouvrir un dossier ou cloner un dépôt",
+  "a2b6a9bf7a33afb7": "Changer le dossier du projet",
+  "e7bd97e7e42f893c": "Choisir un dossier de travail",
+  "39db243430e8a76e": "Utiliser ce dossier",
   "a0f6a0dbc5d114e1": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
   "36ece9a6a959f73c": "Impossible de lancer le clonage.",
   "314c0ce228e82d6e": "Destination du clone",
@@ -9314,7 +9322,11 @@
   "14e2cedff2cdec36": ["Impossible d’enregistrer le compte ", ["provider"], "."],
   "2b2a670d42a82cb0": "Désactivé",
   "2c5ad3233c3687d6": "Connecté",
-  "2da10feda785e931": "Non connecté",
+  "39038306c945e8b7": [
+    "Not signed in on ",
+    ["environment"],
+    ". Sign in starts Claude Code on this host."
+  ],
   "0ff2465b58b32b0c": "Non installé",
   "be53fcb88a74fd09": "Modifier",
   "9b8cb359d2026cd5": ["Supprimer ", ["account"], " ?"],
@@ -9326,21 +9338,19 @@
   "9b65a664cac0ff3b": "Dossier de configuration par défaut",
   "01b8416f538d6481": ["Options de ", ["account"]],
   "0ed4879986a0ea7c": ["Ajouter un compte ", ["provider"]],
-  "b44ae3182f1aa316": [
-    "Utilisez un dossier de configuration ",
+  "56db76537d754288": [
+    "Use a ",
     ["provider"],
-    " déjà connecté sur ce serveur."
+    " config folder that is already signed in on this host. This does not copy a session from another host."
   ],
-  "f86c9de8d9bae612": [
-    "Indiquez un dossier ",
+  "ade940aa38bf4863": [
+    "Point at a ",
     ["variable"],
-    " sur ",
+    " folder on ",
     ["environment"],
-    " où ",
+    ". Sign in from this phone starts ",
     ["product"],
-    " est déjà connecté. Connectez-vous d’abord avec la ",
-    ["cli"],
-    " sur cette machine."
+    " there. A folder that is already signed in is not copied from another host."
   ],
   "9c239cd8bbce4799": "Nom du compte",
   "a68b246164e32833": "Nom, ex. Travail",
@@ -9738,10 +9748,18 @@
     ["environment"],
     " mais pas modifier leurs paramètres."
   ],
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "7b09352f3267f212": "Subscriptions",
+  "0a9da88de55937b9": "API keys",
   "caa7d94f4b91f896": "Impossible de mettre à jour la connexion au fournisseur.",
+  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Recherche des méthodes de connexion…",
+  "5a7fc2a11f70ca93": "Checking this host's sign-in.",
+  "0656957353430883": "This host does not offer device-code sign-in from the phone.",
+  "f8e4614e8deffc10": "This host does not offer Mistral AI Studio sign-in from the phone.",
   "706a381ab54273c1": "Aucune connexion dans l’app proposée. Suivez la documentation du fournisseur pour terminer la configuration.",
   "e127a4080352792f": "Connectez-vous pour charger les modèles",
+  "2da10feda785e931": "Non connecté",
   "4a5edce8eacf5f5a": "Supprimer la connexion incomplète",
   "5f8eaa146e285169": "Se déconnecter ?",
   "8f1fce0f4909c836": [
@@ -9760,13 +9778,17 @@
   "d2c60c72dce56502": "Se connecter",
   "54696ff0d5fe1b8e": "Se connecter",
   "ee2a86b9e8fc959c": ["Se connecter à ", ["provider"]],
-  "19c9f7874920b6af": "Réponse du terminal",
-  "589f0207741dde84": "Envoyer la réponse",
-  "5124470f73c12ee5": "URL localhost finale",
   "667cfc8bcb7590ba": "Ouvrir la page de connexion",
   "46537f0d9f731ba8": "Impossible d’ouvrir la page de connexion.",
+  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "5124470f73c12ee5": "URL localhost finale",
   "f40cc9d7837350f8": "Masque l’e-mail du compte",
   "0adc7b8dee7ac46e": "Affiche l’e-mail du compte",
+  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
+  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
+  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
+  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "16bc6f6dc21e6167": "Sélectionnez un environnement connecté.",
   "229961ee1c32a532": "Autorisations limitées",
   "7cc151a4ae532ee7": "Configurez un fournisseur avec connexion dans l’app dans les Paramètres web ou bureau.",
@@ -10100,6 +10122,7 @@
   "de8c535b20542f32": "Oublier",
   "c067130b3f0daf9d": ["Oublier ", ["title"]],
   "a71ffae963a09dca": "Sélectionnez un paramètre",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Haut",
   "0406a08168fb1f93": "Milieu",
   "a115c2a37255cde3": "Bas",
@@ -11133,6 +11156,7 @@
   "2d70e3b344c65591": "La conversation n’a pas pu être affichée",
   "84f4cf2931251360": "Envoyez un commentaire pour refuser cette demande",
   "071b8c1c6ac06f60": "Envoyez un message pour refuser et réorienter l’agent",
+  "4cf9f622f256004d": "Dossier de travail introuvable",
   "3931dd33281646aa": "Démarrage de la tâche…",
   "1e4799a24780496c": "Copier le lien du prompt",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " jetons"],
@@ -11493,6 +11517,16 @@
   ],
   "ad759f5617a56aad": "Son fil n’est pas encore disponible",
   "2a61b633ec5035a5": "Pas encore d’agent",
+  "16b4c53c12aac779": "Choisir un dossier",
+  "73ec94623d406aa9": "Continuer sans projet",
+  "82bae19370780d87": "Vérifier à nouveau",
+  "498701a5b08b60f0": "Déplacer la conversation vers un projet",
+  "fcd156036dc2d6e9": "Impossible de changer l’espace de travail.",
+  "6984eaf8ef935d1e": "Déplacer la conversation",
+  "0ee67c40e79362f8": "Dossier de travail introuvable",
+  "2df76011417604dd": "Cette conversation continuera dans un dossier vide. Son historique reste ici.",
+  "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
+  "6837963e9a802a65": "Dossier actuel",
   "d78f456d2f703d4b": ["Reprise le ", ["date"], "."],
   "d9bd02973d2041d5": ["Réinitialisé le ", ["date"], "."],
   "08dda9f2f412fd4b": ["Réinitialisation le ", ["date"], "."],
@@ -11990,6 +12024,10 @@
   ],
   "748868c96e771b99": "Sélectionnez un environnement pour voir les limites.",
   "51aa0219340d940c": "Aucun fournisseur des environnements sélectionnés ne signale de limites d’abonnement.",
+  "ad3c31fced43f7ba": [
+    ["host"],
+    " is not signed in. Included allowance and an API key are separate from this account."
+  ],
   "1d27750e85c2b8dc": "Compte",
   "d0fa717d49d42313": "Masquer l’e-mail du compte",
   "9028c87074e02483": "Afficher l’e-mail du compte",
@@ -12009,6 +12047,14 @@
     },
     " ",
     "restants"
+  ],
+  "3ff81a3f874ebb4b": "left",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
   ],
   "ef6f24ec951d5f6b": [
     {
@@ -12846,24 +12892,5 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
-  "37217296b2d03faf": "Déplacer vers un projet…",
-  "3b89afbe41e33667": "Chemin du dossier",
-  "a2b6a9bf7a33afb7": "Changer le dossier du projet",
-  "e7bd97e7e42f893c": "Choisir un dossier de travail",
-  "39db243430e8a76e": "Utiliser ce dossier",
-  "4cf9f622f256004d": "Dossier de travail introuvable",
-  "16b4c53c12aac779": "Choisir un dossier",
-  "73ec94623d406aa9": "Continuer sans projet",
-  "82bae19370780d87": "Vérifier à nouveau",
-  "498701a5b08b60f0": "Déplacer la conversation vers un projet",
-  "fcd156036dc2d6e9": "Impossible de changer l’espace de travail.",
-  "6984eaf8ef935d1e": "Déplacer la conversation",
-  "0ee67c40e79362f8": "Dossier de travail introuvable",
-  "2df76011417604dd": "Cette conversation continuera dans un dossier vide. Son historique reste ici.",
-  "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
-  "6837963e9a802a65": "Dossier actuel",
-  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
-  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
-  "6672ca5d2b59f467": [{"i":1,"v":"v"}," remaining"]
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
 }
