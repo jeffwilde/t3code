@@ -3,7 +3,9 @@ import {
   ProviderSetupError,
   TextGenerationError,
   type CodexSettings,
+  type ThreadId,
 } from "@t3tools/contracts";
+import * as BurnRoutes from "@t3tools/provider-core/server/burnRoutes";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -245,10 +247,22 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
   // Launch settings bind the refresh command to the signed-in profile. The registry
   // already wraps openSession in withAccess, so resolve without re-entering it.
   const models = snapshot.getSnapshot.pipe(Effect.map((value) => value.models));
+  const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
   const orchestrationAdapter = yield* createCodexAdapterV2(input, {
     onUsageLimits: (update) => snapshot.applyUsageLimits(update),
     models,
     resolveRuntime: runtime.resolve,
+    ...(Option.isSome(routeResolver)
+      ? {
+          resolveRoute: (routeId: string | undefined, threadId: ThreadId | undefined) =>
+            routeResolver.value.resolveRoute({
+              instanceId,
+              routeId: routeId ?? input.defaultRouteId,
+              threadId,
+              environment: input.environment,
+            }),
+        }
+      : {}),
   }).pipe(
     Effect.mapError(
       (cause) =>

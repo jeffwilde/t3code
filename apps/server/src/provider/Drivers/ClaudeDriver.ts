@@ -1,4 +1,10 @@
-import { ClaudeSettings, ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
+import {
+  ClaudeSettings,
+  ProviderDriverKind,
+  type ServerProvider,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as BurnRoutes from "@t3tools/provider-core/server/burnRoutes";
 import * as Cache from "effect/Cache";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -120,6 +126,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     environment,
     enabled,
     usageAccess = Effect.succeed(false),
+    defaultRouteId,
     config,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -134,6 +141,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
     const catalogService = yield* ModelCatalog.ModelCatalog;
     const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+    const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
     const modelCatalog = catalogService
       .current(DRIVER_KIND)
       .pipe(Effect.map(resolveClaudeModelCatalog));
@@ -213,6 +221,17 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         onSessionInit: (cwd) => Queue.offer(workspaceRescans, cwd).pipe(Effect.asVoid),
         modelCatalog,
         routeModelCatalog: modelRoutes.route,
+        ...(Option.isSome(routeResolver)
+          ? {
+              resolveRoute: (routeId: string | undefined, threadId: ThreadId) =>
+                routeResolver.value.resolveRoute({
+                  instanceId,
+                  routeId: routeId ?? defaultRouteId,
+                  threadId,
+                  environment,
+                }),
+            }
+          : {}),
       },
     ).pipe(
       Effect.mapError(

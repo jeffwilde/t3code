@@ -1,5 +1,11 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import { CodexSettings, ProviderDriverKind, ProviderSetupError } from "@t3tools/contracts";
+import {
+  CodexSettings,
+  ProviderDriverKind,
+  ProviderSetupError,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as BurnRoutes from "@t3tools/provider-core/server/burnRoutes";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as Signature from "effect/crypto/Signature";
@@ -184,6 +190,7 @@ export const CodexDriver: ProviderDriver<
     accentColor,
     environment,
     enabled,
+    defaultRouteId,
     config,
   }) {
     if (config.setupMode === "managed")
@@ -193,8 +200,10 @@ export const CodexDriver: ProviderDriver<
         accentColor,
         environment,
         enabled,
+        ...(defaultRouteId === undefined ? {} : { defaultRouteId }),
         config,
       });
+    const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
     const fileSystem = yield* FileSystem.FileSystem;
@@ -300,6 +309,17 @@ export const CodexDriver: ProviderDriver<
         ),
         compatibility: installation.compatibility,
         ...(authenticate ? { authenticateClient: authenticate } : {}),
+        ...(Option.isSome(routeResolver)
+          ? {
+              resolveRoute: (routeId: string | undefined, threadId: ThreadId | undefined) =>
+                routeResolver.value.resolveRoute({
+                  instanceId,
+                  routeId: routeId ?? defaultRouteId,
+                  threadId,
+                  environment,
+                }),
+            }
+          : {}),
       },
     ).pipe(
       Effect.mapError(
