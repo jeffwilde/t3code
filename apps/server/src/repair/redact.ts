@@ -17,16 +17,28 @@ const SECRET_NAME = String.raw`[A-Za-z0-9_.-]*(?:token|secret|passw(?:or)?d|pass
 
 const RULES: ReadonlyArray<readonly [RegExp, string | ((...groups: string[]) => string)]> = [
   // PEM blocks first: their bodies would otherwise be eaten piecemeal by the generic rule.
-  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, REDACTED],
+  [
+    /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+    REDACTED,
+  ],
   // scheme://user:password@host
   [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, `$1${REDACTED}@`],
   // Authorization headers and bearer/basic schemes.
   [/\b(authorization\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\r\n]+)/gi, `$1${REDACTED}`],
   [/\b(bearer|basic|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${REDACTED}`],
   // JSON or YAML-ish "secretName": "value"
-  [new RegExp(String.raw`(["']?${SECRET_NAME}["']?\s*:\s*)("(?:[^"\\]|\\.)*"|'[^']*')`, "gi"), `$1"${REDACTED}"`],
+  [
+    new RegExp(String.raw`(["']?${SECRET_NAME}["']?\s*:\s*)("(?:[^"\\]|\\.)*"|'[^']*')`, "gi"),
+    `$1"${REDACTED}"`,
+  ],
   // NAME=value (env, query strings, CLI flags --api-key=value)
-  [new RegExp(String.raw`((?:^|[\s?&;,"'(])-{0,2}${SECRET_NAME}=)("[^"]*"|'[^']*'|[^\s&;,"')]+)`, "gim"), `$1${REDACTED}`],
+  [
+    new RegExp(
+      String.raw`((?:^|[\s?&;,"'(])-{0,2}${SECRET_NAME}=)("[^"]*"|'[^']*'|[^\s&;,"')]+)`,
+      "gim",
+    ),
+    `$1${REDACTED}`,
+  ],
   // Well-known token shapes.
   [/\bsk-ant-[A-Za-z0-9_-]{8,}/g, REDACTED],
   [/\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{16,}/g, REDACTED],
@@ -39,7 +51,10 @@ const RULES: ReadonlyArray<readonly [RegExp, string | ((...groups: string[]) => 
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, REDACTED],
   // Generic high-entropy runs: mixed case and a digit, 32+ characters. Spares hex digests,
   // Nix store hashes (lower case base32), versions and paths.
-  [/(?<![A-Za-z0-9_+/=-])(?=[A-Za-z0-9_+/=-]{32,})(?=[^\s]*[a-z])(?=[^\s]*[A-Z])(?=[^\s]*[0-9])[A-Za-z0-9_+/=-]{32,}/g, REDACTED],
+  [
+    /(?<![A-Za-z0-9_+/=-])(?=[A-Za-z0-9_+/=-]{32,})(?=[^\s]*[a-z])(?=[^\s]*[A-Z])(?=[^\s]*[0-9])[A-Za-z0-9_+/=-]{32,}/g,
+    REDACTED,
+  ],
 ];
 
 const secretKey = new RegExp(String.raw`^${SECRET_NAME}$`, "i");
@@ -71,7 +86,7 @@ export const redactFacts = (
   facts: Readonly<Record<string, string>>,
   options: RedactOptions = {},
 ): Record<string, string> => {
-    const out: Record<string, string> = {};
+  const out: Record<string, string> = {};
   let entries = 0;
   for (const [rawKey, value] of Object.entries(facts)) {
     if (entries >= REDACTED_FACTS_MAX_ENTRIES) break;

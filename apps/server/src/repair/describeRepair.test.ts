@@ -103,7 +103,10 @@ describe("repair descriptors", () => {
       versionAdvisory: nixAdvisory(),
       auth: { status: "unauthenticated" },
     });
-    assert.deepStrictEqual(applyProviderCompatibility(provider, undefined, undefined, false), provider);
+    assert.deepStrictEqual(
+      applyProviderCompatibility(provider, undefined, undefined, false),
+      provider,
+    );
   });
 
   it("offers sign-in for an unauthenticated provider and clears it after sign-in", () => {
@@ -131,7 +134,10 @@ describe("repair descriptors", () => {
       snapshot({
         versionAdvisory: {
           ...advisory,
-          evidence: { manager: "unknown", executableRealPath: `/tmp/claude --api-key=${fakeToken}` },
+          evidence: {
+            manager: "unknown",
+            executableRealPath: `/tmp/claude --api-key=${fakeToken}`,
+          },
           repair: undefined,
         },
       }),

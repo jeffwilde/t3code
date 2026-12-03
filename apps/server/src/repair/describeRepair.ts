@@ -81,10 +81,7 @@ const describeAuthRepair = (provider: ServerProvider): RepairDescriptor | undefi
   });
 };
 
-const withInstance = (
-  repair: RepairDescriptor,
-  provider: ServerProvider,
-): RepairDescriptor =>
+const withInstance = (repair: RepairDescriptor, provider: ServerProvider): RepairDescriptor =>
   repair.subject.instanceId === provider.instanceId
     ? repair
     : { ...repair, subject: { ...repair.subject, instanceId: provider.instanceId } };
