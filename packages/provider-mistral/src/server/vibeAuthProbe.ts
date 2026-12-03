@@ -31,7 +31,11 @@ function responseId(line: string): { readonly id: number; readonly body: unknown
   try {
     const parsed: unknown = JSON.parse(line);
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
-    const record = parsed as { readonly id?: unknown; readonly result?: unknown; readonly error?: unknown };
+    const record = parsed as {
+      readonly id?: unknown;
+      readonly result?: unknown;
+      readonly error?: unknown;
+    };
     return typeof record.id === "number" ? { id: record.id, body: parsed } : undefined;
   } catch {
     return undefined;

@@ -174,6 +174,8 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
       },
     );
     const apiKey = yield* Deferred.await(entered);
+    // The engine interrupts a response still running when the flow ends; let it return first.
+    yield* Effect.yieldNow;
     yield* context.verifying;
     yield* commit({
       version: 1,

@@ -10,7 +10,7 @@ import * as Stream from "effect/Stream";
 
 import { MistralSettings } from "../settings.ts";
 import { mistralBudgetsToWindows } from "./billing.ts";
-import { checkMistralProviderStatus } from "./status.ts";
+import { NO_STUDIO_KEY, checkMistralProviderStatus } from "./status.ts";
 
 const decodeSettings = Schema.decodeUnknownSync(MistralSettings);
 
@@ -83,10 +83,7 @@ describe("Mistral allowance smoke", () => {
     const windows = mistralBudgetsToWindows(CAPTURED_BUDGET, {
       apiModelIds: ["mistral/codestral-2508"],
     });
-    assert.deepEqual(
-      windows.map((window) => window.id).toSorted(),
-      ["api", "vibe"],
-    );
+    assert.deepEqual(windows.map((window) => window.id).toSorted(), ["api", "vibe"]);
     const vibe = windows.find((window) => window.id === "vibe");
     const api = windows.find((window) => window.id === "api");
     assert.equal(vibe?.spendPool, "vibe");
@@ -118,7 +115,7 @@ describe("Mistral allowance smoke", () => {
       assert.equal(snapshot.status, "error");
       assert.equal(snapshot.installed, false);
       assert.equal(snapshot.auth.status, "unauthenticated");
-      assert.equal(snapshot.message?.includes("Set MISTRAL_API_KEY"), true);
+      assert.equal(snapshot.message?.includes(NO_STUDIO_KEY), true);
       assert.equal(snapshot.usageLimits, undefined);
     }),
   );
@@ -131,10 +128,7 @@ describe("Mistral allowance smoke", () => {
         {},
       ).pipe(
         Effect.provideService(HttpClient.HttpClient, refusingClient()),
-        Effect.provideService(
-          ChildProcessSpawner.ChildProcessSpawner,
-          versionSpawner(launches),
-        ),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, versionSpawner(launches)),
         Effect.provide(NodeCrypto.layer),
       );
       assert.deepEqual(launches, ["/opt/synthetic/vibe-acp", "/opt/synthetic/vibe-acp"]);
@@ -142,8 +136,14 @@ describe("Mistral allowance smoke", () => {
       assert.equal(snapshot.auth.status, "unknown");
       assert.equal(snapshot.setup?.canAuthenticate, true);
       assert.equal(snapshot.usageLimits?.unavailable?.reason, "probeFailed");
-      assert.equal(snapshot.message?.includes("MISTRAL_API_KEY"), true);
-      assert.equal(snapshot.message?.includes("not passed to vibe-acp"), true);
+      assert.equal(snapshot.message?.includes(NO_STUDIO_KEY), true);
+      assert.deepEqual(
+        snapshot.usageLimits?.routes?.map((route) => [route.id, route.setup]),
+        [
+          ["vibe", { state: "needs-setup", methodId: "browser-auth-delegated" }],
+          ["api", { state: "needs-setup", methodId: "studio-api-key" }],
+        ],
+      );
       assert.deepEqual(
         snapshot.models.map((model) => model.slug),
         ["default"],
