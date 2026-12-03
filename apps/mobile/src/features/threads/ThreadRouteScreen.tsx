@@ -61,7 +61,7 @@ import { cn } from "../../lib/cn";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { useStableCallback } from "../../lib/useStableCallback";
-import { connectionRetryLabel } from "./floating-working-status";
+import { presentCachedThreadActivity } from "./cached-thread-activity";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useThreadShell } from "../../state/entities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
@@ -148,7 +148,6 @@ function firstRouteParam(value: string | string[] | undefined): string | null {
   return first === undefined || first.trim().length === 0 ? null : first;
 }
 
-const RECONNECT_ERROR_DELAY_MS = 5_000;
 const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
 
 // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
@@ -622,6 +621,31 @@ function ThreadRouteContent(
   const gitState = useSelectedThreadGitState();
   const gitActions = useSelectedThreadGitActions();
   const requests = useSelectedThreadRequests();
+  const params = props.route.params ?? {};
+  const environmentIdRaw = firstRouteParam(params.environmentId);
+  const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
+  const threadId = firstRouteParam(params.threadId);
+  const routeThreadIdentity =
+    environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
+  const routeEnvironmentRuntime = useRemoteEnvironmentRuntime(environmentId);
+  const routeConnectionState =
+    routeEnvironmentRuntime?.connectionState ?? (environmentId ? "available" : connectionState);
+  const routeConnectionError = routeEnvironmentRuntime
+    ? runtimeConnectionErrorText(routeEnvironmentRuntime, m)
+    : null;
+  const cachedThreadActivity = presentCachedThreadActivity(
+    {
+      connectionState: routeConnectionState,
+      detailStatus: selectedThreadDetailState.status,
+      environmentLabel: selectedEnvironmentConnection?.environmentLabel ?? null,
+      awaitingApproval: routeEnvironmentRuntime?.connectionAwaitingApproval === true,
+      activeWorkStartedAt: composer.activeWorkStartedAt,
+      runlessWorkActive: composer.runlessWorkActive,
+      interruptible: composer.interruptibleRunId !== null,
+      runStatus: composer.selectedThreadActivityRun?.status ?? null,
+    },
+    m,
+  );
   useThreadStatusAnnouncements({
     threadKey:
       selectedThread === null || isProviderNativeSubagentThread(selectedThread.source)
@@ -636,7 +660,9 @@ function ThreadRouteContent(
     userInputRequestId: requests.activePendingUserInput?.requestId ?? null,
     shellRequestId: selectedThread?.source.pendingRuntimeRequest?.id ?? null,
     shellPendingUserInput: selectedThread?.hasPendingUserInput === true,
-    working: composer.activeWorkStartedAt !== null || composer.isCompacting,
+    working:
+      cachedThreadActivity.authoritative &&
+      (composer.activeWorkStartedAt !== null || composer.isCompacting),
     run: composer.selectedThreadAnnouncedRun,
     detailBehind: composer.selectedThreadDetailBehindShell,
   });
@@ -729,12 +755,6 @@ function ThreadRouteContent(
       params: { environmentId: selectedThread.environmentId, threadId: mergeBackTargetThreadId },
     });
   };
-  const params = props.route.params ?? {};
-  const environmentIdRaw = firstRouteParam(params.environmentId);
-  const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
-  const threadId = firstRouteParam(params.threadId);
-  const routeThreadIdentity =
-    environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
   // The chosen mode survives thread switches; "route" only applies while the route
   // supplies an inspector, which is also the default whenever it does.
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
@@ -756,12 +776,6 @@ function ThreadRouteContent(
   useEffect(() => {
     if (previewTarget) revealPreview();
   }, [previewTarget]);
-  const routeEnvironmentRuntime = useRemoteEnvironmentRuntime(environmentId);
-  const routeConnectionState =
-    routeEnvironmentRuntime?.connectionState ?? (environmentId ? "available" : connectionState);
-  const routeConnectionError = routeEnvironmentRuntime
-    ? runtimeConnectionErrorText(routeEnvironmentRuntime, m)
-    : null;
   const selectedThreadWithDraftSettings = selectedThread
     ? {
         ...selectedThread,
@@ -1261,22 +1275,6 @@ function ThreadRouteContent(
           connectionState: routeConnectionState,
           resolve: m,
         });
-  const connectionRetrying =
-    routeConnectionState === "connecting" || routeConnectionState === "reconnecting";
-  // Connection failures survive retries and app suspension.
-  const retryConnectionError = useDelayedStatus(
-    `${environmentId}:${connectionRetrying && routeConnectionError !== null}`,
-    connectionRetrying ? routeConnectionError : null,
-    RECONNECT_ERROR_DELAY_MS,
-  );
-  const connectionStatusLabel = connectionRetryLabel(
-    {
-      connectionError: retryConnectionError,
-      connectionState: routeConnectionState,
-      connectionAwaitingApproval: routeEnvironmentRuntime?.connectionAwaitingApproval === true,
-    },
-    m,
-  );
   // A thread this client is creating has nothing older to sync.
   const threadSyncLabel =
     creationState === null
@@ -1290,7 +1288,7 @@ function ThreadRouteContent(
   // Transient states go in the header subtitle so the composer's status slot doesn't jump.
   const threadStatusLabel = useDelayedStatus(
     selectedThread === null ? "" : scopedThreadKey(selectedThread.environmentId, selectedThread.id),
-    connectionStatusLabel !== null ? connectionStatusLabel : threadSyncLabel,
+    cachedThreadActivity.primaryLabel ?? threadSyncLabel,
   );
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
@@ -1368,11 +1366,12 @@ function ThreadRouteContent(
           creationState?.kind === "preparing" ||
           (worktreeSetup !== null && setupTurnStartedAt === null)
             ? null
-            : composer.activeWorkStartedAt
+            : cachedThreadActivity.activeWorkStartedAt
         }
         isCompacting={composer.isCompacting}
         compactBeforeSend={composer.compactBeforeSend}
-        runlessWorkActive={composer.runlessWorkActive}
+        runlessWorkActive={cachedThreadActivity.runlessWorkActive}
+        liveProgressAuthoritative={cachedThreadActivity.authoritative}
         extensionStatuses={composer.extensionStatuses}
         providerSubagentStatus={composer.providerSubagentStatus}
         creationState={creationState}
@@ -1396,7 +1395,7 @@ function ThreadRouteContent(
         connectionStateLabel={routeConnectionState}
         historyControls={historyControls}
         activeThreadBusy={composer.activeThreadBusy}
-        canStopThread={stopTarget !== null}
+        canStopThread={cachedThreadActivity.authoritative && stopTarget !== null}
         queuedRunEdit={composer.queuedRunEdit}
         composerDraftKey={composer.composerDraftKey}
         followUpBehavior={composer.followUpBehavior}

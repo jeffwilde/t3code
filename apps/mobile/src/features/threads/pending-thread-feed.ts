@@ -200,9 +200,11 @@ export function createPendingTurnAppender() {
   let activity: Extract<ThreadFeedEntry, { readonly type: "thinking" }> | null = null;
   return (
     feed: ReadonlyArray<PendingThreadFeedEntry>,
-    options: { readonly zen: boolean },
+    options: { readonly zen: boolean; readonly deliverable?: boolean },
     resolve: MessageResolver = m,
   ): ReadonlyArray<PendingThreadFeedEntry | PendingFoldFeedEntry> => {
+    // A closed route cannot show Sending or Starting. The message caption says it is waiting.
+    if (options.deliverable === false) return feed;
     const last = feed.at(-1);
     if (
       last?.type !== "message" ||

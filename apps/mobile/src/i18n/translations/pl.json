@@ -12634,6 +12634,9 @@
   "a6fa2e924e9b2ab2": "Wznów przy resecie",
   "ed41217140d59b44": "Uśpij do resetu",
   "e2dd1df33d37f171": "Osiągnięto limit użycia ChatGPT",
+  "0670e7f30dbecd48": "Oczekiwanie na zatwierdzenie urządzenia",
+  "16e191c7bfc8f590": ["Rozłączono z ", ["environmentLabel"]],
+  "95b03400bf1e560d": "Oczekiwanie na połączenie",
   "10521545b6e92148": "Wybrany projekt jest niedostępny. Połącz się ponownie i spróbuj ponownie.",
   "d34728de093178e2": "Serwer nie zgłosił, czy ten projekt znajduje się w katalogu głównym repozytorium, więc tego worktree nie można bezpiecznie użyć ponownie. Zaktualizuj serwer lub wybierz inną gałąź.",
   "19884bc2089327b0": "Ten projekt jest podkatalogiem repozytorium. Wybierz inną gałąź albo dodaj katalog główny repozytorium jako projekt, aby użyć tego worktree ponownie.",
@@ -12664,9 +12667,6 @@
     ]
   ],
   "17b875b68b15c9d7": "Przewiń na koniec",
-  "0670e7f30dbecd48": "Oczekiwanie na zatwierdzenie urządzenia",
-  "54749e4dbf685fcb": "Łączenie ponownie…",
-  "20973d6691a119af": "Ponawianie połączenia…",
   "fc316c5cb7f4a88f": [
     "Nie udało się połączyć z ",
     ["environmentLabel"],

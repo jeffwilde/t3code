@@ -265,6 +265,11 @@ export interface ThreadDetailScreenProps {
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
+  /**
+   * False while a cached snapshot must not present live work. Defaults to true so a local
+   * draft keeps its own preparing state.
+   */
+  readonly liveProgressAuthoritative?: boolean;
   readonly providerSubagentStatus?: ProviderSubagentStatus | null;
   readonly extensionStatuses?: NonNullable<OrchestrationV2ProviderSession["extensionStatuses"]>;
   readonly isCompacting: boolean;
@@ -865,7 +870,11 @@ function ThreadDetailBody(
       return connectionStatus;
     }
     // Before the request check: an agent stuck on an approval may also ignore Stop.
-    if (runStop !== null && contentPresentationKind === "ready") {
+    if (
+      runStop !== null &&
+      contentPresentationKind === "ready" &&
+      props.liveProgressAuthoritative !== false
+    ) {
       const unresponsive = runStop.state === "unresponsive";
       return {
         kind: "stop",
@@ -895,7 +904,14 @@ function ThreadDetailBody(
     }
     if (props.creationState?.kind === "preparing") {
       // The feed shows worktree setup in place, so only a plain start needs the pill.
-      if (props.worktreeSetup || props.creationState.preparingWorktree) return null;
+      // A closed route has no live start to announce.
+      if (
+        props.connectionStateLabel !== "connected" ||
+        props.worktreeSetup ||
+        props.creationState.preparingWorktree
+      ) {
+        return null;
+      }
       return { kind: "preparing", label: gt`Starting…` };
     }
     if (props.creationState?.kind === "failed") {
@@ -1611,6 +1627,7 @@ function ThreadDetailBody(
                   latestRun={props.activityRun}
                   activeWorkStartedAt={props.activeWorkStartedAt}
                   runlessWorkActive={props.runlessWorkActive ?? false}
+                  pendingDeliveryDeliverable={props.connectionStateLabel === "connected"}
                   listRef={listRef}
                   freeze={freeze}
                   anchorMessageId={anchorMessageId}

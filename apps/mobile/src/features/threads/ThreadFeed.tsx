@@ -279,6 +279,7 @@ import {
   ThreadWorkLog,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
+import { pendingMessageCaption } from "./cached-thread-activity";
 import {
   appendGuestPendingMessages,
   appendPendingThreadMessages,
@@ -417,6 +418,8 @@ export interface ThreadFeedProps {
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
+  /** False while the socket cannot deliver the outbox. Defaults to deliverable. */
+  readonly pendingDeliveryDeliverable?: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
   readonly freeze: SharedValue<boolean>;
   readonly anchorMessageId: MessageId | null;
@@ -2021,6 +2024,7 @@ function renderFeedEntry(
     | "skills"
     | "dispatchingMessageId"
     | "onEditPendingMessage"
+    | "pendingDeliveryDeliverable"
     | "threadId"
     | "workspaceRoot"
     | "worktreeSetup"
@@ -2686,10 +2690,14 @@ function renderFeedEntry(
                 </Text>
               ) : null}
               <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
-                {entry.pendingMessage &&
-                !entry.acknowledged &&
-                entry.id !== props.pendingFoldMessageId
-                  ? m(msg({ context: "message not yet sent" })`Pending`)
+                {entry.pendingMessage && entry.id !== props.pendingFoldMessageId
+                  ? (pendingMessageCaption(
+                      {
+                        acknowledged: entry.acknowledged === true,
+                        deliverable: props.pendingDeliveryDeliverable !== false,
+                      },
+                      m,
+                    ) ?? props.formatMessageTime(message.createdAt))
                   : props.formatMessageTime(message.createdAt)}
               </Text>
               {props.onEditPendingMessage !== null &&
@@ -3938,7 +3946,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const presentedFeed = appendGuestPendingMessages(
     appendPendingTurn(
       useThreadFeedPresentation(props, expandedTurnIds, expandedWorkGroups, revealedMessageId),
-      { zen: props.toolCallVisibility === "zen" },
+      {
+        zen: props.toolCallVisibility === "zen",
+        deliverable: props.pendingDeliveryDeliverable !== false,
+      },
       m,
     ),
     guestShare,
@@ -4359,6 +4370,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             formatMessageTime,
             environmentId: props.environmentId,
             dispatchingMessageId: props.dispatchingMessageId,
+            pendingDeliveryDeliverable: props.pendingDeliveryDeliverable,
             pendingFoldMessageId,
             setupFoldRowId,
             worktreeSetup: props.worktreeSetup,

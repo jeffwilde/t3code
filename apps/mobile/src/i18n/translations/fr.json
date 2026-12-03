@@ -11671,6 +11671,9 @@
   "a6fa2e924e9b2ab2": "Reprendre à la réinitialisation",
   "ed41217140d59b44": "Reporter jusqu’à la réinitialisation",
   "e2dd1df33d37f171": "Limite d’utilisation ChatGPT atteinte",
+  "0670e7f30dbecd48": "En attente d’approbation de l’appareil",
+  "16e191c7bfc8f590": ["Déconnecté de ", ["environmentLabel"]],
+  "95b03400bf1e560d": "En attente de connexion",
   "10521545b6e92148": "Le projet sélectionné n’est pas disponible. Reconnectez-vous et réessayez.",
   "d34728de093178e2": "Le serveur n’a pas indiqué si ce projet est à la racine du dépôt, ce worktree ne peut donc pas être réutilisé en toute sécurité. Mettez à jour le serveur ou choisissez une autre branche.",
   "19884bc2089327b0": "Ce projet est un sous-répertoire du dépôt. Choisissez une autre branche ou ajoutez la racine du dépôt comme projet pour réutiliser ce worktree.",
@@ -11703,9 +11706,6 @@
     ]
   ],
   "17b875b68b15c9d7": "Faire défiler jusqu’à la fin",
-  "0670e7f30dbecd48": "En attente d’approbation de l’appareil",
-  "54749e4dbf685fcb": "Reconnexion…",
-  "20973d6691a119af": "Nouvelle tentative de connexion…",
   "fc316c5cb7f4a88f": [
     "Échec de la connexion à ",
     ["environmentLabel"],

@@ -11664,6 +11664,9 @@
   "a6fa2e924e9b2ab2": "Bei Zurücksetzung fortsetzen",
   "ed41217140d59b44": "Bis zur Zurücksetzung zurückstellen",
   "e2dd1df33d37f171": "ChatGPT-Nutzungslimit erreicht",
+  "0670e7f30dbecd48": "Warte auf Gerätegenehmigung",
+  "16e191c7bfc8f590": ["Getrennt von ", ["environmentLabel"]],
+  "95b03400bf1e560d": "Warte auf Verbindung",
   "10521545b6e92148": "Das ausgewählte Projekt ist nicht verfügbar. Verbinde dich erneut und versuch es noch einmal.",
   "d34728de093178e2": "Der Server hat nicht gemeldet, ob dieses Projekt im Repository-Stammverzeichnis liegt, daher kann dieser Worktree nicht sicher wiederverwendet werden. Aktualisiere den Server oder wähle einen anderen Branch.",
   "19884bc2089327b0": "Dieses Projekt ist ein Unterverzeichnis eines Repositorys. Wähle einen anderen Branch oder füge das Repository-Stammverzeichnis als Projekt hinzu, um diesen Worktree wiederzuverwenden.",
@@ -11696,9 +11699,6 @@
     ]
   ],
   "17b875b68b15c9d7": "Zum Ende scrollen",
-  "0670e7f30dbecd48": "Warte auf Gerätegenehmigung",
-  "54749e4dbf685fcb": "Verbinde neu…",
-  "20973d6691a119af": "Verbindung wird erneut versucht…",
   "fc316c5cb7f4a88f": [
     "Verbindung zu ",
     ["environmentLabel"],
