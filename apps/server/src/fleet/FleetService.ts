@@ -1,4 +1,5 @@
 import {
+  AuthSessionId,
   FleetError,
   type FleetApprovalKeyRegisterInput,
   type FleetApprovalKeyRegisterResult,
@@ -26,6 +27,17 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+
+import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
+import * as FleetApprovals from "./FleetApprovals.ts";
+import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
+import * as FleetDelivery from "./FleetDelivery.ts";
+import * as FleetHostRecords from "./FleetHostRecords.ts";
+import * as FleetLedger from "./FleetLedger.ts";
+import * as FleetMembership from "./FleetMembership.ts";
+import * as FleetOperations from "./FleetOperations.ts";
+import * as FleetStore from "./FleetStore.ts";
+import * as FleetTransport from "./FleetTransport.ts";
 
 /**
  * The fleet this host belongs to: members, host records and durable fleet operations. A client
@@ -87,6 +99,71 @@ export const layer = Layer.succeed(
       return yield* noFleet;
     }),
   }),
+);
+
+/** The fleet core over one transport: in-process for tests, the fleet API once links exist. */
+export const makeLayerCore = <E, R>(transport: Layer.Layer<FleetTransport.FleetTransport, E, R>) =>
+  FleetOperations.layer.pipe(
+    Layer.provideMerge(FleetHostRecords.layer),
+    Layer.provideMerge(FleetDelivery.layer),
+    Layer.provideMerge(FleetApprovals.layer),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        FleetApprovalKeys.layer,
+        FleetLedger.layer,
+        FleetMembership.layer,
+        FleetChangePolicyStore.layer,
+      ),
+    ),
+    Layer.provideMerge(FleetApprovalKeys.layerSessions),
+    Layer.provideMerge(FleetStore.layer),
+    Layer.provideMerge(transport),
+  );
+
+const makeLive = Effect.gen(function* () {
+  const operations = yield* FleetOperations.FleetOperations;
+  const records = yield* FleetHostRecords.FleetHostRecords;
+  const membership = yield* FleetMembership.FleetMembership;
+  const keys = yield* FleetApprovalKeys.FleetApprovalKeys;
+  // Operations a restart interrupted are delivered again; recipients apply each id once.
+  yield* operations.resume.pipe(Effect.ignore({ log: true }), Effect.forkScoped);
+  return FleetService.of({
+    members: membership.members.pipe(Effect.map((members) => ({ members }))),
+    hostRecord: Effect.fn("FleetService.hostRecord")(function* (input: FleetHostRecordInput) {
+      return yield* records.read(input.environmentId);
+    }),
+    startOperation: Effect.fn("FleetService.startOperation")(function* (
+      input: FleetOperationStartInput,
+    ) {
+      return yield* operations.start(input);
+    }),
+    subscribeOperation: (input: FleetOperationInput) => operations.subscribe(input.operationId),
+    respondOperation: Effect.fn("FleetService.respondOperation")(function* (
+      input: FleetOperationRespondInput,
+    ) {
+      return yield* operations.respond(input);
+    }),
+    cancelOperation: Effect.fn("FleetService.cancelOperation")(function* (
+      input: FleetOperationInput,
+    ) {
+      return yield* operations.cancel(input.operationId);
+    }),
+    registerApprovalKey: Effect.fn("FleetService.registerApprovalKey")(function* (
+      input: FleetApprovalKeyRegisterInput,
+      sessionId: string,
+    ) {
+      return yield* keys.register(input, AuthSessionId.make(sessionId));
+    }),
+  });
+});
+
+/**
+ * The real fleet service. Until fleet links exist (after the trust design's review) a host
+ * reaches no other member, so operations apply on this host and report the others unreachable.
+ * `server.ts` switches to it once its dependencies are wired (change request w1-003).
+ */
+export const layerLive = Layer.effect(FleetService, makeLive).pipe(
+  Layer.provide(makeLayerCore(FleetTransport.layerUnlinked)),
 );
 
 const notFound = (detail: string) => new FleetError({ reason: "not-found", detail });

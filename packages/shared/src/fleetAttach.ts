@@ -1,7 +1,14 @@
 /**
- * Turn a fleet T3 origin into the attach grant beside it, and read the
- * one-time pairing code only when that grant echoes the same origin.
+ * Plan which fleet hosts a client still needs a pairing for, and keep one pairing per host in
+ * flight. Talking to a pairing route belongs to the installation's pairing adapter.
  */
+import {
+  attachMissingHostsViaService,
+  attachServiceUrl,
+  pairingCodeFromAttach,
+  probeAttachService,
+  type AttachServiceConfig,
+} from "./fleet/adapters/attach-service/attachService.ts";
 import { parseFleetTargets } from "./fleetTopology.ts";
 
 export interface FleetAttachTarget {
@@ -13,63 +20,9 @@ export interface FleetAttachTarget {
 export function fleetRequestSignal(timeoutMs = 8_000): AbortSignal {
   if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(timeoutMs);
   const controller = new AbortController();
+  // @effect-diagnostics-next-line globalTimers:off -- React Native has no AbortSignal.timeout.
   setTimeout(() => controller.abort(), timeoutMs);
   return controller.signal;
-}
-
-/** The attach grant listens on the tailnet port beside the existing T3 origin. */
-export function fleetAttachUrl(origin: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(origin);
-  } catch {
-    return null;
-  }
-  if (
-    url.protocol !== "https:" ||
-    url.port !== "8445" ||
-    !url.hostname.endsWith(".bee-lime.ts.net") ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.pathname !== "/" ||
-    url.search !== "" ||
-    url.hash !== ""
-  ) {
-    return null;
-  }
-  url.port = "8446";
-  url.pathname = "/v1/fleet/attach";
-  return url.toString();
-}
-
-/** Read the one-time code only when the grant echoed the same T3 origin. */
-export function pairingCodeFromAttach(origin: string, body: unknown): string | null {
-  if (body === null || typeof body !== "object" || Array.isArray(body)) return null;
-  const record = body as Record<string, unknown>;
-  if (record.origin !== origin || typeof record.pairingUrl !== "string") return null;
-  let url: URL;
-  try {
-    url = new URL(record.pairingUrl);
-  } catch {
-    return null;
-  }
-  let expected: URL;
-  try {
-    expected = new URL(origin);
-  } catch {
-    return null;
-  }
-  if (url.origin !== expected.origin || url.pathname !== "/pair" || !url.hash.startsWith("#token=")) {
-    return null;
-  }
-  let token = "";
-  try {
-    token = decodeURIComponent(url.hash.slice("#token=".length));
-  } catch {
-    return null;
-  }
-  if (token.length < 8 || token.length > 512 || /\s/.test(token)) return null;
-  return token;
 }
 
 /** Hosts whose environment is not already saved. The saved set is not copied. */
@@ -116,10 +69,16 @@ export function fleetAttachPassComplete(input: {
   return input.attachRemaining === 0 && input.offline === 0 && input.awaitingSession === 0;
 }
 
-/** Short tailnet name, such as `p1`, for a host the grant URL accepts. */
+/** First hostname label of an https origin, such as `p1`, to name a host to the user. */
 export function fleetHostLabel(origin: string): string | null {
-  if (fleetAttachUrl(origin) === null) return null;
-  const label = new URL(origin).hostname.split(".")[0] ?? "";
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  const label = url.hostname.split(".")[0] ?? "";
   if (!/^[a-z0-9-]{1,32}$/.test(label)) return null;
   return label;
 }
@@ -176,7 +135,7 @@ export function fleetSignInGeneration(): number {
   return signInGeneration;
 }
 
-/** Call after Robo sign-in succeeds so a failed grant can run again immediately. */
+/** Call after owner sign-in succeeds so a failed grant can run again immediately. */
 export function noteFleetSignIn(): void {
   signInGeneration += 1;
 }
@@ -355,15 +314,9 @@ export async function fleetPersistPairing(input: {
 }
 
 /**
- * Keep a verified fresh live pair before asking the attach grant for anything.
- * A working T3 socket on the approved origin stays kept when that grant is down,
- * and the grant is not probed. Repair a reachable host that is new, disconnected,
- * or saved at a different origin. An unreachable host is named and not re-paired.
- * A host that just paired and is waiting for its session is kept without another mint.
- * A saved approved route whose supervisor is reconnecting is kept too. Repair a
- * stale origin, or a route whose phase is a real failure. An in-flight attempt
- * and a recent persisted pair are kept. A failed attempt waits out its cadence
- * unless sign-in has changed.
+ * Split hosts into keep, attach and offline. A live pair on its approved origin, an in-flight or recent
+ * grant, a recovering supervisor and a pair waiting for its session are kept without a probe; a failed
+ * grant waits out its cadence unless sign-in changed. Only a reachable new, disconnected or moved host attaches.
  */
 export async function divideFleetHosts(input: {
   readonly targets: readonly FleetAttachTarget[];
@@ -405,12 +358,7 @@ export async function divideFleetHosts(input: {
         continue;
       }
     }
-    if (
-      saved &&
-      connected &&
-      recorded !== undefined &&
-      sameHttpOrigin(recorded, target.origin)
-    ) {
+    if (saved && connected && recorded !== undefined && sameHttpOrigin(recorded, target.origin)) {
       keep.push(target.environmentId);
       continue;
     }
@@ -447,27 +395,11 @@ export async function divideFleetHosts(input: {
   return { keep, attach, offline };
 }
 
-/** The grant is up only when it refuses an anonymous request. A dead socket is offline. */
-export async function probeFleetGrant(origin: string, fetchImpl: typeof fetch): Promise<boolean> {
-  const attach = fleetAttachUrl(origin);
-  if (attach === null) return false;
-  try {
-    const response = await fetchImpl(attach, {
-      method: "POST",
-      redirect: "error",
-      signal: fleetRequestSignal(2_000),
-    });
-    return response.status === 401;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Hosts that still need a grant. A saved computer that is not connected is
  * included so an update can restore it. A live connection is left alone.
  * This cannot tell an offline host from a disconnected one. Callers that can
- * probe the grant use `divideFleetHosts` instead.
+ * probe the pairing route use `divideFleetHosts` instead.
  */
 export function selectFleetHostsToAttach(
   targets: readonly FleetAttachTarget[],
@@ -482,7 +414,7 @@ export function selectFleetHostsToAttach(
 }
 
 /**
- * Pull one fleet target document out of a Liveplane payload.
+ * Pull one fleet target document out of a directory payload.
  * The bearer is never part of the document. A payload that also contains
  * some other array is accepted only when one array is a target list.
  */
@@ -499,85 +431,6 @@ export function fleetTargetDocumentFromText(text: string): string | null {
   }
   if (found.length !== 1) return null;
   return found[0] ?? null;
-}
-
-/**
- * Mint a pairing code for each unsaved host and hand the pairing URL to the client.
- * A failed grant is pending, not a saved connection. Codes are not returned.
- * `claim` runs immediately before the POST. A false claim belongs to another kick:
- * it is pending and is not settled. `settle` classifies 503, a rejected pair, and cancel.
- */
-export async function attachMissingFleetHostsViaGrant(input: {
-  readonly accessToken: string;
-  readonly targets: readonly FleetAttachTarget[];
-  readonly savedEnvironmentIds: ReadonlySet<string>;
-  readonly fetchImpl: typeof fetch;
-  readonly claim?: (environmentId: string) => boolean;
-  readonly settle?: (environmentId: string, outcome: FleetGrantOutcome) => void;
-  readonly pair: (pairingUrl: string, environmentId: string) => Promise<boolean | "cancelled">;
-}): Promise<{ readonly paired: number; readonly pending: number }> {
-  if (input.accessToken.length < 20 || /\s/.test(input.accessToken)) {
-    return { paired: 0, pending: 0 };
-  }
-  let paired = 0;
-  let pending = 0;
-  const fail = (environmentId: string) => {
-    input.settle?.(environmentId, "failed");
-    pending += 1;
-  };
-  for (const target of selectMissingFleetHosts(input.targets, input.savedEnvironmentIds)) {
-    if (input.claim !== undefined && !input.claim(target.environmentId)) {
-      pending += 1;
-      continue;
-    }
-    const attach = fleetAttachUrl(target.origin);
-    if (attach === null) {
-      fail(target.environmentId);
-      continue;
-    }
-    let response: Response;
-    try {
-      response = await input.fetchImpl(attach, {
-        method: "POST",
-        redirect: "error",
-        signal: fleetRequestSignal(),
-        headers: { authorization: `Bearer ${input.accessToken}` },
-      });
-    } catch {
-      fail(target.environmentId);
-      continue;
-    }
-    if (!response.ok) {
-      fail(target.environmentId);
-      continue;
-    }
-    let body: unknown;
-    try {
-      body = await response.json();
-    } catch {
-      fail(target.environmentId);
-      continue;
-    }
-    const code = pairingCodeFromAttach(target.origin, body);
-    const record = body as { pairingUrl?: unknown };
-    if (code === null || typeof record.pairingUrl !== "string") {
-      fail(target.environmentId);
-      continue;
-    }
-    const wrote = await input.pair(record.pairingUrl, target.environmentId);
-    if (wrote === "cancelled") {
-      input.settle?.(target.environmentId, "cancelled");
-      pending += 1;
-      continue;
-    }
-    if (wrote === true) {
-      input.settle?.(target.environmentId, "persisted");
-      paired += 1;
-    } else {
-      fail(target.environmentId);
-    }
-  }
-  return { paired, pending };
 }
 
 function balancedArrayEnd(text: string, open: number): number | null {
@@ -600,4 +453,36 @@ function balancedArrayEnd(text: string, open: number): number | null {
     }
   }
   return null;
+}
+
+let configuredAttachService: AttachServiceConfig | null = null;
+
+/** The installation's attach service, from its client bootstrap. Null turns attach off. */
+export function configureFleetAttachService(config: AttachServiceConfig | null): void {
+  configuredAttachService = config;
+}
+
+/** @deprecated Use `attachServiceUrl` from the attach-service adapter with its config. */
+export function fleetAttachUrl(origin: string): string | null {
+  return configuredAttachService === null
+    ? null
+    : attachServiceUrl(origin, configuredAttachService);
+}
+
+/** @deprecated Import from the attach-service adapter. */
+export { pairingCodeFromAttach };
+
+/** @deprecated Use `probeAttachService` from the attach-service adapter with its config. */
+export async function probeFleetGrant(origin: string, fetchImpl: typeof fetch): Promise<boolean> {
+  return configuredAttachService === null
+    ? false
+    : probeAttachService(origin, configuredAttachService, fetchImpl);
+}
+
+/** @deprecated Use `attachMissingHostsViaService` from the attach-service adapter with its config. */
+export async function attachMissingFleetHostsViaGrant(
+  input: Omit<Parameters<typeof attachMissingHostsViaService>[0], "config">,
+): Promise<{ readonly paired: number; readonly pending: number }> {
+  if (configuredAttachService === null) return { paired: 0, pending: 0 };
+  return attachMissingHostsViaService({ ...input, config: configuredAttachService });
 }
