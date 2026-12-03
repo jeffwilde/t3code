@@ -6,6 +6,7 @@ import type {
   EnvironmentId,
   FleetOperation,
   FleetOperationRequest,
+  FleetRepairPrepareResult,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import { FAKE_FLEET_ALPHA } from "@t3tools/shared/fleetFixtures";
@@ -23,11 +24,14 @@ export interface FakeFleetClient {
     readonly request: FleetOperationRequest;
     readonly hosts: ReadonlyArray<EnvironmentId> | undefined;
   }>;
+  /** Repairs the app was asked to start. */
+  readonly launched: Array<FleetRepairPrepareResult>;
 }
 
 export async function fakeFleetClient(open: Pick<Window, "open"> = { open: () => null }) {
   const rpc = await Effect.runPromise(makeFakeFleetRpc);
   const approvals: FakeFleetClient["approvals"] = [];
+  const launched: FakeFleetClient["launched"] = [];
   const { platform, reserveTab } = makeWebFleetPlatform(open);
   const client: FleetClient = {
     rpc,
@@ -38,8 +42,9 @@ export async function fakeFleetClient(open: Pick<Window, "open"> = { open: () =>
         approvals.push({ request, hosts });
         return { approval: "signed-by-this-device" };
       }),
+    launchRepair: (prepared) => Effect.sync(() => void launched.push(prepared)),
   };
-  return { rpc, client, approvals } satisfies FakeFleetClient;
+  return { rpc, client, approvals, launched } satisfies FakeFleetClient;
 }
 
 export function startFakeOperation(rpc: FleetRpc, request: FleetOperationRequest) {

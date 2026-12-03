@@ -1,15 +1,21 @@
 import {
+  fleetViewModel,
   useFleetOperation as fleetOperation,
   useProviderSignIn as providerSignIn,
   type FleetOperationModel,
+  type FleetViewModel,
   type ProviderSignIn,
 } from "@t3tools/client-runtime/fleet";
 import type {
   EnvironmentId,
+  FleetMember,
   FleetOperation,
+  FleetOperationRequest,
   ProviderAuthState,
   ProviderInstanceId,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import type { AsyncResult } from "effect/reactivity";
 import { Atom } from "effect/reactivity";
 
@@ -51,4 +57,50 @@ export function operationModel(
     const operation = fleetOperation(client.rpc, coordinator, operationId);
     return { operation, state: Atom.make(operation.state) };
   });
+}
+
+/** Members as the coordinator knows them, with each one's last published record. */
+export function fleetViewAtom(
+  client: FleetClient,
+  coordinator: EnvironmentId,
+): Atom.Atom<
+  AsyncResult.AsyncResult<
+    { readonly members: ReadonlyArray<FleetMember>; readonly view: FleetViewModel },
+    unknown
+  >
+> {
+  return cached(client, `view\u0000${coordinator}`, () =>
+    Atom.make(
+      Effect.gen(function* () {
+        const { members } = yield* client.rpc.members(coordinator);
+        const records = yield* Effect.forEach(
+          members,
+          (member) =>
+            client.rpc
+              .hostRecord(coordinator, { environmentId: member.environmentId })
+              .pipe(Effect.option),
+          { concurrency: "unbounded" },
+        );
+        return { members, view: fleetViewModel(members, records.flatMap(Option.toArray)) };
+      }),
+    ),
+  );
+}
+
+/** Signs exactly this request for these hosts, then hands it to the coordinator. */
+export function startFleetOperation(
+  client: FleetClient,
+  coordinator: EnvironmentId,
+  request: FleetOperationRequest,
+  hosts?: ReadonlyArray<EnvironmentId>,
+) {
+  return client.approve(request, hosts).pipe(
+    Effect.flatMap((proof) =>
+      client.rpc.startOperation(coordinator, {
+        request,
+        proof,
+        ...(hosts === undefined ? {} : { hosts }),
+      }),
+    ),
+  );
 }

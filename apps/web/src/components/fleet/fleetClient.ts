@@ -4,6 +4,7 @@ import {
   type DesktopBridge,
   type EnvironmentId,
   type FleetOperationRequest,
+  type FleetRepairPrepareResult,
   type OwnerProof,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -22,6 +23,8 @@ export interface FleetClient {
     request: FleetOperationRequest,
     hosts: ReadonlyArray<EnvironmentId> | undefined,
   ) => Effect.Effect<OwnerProof, FleetError>;
+  /** Starts a prepared repair as a thread in the app; without it nothing offers a fix. */
+  readonly launchRepair?: (prepared: FleetRepairPrepareResult) => Effect.Effect<void, FleetError>;
 }
 
 export const FleetClientContext = createContext<FleetClient | null>(null);
