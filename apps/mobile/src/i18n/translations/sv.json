@@ -153,6 +153,8 @@
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
+  "4c961832afe2746a": "Change how changes reach the fleet",
+  "eea19da614fd9248": "Revoke a shared sign-in",
   "f0eb9567ace9af4c": "Waiting",
   "6e0f9eaa9dcfb7a1": "In progress",
   "bad8db1b9e89085b": "Done",
