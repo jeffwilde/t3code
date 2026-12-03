@@ -337,6 +337,8 @@ export const ServerProvider = Schema.Struct({
   burnRoutes: Schema.optionalKey(Schema.Boolean),
   versionAdvisory: Schema.optionalKey(ServerProviderVersionAdvisory),
   compatibilityAdvisory: Schema.optionalKey(ServerProviderCompatibilityAdvisory),
+  /** Fleet builds: repairs for this provider beyond its version advisory and sign-in. */
+  repair: Schema.optionalKey(ForwardCompatibleArray(RepairDescriptor)),
   updateState: Schema.optionalKey(ServerProviderUpdateState),
   /**
    * Stands for the machine slash commands and skills, which are then left out. Sent to clients
