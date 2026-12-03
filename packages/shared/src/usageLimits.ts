@@ -1,7 +1,6 @@
 import {
   type EnvironmentId,
   INCLUDED_API_WINDOW_ID,
-  type IncludedApiAllowance,
   type ModelSelection,
   type ServerSettings,
   type ProjectId,
@@ -35,23 +34,6 @@ import {
   routeBindingsFromSettings,
   routeWindowStillExhausted,
   selectionRouteId,
-  windowRouteId,
-} from "./subscriptionRoutes.ts";
-
-export {
-  agentLaunchSelection,
-  defaultRouteIdFor,
-  INCLUDED_API_ROUTE_ID,
-  type LimitRoute,
-  type LimitRouteAction,
-  type LimitRouteHost,
-  limitRouteActions,
-  migrateIncludedApiAllowances,
-  PLAN_ROUTE_ID,
-  type RouteBinding,
-  routeBindingsFromSettings,
-  selectionRouteId,
-  usageRoutes,
   windowRouteId,
 } from "./subscriptionRoutes.ts";
 
@@ -124,18 +106,6 @@ export function exhaustedUsageWindow(
     default:
       return exhausted[0];
   }
-}
-
-/** @deprecated Read `includedApiAllowances` as route bindings with `routeBindingsFromSettings`. */
-export function includedApiAllowanceFor(
-  allowances: readonly IncludedApiAllowance[] | undefined,
-  selection: { readonly instanceId: ProviderInstanceId; readonly model: string },
-): IncludedApiAllowance | undefined {
-  return allowances?.find(
-    (allowance) =>
-      allowance.providerInstanceId === selection.instanceId &&
-      (allowance.modelIds === undefined || allowance.modelIds.includes(selection.model)),
-  );
 }
 
 type RouteSettings = Pick<ServerSettings, "includedApiAllowances"> &

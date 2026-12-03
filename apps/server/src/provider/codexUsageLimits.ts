@@ -215,7 +215,7 @@ function codexResetCreditsToContract(
  * The plan and, when the account reports included API credit or the instance has set it up, the
  * included API route. Without the instance's own states nothing is selectable.
  */
-export function codexBurnRoutes(
+function codexBurnRoutes(
   windows: ReadonlyArray<ServerProviderUsageWindow>,
   states?: CodexRouteStates,
 ): ReadonlyArray<ProviderBurnRoute> {
