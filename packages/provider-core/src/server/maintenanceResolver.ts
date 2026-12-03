@@ -11,6 +11,7 @@ import type {
 import {
   ProviderDriverKind,
   type ProviderInstallEvidence,
+  type ProviderInstallManager,
   type RepairDescriptor,
   type ServerProvider,
   type ServerProviderVersionAdvisory,
@@ -18,6 +19,7 @@ import {
 import { compareSemverVersions, satisfiesSemverRange } from "@t3tools/shared/semver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { causeErrorTag } from "@t3tools/shared/observability";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Cache from "effect/Cache";
 import * as Config from "effect/Config";
@@ -300,6 +302,65 @@ function isMiseExecutablePath(commandPath: string): boolean {
 /** The Nix store is read-only, so no updater can replace a CLI that lives there. */
 export function isNixStoreCommandPath(commandPath: string): boolean {
   return normalizeCommandPath(commandPath).startsWith("/nix/store/");
+}
+
+/** `/nix/store/<hash>-<name>` of a path inside the store. */
+function nixStorePrefix(commandPath: string): string | undefined {
+  return commandPath.replaceAll("\\", "/").match(/^\/nix\/store\/[^/]+/)?.[0];
+}
+
+// Installers the resolver recognised but cannot update, keyed by the capabilities it returned.
+const installManagers = new WeakMap<ProviderMaintenanceCapabilities, ProviderInstallManager>();
+
+function withInstallManager(
+  capabilities: ProviderMaintenanceCapabilities,
+  manager: ProviderInstallManager,
+): ProviderMaintenanceCapabilities {
+  const tagged = { ...capabilities };
+  installManagers.set(tagged, manager);
+  return tagged;
+}
+
+const managerByLockKey: ReadonlyArray<readonly [RegExp, ProviderInstallManager]> = [
+  [/^npm-global:/, "npm"],
+  [/^pnpm-global$/, "pnpm"],
+  [/^bun-global$/, "bun"],
+  [/^yarn-global$/, "yarn"],
+  [/^vite-plus-global$/, "vite-plus"],
+  [/^homebrew$/, "homebrew"],
+  [/^mise$/, "mise"],
+  [/-native$/, "native"],
+];
+
+/**
+ * How the CLI was installed, as the resolver classified it. Fleet builds publish this instead of
+ * an update instruction, so the installation's skills, not the product, name the repair route.
+ */
+export function describeProviderInstallEvidence(
+  capabilities: ProviderMaintenanceCapabilities,
+): ProviderInstallEvidence | undefined {
+  const installPath = capabilities.installPath;
+  const manager: ProviderInstallManager =
+    installManagers.get(capabilities) ??
+    (capabilities.managedUpdate
+      ? "t3-managed"
+      : installPath && isNixStoreCommandPath(installPath)
+        ? "nix-store"
+        : (managerByLockKey.find(([pattern]) =>
+            pattern.test(capabilities.update?.lockKey ?? ""),
+          )?.[1] ?? "unknown"));
+  if (manager === "unknown" && installPath === undefined && capabilities.packageName === null) {
+    return undefined;
+  }
+  const storePrefix =
+    manager === "nix-store" && installPath ? nixStorePrefix(installPath) : undefined;
+  return {
+    manager,
+    ...(installPath ? { executableRealPath: installPath } : {}),
+    ...(capabilities.packageName ? { packageName: capabilities.packageName } : {}),
+    ...(storePrefix ? { storePrefix } : {}),
+    ...(manager === "nix-store" ? { readOnly: true } : {}),
+  };
 }
 
 const winGetClaudeCommandPath =
@@ -910,7 +971,7 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
     context.platform === "win32" &&
     commandPaths.some(isWinGetClaudeCommandPath)
   ) {
-    return manual;
+    return withInstallManager(manual, "winget");
   }
   // Chocolatey's package directory is writable only by administrators, so an
   // unelevated server cannot run `choco upgrade`; `claude update` through the
@@ -921,7 +982,7 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
     commandPaths.some((commandPath) => isChocolateyClaudeCommandPath(commandPath, context.env))
   ) {
     const services = yield* Effect.context<ProviderMaintenanceResolverServices>();
-    return makeManualOnlyProviderMaintenanceCapabilities({
+    const chocolatey = makeManualOnlyProviderMaintenanceCapabilities({
       provider: definition.provider,
       packageName,
       installPath: context.realCommandPath,
@@ -937,6 +998,7 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
         Effect.provideContext(services),
       ),
     });
+    return withInstallManager(chocolatey, "chocolatey");
   }
 
   const mise = yield* resolveMiseProviderMaintenance(
@@ -947,16 +1009,19 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
   if (mise) return mise;
   // After mise: a shim of a Nix-installed mise resolves into the store, yet its installs are writable.
   if (commandPaths.some(isNixStoreCommandPath)) {
-    return manual;
+    return withInstallManager(manual, "nix-store");
   }
   const macPortsName = yield* resolveMacPortsOwner(context);
   if (macPortsName !== null) {
-    return makeManualOnlyProviderMaintenanceCapabilities({
-      provider: definition.provider,
-      packageName,
-      installPath: context.realCommandPath,
-      ...(macPortsName ? { manualCommand: `sudo port upgrade ${macPortsName}` } : {}),
-    });
+    return withInstallManager(
+      makeManualOnlyProviderMaintenanceCapabilities({
+        provider: definition.provider,
+        packageName,
+        installPath: context.realCommandPath,
+        ...(macPortsName ? { manualCommand: `sudo port upgrade ${macPortsName}` } : {}),
+      }),
+      "macports",
+    );
   }
 
   const nativeUpdate = definition.nativeUpdate;
@@ -1496,7 +1561,13 @@ export class ProviderMaintenanceDescribers extends Context.Reference<{
     readonly capabilities: ProviderMaintenanceCapabilities;
   }) => RepairDescriptor | undefined;
 }>("t3/provider-core/ProviderMaintenanceDescribers", {
-  defaultValue: () => ({ describeEvidence: () => undefined, describeRepair: () => undefined }),
+  // Fleet builds record install evidence; the server's repair presenter turns it into descriptors.
+  defaultValue: () => ({
+    describeEvidence: fleetPrivateBuild
+      ? ({ capabilities }) => describeProviderInstallEvidence(capabilities)
+      : () => undefined,
+    describeRepair: () => undefined,
+  }),
 }) {}
 
 export function createProviderVersionAdvisory(input: {
@@ -1537,7 +1608,10 @@ export function createProviderVersionAdvisory(input: {
     advisory: described,
     capabilities,
   });
-  return repair === undefined ? described : { ...described, repair };
+  // A descriptor replaces the instruction: no prose and no command for the user to run.
+  return repair === undefined
+    ? described
+    : { ...described, repair, message: null, updateCommand: null };
 }
 
 const fetchNpmLatestVersion = Effect.fn("fetchNpmLatestVersion")(function* (packageName: string) {
