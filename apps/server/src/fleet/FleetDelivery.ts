@@ -367,9 +367,11 @@ export const make = Effect.gen(function* () {
     input: FleetDeliveryInput,
     outcome: StepResult,
   ) =>
+    // The coordinator offers once the whole operation is delivered (FleetOperations.run).
     outcome.phase === "succeeded" &&
-    (payload.kind === "host.add" ||
-      (payload.kind === "credential.propagate" && input._tag === "approval" && input.from !== undefined));
+    (payload.kind === "host.add" || payload.kind === "credential.propagate") &&
+    input._tag === "approval" &&
+    input.from !== undefined;
 
   const deliver = Effect.fn("FleetDelivery.deliver")(function* (input: FleetDeliveryInput) {
     const admitted = yield* admit(input).pipe(Effect.result);

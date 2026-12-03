@@ -194,6 +194,8 @@ export interface SealedAssociatedData {
   readonly credentialId: string;
   readonly fingerprint?: string;
   readonly operationId?: string;
+  /** A renewed key: the fingerprints it succeeds, oldest first (trust design 7.4 step 5). */
+  readonly lineage?: ReadonlyArray<string>;
 }
 
 const CONTENT_KEY_INFO = Buffer.from("t3-fleet-sealed/v1");

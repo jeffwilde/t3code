@@ -277,7 +277,8 @@ export const make = Effect.gen(function* () {
         targets.filter((target) => !first(target) && joining.has(target)),
         targets.filter((target) => !first(target) && !joining.has(target)),
       ].filter((group) => group.length > 0);
-    return { messageFor, groups };
+    const admits = (target: EnvironmentId) => joining.has(target);
+    return { messageFor, groups, admits };
   };
 
   /** Delivers to every target still waiting, at most a few at a time. */
@@ -290,7 +291,8 @@ export const make = Effect.gen(function* () {
     const targets = Object.entries(operation.value.hosts)
       .filter(([, host]) => awaitingDelivery(host))
       .map(([target]) => target as EnvironmentId);
-    const plan = deliveryPlan(message, yield* environment.getEnvironmentId);
+    const self = yield* environment.getEnvironmentId;
+    const plan = deliveryPlan(message, self);
     for (const group of plan.groups(targets)) {
       yield* Effect.forEach(
         group,
@@ -298,6 +300,12 @@ export const make = Effect.gen(function* () {
           setHost(operationId, target, { phase: "running" }).pipe(
             Effect.andThen(plan.messageFor(target)),
             Effect.flatMap((targeted) => deliverTo(target, targeted)),
+            // A host just admitted holds its grants now; hand it what this host holds (7.3).
+            Effect.tap((answer) =>
+              answer.phase === "succeeded" && target !== self && plan.admits(target)
+                ? credentials.offerTo(target).pipe(Effect.ignore({ log: true }))
+                : Effect.void,
+            ),
             Effect.map(hostFromAnswer),
             Effect.catchTags({
               FleetError: (error) =>
