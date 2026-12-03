@@ -69,6 +69,7 @@ export const FleetOperationKind = Schema.Literals([
   "config.change-request",
   "host.add",
   "host.remove",
+  "policy.change",
 ]);
 export type FleetOperationKind = typeof FleetOperationKind.Type;
 
@@ -206,13 +207,21 @@ export const ChangePolicy = Schema.Struct({
 export type ChangePolicy = typeof ChangePolicy.Type;
 
 /**
- * The installation's deploy service's latest report on a host: `deployed` or `failed` for an
- * attempt, `awaiting-approval` while ask-first waits, `idle` when the host already runs `revision`,
- * `not-configured` when the host has no deploy service.
+ * The deploy service's latest report on a host. `deploying`, `awaiting-approval` and
+ * `waiting-for-idle` (a switch waiting for running turns to end) are in progress; `idle` means the
+ * host runs `revision`, which is absent when nothing was fetched or deployed.
  */
 export const DeployReport = Schema.Struct({
-  revision: TrimmedNonEmptyString,
-  phase: Schema.Literals(["deployed", "failed", "awaiting-approval", "idle", "not-configured"]),
+  revision: Schema.optionalKey(TrimmedNonEmptyString),
+  phase: Schema.Literals([
+    "deployed",
+    "failed",
+    "deploying",
+    "awaiting-approval",
+    "waiting-for-idle",
+    "idle",
+    "not-configured",
+  ]),
   finishedAt: IsoDateTime,
   detail: Schema.optionalKey(FleetText),
 });
@@ -336,7 +345,8 @@ export const FleetHostRecord = Schema.Struct({
   change: Schema.Struct({
     policy: ChangePolicy,
     deployedRevision: Schema.optionalKey(TrimmedNonEmptyString),
-    lastDeploy: Schema.optionalKey(DeployReport),
+    // A phase a newer deploy service adds drops the report, not the whole host record.
+    lastDeploy: ForwardCompatibleOptional(DeployReport),
   }),
   providers: ForwardCompatibleArray(FleetHostProvider),
   /** The host's public keys: `signing` checks its fleet requests, `sealing` encrypts credentials to it. */
@@ -406,6 +416,8 @@ export const FleetOperationRequest = Schema.Union([
     member: Schema.optionalKey(FleetMember),
   }),
   Schema.Struct({ kind: Schema.Literal("host.remove"), environmentId: EnvironmentId }),
+  /** The installation's change policy (S9); every host asks first, whatever the policy says. */
+  Schema.Struct({ kind: Schema.Literal("policy.change"), policy: ChangePolicy }),
 ]);
 export type FleetOperationRequest = typeof FleetOperationRequest.Type;
 
@@ -641,6 +653,7 @@ export const FLEET_OPERATION_REQUIRED_SCOPES: {
   "config.change-request": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
   "host.add": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
   "host.remove": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
+  "policy.change": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
 };
 
 /** Owner identity adapter, named by the installation. The product default is a full-access session. */
