@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
+import { AuthStandardClientScopes } from "./auth.ts";
 import { ExecutionEnvironmentCapabilities } from "./environment.ts";
 import {
   FLEET_OPERATION_REQUIRED_SCOPES,
+  fleetOperationRequiredScopes,
   FleetHostRecord,
   FleetOperation,
   FleetOperationStartInput,
@@ -205,8 +207,17 @@ describe("fleet contracts", () => {
     });
     expect(policyChange.request.kind).toBe("policy.change");
     expect(FLEET_OPERATION_REQUIRED_SCOPES["policy.change"]).toEqual(
-      FLEET_OPERATION_REQUIRED_SCOPES["host.add"],
+      FLEET_OPERATION_REQUIRED_SCOPES["host.remove"],
     );
+    // A member receives the fleet's credentials, so adding one takes an owner-grade session.
+    expect(FLEET_OPERATION_REQUIRED_SCOPES["host.add"]).toEqual(AuthStandardClientScopes);
+    // A settings body needs what the same patch needs on one host, here project scripts.
+    expect(
+      fleetOperationRequiredScopes({
+        kind: "settings.change",
+        patch: { defaultProjectScripts: [] },
+      }),
+    ).toContain("orchestration:operate");
 
     const start = decode(FleetOperationStartInput)({
       request: { kind: "settings.change", patch: { linkedEnvironmentsEnabled: true } },
