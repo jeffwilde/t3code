@@ -17,6 +17,8 @@ import {
   codexRoutesSpendNativeQuota,
   makeCodexSkillsProbe,
   mapCodexModelCapabilities,
+  codexSignedOutMessage,
+  codexStartFailureMessage,
 } from "./CodexProvider.ts";
 
 function makeFakeCodexAppServers() {
@@ -145,6 +147,25 @@ it.effect("reuses one Codex skills helper per launch until it idles out", () =>
     assert.strictEqual(helpers[3]!.closed, true);
   }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
 );
+
+it("fleet builds state Codex sign-in and start facts without outside steps", () => {
+  const fleet = [
+    codexSignedOutMessage("/srv/codex-home", true),
+    codexSignedOutMessage(undefined, true),
+    codexStartFailureMessage("codex", true),
+    codexStartFailureMessage("/opt/codex/bin/codex", true),
+  ];
+  assert.deepStrictEqual(fleet, [
+    "Codex is signed out on this host.",
+    "Codex is signed out on this host.",
+    "Codex could not start on this host (`codex`).",
+    "Codex could not start on this host (`/opt/codex/bin/codex`).",
+  ]);
+  const outsideSteps =
+    /npx|npm i|\bbrew\b|auth login|codex login|systemctl|t3 service|t3 pair|in a terminal|the tool that installed it|run `|restart t3|path/i;
+  assert.isFalse(fleet.some((message) => outsideSteps.test(message)));
+  assert.match(codexSignedOutMessage(undefined, false), /codex login/);
+});
 
 it("maps current Codex model capability fields", () => {
   const capabilities = mapCodexModelCapabilities({

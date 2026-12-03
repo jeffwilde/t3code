@@ -62,6 +62,7 @@ import {
   type CodexResetCreditsSummary,
 } from "./codexUsageLimits.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import packageJson from "../../package.json" with { type: "json" };
 const isCodexAppServerSpawnError = Schema.is(CodexErrors.CodexAppServerSpawnError);
 
@@ -1139,6 +1140,23 @@ const makePendingCodexProvider = Effect.fn("CodexProvider.makePendingCodexProvid
 
 const quotePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
 
+/** Fleet builds state the fact; the client offers the in-app sign-in beside it. */
+export const codexSignedOutMessage = (codexHome: string | undefined, fleet = fleetPrivateBuild) =>
+  fleet
+    ? "Codex is signed out on this host."
+    : codexHome
+      ? `Codex CLI is not authenticated. Run \`codex login\` with CODEX_HOME set to ${quotePath(codexHome)} and try again.`
+      : "Codex CLI is not authenticated. Run `codex login` and try again.";
+
+/** Fleet builds state the fact; the repair agent, not the user, fixes the install. */
+export const codexStartFailureMessage = (binaryPath: string, fleet = fleetPrivateBuild) =>
+  fleet
+    ? `Codex could not start on this host (\`${binaryPath}\`).`
+    : `Could not start Codex CLI (\`${binaryPath}\`). Check Settings → Providers → Codex → Binary path on the server.` +
+      (binaryPath === "codex"
+        ? " Installing ChatGPT or Codex desktop may not add codex to PATH."
+        : " Make sure the configured executable exists and can be run.");
+
 function accountProbeStatus(
   { account, rateLimits }: CodexAppServerProviderSnapshot,
   codexHome: string | undefined,
@@ -1170,9 +1188,7 @@ function accountProbeStatus(
     return {
       status: "error",
       auth: { status: "unauthenticated" },
-      message: codexHome
-        ? `Codex CLI is not authenticated. Run \`codex login\` with CODEX_HOME set to ${quotePath(codexHome)} and try again.`
-        : "Codex CLI is not authenticated. Run `codex login` and try again.",
+      message: codexSignedOutMessage(codexHome),
     };
   }
 
@@ -1266,10 +1282,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
         auth: { status: "unknown" },
         message: installed
           ? `Codex app-server provider probe failed: ${error.message}.`
-          : `Could not start Codex CLI (\`${codexSettings.binaryPath}\`). Check Settings → Providers → Codex → Binary path on the server.` +
-            (codexSettings.binaryPath === "codex"
-              ? " Installing ChatGPT or Codex desktop may not add codex to PATH."
-              : " Make sure the configured executable exists and can be run."),
+          : codexStartFailureMessage(codexSettings.binaryPath),
       },
     });
   }

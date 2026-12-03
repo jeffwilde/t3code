@@ -156,6 +156,15 @@ describe("Claude model catalog", () => {
       }).message,
       "Claude Code v3.1.9 is too old for Claude Synthetic Next, which needs v3.2.0 or newer, but the newest version this install can update to is v3.1.9. Install Claude Code another way or wait for a newer release.",
     );
+    // Fleet builds state the versions and leave the update to the repair agent.
+    assert.strictEqual(
+      formatClaudeVersionUpgradeMessage(catalog, "3.1.9", undefined, true),
+      "Claude Code v3.1.9 is installed on this host; Claude Synthetic Next needs v3.2.0 or newer.",
+    );
+    assert.strictEqual(
+      formatClaudeVersionUpgradeMessage(catalog, "3.1.9", probed.versionAdvisory, true),
+      "Claude Code v3.1.9 is installed on this host; Claude Synthetic Next needs v3.2.0 or newer, and this host's install channel offers up to v3.1.9.",
+    );
     assert.strictEqual(
       scopeClaudeUpgradeMessageToChannel(catalog, {
         ...probed,
