@@ -9,8 +9,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import { forkParked } from "../serverActivation.ts";
 import { REPAIR_FACTS_CONTEXT_KIND } from "./repairPacket.ts";
 import { refuseRepairSecretRequest } from "./repairSecretPolicy.ts";
 
@@ -116,3 +119,12 @@ export const make = Effect.fn("RepairThreads.make")(function* (
 });
 
 export const layer = Layer.effect(RepairThreads, make());
+
+/** Feeds every domain event to the registry, so new repair threads and their children get marked. */
+export const layerObserver = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const threads = yield* RepairThreads;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* forkParked(Stream.runForEach(orchestrator.streamDomainEvents, threads.observe));
+  }),
+);
