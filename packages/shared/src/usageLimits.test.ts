@@ -406,6 +406,93 @@ describe("pools", () => {
     expect(collectLimitAccounts(input)).toHaveLength(1);
   });
 
+  it("shows one unnamed subscription across hosts and hides the other host's login failure", () => {
+    const codex = (usedPercent: number) =>
+      provider({
+        auth: { status: "authenticated" },
+        usageLimits: { checkedAt, windows: [{ ...window, usedPercent }] },
+      });
+    const signedOut = provider({
+      instanceId: ProviderInstanceId.make("codex"),
+      auth: { status: "unauthenticated" },
+      usageLimits: {
+        checkedAt,
+        windows: [],
+        unavailable: {
+          reason: "probeFailed",
+          message:
+            'Codex CLI is not authenticated. Run `codex login` with CODEX_HOME set to "/home/jeffwilde/.codex" and try again.',
+        },
+      },
+    });
+    const presentations = new Map([
+      [
+        EnvironmentId.make("macked"),
+        { entry: { target: { label: "Macked" } }, serverConfig: { providers: [codex(23)] } },
+      ],
+      [
+        EnvironmentId.make("mack"),
+        {
+          entry: { target: { label: "Mack" } },
+          serverConfig: {
+            providers: [
+              {
+                ...codex(30),
+                usageLimits: {
+                  checkedAt: "2026-09-03T11:30:00.000Z",
+                  windows: [{ ...window, usedPercent: 30 }],
+                },
+              },
+            ],
+          },
+        },
+      ],
+      [
+        EnvironmentId.make("p1"),
+        { entry: { target: { label: "p1" } }, serverConfig: { providers: [signedOut] } },
+      ],
+    ]);
+    const accounts = collectLimitAccounts(presentations);
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]?.limits.windows[0]?.usedPercent).toBe(30);
+    expect(accounts[0]?.environments.map((environment) => environment.label)).toEqual([
+      "Macked",
+      "Mack",
+    ]);
+    expect(collectLimitPools(accounts, now)[0]?.windows[0]?.members).toHaveLength(1);
+    expect(collectLimitNotices(presentations)).toEqual([]);
+  });
+
+  it("says a provider is not signed in once, without a host or a shell command", () => {
+    const signedOut = provider({
+      displayName: "Codex",
+      auth: { status: "unauthenticated" },
+      usageLimits: {
+        checkedAt,
+        windows: [],
+        unavailable: {
+          reason: "probeFailed",
+          message:
+            'Codex CLI is not authenticated. Run `codex login` with CODEX_HOME set to "/home/jeffwilde/.codex" and try again.',
+        },
+      },
+    });
+    expect(
+      collectLimitNotices(
+        new Map([
+          [
+            EnvironmentId.make("p1"),
+            { entry: { target: { label: "p1" } }, serverConfig: { providers: [signedOut] } },
+          ],
+          [
+            EnvironmentId.make("mack"),
+            { entry: { target: { label: "Mack" } }, serverConfig: { providers: [signedOut] } },
+          ],
+        ]),
+      ),
+    ).toEqual(["Codex is not signed in."]);
+  });
+
   it("merges a local Antigravity login with its hub account by Google account fingerprint", () => {
     const antigravity = ProviderDriverKind.make("antigravity");
     const local = provider({

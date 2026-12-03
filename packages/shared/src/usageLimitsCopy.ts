@@ -83,6 +83,10 @@ export function limitsNotice(
   return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
 }
 
+function isCliLoginGap(message: string | undefined): boolean {
+  return message !== undefined && /not authenticated/i.test(message);
+}
+
 /** @public */
 export function collectLimitNotices(
   presentations: LimitPresentations,
@@ -91,6 +95,14 @@ export function collectLimitNotices(
   const label = (environmentLabel: string, subject: string) =>
     presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
   const notices = new Set<string>();
+  const shownDrivers = new Set<string>();
+  for (const presentation of presentations.values()) {
+    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+      if (provider.usageLimits && limitsNotice(provider.usageLimits, resolve) === null) {
+        shownDrivers.add(String(provider.driver));
+      }
+    }
+  }
   // A failed hub read needs no notice when another report already shows the account's row.
   const failedAccounts = unshownFailedHubAccounts(presentations);
   for (const presentation of presentations.values()) {
@@ -104,8 +116,20 @@ export function collectLimitNotices(
       ) {
         continue;
       }
-      const notice = limits ? limitsNotice(limits, resolve) : null;
       const name = provider.displayName?.trim() || String(provider.driver);
+      // Another host already shows this subscription. A second computer's
+      // missing login is not another plan and is not an error on this screen.
+      if (
+        shownDrivers.has(String(provider.driver)) &&
+        (isCliLoginGap(limits?.unavailable?.message) || limits?.unavailable?.reason === "probeFailed")
+      ) {
+        continue;
+      }
+      if (isCliLoginGap(limits?.unavailable?.message)) {
+        notices.add(resolve(msg("{provider} is not signed in.", { provider: name })));
+        continue;
+      }
+      const notice = limits ? limitsNotice(limits, resolve) : null;
       if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
     }
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {

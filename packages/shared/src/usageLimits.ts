@@ -346,9 +346,12 @@ function limitAccountKeyResolver(presentations: LimitPresentations) {
 
 const nativeRowKey = (
   resolveKey: ReturnType<typeof accountKeyResolver>,
-  environmentId: EnvironmentId,
+  _environmentId: EnvironmentId,
   provider: ServerProvider,
-) => resolveKey(nativeReport(provider)) ?? `${environmentId}:${provider.instanceId}`;
+) =>
+  // A named account or credential stays distinct. An unnamed login is one
+  // subscription shared by every host, not a second bar per computer.
+  resolveKey(nativeReport(provider)) ?? `${provider.driver}:subscription`;
 
 const hubRowKey = (
   resolveKey: ReturnType<typeof accountKeyResolver>,
