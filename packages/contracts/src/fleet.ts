@@ -356,6 +356,8 @@ export const FleetCredentialGrant = Schema.Struct({
   fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
   custodian: Schema.optionalKey(EnvironmentId),
   chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
+  /** For a key that renews itself: the sign-in host, whose renewed keys holders take in its place. */
+  renewer: Schema.optionalKey(EnvironmentId),
 });
 export type FleetCredentialGrant = typeof FleetCredentialGrant.Type;
 
