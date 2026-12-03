@@ -86,6 +86,16 @@ const remoteEnvironmentProjections = createRemoteEnvironmentProjectionAtoms({
   serverConfigAtom: serverEnvironment.configValueAtom,
 });
 
+/** The supervisor's current phase for a saved environment, or null before it has reported. */
+export function environmentConnectionPhaseNow(
+  environmentId: EnvironmentId,
+): EnvironmentRuntimeState["connectionState"] | null {
+  return (
+    appAtomRegistry.get(remoteEnvironmentProjections.runtimeStateAtom(environmentId))
+      ?.connectionState ?? null
+  );
+}
+
 export const environmentConnectedAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(
     (get) =>

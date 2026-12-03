@@ -1,5 +1,9 @@
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
 import assetLinks from "../web/public/.well-known/assetlinks.json";
@@ -44,4 +48,53 @@ it.each([
     { scheme: "https", host, pathPrefix: "/threads/" },
   ]);
   expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
+});
+
+describe("fleet bootstrap", () => {
+  const bootstrap = {
+    schemaVersion: 1,
+    ownerIdentity: {
+      kind: "robo",
+      config: { issuer: "https://id.example", clientId: "app", audience: "https://t3.example" },
+    },
+    directory: { kind: "liveplane", config: { pinnedMembers: [] } },
+    pairing: { kind: "attach-service", config: { port: 8446, path: "/v1/fleet/attach" } },
+  };
+
+  function writeBootstrap(text: string): string {
+    const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-bootstrap-"));
+    const file = NodePath.join(directory, "fleet-bootstrap.json");
+    NodeFS.writeFileSync(file, text);
+    return file;
+  }
+
+  function pluginNamed(config: Awaited<ReturnType<typeof loadConfig>>) {
+    return config.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === "./plugins/withFleetBootstrap.cjs",
+    ) as [string, { json: string; authenticatorPackages: string[] }] | undefined;
+  }
+
+  it("ships no bootstrap when the build names none", async () => {
+    expect(pluginNamed(await loadConfig(undefined))).toBeUndefined();
+  });
+
+  it("ships the named bootstrap and lets the app see its authenticator", async () => {
+    const json = JSON.stringify(bootstrap);
+    vi.stubEnv("T3CODE_FLEET_BOOTSTRAP_FILE", writeBootstrap(json));
+    const plugin = pluginNamed(await loadConfig(undefined));
+    expect(plugin?.[1]).toEqual({ json, authenticatorPackages: ["ai.robo.auth"] });
+  });
+
+  it("rejects a file that is not a client bootstrap", async () => {
+    vi.stubEnv(
+      "T3CODE_FLEET_BOOTSTRAP_FILE",
+      writeBootstrap(JSON.stringify({ ...bootstrap, schemaVersion: 2 })),
+    );
+    await expect(loadConfig(undefined)).rejects.toThrow("is not a client bootstrap");
+  });
+
+  it("rejects a bootstrap over 64 KiB", async () => {
+    vi.stubEnv("T3CODE_FLEET_BOOTSTRAP_FILE", writeBootstrap(" ".repeat(65_537)));
+    await expect(loadConfig(undefined)).rejects.toThrow("at most 65536 bytes");
+  });
 });
