@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   nativeTerminal: false,
+  fleet: false,
   terminal: null as null | { buffer: string; onInput: (data: string) => void },
   inputs: [] as string[],
   providers: new Map<string, ServerProvider[]>(),
@@ -145,6 +146,7 @@ vi.mock("../../state/session", () => ({
   useEnvironmentsWithScope: () => new Set(["nix-host", "managed-host"]),
 }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn(async () => true) }));
+vi.mock("../connection/fleetBuild", () => ({ isFleetBuild: () => mocks.fleet }));
 vi.mock("../connection/RepairActions", () => ({ RepairActions: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
@@ -309,6 +311,7 @@ function button(container: HTMLElement, label: string) {
 describe("Android host sign-in", () => {
   afterEach(() => {
     mocks.nativeTerminal = false;
+    mocks.fleet = false;
     mocks.terminal = null;
     mocks.inputs = [];
     mocks.providers = new Map();
@@ -583,5 +586,48 @@ describe("Android host sign-in", () => {
     });
     button(screen.container, "Open sign-in page");
     await screen.unmount();
+  });
+
+  describe("text that sends the user out of the app", () => {
+    const DOCS = "No in-app sign-in advertised. Follow the provider's docs to finish setup.";
+    const ELSEWHERE = "Configure a provider with in-app sign-in in web or desktop Settings.";
+    function externalSetupHost() {
+      const registry = provider({ instanceId: "registry", driver: "acpRegistry" });
+      registry.setup = {
+        canAuthenticate: false,
+        canInstall: false,
+        documentationUrl: "https://docs.example.invalid/setup",
+      };
+      const cursor = provider({ instanceId: "cursor", driver: "cursor" });
+      cursor.setup = { canAuthenticate: false, canInstall: false };
+      mocks.targets = [target("nix-host", "Nix host"), target("managed-host", "Other host")];
+      mocks.providers = new Map([
+        ["nix-host", [registry]],
+        ["managed-host", [cursor]],
+      ]);
+      mocks.auth.set("registry", auth({ instanceId: "registry", methods: [] }));
+    }
+
+    it("stays as upstream wrote it outside a fleet build", async () => {
+      externalSetupHost();
+      const screen = await renderScreen();
+      expect(screen.container.textContent).toContain(DOCS);
+      expect(screen.container.textContent).toContain(ELSEWHERE);
+      button(screen.container, "Docs");
+      await screen.unmount();
+    });
+
+    it("is not reachable in a fleet build", async () => {
+      mocks.fleet = true;
+      externalSetupHost();
+      const screen = await renderScreen();
+      const text = screen.container.textContent ?? "";
+      expect(text).not.toContain(DOCS);
+      expect(text).not.toContain(ELSEWHERE);
+      expect(text).toContain("This host has no sign-in the app can run yet.");
+      expect(text).toContain("No agent on this host offers a sign-in.");
+      expect(() => button(screen.container, "Docs")).toThrow();
+      await screen.unmount();
+    });
   });
 });

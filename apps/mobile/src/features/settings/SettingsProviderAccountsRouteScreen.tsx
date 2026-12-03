@@ -46,6 +46,7 @@ import {
   phoneSignInMethods,
 } from "./providerSignInMethods";
 import { RepairActions } from "../connection/RepairActions";
+import { isFleetBuild } from "../connection/fleetBuild";
 import { TerminalSurface } from "../terminal/NativeTerminalSurface";
 import { hasNativeTerminalSurface } from "../terminal/nativeTerminalModule";
 import {
@@ -260,7 +261,11 @@ function EnvironmentProviders({
       ))}
       {accounts.length === 0 ? (
         <Text className="p-4 text-foreground-muted">
-          <T>No agent on this host offers a sign-in.</T>
+          {isFleetBuild() ? (
+            <T>No agent on this host offers a sign-in.</T>
+          ) : (
+            <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>
+          )}
         </Text>
       ) : null}
     </>
@@ -584,7 +589,9 @@ function ProviderAccount({
                   : hintedUnavailable && !signedIn
                     ? gt`This host offers no sign-in the phone can run.`
                     : needsExternalSetup
-                      ? gt`This host has no sign-in the app can run yet.`
+                      ? isFleetBuild()
+                        ? gt`This host has no sign-in the app can run yet.`
+                        : gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
                       : !provider.installed
                         ? gt`Not installed`
                         : usesCredentials
@@ -715,6 +722,16 @@ function ProviderAccount({
     <View className="h-11 w-11 items-center justify-center">
       <AppActivityIndicator colorClassName="accent-icon" />
     </View>
+  ) : !isFleetBuild() && needsExternalSetup && provider.setup?.documentationUrl ? (
+    <ControlPill
+      variant="pill"
+      label={gt`Docs`}
+      onPress={() => {
+        void tryOpenExternalUrl(provider.setup!.documentationUrl!).then((opened) => {
+          if (!opened) setError(gt`Could not open the provider docs.`);
+        });
+      }}
+    />
   ) : active && state?.flowId ? (
     <ControlPill
       variant="pill"
