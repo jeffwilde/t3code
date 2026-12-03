@@ -25,6 +25,57 @@ class T3NativeControlsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("T3NativeControls")
 
+    // The Robo owner identity. The audience comes from the installation's bootstrap.
+    Function("roboAvailable") { RoboAccounts.AVAILABLE }
+
+    // AccountManager.getAuthToken blocks, so these stay off the main queue.
+    AsyncFunction("roboSignedIn") { audience: String ->
+      val context = appContext.reactContext ?: error("The app is not active.")
+      RoboAccounts.signedIn(context, audience)
+    }
+
+    AsyncFunction("roboAccountName") { audience: String ->
+      val context = appContext.reactContext ?: error("The app is not active.")
+      RoboAccounts.accountName(context, audience)
+    }
+
+    AsyncFunction("roboAccessToken") { audience: String ->
+      val context = appContext.reactContext ?: error("The app is not active.")
+      RoboAccounts.accessToken(context, audience)
+    }
+
+    AsyncFunction("roboSignIn") { audience: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject("E_UNAVAILABLE", "The app is not active.", null)
+        return@AsyncFunction
+      }
+      RoboAccounts.signIn(activity, audience) { result ->
+        result.fold(
+          onSuccess = { promise.resolve() },
+          onFailure = { error ->
+            promise.reject("E_ROBO_SIGN_IN", error.message ?: "Sign-in did not finish.", error)
+          },
+        )
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("roboSignOut") { audience: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject("E_UNAVAILABLE", "The app is not active.", null)
+        return@AsyncFunction
+      }
+      RoboAccounts.signOut(activity, audience) { result ->
+        result.fold(
+          onSuccess = { promise.resolve() },
+          onFailure = { error ->
+            promise.reject("E_ROBO_SIGN_OUT", error.message ?: "Sign-out did not finish.", error)
+          },
+        )
+      }
+    }.runOnQueue(Queues.MAIN)
+
     // React Native sets this once, at launch, from the system theme rather than the app's.
     AsyncFunction("setNavigationBarStyle") { light: Boolean ->
       // Below Android 10, React Native paints the navigation bar color itself.
