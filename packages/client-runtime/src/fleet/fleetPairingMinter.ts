@@ -1,6 +1,6 @@
 import * as NodeCrypto from "node:crypto";
 
-import { verifyRoboIdentity } from "./verifyRobo.mjs";
+import { verifyRoboIdentity } from "./adapters/robo/verifyRobo.mjs";
 
 const SUBJECT = /^(?:google:[a-f0-9]{64}|robo:[A-Za-z0-9_-]{16,64}|robo-test:[A-Za-z0-9_-]{1,64})$/;
 
@@ -14,7 +14,11 @@ export interface FleetPairingMinter {
     readonly code: string;
     readonly expiresAtMs: number;
   } | null;
-  redeem(input: { readonly code: string; readonly subject: string; readonly nowMs: number }): boolean;
+  redeem(input: {
+    readonly code: string;
+    readonly subject: string;
+    readonly nowMs: number;
+  }): boolean;
 }
 
 /** One-time pairing codes stay in this process. Only their hashes are retained. */
@@ -58,7 +62,11 @@ export async function issueVerifiedFleetPairingCode(input: {
   readonly nowMs: number;
   readonly minter: FleetPairingMinter;
   readonly allowSyntheticTestSubject?: boolean;
-}): Promise<{ readonly subject: string; readonly code: string; readonly expiresAtMs: number } | null> {
+}): Promise<{
+  readonly subject: string;
+  readonly code: string;
+  readonly expiresAtMs: number;
+} | null> {
   let identity: { subject: string; expiresAtMs: number };
   try {
     identity = await verifyRoboIdentity({
@@ -67,7 +75,9 @@ export async function issueVerifiedFleetPairingCode(input: {
       audience: input.audience,
       fetchJwks: input.fetchJwks,
       now: () => input.nowMs,
-      allowSyntheticTestSubject: input.allowSyntheticTestSubject,
+      ...(input.allowSyntheticTestSubject === undefined
+        ? {}
+        : { allowSyntheticTestSubject: input.allowSyntheticTestSubject }),
     });
   } catch {
     return null;
