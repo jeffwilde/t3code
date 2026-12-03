@@ -1,4 +1,5 @@
 import {
+  AuthSessionId,
   FleetError,
   type FleetApprovalKeyRegisterInput,
   type FleetApprovalKeyRegisterResult,
@@ -23,9 +24,25 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+
+import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
+import * as FleetApprovals from "./FleetApprovals.ts";
+import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
+import * as FleetCredentials from "./FleetCredentials.ts";
+import * as FleetDelivery from "./FleetDelivery.ts";
+import * as FleetHostKeys from "./FleetHostKeys.ts";
+import * as FleetHostRecords from "./FleetHostRecords.ts";
+import * as FleetLedger from "./FleetLedger.ts";
+import * as FleetMembership from "./FleetMembership.ts";
+import * as FleetOperations from "./FleetOperations.ts";
+import * as FleetStore from "./FleetStore.ts";
+import * as FleetHttp from "./http.ts";
+import * as ProviderCredentials from "./providerCredentials.ts";
+import * as FleetTransport from "./FleetTransport.ts";
 
 /**
  * The fleet this host belongs to: members, host records and durable fleet operations. A client
@@ -63,31 +80,85 @@ export class FleetService extends Context.Service<
   }
 >()("t3/fleet/FleetService") {}
 
-const noFleet = new FleetError({ reason: "unavailable", detail: "This host is not in a fleet." });
+/** The fleet core over one transport: in-process for tests, the fleet API once links exist. */
+export const makeLayerCore = <E, R, E2, R2>(
+  transport: Layer.Layer<FleetTransport.FleetTransport, E, R>,
+  hostKeys: Layer.Layer<FleetHostKeys.FleetHostKeys, E2, R2>,
+) =>
+  FleetOperations.layer.pipe(
+    Layer.provideMerge(FleetHostRecords.layer),
+    Layer.provideMerge(FleetDelivery.layer),
+    Layer.provideMerge(FleetCredentials.layer),
+    Layer.provideMerge(FleetApprovals.layer),
+    // The transport reaches members at the addresses and keys membership pinned.
+    Layer.provideMerge(transport),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        FleetApprovalKeys.layer,
+        FleetLedger.layer,
+        FleetMembership.layer,
+        FleetChangePolicyStore.layer,
+      ),
+    ),
+    Layer.provideMerge(FleetApprovalKeys.layerSessions),
+    Layer.provideMerge(FleetStore.layer),
+    Layer.provideMerge(hostKeys),
+  );
 
-/** Until the fleet core lands, a host answers every fleet call with "not in a fleet". */
-export const layer = Layer.succeed(
-  FleetService,
-  FleetService.of({
-    members: Effect.fail(noFleet),
-    hostRecord: Effect.fn("FleetService.hostRecord")(function* () {
-      return yield* noFleet;
+const makeLive = Effect.gen(function* () {
+  const operations = yield* FleetOperations.FleetOperations;
+  const records = yield* FleetHostRecords.FleetHostRecords;
+  const membership = yield* FleetMembership.FleetMembership;
+  const keys = yield* FleetApprovalKeys.FleetApprovalKeys;
+  // Codex instances, built below the fleet core, reach its credentials through the relay.
+  const relay = yield* Effect.serviceOption(ProviderCredentials.FleetCredentialsRelay);
+  if (Option.isSome(relay)) {
+    yield* Ref.set(relay.value, Option.some(yield* FleetCredentials.FleetCredentials));
+  }
+  // Operations a restart interrupted are delivered again; recipients apply each id once.
+  yield* operations.resume.pipe(Effect.ignore({ log: true }), Effect.forkScoped);
+  return FleetService.of({
+    members: membership.members.pipe(
+      Effect.map((members) => ({ members: members.map(FleetMembership.publicMember) })),
+    ),
+    hostRecord: Effect.fn("FleetService.hostRecord")(function* (input: FleetHostRecordInput) {
+      return yield* records.read(input.environmentId);
     }),
-    startOperation: Effect.fn("FleetService.startOperation")(function* () {
-      return yield* noFleet;
+    startOperation: Effect.fn("FleetService.startOperation")(function* (
+      input: FleetOperationStartInput,
+    ) {
+      return yield* operations.start(input);
     }),
-    subscribeOperation: () => Stream.fail(noFleet),
-    respondOperation: Effect.fn("FleetService.respondOperation")(function* () {
-      return yield* noFleet;
+    subscribeOperation: (input: FleetOperationInput) => operations.subscribe(input.operationId),
+    respondOperation: Effect.fn("FleetService.respondOperation")(function* (
+      input: FleetOperationRespondInput,
+    ) {
+      return yield* operations.respond(input);
     }),
-    cancelOperation: Effect.fn("FleetService.cancelOperation")(function* () {
-      return yield* noFleet;
+    cancelOperation: Effect.fn("FleetService.cancelOperation")(function* (
+      input: FleetOperationInput,
+    ) {
+      return yield* operations.cancel(input.operationId);
     }),
-    registerApprovalKey: Effect.fn("FleetService.registerApprovalKey")(function* () {
-      return yield* noFleet;
+    registerApprovalKey: Effect.fn("FleetService.registerApprovalKey")(function* (
+      input: FleetApprovalKeyRegisterInput,
+      sessionId: string,
+    ) {
+      return yield* keys.register(input, AuthSessionId.make(sessionId));
     }),
-  }),
+  });
+});
+
+/**
+ * The fleet service and its API over fleet links: members reach each other at the origins and
+ * keys this host pinned. With no members yet, every operation applies on this host alone.
+ */
+export const layer = Layer.merge(Layer.effect(FleetService, makeLive), FleetHttp.layerPeerApi).pipe(
+  Layer.provide(makeLayerCore(FleetTransport.layerHttp, FleetHostKeys.layer)),
 );
+
+/** The service over a core built elsewhere, as fleet test hosts build theirs. */
+export const layerOverCore = Layer.effect(FleetService, makeLive);
 
 const notFound = (detail: string) => new FleetError({ reason: "not-found", detail });
 

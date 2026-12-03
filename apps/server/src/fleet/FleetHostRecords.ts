@@ -1,0 +1,76 @@
+/**
+ * FleetHostRecords - this host's record for the fleet (HANDOFF 4.2), built from what the host
+ * already knows: its descriptor, its installation, its change policy and its providers' snapshots;
+ * and the records the other members serve.
+ *
+ * @module FleetHostRecords
+ */
+import { FleetError, type EnvironmentId, type FleetHostRecord } from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as InstallationService from "../installation/InstallationService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
+import * as FleetHostKeys from "./FleetHostKeys.ts";
+import { projectProvider } from "./fleetHostRecord.ts";
+import * as FleetTransport from "./FleetTransport.ts";
+
+export class FleetHostRecords extends Context.Service<
+  FleetHostRecords,
+  {
+    readonly own: Effect.Effect<FleetHostRecord, FleetError>;
+    /** This host's record, or a member's as that member serves it. */
+    readonly read: (
+      environmentId: EnvironmentId | undefined,
+    ) => Effect.Effect<FleetHostRecord, FleetError>;
+  }
+>()("t3/fleet/FleetHostRecords") {}
+
+export const make = Effect.gen(function* () {
+  const environment = yield* ServerEnvironment.ServerEnvironment;
+  const installation = yield* InstallationService.InstallationService;
+  const providers = yield* ProviderRegistry.ProviderRegistry;
+  const policies = yield* FleetChangePolicyStore.FleetChangePolicyStore;
+  const transport = yield* FleetTransport.FleetTransport;
+  const { identity } = yield* FleetHostKeys.FleetHostKeys;
+
+  const own = Effect.gen(function* () {
+    const descriptor = yield* environment.getDescriptor;
+    const snapshot = yield* installation.read;
+    const policy = yield* policies.effective;
+    const list = yield* providers.getProviders;
+    return {
+      environmentId: descriptor.environmentId,
+      name: descriptor.label,
+      observedAt: DateTime.formatIso(yield* DateTime.now),
+      serverVersion: descriptor.serverVersion,
+      installation: {
+        ...(snapshot.route === undefined ? {} : { route: snapshot.route }),
+        evidence: snapshot.evidence,
+        configOwnership: snapshot.configOwnership,
+        skillHashes: Object.fromEntries(snapshot.skills.map((skill) => [skill.id, skill.hash])),
+        declarationTrusted: snapshot.declarationTrusted,
+      },
+      change: { policy },
+      // Declared versions reach the record once the installation snapshot carries them (W2).
+      providers: list.map((provider) => projectProvider(provider, new Map())),
+      hostKeys: { signing: { ...identity.signing }, sealing: { ...identity.sealing } },
+    } satisfies FleetHostRecord;
+  }).pipe(Effect.withSpan("FleetHostRecords.own"));
+
+  const read = Effect.fn("FleetHostRecords.read")(function* (
+    environmentId: EnvironmentId | undefined,
+  ) {
+    const self = yield* environment.getEnvironmentId;
+    if (environmentId === undefined || environmentId === self) return yield* own;
+    return yield* transport.readHostRecord(environmentId);
+  });
+
+  return FleetHostRecords.of({ own, read });
+});
+
+export const layer = Layer.effect(FleetHostRecords, make);
