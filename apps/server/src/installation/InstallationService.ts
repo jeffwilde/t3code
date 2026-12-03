@@ -55,7 +55,7 @@ export interface InstallationSnapshot {
   readonly changePolicy: ChangePolicy;
   readonly skills: ReadonlyArray<InstallationSkill>;
   /** The trusted `installation.json` as decoded, for adapters, declared versions and deploys. */
-  readonly declaration: InstallationDeclaration | undefined;
+  readonly declaration?: InstallationDeclaration | undefined;
 }
 
 export class InstallationService extends Context.Service<
@@ -178,6 +178,17 @@ export const layerTest = (options: {
   readonly policy: PathTrustPolicy;
 }) => Layer.effect(InstallationService, make(options));
 
+const diagnoseOnly = Effect.fn("InstallationService.selectSkills")(() =>
+  Effect.succeed<SkillSelection>({ source: "diagnose-only" }),
+);
+
+/** A host that reports `snapshot` and lets nothing act on its behalf, for other streams' tests. */
+export const layerSnapshot = (snapshot: InstallationSnapshot) =>
+  Layer.succeed(
+    InstallationService,
+    InstallationService.of({ read: Effect.succeed(snapshot), selectSkills: diagnoseOnly }),
+  );
+
 /** The first scripted host's installation (`T3CODE_FLEET_FAKES=1`). */
 export const layerFake = Layer.succeed(
   InstallationService,
@@ -205,9 +216,8 @@ export const layerFake = Layer.succeed(
             hash: "sha256-1111",
           },
         ],
-        declaration: undefined,
       };
     }),
-    selectSkills: () => Effect.succeed({ source: "diagnose-only" }),
+    selectSkills: diagnoseOnly,
   }),
 );
