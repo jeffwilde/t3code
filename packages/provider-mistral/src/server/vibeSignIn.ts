@@ -6,8 +6,12 @@ import {
 import * as NodeOS from "node:os";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -34,6 +38,11 @@ import {
   parseVibeAuthStatus,
   vibeRuntimeEnvironment,
 } from "./vibeAuthContract.ts";
+import type { StudioKeyStore } from "./studioKey.ts";
+import { isPlausibleMistralKey, writeVibeKey, type VibeKeyLocation } from "./vibeKeyStore.ts";
+
+export const STUDIO_API_KEY_METHOD = "studio-api-key";
+const STUDIO_KEY_FIELD = "apiKey";
 
 const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
 const isSetupError = Schema.is(ProviderSetupError);
@@ -42,9 +51,23 @@ const METHOD: ProviderAuthMethod = {
   id: VIBE_DELEGATED_AUTH_METHOD,
   name: "Sign in through Mistral AI Studio",
   description:
-    "Sign into Mistral Vibe through your Mistral AI Studio account. This uses the Vibe & Studio subscription. A direct API key is a separate connection.",
+    "Sign into Mistral Vibe through your Mistral AI Studio account. This uses the Vibe & Studio subscription, and the key it creates is shared with every host.",
   type: "agent",
+  credentialScope: "fleet-replicable",
+  remoteCapable: true,
+  preferred: true,
 };
+
+const studioMethod = (stored: boolean): ProviderAuthMethod => ({
+  id: STUDIO_API_KEY_METHOD,
+  name: "Mistral AI Studio API key",
+  description:
+    "Funds the API route: threads on that route spend the API allowance. The key is shared with every host.",
+  type: "credentials",
+  credentialScope: "fleet-replicable",
+  remoteCapable: true,
+  canRemove: stored,
+});
 
 function setupError(
   instanceId: ProviderInstanceId,
@@ -70,13 +93,22 @@ export const makeVibeSubscriptionAuth = Effect.fn("makeVibeSubscriptionAuth")(fu
   readonly command: string;
   readonly environment: NodeJS.ProcessEnv;
   readonly onChanged: Effect.Effect<void>;
+  readonly studio: StudioKeyStore;
+  /** Where this host's Vibe reads its key; an installed Vibe key is written there. */
+  readonly vibeHome: Omit<VibeKeyLocation, "platform">;
 }): Effect.fn.Return<
   ProviderAuthController,
   ProviderSetupError,
-  ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
+  | ChildProcessSpawner.ChildProcessSpawner
+  | SecureRandom.SecureRandom
+  | FileSystem.FileSystem
+  | Path.Path
+  | Scope.Scope
 > {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const random = yield* SecureRandom.SecureRandom;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const environment = vibeRuntimeEnvironment(options.environment);
   const failure = (operation: string, detail: string, cause?: unknown) =>
     setupError(options.instanceId, operation, detail, cause);
@@ -113,18 +145,56 @@ export const makeVibeSubscriptionAuth = Effect.fn("makeVibeSubscriptionAuth")(fu
       ),
     );
 
+  const studioFailure = (operation: string, detail: string) => (cause: unknown) =>
+    failure(operation, detail, cause);
+
+  const enterStudioKey = Effect.fn("makeVibeSubscriptionAuth.enterStudioKey")(function* (
+    context: ProviderAuthFlow.ProviderAuthFlowContext,
+  ) {
+    if (options.studio.configured)
+      return yield* failure("start", "This connection uses the API key in its settings.");
+    const entered = yield* Deferred.make<string>();
+    yield* context.setInteraction(
+      {
+        type: "credentials",
+        id: STUDIO_API_KEY_METHOD,
+        fields: [{ name: STUDIO_KEY_FIELD, label: "Mistral AI Studio API key", secret: true }],
+      },
+      (response) => {
+        const value =
+          response.type === "credentials" ? response.values[STUDIO_KEY_FIELD]?.trim() : undefined;
+        return value && isPlausibleMistralKey(value)
+          ? Deferred.succeed(entered, value).pipe(Effect.asVoid)
+          : Effect.fail(failure("respond", "Enter a Mistral AI Studio API key."));
+      },
+    );
+    const key = yield* Deferred.await(entered);
+    // The engine interrupts a response still running when the flow ends; let it return first.
+    yield* Effect.yieldNow;
+    yield* context.verifying;
+    yield* options.studio
+      .save(key)
+      .pipe(Effect.mapError(studioFailure("start", "Could not save the API key on this host.")));
+    yield* options.onChanged;
+  });
+
   const authenticate = Effect.fn("makeVibeSubscriptionAuth.authenticate")(function* (
     methodId: string,
     context: ProviderAuthFlow.ProviderAuthFlowContext,
   ) {
+    if (methodId === STUDIO_API_KEY_METHOD) return yield* enterStudioKey(context);
     if (methodId !== VIBE_DELEGATED_AUTH_METHOD) {
       return yield* failure("start", "Mistral Vibe does not advertise this sign-in method.");
     }
     const runtimeScope = yield* Effect.scope;
     const runtime = yield* open(runtimeScope, "start");
-    const initialized = yield* runtime.initialize().pipe(
-      Effect.mapError((cause) => failure("start", "Mistral Vibe did not start its sign-in.", cause)),
-    );
+    const initialized = yield* runtime
+      .initialize()
+      .pipe(
+        Effect.mapError((cause) =>
+          failure("start", "Mistral Vibe did not start its sign-in.", cause),
+        ),
+      );
     if (!initialized.authMethods?.some((method) => method.id === VIBE_DELEGATED_AUTH_METHOD)) {
       return yield* failure(
         "start",
@@ -141,9 +211,9 @@ export const makeVibeSubscriptionAuth = Effect.fn("makeVibeSubscriptionAuth")(fu
       return;
     }
     const started = parseDelegatedAuthStart(
-      yield* runtime.request("authenticate", delegatedAuthStartParams()).pipe(
-        Effect.mapError((cause) => failure("start", failureDetail(cause), cause)),
-      ),
+      yield* runtime
+        .request("authenticate", delegatedAuthStartParams())
+        .pipe(Effect.mapError((cause) => failure("start", failureDetail(cause), cause))),
     );
     if (started.state !== "started") {
       return yield* failure(
@@ -187,23 +257,88 @@ export const makeVibeSubscriptionAuth = Effect.fn("makeVibeSubscriptionAuth")(fu
   const logout = Effect.scoped(
     Effect.gen(function* () {
       const runtime = yield* open(yield* Effect.scope, "logout");
-      yield* runtime.initialize().pipe(
-        Effect.mapError((cause) => failure("logout", "Mistral Vibe did not start for sign-out.", cause)),
-      );
-      yield* runtime.request(VIBE_AUTH_SIGN_OUT_METHOD, {}).pipe(
-        Effect.mapError((cause) => failure("logout", failureDetail(cause), cause)),
-      );
+      yield* runtime
+        .initialize()
+        .pipe(
+          Effect.mapError((cause) =>
+            failure("logout", "Mistral Vibe did not start for sign-out.", cause),
+          ),
+        );
+      yield* runtime
+        .request(VIBE_AUTH_SIGN_OUT_METHOD, {})
+        .pipe(Effect.mapError((cause) => failure("logout", failureDetail(cause), cause)));
+      if (!options.studio.configured)
+        yield* options.studio.clear.pipe(
+          Effect.mapError(studioFailure("logout", "Could not remove the API key on this host.")),
+        );
       yield* options.onChanged;
     }),
   );
 
-  return yield* ProviderAuthFlow.make({
+  const methods = options.studio.configured
+    ? Effect.succeed([METHOD])
+    : options.studio.read.pipe(
+        Effect.map((stored) => [METHOD, studioMethod(stored !== undefined)]),
+      );
+
+  const flow = yield* ProviderAuthFlow.make({
     instanceId: options.instanceId,
     credentialBinding: { owner: "provider", key: "mistral:vibe-subscription" },
-    methods: Effect.succeed([METHOD]),
+    methods,
     defaultMethodId: VIBE_DELEGATED_AUTH_METHOD,
+    refreshMethodsAfterAuth: true,
     timeoutMs: 10 * 60 * 1000,
     authenticate,
     logout,
+    removeMethod: (methodId) =>
+      methodId === STUDIO_API_KEY_METHOD && !options.studio.configured
+        ? options.studio.clear.pipe(
+            Effect.mapError(
+              studioFailure("removeMethod", "Could not remove the API key on this host."),
+            ),
+            Effect.andThen(options.onChanged),
+          )
+        : Effect.fail(failure("removeMethod", "This sign-in cannot be removed here.")),
   });
+
+  /** Another host's key: the Vibe key goes where this host's Vibe reads it first. */
+  const installStaticCredential = Effect.fn("makeVibeSubscriptionAuth.installStaticCredential")(
+    function* (
+      methodId: string,
+      secret: Redacted.Redacted<string>,
+      stopSessions: Effect.Effect<void, ProviderSetupError>,
+    ) {
+      const key = Redacted.value(secret).trim();
+      if (!isPlausibleMistralKey(key))
+        return yield* failure("install", "The shared Mistral key could not be read.");
+      const write =
+        methodId === VIBE_DELEGATED_AUTH_METHOD
+          ? writeVibeKey(options.vibeHome, key).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+              Effect.mapError(
+                studioFailure("install", "Could not save the Vibe key on this host."),
+              ),
+            )
+          : methodId === STUDIO_API_KEY_METHOD && !options.studio.configured
+            ? options.studio
+                .save(key)
+                .pipe(
+                  Effect.mapError(
+                    studioFailure("install", "Could not save the API key on this host."),
+                  ),
+                )
+            : Effect.fail(failure("install", "This connection does not take that key."));
+      return yield* flow.adoptCredentials!(
+        write.pipe(Effect.andThen(options.onChanged)),
+        stopSessions,
+      );
+    },
+  );
+
+  return {
+    ...flow,
+    credentialScope: "fleet-replicable",
+    installStaticCredential,
+  } satisfies ProviderAuthController;
 });

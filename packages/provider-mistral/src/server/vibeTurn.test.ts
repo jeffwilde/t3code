@@ -19,6 +19,7 @@ import {
   VIBE_SIGN_IN_EXPIRED,
   vibeRuntimeEnvironment,
 } from "./vibeAuthContract.ts";
+import { memoryStudioKeyStore } from "./testing/memoryStudioKeyStore.ts";
 import { makeVibeSubscriptionAuth } from "./vibeSignIn.ts";
 
 const FIXTURE = fileURLToPath(new URL("./fixtures/vibe-acp-turn-fixture.mjs", import.meta.url));
@@ -80,9 +81,7 @@ function openRuntime(report: string, mode: string, resumeSessionId?: string) {
         ...(resumeSessionId === undefined ? {} : { resumeSessionId }),
       }),
     );
-    return yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(
-      Effect.provide(context),
-    );
+    return yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(Effect.provide(context));
   }).pipe(Effect.provide(runtimeLayer));
 }
 
@@ -92,6 +91,8 @@ function openAuth(mode: string, report: string) {
     command: FIXTURE,
     environment: childEnvironment(mode, report),
     onChanged: Effect.void,
+    studio: memoryStudioKeyStore(),
+    vibeHome: { environment: {}, homeDirectory: NodeOS.tmpdir() },
   }).pipe(Effect.provide(runtimeLayer));
 }
 

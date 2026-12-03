@@ -11,7 +11,7 @@ import * as Stream from "effect/Stream";
 
 import { MistralSettings } from "../settings.ts";
 import { API_SPEND_STATUS, VIBE_SPEND_STATUS } from "../testing.ts";
-import { checkMistralProviderStatus } from "./status.ts";
+import { checkMistralProviderStatus, VIBE_API_KEY_READ } from "./status.ts";
 
 const decodeSettings = Schema.decodeUnknownSync(MistralSettings);
 
@@ -120,7 +120,8 @@ describe("Mistral provider status", () => {
     Effect.gen(function* () {
       const snapshot = yield* checkMistralProviderStatus(
         decodeSettings({ enabled: true, allowance: "api" }),
-        { MISTRAL_API_KEY: "test-key" },
+        {},
+        "test-key",
       ).pipe(
         Effect.provideService(HttpClient.HttpClient, accountClient()),
         Effect.provideService(
@@ -139,6 +140,11 @@ describe("Mistral provider status", () => {
       ]);
       const api = snapshot.usageLimits?.windows.find((window) => window.id === "api");
       assert.equal(api?.spendPool, "api");
+      assert.equal(api?.routeId, "api");
+      assert.deepEqual(
+        snapshot.usageLimits?.routes?.map((route) => [route.id, route.kind, route.setup.state]),
+        [["api", "via-harness", "ready"]],
+      );
       assert.equal(api?.remainingAmount, 30);
       assert.deepEqual(api?.modelIds, ["mistral/codestral-2508"]);
       assert.deepEqual(
@@ -153,7 +159,8 @@ describe("Mistral provider status", () => {
       const launches: string[] = [];
       const snapshot = yield* checkMistralProviderStatus(
         decodeSettings({ enabled: true, allowance: "vibe" }),
-        { MISTRAL_API_KEY: "test-key" },
+        {},
+        "test-key",
       ).pipe(
         Effect.provideService(HttpClient.HttpClient, accountClient()),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, versionSpawner(launches)),
@@ -163,7 +170,7 @@ describe("Mistral provider status", () => {
       assert.equal(snapshot.status, "warning");
       assert.equal(snapshot.auth.status, "unknown");
       assert.equal(snapshot.message?.includes(VIBE_SPEND_STATUS), true);
-      assert.equal(snapshot.message?.includes("not passed to vibe-acp"), true);
+      assert.equal(snapshot.message?.includes(VIBE_API_KEY_READ), true);
       const vibe = snapshot.usageLimits?.windows.find((window) => window.id === "vibe");
       assert.equal(vibe?.spendPool, "vibe");
       assert.equal(vibe?.modelIds, undefined);
@@ -179,7 +186,8 @@ describe("Mistral provider status", () => {
       const launches: string[] = [];
       const snapshot = yield* checkMistralProviderStatus(
         decodeSettings({ enabled: true, allowance: "vibe" }),
-        { MISTRAL_API_KEY: "test-key" },
+        {},
+        "test-key",
       ).pipe(
         Effect.provideService(HttpClient.HttpClient, accountClient()),
         Effect.provideService(
@@ -193,8 +201,19 @@ describe("Mistral provider status", () => {
       assert.equal(snapshot.auth.type, "vibe_subscription");
       assert.equal(snapshot.auth.label, "Mistral Vibe account");
       assert.equal(snapshot.auth.canLogout, true);
+      assert.deepEqual(
+        snapshot.usageLimits?.routes?.map((route) => [
+          route.id,
+          route.setup.state,
+          route.selectable,
+        ]),
+        [
+          ["vibe", "ready", true],
+          ["api", "ready", true],
+        ],
+      );
       assert.equal(snapshot.message?.includes("OS keyring"), true);
-      assert.equal(snapshot.message?.includes("not passed to vibe-acp"), true);
+      assert.equal(snapshot.message?.includes(VIBE_API_KEY_READ), true);
       assert.equal(
         snapshot.usageLimits?.windows.find((window) => window.id === "vibe")?.spendPool,
         "vibe",
@@ -233,7 +252,8 @@ describe("Mistral provider status", () => {
       ].join("\n");
       const snapshot = yield* checkMistralProviderStatus(
         decodeSettings({ enabled: true, allowance: "vibe" }),
-        { MISTRAL_API_KEY: "test-key" },
+        {},
+        "test-key",
       ).pipe(
         Effect.provideService(HttpClient.HttpClient, accountClient()),
         Effect.provideService(
@@ -248,7 +268,7 @@ describe("Mistral provider status", () => {
       assert.equal(snapshot.setup?.canAuthenticate, true);
       assert.equal(snapshot.message?.includes("Sign in through Mistral AI Studio."), true);
       assert.equal(snapshot.message?.includes("did not advertise"), false);
-      assert.equal(snapshot.message?.includes("not passed to vibe-acp"), true);
+      assert.equal(snapshot.message?.includes(VIBE_API_KEY_READ), true);
     }),
   );
 });
