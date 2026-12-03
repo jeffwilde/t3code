@@ -77,6 +77,7 @@ import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
 } from "../sourceControl/threadPullRequests.ts";
+import * as RepairThreads from "../repair/RepairThreads.ts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -1427,6 +1428,8 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  // Present in the server runtime; absent in tests that build this service alone.
+  const repairThreads = yield* Effect.serviceOption(RepairThreads.RepairThreads);
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -2708,6 +2711,10 @@ const make = Effect.gen(function* () {
     requestSecret: Effect.fn("OrchestratorMcpService.requestSecret")(function* (scope, input) {
       const { scope: threadScope, parent } = yield* loadThreadCaller(scope, "request_secret");
       const threadId = threadScope.thread.threadId;
+      if (Option.isSome(repairThreads)) {
+        const refusal = yield* repairThreads.value.refuseSecretRequest(threadId, input);
+        if (refusal !== undefined) return yield* failure("capability_denied", refusal);
+      }
       const run = ThreadManagementService.latestActiveRun(parent);
       if (
         run === undefined ||

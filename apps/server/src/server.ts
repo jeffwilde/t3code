@@ -231,6 +231,7 @@ import { describeProviderEvidence } from "./installation/providerEvidence.ts";
 import { ProviderMaintenanceDescribers } from "@t3tools/provider-core/server/maintenanceResolver";
 import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as RepairService from "./repair/RepairService.ts";
+import * as RepairThreads from "./repair/RepairThreads.ts";
 import * as DesktopTelemetryReceiver from "./resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as NativeTelemetryClient from "./resourceTelemetry/NativeTelemetryClient.ts";
 import * as ResourceAttribution from "./resourceTelemetry/ResourceAttribution.ts";
@@ -922,6 +923,8 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(layerResourceDiagnostics),
   Layer.provideMerge(TraceDiagnostics.layer),
   Layer.provideMerge(TriageService.layer.pipe(Layer.provide(GitVcsDriver.layer))),
+  // Which threads run a repair; request_secret refuses readable secrets in them.
+  Layer.provideMerge(RepairThreads.layer),
   // Layers memoize by reference, so this is the same policy the settings layer reads.
   Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),
   Layer.provideMerge(ExternalLauncher.layer),
@@ -977,6 +980,8 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
   ),
+  // Marks repair threads (and threads they start) as their events arrive.
+  RepairThreads.layerObserver,
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(
     RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),
