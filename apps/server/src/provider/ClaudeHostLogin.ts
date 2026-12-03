@@ -16,6 +16,8 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { NodePtyModuleLoaderRef } from "../terminal/NodePtyAdapter.ts";
+
 type ProcessSpawner = Context.Service.Shape<typeof ChildProcessSpawner.ChildProcessSpawner>;
 
 const PASTE_PROMPT = "Paste code here if prompted";
@@ -335,8 +337,9 @@ export function makeClaudeHostLoginConnection(input: {
   const environment = claudeLoginEnvironment(input.environment, input.configDir);
   return {
     begin: Effect.gen(function* () {
+      const loadNodePty = yield* NodePtyModuleLoaderRef;
       const nodePty = yield* Effect.tryPromise({
-        try: () => import("node-pty"),
+        try: () => loadNodePty(),
         catch: () =>
           setupError(input.instanceId, "Claude Code could not start sign-in on this host."),
       });

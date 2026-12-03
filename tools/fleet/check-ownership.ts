@@ -2,13 +2,14 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A one-shot check; synchronous Node APIs keep it small.
 // Fails when a fleet workstream's branch touches a path it does not own.
 //
-//   node tools/fleet/check-ownership.ts <stream> [--base <sha>]
+//   node tools/fleet/check-ownership.ts <stream> [--base <sha>] [--head <ref>]
 //
 // Reads tools/fleet/OWNERS.tsv from the repository root: `glob<TAB>stream`, streams in lower case,
 // explicit exceptions before globs, first match wins. The changed paths are those of
 // `git diff --name-only <base>...HEAD` (the base defaults to
 // `git merge-base HEAD jeffwilde/robocode-fleet-base`), plus uncommitted and untracked files, so
-// it also works before a commit.
+// it also works before a commit. With `--head <ref>` (the integrator checking a stream branch
+// before merging it) the changed paths are those of `<base>...<ref>` only.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -54,7 +55,9 @@ const globToRegExp = (glob: string): RegExp => {
 const main = (argv: ReadonlyArray<string>): number => {
   const [stream, ...options] = argv;
   if (stream === undefined || stream.startsWith("-")) {
-    console.error("Usage: node tools/fleet/check-ownership.ts <stream> [--base <sha>]");
+    console.error(
+      "Usage: node tools/fleet/check-ownership.ts <stream> [--base <sha>] [--head <ref>]",
+    );
     return 2;
   }
   const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]).trim();
@@ -77,16 +80,21 @@ const main = (argv: ReadonlyArray<string>): number => {
       return [{ owner, pattern: globToRegExp(glob) }];
     });
 
-  const baseIndex = options.indexOf("--base");
-  const base =
-    baseIndex >= 0 && options[baseIndex + 1] !== undefined
-      ? options[baseIndex + 1]!
-      : git(root, ["merge-base", "HEAD", BASE_BRANCH]).trim();
-  const changed = new Set([
-    ...lines(git(root, ["diff", "--name-only", `${base}...HEAD`])),
-    ...lines(git(root, ["diff", "--name-only", "HEAD"])),
-    ...lines(git(root, ["ls-files", "--others", "--exclude-standard"])),
-  ]);
+  const option = (name: string) => {
+    const index = options.indexOf(name);
+    return index >= 0 ? options[index + 1] : undefined;
+  };
+  const head = option("--head");
+  const base = option("--base") ?? git(root, ["merge-base", head ?? "HEAD", BASE_BRANCH]).trim();
+  const changed = new Set(
+    head === undefined
+      ? [
+          ...lines(git(root, ["diff", "--name-only", `${base}...HEAD`])),
+          ...lines(git(root, ["diff", "--name-only", "HEAD"])),
+          ...lines(git(root, ["ls-files", "--others", "--exclude-standard"])),
+        ]
+      : lines(git(root, ["diff", "--name-only", `${base}...${head}`])),
+  );
   const foreign = [...changed]
     .toSorted()
     .map((path) => ({ path, owner: rules.find((rule) => rule.pattern.test(path))?.owner }))

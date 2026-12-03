@@ -1,4 +1,5 @@
 import type * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 
@@ -7,6 +8,7 @@ import {
   AuthEnvironmentMaintainScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  AuthStandardClientScopes,
   type AuthEnvironmentScope,
 } from "./auth.ts";
 import {
@@ -28,6 +30,7 @@ import {
 } from "./providerInstance.ts";
 import { CredentialScope, ProviderAuthInteraction, ProviderAuthResponse } from "./providerSetup.ts";
 import { ProviderBurnRouteSetupState } from "./providerUsageLimits.ts";
+import { requiredScopesForServerSettingsPatch, ServerSettingsPatch } from "./settings.ts";
 
 /**
  * Fleet contracts: a fleet is a set of hosts that each run agents; clients are shells over it.
@@ -69,6 +72,8 @@ export const FleetOperationKind = Schema.Literals([
   "config.change-request",
   "host.add",
   "host.remove",
+  "policy.change",
+  "credential.revoke",
 ]);
 export type FleetOperationKind = typeof FleetOperationKind.Type;
 
@@ -206,13 +211,21 @@ export const ChangePolicy = Schema.Struct({
 export type ChangePolicy = typeof ChangePolicy.Type;
 
 /**
- * The installation's deploy service's latest report on a host: `deployed` or `failed` for an
- * attempt, `awaiting-approval` while ask-first waits, `idle` when the host already runs `revision`,
- * `not-configured` when the host has no deploy service.
+ * The deploy service's latest report on a host. `deploying`, `awaiting-approval` and
+ * `waiting-for-idle` (a switch waiting for running turns to end) are in progress; `idle` means the
+ * host runs `revision`, which is absent when nothing was fetched or deployed.
  */
 export const DeployReport = Schema.Struct({
-  revision: TrimmedNonEmptyString,
-  phase: Schema.Literals(["deployed", "failed", "awaiting-approval", "idle", "not-configured"]),
+  revision: Schema.optionalKey(TrimmedNonEmptyString),
+  phase: Schema.Literals([
+    "deployed",
+    "failed",
+    "deploying",
+    "awaiting-approval",
+    "waiting-for-idle",
+    "idle",
+    "not-configured",
+  ]),
   finishedAt: IsoDateTime,
   detail: Schema.optionalKey(FleetText),
 });
@@ -228,6 +241,11 @@ export const InstallationSkillRef = Schema.Struct({
   /** Relative to the directory holding `installation.json`. */
   path: TrimmedNonEmptyString,
   handles: ForwardCompatibleArray(RepairKind),
+  /**
+   * Globs in the configuration repository this skill's kinds may change. A change outside them is
+   * never pushed or deployed automatically, and a skill without them never qualifies for automatic.
+   */
+  files: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
 });
 export type InstallationSkillRef = typeof InstallationSkillRef.Type;
 
@@ -314,8 +332,39 @@ export const FleetHostCredential = Schema.Struct({
   fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
   /** For a brokered credential: the host that holds it and hands out short-lived tokens. */
   custodian: Schema.optionalKey(EnvironmentId),
+  /** For a brokered Codex sign-in: the account every member's tokens must belong to. */
+  chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type FleetHostCredential = typeof FleetHostCredential.Type;
+
+/** A host as the owner's client read it from that host: what the other members pin. */
+export const FleetHostIdentity = Schema.Struct({
+  environmentId: EnvironmentId,
+  name: TrimmedNonEmptyString,
+  origin: TrimmedNonEmptyString,
+  signing: PublicJwk,
+  sealing: PublicJwk,
+});
+export type FleetHostIdentity = typeof FleetHostIdentity.Type;
+
+/** A standing credential grant: which credential the fleet shares and how (trust design 7.3). */
+export const FleetCredentialGrant = Schema.Struct({
+  credentialId: FleetId,
+  instanceId: ProviderInstanceId,
+  methodId: TrimmedNonEmptyString,
+  mode: CredentialScope,
+  fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
+  custodian: Schema.optionalKey(EnvironmentId),
+  chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type FleetCredentialGrant = typeof FleetCredentialGrant.Type;
+
+/** A grant as a request names it; a host refuses a credential statement without `credentialId` and `mode`. */
+const FleetCredentialGrantRequestFields = {
+  ...FleetCredentialGrant.fields,
+  credentialId: Schema.optionalKey(FleetId),
+  mode: Schema.optionalKey(CredentialScope),
+};
 
 /** A host's status as it publishes it. No secrets or tokens; free text is redacted. */
 export const FleetHostRecord = Schema.Struct({
@@ -336,7 +385,8 @@ export const FleetHostRecord = Schema.Struct({
   change: Schema.Struct({
     policy: ChangePolicy,
     deployedRevision: Schema.optionalKey(TrimmedNonEmptyString),
-    lastDeploy: Schema.optionalKey(DeployReport),
+    // A phase a newer deploy service adds drops the report, not the whole host record.
+    lastDeploy: ForwardCompatibleOptional(DeployReport),
   }),
   providers: ForwardCompatibleArray(FleetHostProvider),
   /** The host's public keys: `signing` checks its fleet requests, `sealing` encrypts credentials to it. */
@@ -375,17 +425,15 @@ export const FleetOperationRequest = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("credential.propagate"),
-    instanceId: ProviderInstanceId,
-    methodId: TrimmedNonEmptyString,
-    fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
+    ...FleetCredentialGrantRequestFields,
     /** Replace a different existing key; the UI showed both fingerprints first. */
     replace: Schema.optionalKey(Schema.Boolean),
+    /** The local credential the approval card showed as replaced; required with `replace`. */
+    replacesFingerprint: Schema.optionalKey(TrimmedNonEmptyString),
   }),
   Schema.Struct({
     kind: Schema.Literal("credential.rotate"),
-    instanceId: ProviderInstanceId,
-    methodId: TrimmedNonEmptyString,
-    fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
+    ...FleetCredentialGrantRequestFields,
   }),
   Schema.Struct({
     kind: Schema.Literal("signin.walkthrough"),
@@ -399,13 +447,31 @@ export const FleetOperationRequest = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("host.add"),
-    /** A pairing offer scanned or entered in the app; absent runs the installation's skill. */
+    /** The added hosts, as the owner's client read them from each host itself (trust design 4.2). */
+    hosts: Schema.optionalKey(Schema.Array(FleetHostIdentity)),
+    /** For the added hosts only: the members they join and the grants they hold. */
+    newHost: Schema.optionalKey(
+      Schema.Struct({
+        members: Schema.Array(FleetHostIdentity),
+        grants: Schema.Array(FleetCredentialGrant),
+      }),
+    ),
+    /** @deprecated The client redeems a pairing offer itself; never sent to a coordinator. */
     pairingOffer: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(4_096))),
+    /** @deprecated Use `hosts`. */
     name: Schema.optionalKey(TrimmedNonEmptyString),
-    /** A host already known, for example from the directory. */
+    /** @deprecated Use `hosts`; a member record is never a key source. */
     member: Schema.optionalKey(FleetMember),
   }),
   Schema.Struct({ kind: Schema.Literal("host.remove"), environmentId: EnvironmentId }),
+  /** Deletes a fleet credential wherever it is held; delivered like a removal. */
+  Schema.Struct({
+    kind: Schema.Literal("credential.revoke"),
+    credentialId: FleetId,
+    fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  /** The installation's change policy (S9); every host asks first, whatever the policy says. */
+  Schema.Struct({ kind: Schema.Literal("policy.change"), policy: ChangePolicy }),
 ]);
 export type FleetOperationRequest = typeof FleetOperationRequest.Type;
 
@@ -573,11 +639,39 @@ export const FleetProofHeaders = Schema.Struct({
 
 export const FleetHostRecordReadRequest = Schema.Struct({});
 
-/** An operation step for this host: the owner's approval, and a sealed payload where the kind needs one. */
-export const FleetOperationDeliverRequest = Schema.Struct({
-  approval: OwnerProof.fields.approval,
-  envelope: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(65_536))),
+/** The owner-signed payload of an `OwnerProof` approval: one exact change and the hosts it is for. */
+export const FleetApprovalStatement = Schema.Struct({
+  v: Schema.Literal(1),
+  id: FleetId,
+  kind: FleetOperationKind,
+  targets: Schema.Array(EnvironmentId).check(Schema.isMinLength(1), Schema.isMaxLength(128)),
+  /** Seconds since the epoch. */
+  iat: Schema.Int,
+  /** Configuration kinds only, at most 7 days after `iat`. */
+  exp: Schema.optionalKey(Schema.Int),
+  /** The change itself; `body.kind` equals `kind`. */
+  body: FleetOperationRequest,
 });
+export type FleetApprovalStatement = typeof FleetApprovalStatement.Type;
+
+/** A member's proposal of a kind the owner set to `automatic`, carried under its request proof. */
+export const FleetMemberProposal = Schema.Struct({
+  ...FleetApprovalStatement.fields,
+  proposedBy: Schema.Struct({
+    environmentId: EnvironmentId,
+    threadId: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+});
+export type FleetMemberProposal = typeof FleetMemberProposal.Type;
+
+/** An operation step for this host: an owner approval (with a sealed payload where the kind needs one), or a member's proposal. */
+export const FleetOperationDeliverRequest = Schema.Union([
+  Schema.Struct({
+    approval: OwnerProof.fields.approval,
+    envelope: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(65_536))),
+  }),
+  Schema.Struct({ proposal: FleetMemberProposal }),
+]);
 export type FleetOperationDeliverRequest = typeof FleetOperationDeliverRequest.Type;
 
 /** A credential sealed to the recipient's `sealing` key. */
@@ -639,9 +733,37 @@ export const FLEET_OPERATION_REQUIRED_SCOPES: {
   "credential.rotate": [AuthProvidersManageScope],
   "signin.walkthrough": [AuthProvidersManageScope],
   "config.change-request": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
-  "host.add": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
+  // A member receives the fleet's credentials, so adding one takes an owner-grade session.
+  "host.add": AuthStandardClientScopes,
   "host.remove": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
+  "policy.change": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
+  "credential.revoke": [AuthProvidersManageScope],
 };
+
+const decodeServerSettingsPatch = Schema.decodeUnknownOption(ServerSettingsPatch);
+
+/**
+ * Scopes a session needs to approve `request`: its kind's, plus what its body needs, as the same
+ * change on one host would (trust design 5.3). Client RPC checks and every recipient use this.
+ */
+export function fleetOperationRequiredScopes(
+  request: FleetOperationRequest,
+): ReadonlyArray<AuthEnvironmentScope> {
+  const base = FLEET_OPERATION_REQUIRED_SCOPES[request.kind];
+  if (request.kind !== "settings.change") return base;
+  const patch = decodeServerSettingsPatch(request.patch);
+  // A patch this build cannot read is approved only by a session that holds everything.
+  const body = Option.isSome(patch)
+    ? requiredScopesForServerSettingsPatch(patch.value)
+    : AuthStandardClientScopes;
+  return [
+    ...new Set([
+      ...base,
+      ...body,
+      ...(request.providerInstanceMutation === undefined ? [] : [AuthProvidersManageScope]),
+    ]),
+  ];
+}
 
 /** Owner identity adapter, named by the installation. The product default is a full-access session. */
 export interface OwnerIdentity<Platform = unknown> {

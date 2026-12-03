@@ -14,7 +14,7 @@ import {
   mcpClientScopes,
 } from "./auth.ts";
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
-import { FLEET_OPERATION_REQUIRED_SCOPES, FleetOperationKind } from "./fleet.ts";
+import { FleetOperationRequest, fleetOperationRequiredScopes } from "./fleet.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
 
@@ -126,8 +126,8 @@ export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThreadInput);
 const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
 const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
-const decodeFleetOperationKind = Schema.decodeUnknownSync(
-  Schema.Struct({ request: Schema.Struct({ kind: FleetOperationKind }) }),
+const decodeFleetOperationRequest = Schema.decodeUnknownSync(
+  Schema.Struct({ request: FleetOperationRequest }),
 );
 
 export function clientRpcRequiredScopes(
@@ -154,7 +154,7 @@ export function clientRpcRequiredScopes(
   }
   // A fleet operation needs what the same change needs on one host, checked again by each recipient.
   if (method === WS_METHODS.fleetOperationStart && input !== undefined) {
-    return FLEET_OPERATION_REQUIRED_SCOPES[decodeFleetOperationKind(input).request.kind];
+    return fleetOperationRequiredScopes(decodeFleetOperationRequest(input).request);
   }
   if (method === WS_METHODS.guestShareCreate) {
     return [AuthAccessWriteScope, AuthOrchestrationReadScope];

@@ -5650,6 +5650,8 @@
   ],
   "c0866aaf188ceac1": [["hour"], " i dag"],
   "0104ebdbc1ec7df1": [["hour"], " i går"],
+  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
+  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
   "d940d01c67aba38b": "Totalt",
   "94edf69eaf5edc87": "All användning i din plan under den här faktureringsperioden.",
   "9de99270831274a7": "Cursor-modeller",
@@ -6630,6 +6632,7 @@
       }
     ]
   ],
+  "51b7a4502718bb66": "Unlimited",
   "3625dcd6c3fe7c45": "Inga gränser tillgängliga",
   "2d5547e5bb344a77": [
     [
@@ -7678,6 +7681,7 @@
   "e5303c69b96c06dc": "Granska ändringar",
   "d06b4f34bb41ab30": "Kopiera PR-länk eller tråd",
   "ee6c5844f9bfa854": "Dela med en gäst",
+  "37217296b2d03faf": "Flytta till projekt…",
   "338147cdb95ab166": "Fortsätt på en annan dator",
   "4e5476e3ca5fb3ab": ["Ny tråd · ", ["environment"]],
   "f101ed3586e8039c": "Stäng kommandopaletten",
@@ -7720,6 +7724,7 @@
   "b7dc7d87177ab427": "Projektet skapades men har inte nått den här enheten än. Det visas i projektlistan när anslutningen har kommit ikapp.",
   "f547f83be0bbe900": "Skapat utan en första commit",
   "9311d191093f2b50": ["Kunde inte skapa ", ["provider"], "-repot"],
+  "3b89afbe41e33667": "Sökväg till mappen",
   "ea5758af01cd62b9": "Starta eller återanslut en miljö innan du lägger till ett projekt.",
   "e0d8f72e5eb2c0a9": [["provider"], "-repo"],
   "50202720d8a9c7b6": "Klona från en fjärr-URL",
@@ -7743,6 +7748,9 @@
   "47d6ff1f1ce9259b": "Skapa projekt",
   "773b27e0db18f18e": "Lägg till befintligt projekt",
   "ba013365eeb16a3c": "Öppna en mapp eller klona ett repo",
+  "a2b6a9bf7a33afb7": "Byt projektmapp",
+  "e7bd97e7e42f893c": "Välj en arbetsmapp",
+  "39db243430e8a76e": "Använd mapp",
   "a0f6a0dbc5d114e1": "Ett meddelande väntar fortfarande på att skickas från den här enheten. Skicka eller kasta det först.",
   "36ece9a6a959f73c": "Det gick inte att starta kloningen.",
   "314c0ce228e82d6e": "Mål för kloning",
@@ -9191,7 +9199,11 @@
   "14e2cedff2cdec36": ["Kunde inte spara ", ["provider"], "-kontot."],
   "2b2a670d42a82cb0": "Avstängd",
   "2c5ad3233c3687d6": "Inloggad",
-  "2da10feda785e931": "Inte inloggad",
+  "39038306c945e8b7": [
+    "Not signed in on ",
+    ["environment"],
+    ". Sign in starts Claude Code on this host."
+  ],
   "0ff2465b58b32b0c": "Inte installerad",
   "be53fcb88a74fd09": "Redigera",
   "9b8cb359d2026cd5": ["Ta bort ", ["account"], "?"],
@@ -9203,21 +9215,19 @@
   "9b65a664cac0ff3b": "Standardmapp för konfiguration",
   "01b8416f538d6481": ["Alternativ för ", ["account"]],
   "0ed4879986a0ea7c": ["Lägg till ", ["provider"], "-konto"],
-  "b44ae3182f1aa316": [
-    "Använd en ",
+  "56db76537d754288": [
+    "Use a ",
     ["provider"],
-    "-konfigurationsmapp som redan är inloggad på den här servern."
+    " config folder that is already signed in on this host. This does not copy a session from another host."
   ],
-  "f86c9de8d9bae612": [
-    "Peka på en ",
+  "ade940aa38bf4863": [
+    "Point at a ",
     ["variable"],
-    "-mapp på ",
+    " folder on ",
     ["environment"],
-    " där ",
+    ". Sign in from this phone starts ",
     ["product"],
-    " redan är inloggad. Logga in där med ",
-    ["cli"],
-    " först."
+    " there. A folder that is already signed in is not copied from another host."
   ],
   "9c239cd8bbce4799": "Kontonamn",
   "a68b246164e32833": "Namn, t.ex. Jobb",
@@ -9611,10 +9621,18 @@
     ["environment"],
     " men inte ändra deras inställningar."
   ],
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "7b09352f3267f212": "Subscriptions",
+  "0a9da88de55937b9": "API keys",
   "caa7d94f4b91f896": "Kunde inte uppdatera leverantörsinloggningen.",
+  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Söker efter inloggningsmetoder…",
+  "5a7fc2a11f70ca93": "Checking this host's sign-in.",
+  "0656957353430883": "This host does not offer device-code sign-in from the phone.",
+  "f8e4614e8deffc10": "This host does not offer Mistral AI Studio sign-in from the phone.",
   "706a381ab54273c1": "Ingen inloggning i appen erbjuds. Följ leverantörens dokumentation för att slutföra konfigurationen.",
   "e127a4080352792f": "Anslut för att läsa in modeller",
+  "2da10feda785e931": "Inte inloggad",
   "4a5edce8eacf5f5a": "Ta bort ofullständig anslutning",
   "5f8eaa146e285169": "Logga ut?",
   "8f1fce0f4909c836": [
@@ -9633,13 +9651,17 @@
   "d2c60c72dce56502": "Logga in",
   "54696ff0d5fe1b8e": "Anslut",
   "ee2a86b9e8fc959c": ["Anslut till ", ["provider"]],
-  "19c9f7874920b6af": "Terminalsvar",
-  "589f0207741dde84": "Skicka svar",
-  "5124470f73c12ee5": "Slutlig localhost-URL",
   "667cfc8bcb7590ba": "Öppna inloggningssidan",
   "46537f0d9f731ba8": "Kunde inte öppna inloggningssidan.",
+  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "5124470f73c12ee5": "Slutlig localhost-URL",
   "f40cc9d7837350f8": "Döljer kontots e-postadress",
   "0adc7b8dee7ac46e": "Visar kontots e-postadress",
+  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
+  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
+  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
+  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "16bc6f6dc21e6167": "Välj en ansluten miljö.",
   "229961ee1c32a532": "Begränsade behörigheter",
   "7cc151a4ae532ee7": "Konfigurera en leverantör med inloggning i appen under Inställningar på webben eller skrivbordet.",
@@ -9969,6 +9991,7 @@
   "de8c535b20542f32": "Glöm",
   "c067130b3f0daf9d": ["Glöm ", ["title"]],
   "a71ffae963a09dca": "Välj en inställning",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Överst",
   "0406a08168fb1f93": "Mitten",
   "a115c2a37255cde3": "Nederst",
@@ -10994,6 +11017,7 @@
   "2d70e3b344c65591": "Konversationen kunde inte visas",
   "84f4cf2931251360": "Skicka feedback för att avböja den här begäran",
   "071b8c1c6ac06f60": "Skicka ett meddelande för att avböja och styra om agenten",
+  "4cf9f622f256004d": "Arbetsmappen saknas",
   "3931dd33281646aa": "Startar uppgiften…",
   "1e4799a24780496c": "Kopiera promptlänk",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
@@ -11354,6 +11378,16 @@
   ],
   "ad759f5617a56aad": "Dess tråd är inte tillgänglig än",
   "2a61b633ec5035a5": "Inga agenter än",
+  "16b4c53c12aac779": "Välj mapp",
+  "73ec94623d406aa9": "Fortsätt utan projekt",
+  "82bae19370780d87": "Kontrollera igen",
+  "498701a5b08b60f0": "Flytta tråden till ett projekt",
+  "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
+  "6984eaf8ef935d1e": "Flytta tråd",
+  "0ee67c40e79362f8": "Arbetsmappen saknas",
+  "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
+  "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
+  "6837963e9a802a65": "Nuvarande mapp",
   "d78f456d2f703d4b": ["Återupptas ", ["date"], "."],
   "d9bd02973d2041d5": ["Återställdes ", ["date"], "."],
   "08dda9f2f412fd4b": ["Återställs ", ["date"], "."],
@@ -11843,6 +11877,10 @@
   ],
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "51aa0219340d940c": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
+  "ad3c31fced43f7ba": [
+    ["host"],
+    " is not signed in. Included allowance and an API key are separate from this account."
+  ],
   "1d27750e85c2b8dc": "Konto",
   "d0fa717d49d42313": "Dölj kontots e-postadress",
   "9028c87074e02483": "Visa kontots e-postadress",
@@ -11862,6 +11900,14 @@
     },
     " ",
     "kvar"
+  ],
+  "3ff81a3f874ebb4b": "left",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
   ],
   "ef6f24ec951d5f6b": [
     {
@@ -12666,24 +12712,5 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "37217296b2d03faf": "Flytta till projekt…",
-  "3b89afbe41e33667": "Sökväg till mappen",
-  "a2b6a9bf7a33afb7": "Byt projektmapp",
-  "e7bd97e7e42f893c": "Välj en arbetsmapp",
-  "39db243430e8a76e": "Använd mapp",
-  "4cf9f622f256004d": "Arbetsmappen saknas",
-  "16b4c53c12aac779": "Välj mapp",
-  "73ec94623d406aa9": "Fortsätt utan projekt",
-  "82bae19370780d87": "Kontrollera igen",
-  "498701a5b08b60f0": "Flytta tråden till ett projekt",
-  "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
-  "6984eaf8ef935d1e": "Flytta tråd",
-  "0ee67c40e79362f8": "Arbetsmappen saknas",
-  "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
-  "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
-  "6837963e9a802a65": "Nuvarande mapp",
-  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
-  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
-  "6672ca5d2b59f467": [{"i":1,"v":"v"}," remaining"]
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }
