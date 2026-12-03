@@ -93,7 +93,8 @@ export const fleetTestHttpClient = (network: FleetTransport.InProcessFleetNetwor
       const url = new URL(request.url);
       const handler = handlersOf(network).get(url.host);
       if (handler === undefined || network.endpoint(handler.environmentId) === undefined) {
-        return yield* Effect.die(new Error(`unreachable ${url.host}`));
+        // As an unreachable host looks to the transport: an error answer, never a crash.
+        return HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }));
       }
       const body = request.body._tag === "Uint8Array" ? request.body.body : undefined;
       const response = yield* Effect.promise(() =>

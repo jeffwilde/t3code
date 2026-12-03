@@ -29,7 +29,12 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { credentialFingerprint, openSealed, sealForHost } from "./fleetCrypto.ts";
+import {
+  credentialFingerprint,
+  openSealed,
+  sealForHost,
+  type SealedAssociatedData,
+} from "./fleetCrypto.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
 import * as FleetLedger from "./FleetLedger.ts";
 import * as FleetMembership from "./FleetMembership.ts";
@@ -47,6 +52,8 @@ export const CredentialGrant = Schema.Struct({
   custodian: Schema.optionalKey(EnvironmentId),
   chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
   replacesLocal: Schema.optionalKey(Schema.Struct({ fingerprint: TrimmedNonEmptyString })),
+  /** The sign-in host, the only one whose renewed key the holders take in its place (7.4 step 5). */
+  renewer: Schema.optionalKey(EnvironmentId),
 });
 export type CredentialGrant = typeof CredentialGrant.Type;
 
@@ -56,6 +63,8 @@ const StandingGrant = Schema.Struct({
   holders: Schema.Array(EnvironmentId),
   /** The `credential.propagate` this grant came from, answered once the credential arrives. */
   approvalId: Schema.optionalKey(Schema.String),
+  /** Fingerprints the renewer's keys have replaced since the approval, oldest first. */
+  lineage: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
 });
 export type StandingGrant = typeof StandingGrant.Type;
 
@@ -199,6 +208,17 @@ export class FleetCredentials extends Context.Service<
     ) => Effect.Effect<FleetCredentialOfferResult, FleetError>;
     /** Offers every credential this host holds to the other holders; no client needed (7.3). */
     readonly reconcile: Effect.Effect<void, FleetError>;
+    /** Offers `target` what this host holds that `target` is a holder of. */
+    readonly offerTo: (target: EnvironmentId) => Effect.Effect<void, FleetError>;
+    /**
+     * The renewer's provider renewed its key from the approved one: the standing grant advances and
+     * the holders are offered the successor (7.4 step 5). A no-op on any other host.
+     */
+    readonly renewed: (input: {
+      readonly instanceId: ProviderInstanceId;
+      readonly methodId: string;
+      readonly predecessorFingerprint: string;
+    }) => Effect.Effect<void, FleetError>;
     /** `credential.broker` as the custodian: a token sealed to a holder of the grant. */
     readonly serveBroker: (
       request: FleetCredentialBrokerRequest,
@@ -389,6 +409,55 @@ export const make = Effect.gen(function* () {
   });
 
   /** Checks an envelope against the standing grant and installs it (7.2 steps 1-4, 7.3). */
+  /**
+   * A renewed key from the grant's renewer: taken only by a holder whose current key, or standing
+   * grant, is one the renewer says it succeeds; the standing grant then advances (7.4 step 5).
+   */
+  const receiveSuccessor = Effect.fn("FleetCredentials.receiveSuccessor")(function* (
+    entry: StandingGrant,
+    ad: SealedAssociatedData,
+    sender: EnvironmentId,
+    from: EnvironmentId | undefined,
+    secret: string,
+  ) {
+    const self = yield* environment.getEnvironmentId;
+    const grant = entry.grant;
+    const lineage = ad.lineage ?? [];
+    if (
+      grant.renewer === undefined ||
+      sender !== grant.renewer ||
+      (from !== undefined && sender !== from) ||
+      ad.purpose !== "credential" ||
+      ad.credentialId !== grant.credentialId ||
+      ad.fingerprint === undefined ||
+      grant.fingerprint === undefined ||
+      !lineage.includes(grant.fingerprint) ||
+      !entry.holders.includes(sender) ||
+      !entry.holders.includes(self) ||
+      credentialFingerprint(grant.methodId, secret) !== ad.fingerprint
+    ) {
+      return REFUSED;
+    }
+    const local = Option.map(yield* localValue(grant), (value) =>
+      credentialFingerprint(grant.methodId, value),
+    );
+    // A key this host signed in with itself is never replaced by a renewal.
+    if (Option.isSome(local) && local.value !== ad.fingerprint && !lineage.includes(local.value)) {
+      return LOCAL_DIFFERS;
+    }
+    const successor: CredentialGrant = { ...grant, fingerprint: ad.fingerprint };
+    const result = yield* install(
+      Option.isSome(local) && local.value !== ad.fingerprint
+        ? { ...successor, replacesLocal: { fingerprint: local.value } }
+        : successor,
+      secret,
+    );
+    if (result.phase === "succeeded") {
+      yield* write({ ...entry, grant: successor, lineage: [...lineage] });
+    }
+    return result;
+  });
+
   const receive = Effect.fn("FleetCredentials.receive")(function* (
     entry: StandingGrant,
     envelope: string,
@@ -405,6 +474,11 @@ export const make = Effect.gen(function* () {
     const { associatedData: ad, plaintext } = opened;
     const sender = ad.from as EnvironmentId;
     const grant = entry.grant;
+    if (grant.fingerprint !== undefined && ad.fingerprint !== grant.fingerprint) {
+      const secret = plaintext.toString("utf8").trim();
+      plaintext.fill(0);
+      return yield* receiveSuccessor(entry, ad, sender, from, secret);
+    }
     if (
       (from !== undefined && sender !== from) ||
       ad.purpose !== "credential" ||
@@ -435,6 +509,9 @@ export const make = Effect.gen(function* () {
       holders: [...new Set(input.holders)],
       approvalId: input.approvalId,
     };
+    if (grant.renewer !== undefined && !input.holders.includes(grant.renewer)) {
+      return step("failed", "A grant's renewer is one of its hosts.");
+    }
     if (grant.mode === "fleet-brokered") {
       if (grant.custodian === undefined) {
         return step("failed", "A brokered grant names its custodian.");
@@ -474,6 +551,7 @@ export const make = Effect.gen(function* () {
   const sealFor = Effect.fn("FleetCredentials.sealFor")(function* (
     grant: CredentialGrant,
     target: EnvironmentId,
+    lineage?: ReadonlyArray<string>,
   ) {
     const self = yield* environment.getEnvironmentId;
     if (grant.mode !== "fleet-replicable" || grant.fingerprint === undefined || target === self) {
@@ -498,6 +576,10 @@ export const make = Effect.gen(function* () {
           purpose: "credential",
           credentialId: grant.credentialId,
           fingerprint: grant.fingerprint,
+          // Only the renewer vouches for a renewed key's predecessors.
+          ...(grant.renewer === self && lineage !== undefined && lineage.length > 0
+            ? { lineage: [...lineage] }
+            : {}),
         },
         plaintext: Buffer.from(value.value, "utf8"),
       }),
@@ -529,19 +611,53 @@ export const make = Effect.gen(function* () {
     return { accepted: true } satisfies FleetCredentialOfferResult;
   });
 
-  const reconcile = Effect.gen(function* () {
+  const offerTo = Effect.fn("FleetCredentials.offerTo")(function* (target: EnvironmentId) {
     const self = yield* environment.getEnvironmentId;
     for (const entry of yield* grants) {
-      if (!entry.holders.includes(self)) continue;
-      for (const holder of entry.holders) {
-        const envelope = yield* sealFor(entry.grant, holder);
-        if (Option.isNone(envelope)) continue;
-        yield* transport
-          .offer(holder, { credentialId: entry.grant.credentialId, envelope: envelope.value })
-          .pipe(Effect.ignore({ log: true }));
-      }
+      if (!entry.holders.includes(self) || !entry.holders.includes(target)) continue;
+      const envelope = yield* sealFor(entry.grant, target, entry.lineage);
+      if (Option.isNone(envelope)) continue;
+      yield* transport
+        .offer(target, { credentialId: entry.grant.credentialId, envelope: envelope.value })
+        .pipe(Effect.ignore({ log: true }));
     }
+  });
+
+  const reconcile = Effect.gen(function* () {
+    const holders = new Set((yield* grants).flatMap((entry) => entry.holders));
+    for (const holder of holders) yield* offerTo(holder);
   }).pipe(Effect.withSpan("FleetCredentials.reconcile"));
+
+  const renewed = Effect.fn("FleetCredentials.renewed")(function* (input: {
+    readonly instanceId: ProviderInstanceId;
+    readonly methodId: string;
+    readonly predecessorFingerprint: string;
+  }) {
+    const self = yield* environment.getEnvironmentId;
+    let advanced = false;
+    for (const entry of yield* grants) {
+      const grant = entry.grant;
+      if (
+        grant.renewer !== self ||
+        grant.instanceId !== input.instanceId ||
+        grant.methodId !== input.methodId ||
+        grant.fingerprint !== input.predecessorFingerprint
+      ) {
+        continue;
+      }
+      const value = yield* localValue(grant);
+      if (Option.isNone(value)) continue;
+      const fingerprint = credentialFingerprint(grant.methodId, value.value);
+      if (fingerprint === input.predecessorFingerprint) continue;
+      yield* write({
+        ...entry,
+        grant: { ...grant, fingerprint },
+        lineage: [...(entry.lineage ?? []), input.predecessorFingerprint],
+      });
+      advanced = true;
+    }
+    if (advanced) yield* reconcile;
+  });
 
   const refuseBroker = (detail: string) => Effect.fail(new BrokerRefused({ detail }));
 
@@ -627,6 +743,7 @@ export const make = Effect.gen(function* () {
   });
 
   return FleetCredentials.of({
+    renewed,
     serveBroker,
     fetchBrokered,
     grants,
@@ -637,6 +754,7 @@ export const make = Effect.gen(function* () {
     sealFor,
     receiveOffer,
     reconcile,
+    offerTo,
   });
 });
 
