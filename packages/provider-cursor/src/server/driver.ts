@@ -35,7 +35,8 @@ import {
   type ProviderSnapshotSettings,
 } from "@t3tools/provider-core/server/snapshotSettings";
 import { probeCursorSkills } from "./skills.ts";
-import { makeCursorAuth } from "./auth.ts";
+import { makeCursorAuthForBuild } from "./fleetAuth.ts";
+import { fleetCopyOptional } from "./fleetCopy.ts";
 import * as CursorCredentialStore from "./credentialStore.ts";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import * as CursorSdk from "./CursorSdk.ts";
@@ -132,7 +133,7 @@ export const CursorDriver: ProviderDriver<
           }),
       ),
     );
-    const auth = yield* makeCursorAuth({
+    const auth = yield* makeCursorAuthForBuild({
       instanceId,
       displayName: displayName ?? "Grok Build",
       enabled,
@@ -158,6 +159,7 @@ export const CursorDriver: ProviderDriver<
     const stampSnapshot: typeof stampIdentity = (draft) =>
       stampIdentity({
         ...draft,
+        message: fleetCopyOptional(draft.message),
         setup: { canAuthenticate: !auth.usesApiKey, canInstall: false },
         auth: {
           ...draft.auth,
@@ -222,7 +224,10 @@ export const CursorDriver: ProviderDriver<
       sdkRunner,
     );
 
-    const checkProvider = auth.readApiKey.pipe(
+    // Renewal rides on the status check, which already runs on a schedule; it never fails.
+    const checkProvider = auth.renewMintedKey.pipe(
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+      Effect.andThen(auth.readApiKey),
       Effect.orElseSucceed(() => undefined),
       Effect.flatMap((apiKey) =>
         checkCursorProviderStatus(
