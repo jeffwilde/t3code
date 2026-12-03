@@ -11,7 +11,6 @@ import { msg } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { currentClientMetadata } from "~/connection/platform";
-import { fleetPrivateWeb } from "~/fleetPrivate";
 import { m } from "~/i18n/messages";
 import { projectEnvironment } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
@@ -57,14 +56,10 @@ export function useStartTriage() {
           msg`${{ description }} Run ${{ command: TRIAGE_CLI_COMMAND }} in a terminal on that machine instead.`,
         ),
         timeout: 0,
-        ...(fleetPrivateWeb
-          ? {}
-          : {
-              actionProps: {
-                children: m(msg("Copy command")),
-                onClick: () => void copyTriageCliCommand(),
-              },
-            }),
+        actionProps: {
+          children: m(msg("Copy command")),
+          onClick: () => void copyTriageCliCommand(),
+        },
         // "Copy command" is the copy that helps here, not the error text.
         data: { hideCopyButton: true },
       }),

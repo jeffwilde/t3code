@@ -2,6 +2,7 @@ import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { agentLaunchSelection } from "@t3tools/shared/subscriptionRoutes";
 import {
   CommandId,
   type ChatAttachment,
@@ -1470,11 +1471,29 @@ const make = Effect.gen(function* () {
     function* (request) {
       // Scratch has no Git repository. Normalize before folder allocation so
       // durable preparation and retries use the thread's own Scratch folder.
-      const input: ThreadLaunchInput =
+      const normalized: ThreadLaunchInput =
         request.workspaceStrategy.type === "worktree" &&
         (yield* managedFolders.isScratchProject(request.projectId))
           ? { ...request, workspaceStrategy: { type: "root" } }
           : request;
+      // An agent's thread spends its parent's burn route; it names a paid route only when the parent spends it.
+      const parentThreadId = normalized.initialMessage?.senderThreadId;
+      const input: ThreadLaunchInput =
+        normalized.createdBy !== "agent" || parentThreadId === undefined
+          ? normalized
+          : {
+              ...normalized,
+              modelSelection: agentLaunchSelection({
+                parent: yield* threads.getThreadShell(parentThreadId).pipe(
+                  Effect.map((shell) => shell?.modelSelection ?? null),
+                  Effect.orElseSucceed(() => null),
+                ),
+                requested: normalized.modelSelection,
+                provider: (yield* providerRegistry.getProviders).find(
+                  (provider) => provider.instanceId === normalized.modelSelection.instanceId,
+                ),
+              }),
+            };
       yield* ProjectCloneTracker.rejectCommandsDuringClone(cloneTracker, {
         type: "thread.create",
         projectId: input.projectId,
