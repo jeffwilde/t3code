@@ -11,12 +11,14 @@ T3 Code reads both from `GET https://api.mistral.ai/v1/billing/budget`. Each bud
 
 ## Set up Mistral
 
-1. Install [Mistral Vibe](https://github.com/mistralai/mistral-vibe) so `vibe-acp` is on the server `PATH`, or set **Binary path**. The API allowance connection does not need the binary.
-2. Create an API key that can call the billing endpoints, and put it in `MISTRAL_API_KEY`.
-3. Open **Settings → Providers**, enable **Mistral**, and set **Mistral API key** on the instance. The field is stored as a secret.
-4. Choose **Allowance**:
-   - **Vibe allowance** runs `vibe-acp`. Provider status says this connection spends the Vibe allowance. Threads ask for approval. Plan mode, Auto, and Full access are not offered.
-   - **API allowance** does not start `vibe-acp`. It publishes the model catalog from `GET /v1/models` and the harness binding below. Start the thread in OpenCode, or a similar harness, and select a Mistral model.
+1. Install [Mistral Vibe](https://github.com/mistralai/mistral-vibe) so `vibe-acp` is on the server `PATH`, or set **Binary path**. The API allowance connection does not need the binary. The Nix package is `mistral-vibe`. It provides both `vibe` and `vibe-acp`.
+2. Open **Settings → Providers**, enable **Mistral**, and choose **Allowance**:
+   - **Vibe allowance** runs `vibe-acp` with no extra arguments. Sign in through **Mistral AI Studio**. That stores the Vibe & Studio subscription credential in the OS keyring, or in `~/.vibe/.env` when the host has no keyring. Threads ask for approval. Plan mode, Auto, and Full access are not offered. Cancel waits for Vibe to finish the open turn with stop reason `cancelled`. A later turn in the same thread loads the Vibe session.
+   - **API allowance** does not start `vibe-acp`. Put a direct API key in `MISTRAL_API_KEY`. The field is stored as a secret. This connection publishes the model catalog from `GET /v1/models` and the harness binding below. Start the thread in OpenCode, or a similar harness, and select a Mistral model.
+
+`MISTRAL_API_KEY` is not sent to `vibe-acp`. Vibe prefers a process environment key over the subscription credential, so leaving it set would silently spend the direct API credential. The key can still be present on the server to read the monthly dollar rows. Vibe's `auth/status` method reports which credential is active. It does not include those dollar amounts.
+
+Sign-in uses Vibe's ACP method `browser-auth-delegated`. Start returns an attempt id, an expiry time, and the Studio URL. Complete polls that attempt. Vibe 3.1.5 has no cancel method: cancelling sign-in stops the `vibe-acp` process and abandons the attempt. A denial in the browser, or an expired attempt, is a failed sign-in with a distinct message. Success leaves the subscription credential for the next `vibe-acp` turn.
 
 Both rows appear under **Usage → Limits**, in thread details for the Mistral connection, and on the mobile subscription widget when the account returns them. The row text says which pool that connection spends. An OpenCode thread shows the API row for the model it selected. The remaining amount is shown when it can be derived or when the endpoint reports one.
 

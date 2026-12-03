@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type * as Scope from "effect/Scope";
 
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import {
@@ -27,6 +28,7 @@ import {
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { type MistralAdapterV2DriverEnv, makeMistralAdapterV2Driver } from "./adapter.ts";
 import { buildInitialMistralProviderSnapshot, checkMistralProviderStatus } from "./status.ts";
+import { makeVibeSubscriptionAuth } from "./vibeSignIn.ts";
 
 const DRIVER_KIND = ProviderDriverKind.make("mistral");
 const decodeMistralSettings = Schema.decodeSync(MistralSettings);
@@ -58,7 +60,8 @@ export type MistralDriverEnv =
   | ChildProcessSpawner.ChildProcessSpawner
   | SecureRandom.SecureRandom
   | HttpClient.HttpClient
-  | ProviderHost.ProviderHost;
+  | ProviderHost.ProviderHost
+  | Scope.Scope;
 
 export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = {
   driverKind: DRIVER_KIND,
@@ -125,6 +128,26 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       ),
     );
 
+    const auth =
+      effectiveConfig.allowance === "vibe"
+        ? yield* makeVibeSubscriptionAuth({
+            instanceId,
+            command: effectiveConfig.binaryPath || "vibe-acp",
+            environment: processEnv,
+            onChanged: snapshot.refresh.pipe(Effect.asVoid),
+          }).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProviderDriverError({
+                  driver: DRIVER_KIND,
+                  instanceId,
+                  detail: "Failed to prepare Mistral Vibe sign-in.",
+                  cause,
+                }),
+            ),
+          )
+        : undefined;
+
     const orchestrationAdapter = yield* makeMistralAdapterV2Driver()
       .create({
         instanceId,
@@ -156,6 +179,7 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       snapshot,
       orchestrationAdapter,
       textGeneration: unsupportedTextGeneration,
+      ...(auth === undefined ? {} : { auth }),
     } satisfies ProviderInstance;
   }),
 };

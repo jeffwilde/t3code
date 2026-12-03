@@ -40,6 +40,8 @@ import {
   mistralSubscriptionSummary,
 } from "./billing.ts";
 import { mistralHarnessBinding } from "./harness.ts";
+import { classifyVibeCredential } from "./vibeAuthContract.ts";
+import { probeVibeAuthStatus, type VibeAuthProbeResult } from "./vibeAuthProbe.ts";
 
 const MISTRAL_DRIVER_KIND = ProviderDriverKind.make("mistral");
 const MISTRAL_DEFAULT_MODEL_SLUG = "default";
@@ -55,9 +57,11 @@ const VIBE_BUILT_IN_MODELS: ReadonlyArray<ServerProviderModel> = [
 ];
 
 export const VIBE_SPEND_STATUS =
-  "This connection spends the Vibe allowance. Mistral's own harness over ACP spends this pool.";
+  "This connection runs vibe-acp and spends the Vibe & Studio subscription. A direct API key is not passed to vibe-acp.";
 export const API_SPEND_STATUS =
-  "This connection spends the API allowance. A third-party harness spends this pool.";
+  "This connection spends the API allowance. A third-party harness spends this pool. It does not start vibe-acp.";
+export const VIBE_API_KEY_READ =
+  "MISTRAL_API_KEY read the allowance rows and is not passed to vibe-acp.";
 
 const presentation = {
   displayName: "Mistral",
@@ -65,13 +69,13 @@ const presentation = {
   supportedRuntimeModes: ["approval-required"],
 } as const;
 
-const snapshot = (
+function snapshot(
   settings: MistralSettings,
   checkedAt: string,
   probe: ProviderProbeResult,
   models: ReadonlyArray<ServerProviderModel>,
-) =>
-  buildServerProvider({
+) {
+  const draft = buildServerProvider({
     driver: MISTRAL_DRIVER_KIND,
     presentation,
     enabled: settings.enabled,
@@ -79,6 +83,10 @@ const snapshot = (
     models: providerModelsFromSettings(models, settings.customModels, EMPTY_CAPABILITIES),
     probe,
   });
+  return settings.allowance === "vibe" && settings.enabled
+    ? { ...draft, setup: { canAuthenticate: true, canInstall: false } }
+    : draft;
+}
 
 export const buildInitialMistralProviderSnapshot = Effect.fn(
   "MistralProvider.buildInitialMistralProviderSnapshot",
@@ -255,6 +263,10 @@ const vibeSnapshot = Effect.fn("MistralProvider.vibeSnapshot")(function* (
       VIBE_BUILT_IN_MODELS,
     );
   }
+  const authProbe = yield* probeVibeAuthStatus(settings.binaryPath || "vibe-acp", probeEnvironment);
+  const subscription = vibeAuthFromProbe(authProbe);
+  const allowanceNote =
+    "Vibe's auth/status does not include the monthly dollar windows. An API-allowance connection reads them with MISTRAL_API_KEY.";
   if (!key) {
     return snapshot(
       settings,
@@ -262,20 +274,103 @@ const vibeSnapshot = Effect.fn("MistralProvider.vibeSnapshot")(function* (
       {
         installed: true,
         version,
-        status: "warning",
-        auth: { status: "unknown" },
-        message: `${VIBE_SPEND_STATUS} Set MISTRAL_API_KEY to read the Vibe and API allowances.`,
+        status: subscription.ready ? "ready" : "warning",
+        auth: subscription.auth,
+        message: `${VIBE_SPEND_STATUS} ${subscription.detail} ${allowanceNote}`,
         usageLimits: makeUnavailableUsageLimits({
           checkedAt,
           reason: "probeFailed",
-          message: "Set MISTRAL_API_KEY to read the Vibe and API allowances.",
+          message: allowanceNote,
         }),
       },
       VIBE_BUILT_IN_MODELS,
     );
   }
-  return yield* accountSnapshot(settings, checkedAt, key, false, version);
+  const account = yield* readMistralAccount(key).pipe(
+    Effect.timeoutOption(resolveProviderProbeTimeoutMs("mistral", AUTH_PROBE_TIMEOUT_MS, {})),
+    Effect.result,
+  );
+  if (Result.isFailure(account) || Option.isNone(account.success)) {
+    return snapshot(
+      settings,
+      checkedAt,
+      {
+        installed: true,
+        version,
+        status: "warning",
+        auth: subscription.auth,
+        message: `${VIBE_SPEND_STATUS} ${subscription.detail} ${VIBE_API_KEY_READ} Could not read the allowance rows.`,
+        usageLimits: makeUnavailableUsageLimits({
+          checkedAt,
+          reason: "probeFailed",
+          message: "Could not read the Mistral allowance rows.",
+        }),
+      },
+      VIBE_BUILT_IN_MODELS,
+    );
+  }
+  const bodies = account.success.value;
+  const plan = mistralSubscriptionSummary(bodies.subscription);
+  return snapshot(
+    settings,
+    checkedAt,
+    {
+      installed: true,
+      version,
+      status: subscription.ready ? "ready" : "warning",
+      auth: subscription.auth,
+      message: `${VIBE_SPEND_STATUS} ${subscription.detail} ${VIBE_API_KEY_READ}${plan.planName ? ` Plan: ${plan.planName}.` : ""}`,
+      usageLimits: limitsFromAccount(checkedAt, bodies.budget, []),
+    },
+    VIBE_BUILT_IN_MODELS,
+  );
 });
+
+function vibeAuthFromProbe(result: VibeAuthProbeResult): {
+  readonly auth: ServerProviderAuth;
+  readonly detail: string;
+  readonly ready: boolean;
+} {
+  if (!result.ok) {
+    return { auth: { status: "unknown" }, detail: result.detail, ready: false };
+  }
+  const remote = result.delegated
+    ? ""
+    : " This Vibe build did not advertise remote browser sign-in.";
+  const source = classifyVibeCredential(result.report);
+  switch (source.kind) {
+    case "subscription":
+      return {
+        auth: {
+          status: "authenticated",
+          type: "vibe_subscription",
+          label:
+            source.store === "os_keyring" ? "Mistral Vibe account" : "Mistral Vibe account file",
+          canLogout: source.signOutAvailable,
+        },
+        detail:
+          (source.store === "os_keyring"
+            ? "Signed in through the OS keyring."
+            : "Signed in through the Vibe home environment file.") + remote,
+        ready: true,
+      };
+    case "signed_out":
+      return {
+        auth: { status: "unauthenticated", type: "vibe_subscription" },
+        detail: `Sign in through Mistral AI Studio.${remote}`,
+        ready: false,
+      };
+    case "process_api_key":
+      return {
+        auth: { status: "unauthenticated", type: "api_key" },
+        detail: `A process API key overrides the Vibe subscription. Sign in through Mistral AI Studio.${remote}`,
+        ready: false,
+      };
+    case "unsupported":
+    case "unreadable":
+      return { auth: { status: "unknown" }, detail: `${source.detail}${remote}`, ready: false };
+  }
+}
 
 const accountSnapshot = Effect.fn("MistralProvider.accountSnapshot")(function* (
   settings: MistralSettings,

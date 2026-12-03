@@ -65,9 +65,34 @@ function accountClient() {
   });
 }
 
-function versionSpawner(launches: string[]) {
+const SIGNED_IN_AUTH = [
+  JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    result: {
+      protocolVersion: 1,
+      agentCapabilities: { loadSession: true },
+      authMethods: [{ id: "browser-auth-delegated", name: "Sign in through Mistral AI Studio" }],
+    },
+  }),
+  JSON.stringify({
+    jsonrpc: "2.0",
+    id: 2,
+    result: {
+      authenticated: true,
+      authState: "os_keyring",
+      signOutAvailable: true,
+      customDomain: null,
+      customDomainLocked: false,
+      configError: null,
+    },
+  }),
+].join("\n");
+
+function versionSpawner(launches: string[], authStdout = "vibe-acp 3.1.5\n") {
   return ChildProcessSpawner.make((command) => {
     if (ChildProcess.isStandardCommand(command)) launches.push(command.command);
+    const version = ChildProcess.isStandardCommand(command) && command.args.includes("--version");
     return Effect.succeed(
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
@@ -76,7 +101,7 @@ function versionSpawner(launches: string[]) {
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
         stdin: Sink.drain,
-        stdout: Stream.encodeText(Stream.make("vibe-acp 3.1.5\n")),
+        stdout: Stream.encodeText(Stream.make(version ? "vibe-acp 3.1.5\n" : authStdout)),
         stderr: Stream.empty,
         all: Stream.empty,
         getInputFd: () => Sink.drain,
@@ -130,15 +155,49 @@ describe("Mistral provider status", () => {
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, versionSpawner(launches)),
         Effect.provide(NodeCrypto.layer),
       );
-      assert.deepEqual(launches, ["vibe-acp"]);
-      assert.equal(snapshot.status, "ready");
+      assert.deepEqual(launches, ["vibe-acp", "vibe-acp"]);
+      assert.equal(snapshot.status, "warning");
+      assert.equal(snapshot.auth.status, "unknown");
       assert.equal(snapshot.message?.includes(VIBE_SPEND_STATUS), true);
+      assert.equal(snapshot.message?.includes("not passed to vibe-acp"), true);
       const vibe = snapshot.usageLimits?.windows.find((window) => window.id === "vibe");
       assert.equal(vibe?.spendPool, "vibe");
       assert.equal(vibe?.modelIds, undefined);
       assert.deepEqual(
         snapshot.models.map((model) => model.slug),
         ["default"],
+      );
+    }),
+  );
+
+  it.effect("treats an OS keyring report as the Vibe subscription, not the API key", () =>
+    Effect.gen(function* () {
+      const launches: string[] = [];
+      const snapshot = yield* checkMistralProviderStatus(
+        decodeSettings({ enabled: true, allowance: "vibe" }),
+        { MISTRAL_API_KEY: "test-key" },
+      ).pipe(
+        Effect.provideService(HttpClient.HttpClient, accountClient()),
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          versionSpawner(launches, `${SIGNED_IN_AUTH}\n`),
+        ),
+        Effect.provide(NodeCrypto.layer),
+      );
+      assert.equal(snapshot.status, "ready");
+      assert.equal(snapshot.auth.status, "authenticated");
+      assert.equal(snapshot.auth.type, "vibe_subscription");
+      assert.equal(snapshot.auth.label, "Mistral Vibe account");
+      assert.equal(snapshot.auth.canLogout, true);
+      assert.equal(snapshot.message?.includes("OS keyring"), true);
+      assert.equal(snapshot.message?.includes("not passed to vibe-acp"), true);
+      assert.equal(
+        snapshot.usageLimits?.windows.find((window) => window.id === "vibe")?.spendPool,
+        "vibe",
+      );
+      assert.equal(
+        snapshot.usageLimits?.windows.find((window) => window.id === "api")?.spendPool,
+        "api",
       );
     }),
   );

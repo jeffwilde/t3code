@@ -133,11 +133,13 @@ describe("Mistral allowance smoke", () => {
         ),
         Effect.provide(NodeCrypto.layer),
       );
-      assert.deepEqual(launches, ["/opt/synthetic/vibe-acp"]);
+      assert.deepEqual(launches, ["/opt/synthetic/vibe-acp", "/opt/synthetic/vibe-acp"]);
       assert.equal(snapshot.status, "warning");
       assert.equal(snapshot.auth.status, "unknown");
+      assert.equal(snapshot.setup?.canAuthenticate, true);
       assert.equal(snapshot.usageLimits?.unavailable?.reason, "probeFailed");
-      assert.equal(snapshot.message?.includes("Set MISTRAL_API_KEY"), true);
+      assert.equal(snapshot.message?.includes("MISTRAL_API_KEY"), true);
+      assert.equal(snapshot.message?.includes("not passed to vibe-acp"), true);
       assert.deepEqual(
         snapshot.models.map((model) => model.slug),
         ["default"],

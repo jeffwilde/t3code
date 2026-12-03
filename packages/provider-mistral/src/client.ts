@@ -16,7 +16,7 @@ export const mistralClient = defineProviderClient({
       name: "MISTRAL_API_KEY",
       label: "Mistral API key",
       description:
-        "Reads the Vibe and API allowances. A third-party harness uses the same key to spend the API allowance.",
+        "Direct Mistral API credential. It reads both allowance rows and spends the API allowance from another harness. Vibe mode does not send this key to vibe-acp.",
       placeholder: "Paste API key",
       sensitive: true,
     },

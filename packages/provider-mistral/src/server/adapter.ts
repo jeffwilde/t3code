@@ -28,6 +28,10 @@ import {
   type ProviderAdapterDriverCreateInput,
 } from "@t3tools/provider-core/server/adapterDriver";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import {
+  VIBE_CLIENT_CAPABILITIES_META,
+  vibeRuntimeEnvironment,
+} from "./vibeAuthContract.ts";
 import type * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import type * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -140,8 +144,10 @@ function makeMistralRuntime(
             command,
             args: [],
             cwd: input.cwd,
-            env: { ...environment, ...processEnvironment },
+            // A direct API key must not override the Vibe & Studio keyring credential.
+            env: vibeRuntimeEnvironment({ ...environment, ...processEnvironment }),
           },
+          cancelBehavior: "wait-for-prompt",
           customModels: readCustomModelEntries(settings.customModels).map((entry) => entry.slug),
         }),
       );
@@ -159,6 +165,8 @@ function makeMistralAcpAdapterFlavor(
     driver: MISTRAL_PROVIDER,
     capabilities: MistralCapabilitiesV2,
     customModels: readCustomModelEntries(settings.customModels).map((entry) => entry.slug),
+    clientCapabilitiesMeta:
+      settings.allowance === "vibe" ? VIBE_CLIENT_CAPABILITIES_META : undefined,
     makeRuntime: makeMistralRuntime(settings, environment),
     ...(settings.allowance === "vibe"
       ? { registerExtensions: registerMistralExtensions, promptFailure: mistralPromptFailure }
