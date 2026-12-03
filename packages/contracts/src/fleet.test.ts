@@ -174,6 +174,30 @@ describe("fleet contracts", () => {
       }).credentials?.[0]?.custodian,
     ).toBe("host-a");
 
+    const deploying = decode(FleetHostRecord)({
+      ...record,
+      change: {
+        policy: { push: "merge", deploy: "automatic" },
+        lastDeploy: { phase: "waiting-for-idle", finishedAt: "2026-12-03T12:00:00.000Z" },
+      },
+    });
+    expect(deploying.change.lastDeploy?.phase).toBe("waiting-for-idle");
+    expect(deploying.change.lastDeploy?.revision).toBeUndefined();
+    const newerDeployService = decode(FleetHostRecord)({
+      ...record,
+      change: {
+        policy: { push: "merge", deploy: "automatic" },
+        deployedRevision: "0123456789abcdef",
+        lastDeploy: {
+          revision: "0123456789abcdef",
+          phase: "rolling-back",
+          finishedAt: "2026-12-03T12:00:00.000Z",
+        },
+      },
+    });
+    expect(newerDeployService.change.lastDeploy).toBeUndefined();
+    expect(newerDeployService.change.deployedRevision).toBe("0123456789abcdef");
+
     const start = decode(FleetOperationStartInput)({
       request: { kind: "settings.change", patch: { linkedEnvironmentsEnabled: true } },
       proof: { approval: "fake-approval" },
