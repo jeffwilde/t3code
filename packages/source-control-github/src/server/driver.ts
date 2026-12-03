@@ -6,12 +6,14 @@ import {
 } from "@t3tools/source-control-core/server/driver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import { HttpClient } from "effect/http";
 
 import { definition } from "../shared/definition.ts";
 
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
+import * as GitHubCredentials from "./GitHubCredentials.ts";
 import * as GitHubMediaFetch from "./gitHubMediaFetch.ts";
 import * as GitHubPullRequestApi from "./GitHubPullRequestApi.ts";
 import * as GitHubPullRequestProvider from "./GitHubPullRequestProvider.ts";
@@ -98,6 +100,25 @@ export const makeStarRepository = Effect.gen(function* () {
   );
 });
 
+// The same credential every other GitHub call on this host uses (Settings token first, then the
+// app sign-in). None when the host is not a bare hostname or has no credential.
+export const makePushCredentialFor = Effect.gen(function* () {
+  const credentials = yield* GitHubCredentials.GitHubCredentials;
+  return Effect.fn("GitHubDriver.pushCredentialFor")(
+    function* (input: { readonly host: string; readonly repository: string }) {
+      if (
+        !GitHubCredentials.isGitHubHost(input.host) ||
+        starredPath(input.repository) === undefined
+      ) {
+        return Option.none();
+      }
+      const credential = yield* credentials.get(input.host);
+      return Option.some({ token: credential.token, source: credential.source });
+    },
+    Effect.orElseSucceed(() => Option.none()),
+  );
+});
+
 const makeInstance = Effect.gen(function* () {
   const mediaHttpClient = yield* HttpClient.HttpClient;
   return yield* withOwnServices(
@@ -112,6 +133,7 @@ const makeInstance = Effect.gen(function* () {
       signIn: makeSignIn,
       isRepositoryStarred: makeIsRepositoryStarred,
       starRepository: makeStarRepository,
+      pushCredentialFor: makePushCredentialFor,
     }),
     services,
   );

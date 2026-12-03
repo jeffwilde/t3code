@@ -16,8 +16,10 @@ import type { ProviderAuthController } from "@t3tools/provider-core/server/auth"
 import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
 
 import { DEFAULT_CURSOR_API_ENDPOINT } from "./apiKey.ts";
+import { cursorSharedCredentialText, type CursorStoredCredentials } from "./credentialStore.ts";
 import { makeCursorAuth, type CursorAuth, type CursorAuthOptions } from "./auth.ts";
 import {
+  CursorKeyRenewals,
   MINTED_KEY_TTL_MS,
   RENEWAL_RETRY_MS,
   RENEWAL_WINDOW_MS,
@@ -85,13 +87,14 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
 ) {
   const configuredKey = options.apiKey?.trim() || undefined;
   const storeLock = yield* Semaphore.make(1);
+  const renewals = yield* Effect.serviceOption(CursorKeyRenewals);
   const failure = (operation: string, detail: string, cause?: unknown) =>
     new ProviderSetupError({ instanceId: options.instanceId, operation, detail, cause });
   const load = Effect.tryPromise({
-    try: () => options.store.load(),
+    try: (): Promise<CursorStoredCredentials | undefined> => options.store.load(),
     catch: (cause) => failure("credentials", "Could not read the Grok Build sign-in.", cause),
   });
-  const save = (credentials: StoredSdkCredentials) =>
+  const save = (credentials: StoredSdkCredentials & { readonly follower?: boolean }) =>
     Effect.tryPromise({
       try: () => options.store.save(credentials),
       catch: (cause) => failure("credentials", "Could not save the Grok Build sign-in.", cause),
@@ -102,7 +105,9 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
   });
 
   // Every store write holds storeLock, so a renewal cannot bring a key back after sign-out.
-  const commit = Effect.fn("CursorFleetAuth.commit")(function* (credentials: StoredSdkCredentials) {
+  const commit = Effect.fn("CursorFleetAuth.commit")(function* (
+    credentials: StoredSdkCredentials & { readonly follower?: boolean },
+  ) {
     yield* storeLock.withPermit(save(credentials));
     const verified = yield* options.onChanged(true).pipe(Effect.exit);
     if (Exit.isFailure(verified)) {
@@ -237,6 +242,8 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
               ? {}
               : { apiKeyExpiresAtMs: shared.apiKeyExpiresAtMs }),
             ...(shared.email === undefined ? {} : { email: shared.email }),
+            // Only the host that signed in renews this key; this host follows its renewals.
+            follower: true,
           }),
           stopSessions,
         );
@@ -276,7 +283,7 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
     const current = yield* load;
     // Pasted keys carry no expiry and are left alone; an expired key needs a new sign-in.
     const expiresAt = current?.apiKeyExpiresAtMs;
-    if (!current || expiresAt === undefined || expiresAt <= now) return;
+    if (!current || current.follower || expiresAt === undefined || expiresAt <= now) return;
     if (expiresAt - now > RENEWAL_WINDOW_MS) return;
     nextRenewalAt = now + RENEWAL_RETRY_MS;
     const apiKeyExpiresAtMs = now + MINTED_KEY_TTL_MS;
@@ -296,10 +303,17 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
       }),
     );
     nextRenewalAt = 0;
-    if (replaced)
-      yield* Effect.logInfo("Renewed the Grok Build key before it expired", {
+    if (!replaced) return;
+    yield* Effect.logInfo("Renewed the Grok Build key before it expired", {
+      instanceId: options.instanceId,
+      expiresAt: DateTime.formatIso(DateTime.makeUnsafe(apiKeyExpiresAtMs)),
+    });
+    const predecessor = yield* cursorSharedCredentialText(current);
+    if (renewals._tag === "Some" && predecessor)
+      yield* renewals.value.renewed({
         instanceId: options.instanceId,
-        expiresAt: DateTime.formatIso(DateTime.makeUnsafe(apiKeyExpiresAtMs)),
+        methodId: CURSOR_BROWSER_METHOD_ID,
+        predecessor,
       });
   }).pipe(
     Effect.catch((error) =>

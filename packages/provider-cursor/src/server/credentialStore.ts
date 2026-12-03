@@ -17,10 +17,26 @@ const Credentials = Schema.fromJsonString(
     createdAtMs: Schema.Finite,
     apiKeyExpiresAtMs: Schema.optionalKey(Schema.Finite),
     email: Schema.optionalKey(Schema.String),
+    /** Installed from another host: only the host that signed in renews it (design 7.4). */
+    follower: Schema.optionalKey(Schema.Boolean),
   }),
 );
 
+/** The SDK's stored sign-in plus T3's fleet marker; the SDK ignores the extra field. */
+export type CursorStoredCredentials = typeof Credentials.Type;
+
 const decodeCredentials = Schema.decodeUnknownEffect(Credentials);
+// Field order here is the shared text's order.
+const encodeShared = Schema.encodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      apiKey: Schema.String,
+      backendUrl: Schema.String,
+      apiKeyExpiresAtMs: Schema.optionalKey(Schema.Finite),
+      email: Schema.optionalKey(Schema.String),
+    }),
+  ),
+);
 const encodeCredentials = Schema.encodeEffect(Credentials);
 
 export const makeCursorCredentialStore = Effect.fn("makeCursorCredentialStore")(function* (
@@ -69,12 +85,15 @@ export const makeCursorCredentialStore = Effect.fn("makeCursorCredentialStore")(
         ),
       ),
     // The SDK can supply undefined optional fields despite its exact optional types.
-    save: ({ email, apiKeyExpiresAtMs, ...requiredFields }) =>
-      runPromise(
+    save: (saved) => {
+      const { email, apiKeyExpiresAtMs, follower, ...requiredFields } =
+        saved as CursorStoredCredentials;
+      return runPromise(
         encodeCredentials({
           ...requiredFields,
           ...(email === undefined ? {} : { email }),
           ...(apiKeyExpiresAtMs === undefined ? {} : { apiKeyExpiresAtMs }),
+          ...(follower ? { follower } : {}),
         }).pipe(
           Effect.mapError(
             () =>
@@ -86,7 +105,8 @@ export const makeCursorCredentialStore = Effect.fn("makeCursorCredentialStore")(
           ),
           Effect.flatMap((encoded) => credentials.set(new TextEncoder().encode(encoded))),
         ),
-      ),
+      );
+    },
     clear: () => runPromise(credentials.remove),
   };
   return { store, binding: credentials.binding };
@@ -112,8 +132,9 @@ export const readStoredCursorApiKey = Effect.fn("readStoredCursorApiKey")(functi
 });
 
 /**
- * This instance's Grok Build sign-in as the fleet propagates it: the stored JSON, so every host
- * learns the key's expiry. Recipients pass it to `installStaticCredential("browser", secret)`.
+ * This instance's Grok Build sign-in as the fleet propagates it, with the key's expiry. Canonical
+ * (fixed fields and order, no per-host `createdAtMs`), so every holder of one key exports the same
+ * text and fingerprint. Recipients pass it to `installStaticCredential("browser", secret)`.
  */
 export const readCursorSharedCredential = Effect.fn("readCursorSharedCredential")(function* (
   instanceId: ProviderInstanceId,
@@ -123,11 +144,29 @@ export const readCursorSharedCredential = Effect.fn("readCursorSharedCredential"
     instanceId,
   )).get;
   if (Option.isNone(stored)) return undefined;
-  const text = new TextDecoder().decode(stored.value);
-  const credentials = yield* decodeCredentials(text).pipe(Effect.option);
+  const credentials = yield* decodeCredentials(new TextDecoder().decode(stored.value)).pipe(
+    Effect.option,
+  );
   if (Option.isNone(credentials)) return undefined;
   const { apiKeyExpiresAtMs } = credentials.value;
   if (apiKeyExpiresAtMs !== undefined && apiKeyExpiresAtMs <= (yield* Clock.currentTimeMillis))
     return undefined;
-  return Redacted.make(text);
+  return yield* cursorSharedCredentialText(credentials.value);
+});
+
+/** The fleet's text for one key: the same on every holder, so its fingerprint matches. */
+export const cursorSharedCredentialText = Effect.fn("cursorSharedCredentialText")(function* (
+  credentials: Pick<
+    CursorStoredCredentials,
+    "apiKey" | "backendUrl" | "apiKeyExpiresAtMs" | "email"
+  >,
+) {
+  const { apiKey, backendUrl, apiKeyExpiresAtMs, email } = credentials;
+  const shared = yield* encodeShared({
+    apiKey,
+    backendUrl,
+    ...(apiKeyExpiresAtMs === undefined ? {} : { apiKeyExpiresAtMs }),
+    ...(email === undefined ? {} : { email }),
+  }).pipe(Effect.option);
+  return Option.isSome(shared) ? Redacted.make(shared.value) : undefined;
 });
