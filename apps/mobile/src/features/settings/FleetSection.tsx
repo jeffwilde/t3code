@@ -39,6 +39,12 @@ export function FleetSection({
   const everyHost = members.map((member) => member.environmentId);
   const policy = view?.model.hosts.find((host) => host.member.environmentId === coordinator)?.record
     ?.change.policy;
+  // The walkthrough names the instance as the coordinator knows it, else the first host that has it.
+  const agentInstance = (agent: NonNullable<typeof view>["model"]["agents"][number]) =>
+    (
+      agent.hosts.find((cell) => cell.environmentId === coordinator)?.provider ??
+      agent.hosts.find((cell) => cell.provider !== undefined)?.provider
+    )?.instanceId;
   const removeHost = (environmentId: EnvironmentId, name: string) =>
     Dialog.alert(
       gt`Remove ${{ host: name }} from the fleet?`,
@@ -135,6 +141,19 @@ export function FleetSection({
                   </Text>
                 );
               })}
+              {agentInstance(agent) ? (
+                <ListActionRow
+                  icon="person.crop.circle"
+                  label={gt`Sign in on every host`}
+                  description={gt`One sign-in, shared with the hosts where the provider allows it.`}
+                  onPress={() =>
+                    void startOperation(
+                      { kind: "signin.walkthrough", instanceId: agentInstance(agent)! },
+                      everyHost,
+                    )
+                  }
+                />
+              ) : null}
             </View>
           ))}
           <ListActionRow
