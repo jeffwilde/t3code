@@ -21,6 +21,7 @@ import type { FleetApprovalPayload } from "./fleetApproval.ts";
 import { credentialFingerprint, sealForHost } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
+import * as FleetHostRecords from "./FleetHostRecords.ts";
 import * as FleetOperations from "./FleetOperations.ts";
 import { InProcessFleetNetwork } from "./FleetTransport.ts";
 
@@ -324,5 +325,97 @@ it.effect("no one but the renewer replaces the key, and never a host's own sign-
     yield* renew(alpha, stores.alpha, KEY_0, KEY_1);
     assert.strictEqual(stores.gamma.secrets.get(SETUP_TOKEN_METHOD), "gamma-own-key");
     assert.strictEqual(stores.beta.secrets.get(SETUP_TOKEN_METHOD), KEY_1);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a removed host leaves what it held marked exposed until a new grant replaces it", () =>
+  Effect.gen(function* () {
+    const custodian: FleetCredentials.FleetBrokerCustodian["Service"] = {
+      issue: () => Effect.succeed({ token: Redacted.make("token") }),
+      revoke: () => Effect.void,
+    };
+    const stores = { alpha: providerStore(), beta: providerStore(), gamma: providerStore() };
+    const { owner, alpha, beta, gamma, all } = yield* fleetOver({
+      alpha: { credentialMethods: stores.alpha.service, custodian },
+      beta: { credentialMethods: stores.beta.service },
+      gamma: { credentialMethods: stores.gamma.service },
+    });
+    stores.alpha.secrets.set(SETUP_TOKEN_METHOD, SETUP_TOKEN);
+    const keyGrant = {
+      credentialId: "claude-subscription",
+      instanceId: CLAUDE,
+      methodId: SETUP_TOKEN_METHOD,
+      mode: "fleet-replicable" as const,
+      fingerprint: credentialFingerprint(SETUP_TOKEN_METHOD, SETUP_TOKEN),
+    };
+    yield* signAndRun(owner, alpha, { id: "op-key", kind: "credential.propagate", targets: all }, keyGrant);
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-codex", kind: "credential.propagate", targets: all },
+      {
+        credentialId: "codex-chatgpt",
+        instanceId: CODEX,
+        methodId: "chatgpt-device-code",
+        mode: "fleet-brokered",
+        custodian: alpha.environmentId,
+      },
+    );
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-remove-gamma", kind: "host.remove", targets: all },
+      { environmentId: gamma.environmentId },
+    );
+    const exposure = (host: TestHost) =>
+      onHost(
+        host,
+        Effect.flatMap(FleetCredentials.FleetCredentials, (credentials) => credentials.summaries),
+      ).pipe(
+        Effect.map((summaries) =>
+          Object.fromEntries(
+            summaries.map((summary) => [
+              summary.credential.credentialId,
+              summary.exposedTo.map((entry) => entry.environmentId),
+            ]),
+          ),
+        ),
+      );
+    for (const host of [alpha, beta]) {
+      assert.deepStrictEqual(yield* exposure(host), {
+        "claude-subscription": [gamma.environmentId],
+        "codex-chatgpt": [gamma.environmentId],
+      });
+    }
+    // Clients learn it from the host record, which never carries the credential itself.
+    const record = yield* onHost(
+      beta,
+      Effect.flatMap(FleetHostRecords.FleetHostRecords, (records) => records.own),
+    );
+    assert.deepStrictEqual(
+      record.credentials?.map((entry) => [
+        entry.credentialId,
+        entry.exposedTo?.map((exposed) => exposed.environmentId),
+      ]),
+      [
+        ["claude-subscription", [gamma.environmentId]],
+        ["codex-chatgpt", [gamma.environmentId]],
+      ],
+    );
+    assert.notInclude(JSON.stringify(record), SETUP_TOKEN);
+    // Rotating: a new sign-in shared under a new grant is not exposed to the removed host.
+    stores.alpha.secrets.set(SETUP_TOKEN_METHOD, "rotated-token");
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key-rotated", kind: "credential.propagate", targets: [alpha, beta] },
+      {
+        ...keyGrant,
+        fingerprint: credentialFingerprint(SETUP_TOKEN_METHOD, "rotated-token"),
+        replacesLocal: { fingerprint: credentialFingerprint(SETUP_TOKEN_METHOD, SETUP_TOKEN) },
+      },
+    );
+    assert.deepStrictEqual((yield* exposure(beta))["claude-subscription"], []);
+    assert.strictEqual(stores.beta.secrets.get(SETUP_TOKEN_METHOD), "rotated-token");
   }).pipe(Effect.scoped),
 );
