@@ -16,6 +16,8 @@ import {
 } from "./terminalOutput.ts";
 
 export {
+  appendOutput,
+  EMPTY_TERMINAL_OUTPUT_STATE,
   INITIAL_TERMINAL_OUTPUT_CURSOR,
   readTerminalOutputUpdate,
   terminalOutputReplay,

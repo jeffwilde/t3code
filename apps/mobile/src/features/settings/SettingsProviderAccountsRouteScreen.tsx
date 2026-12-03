@@ -12,8 +12,9 @@ import {
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { appendOutput, EMPTY_TERMINAL_OUTPUT_STATE } from "@t3tools/client-runtime/state/terminal";
 import { useAtomValue } from "@effect/atom-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,8 +40,12 @@ import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
+import { TerminalSurface } from "../terminal/NativeTerminalSurface";
+import { hasNativeTerminalSurface } from "../terminal/nativeTerminalModule";
 import {
   claudeSignInMethodId,
+  CODEX_DEVICE_CODE_METHOD_ID,
+  codexSignInMethodId,
   isSubscriptionDriver,
   subscriptionAccountLinks,
   subscriptionSignInStep,
@@ -211,9 +216,9 @@ function subscriptionRestrictionCopy(
 ) {
   switch (restriction) {
     case "codex-host-session":
-      return gt`ChatGPT sign-in finishes on this host. Another host needs its own sign-in. This is not device-code login, and the session is not copied.`;
+      return gt`ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.`;
     case "claude-host-login":
-      return gt`Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code goes back to that same host prompt. The app does not collect the session. Another host needs its own sign-in.`;
+      return gt`Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.`;
     case "mistral-api-key":
       return gt`This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.`;
     case "api-key-fallback":
@@ -268,47 +273,34 @@ function canManageProvider(provider: ServerProvider) {
   );
 }
 
-function ClaudeReturnToSignIn({
+function HostPromptTerminal({
+  terminalKey,
+  output,
   disabled,
-  onSubmit,
+  onInput,
 }: {
+  readonly terminalKey: string;
+  readonly output: string;
   readonly disabled: boolean;
-  readonly onSubmit: (code: string) => void;
+  readonly onInput: (data: string) => void;
 }) {
-  const gt = useGT();
-  const inputRef = useRef<TextInput>(null);
-  const codeRef = useRef("");
-  function submit() {
-    const code = codeRef.current.trim();
-    codeRef.current = "";
-    inputRef.current?.clear();
-    if (code) onSubmit(code);
-  }
+  const terminalOutput = useMemo(
+    () => appendOutput({ ...EMPTY_TERMINAL_OUTPUT_STATE, generation: 1 }, output, 64 * 1024),
+    [output],
+  );
   return (
-    <>
-      <SettingsActionRow
-        icon="person.crop.circle"
-        label={gt`Return to sign-in`}
-        disabled={disabled}
-        onPress={() => inputRef.current?.focus()}
+    <View className="h-60 overflow-hidden rounded-lg border border-border-subtle">
+      <TerminalSurface
+        terminalKey={terminalKey}
+        buffer={output}
+        output={terminalOutput}
+        isRunning={!disabled}
+        readOnly={disabled}
+        autoFocus={!disabled}
+        onInput={onInput}
+        onResize={() => {}}
       />
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel={gt`Paste code here if prompted`}
-        className="rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
-        placeholderTextColorClassName="accent-foreground-muted"
-        placeholder={gt`Paste code here if prompted`}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!disabled}
-        maxLength={4096}
-        onChangeText={(value) => {
-          codeRef.current = value;
-        }}
-        onSubmitEditing={submit}
-      />
-    </>
+    </View>
   );
 }
 
@@ -342,6 +334,9 @@ function ProviderAccount({
   const stacked = useWindowDimensions().fontScale >= 1.5;
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
+  const terminalQueue = useRef<string[]>([]);
+  const terminalSending = useRef(false);
+  const terminalAttempt = useRef("");
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState({ id: "", values: {} as Record<string, string> });
   const state = auth.data;
@@ -420,6 +415,51 @@ function ProviderAccount({
       }),
     );
   }
+  const promptAttempt = interaction?.type === "terminal" ? interaction.id : "";
+  if (terminalAttempt.current !== promptAttempt) {
+    terminalAttempt.current = promptAttempt;
+    terminalQueue.current = [];
+  }
+  function drainTerminalQueue() {
+    if (terminalSending.current || !state?.flowId || interaction?.type !== "terminal") return;
+    terminalSending.current = true;
+    const flowId = state.flowId;
+    const interactionId = interaction.id;
+    void (async () => {
+      try {
+        while (terminalQueue.current.length > 0) {
+          const chunk = terminalQueue.current.shift();
+          if (!chunk) break;
+          const result = await respond({
+            environmentId,
+            input: {
+              instanceId,
+              flowId,
+              interactionId,
+              response: { type: "terminal", data: chunk },
+            },
+          });
+          if (result._tag !== "Success") {
+            terminalQueue.current = [];
+            if (!isAtomCommandInterrupted(result)) {
+              setError(gt`The host prompt is no longer available.`);
+            }
+            break;
+          }
+        }
+      } finally {
+        terminalSending.current = false;
+        if (terminalQueue.current.length > 0) drainTerminalQueue();
+      }
+    })();
+  }
+  function sendTerminalKey(data: string) {
+    if (!state?.flowId || interaction?.type !== "terminal" || data.length === 0) return;
+    for (let offset = 0; offset < data.length; offset += 4_096) {
+      terminalQueue.current.push(data.slice(offset, offset + 4_096));
+    }
+    drainTerminalQueue();
+  }
   function field(name: string, label: string, secret: boolean) {
     return (
       <TextInput
@@ -440,13 +480,25 @@ function ProviderAccount({
   const name = provider.displayName ?? provider.driver;
   const email = signedIn && !active && provider.enabled ? provider.auth.email?.trim() : undefined;
   const methods = state?.methods ?? [];
+  const visibleMethods =
+    provider.driver === "codex"
+      ? methods.filter((method) => method.id === CODEX_DEVICE_CODE_METHOD_ID)
+      : methods;
+  const codexDeviceMethod =
+    provider.driver === "codex" && state?.methods !== undefined
+      ? codexSignInMethodId(visibleMethods.map((method) => method.id))
+      : undefined;
+  const codexDeviceUnavailable =
+    provider.driver === "codex" && state?.methods !== undefined && codexDeviceMethod === undefined;
   // The status line says why a provider that is missing or turned off can't sign in.
   const canSignIn =
     !active &&
     !needsExternalSetup &&
+    !codexDeviceUnavailable &&
     provider.setup?.canAuthenticate !== false &&
     provider.enabled &&
-    provider.installed;
+    provider.installed &&
+    (provider.driver !== "codex" || codexDeviceMethod !== undefined);
   const signInDisabled = disabled || state === null;
   const canSignOut =
     !active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate);
@@ -466,16 +518,20 @@ function ProviderAccount({
           ? gt`Signed in`
           : isDiscovering
             ? gt`Discovering sign-in methods…`
-            : needsExternalSetup
-              ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
-              : !provider.installed
-                ? gt`Not installed`
-                : usesCredentials
-                  ? gt`Connect to load models`
-                  : gt`Not signed in`;
+            : provider.driver === "codex" && state?.methods === undefined && !signedIn
+              ? gt`Checking this host's sign-in.`
+              : codexDeviceUnavailable && !signedIn
+                ? gt`This host does not offer device-code sign-in from the phone.`
+                : needsExternalSetup
+                  ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
+                  : !provider.installed
+                    ? gt`Not installed`
+                    : usesCredentials
+                      ? gt`Connect to load models`
+                      : gt`Not signed in`;
   const hostStatus = hostLabel ? `${hostLabel} · ${status}` : status;
   // A provider with several sign-in methods picks one from a menu on the same control.
-  const methodActions: MenuAction[] = methods.map((method) => ({
+  const methodActions: MenuAction[] = visibleMethods.map((method) => ({
     id: `method:${method.id}`,
     title: method.name,
   }));
@@ -497,9 +553,12 @@ function ProviderAccount({
   function startSignIn(methodId?: string) {
     const advertised =
       methodId ??
-      (provider.driver === CLAUDE_DRIVER
-        ? claudeSignInMethodId(methods.map((method) => method.id))
-        : undefined);
+      (provider.driver === "codex"
+        ? codexDeviceMethod
+        : provider.driver === CLAUDE_DRIVER
+          ? claudeSignInMethodId(methods.map((method) => method.id))
+          : undefined);
+    if (provider.driver === "codex" && advertised !== CODEX_DEVICE_CODE_METHOD_ID) return;
     void run(() =>
       start(advertised ? { environmentId, input: { instanceId, methodId: advertised } } : target),
     );
@@ -674,12 +733,18 @@ function ProviderAccount({
             )
           ) : null}
           {provider.driver === CLAUDE_DRIVER && interaction?.type === "terminal" ? (
-            <ClaudeReturnToSignIn
-              disabled={disabled}
-              onSubmit={(code) => {
-                void send({ type: "terminal", data: `${code}\n` });
-              }}
-            />
+            hasNativeTerminalSurface() && state?.flowId ? (
+              <HostPromptTerminal
+                terminalKey={`${state.flowId}:${interaction.id}`}
+                output={interaction.output}
+                disabled={disabled}
+                onInput={sendTerminalKey}
+              />
+            ) : (
+              <Text className="text-sm text-foreground-muted">
+                {gt`This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.`}
+              </Text>
+            )
           ) : null}
           {interaction?.type === "credentials" ? (
             <>

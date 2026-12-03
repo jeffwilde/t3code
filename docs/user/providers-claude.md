@@ -4,7 +4,7 @@ T3 Code drives your Claude Code installation, login, skills, and plugins. See [p
 
 ## Sign in from a phone
 
-On Android, **Sign in** starts unmodified `claude auth login` on the selected host and opens that attempt's first-party page in the phone's browser. If the page finishes on its own, the host status refreshes and sign-in continues. If the page shows a one-time code, **Return to sign-in** sends it to that same host prompt. The app does not redeem the code or store the Claude session. The CLI keeps the session on that host. A second phone sees the account only for a host that already reports it. Another host needs its own sign-in. An API key, Bedrock credential, or custom endpoint is a separate fallback, not this account.
+On Android, **Sign in** starts unmodified `claude auth login` on the selected host and opens that attempt's first-party page in the phone's browser. If the page finishes on its own, the host status refreshes and sign-in continues. If the page shows a one-time code, the phone's sign-in terminal writes each keystroke to that same host prompt. A phone that cannot show that terminal leaves the attempt running and does not offer a code field. The app does not redeem the code or store the Claude session. The CLI keeps the session on that host. A second phone sees the account only for a host that already reports it. Another host needs its own sign-in. An API key, Bedrock credential, or custom endpoint is a separate fallback, not this account.
 
 ## Multiple accounts and presets
 

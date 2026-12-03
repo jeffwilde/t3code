@@ -1,5 +1,5 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import { CodexSettings, ProviderDriverKind } from "@t3tools/contracts";
+import { CodexSettings, ProviderDriverKind, ProviderSetupError } from "@t3tools/contracts";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as Signature from "effect/crypto/Signature";
@@ -34,6 +34,11 @@ import {
   probeCodexUsageLimits,
   withCodexAppServerClient,
 } from "../CodexProvider.ts";
+import {
+  codexDeviceCodeConnection,
+  makeCodexDeviceCodeAuth,
+  offerNativeCodexDeviceCode,
+} from "../CodexDeviceCodeAuth.ts";
 import { resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
@@ -279,7 +284,8 @@ export const CodexDriver: ProviderDriver<
         Effect.zipWith(
           checkCodexProviderStatus(effectiveConfig, undefined, processEnv),
           currentCatalog,
-          (draft, catalog) => stampIdentity(applyCodexModelCatalog(draft, catalog)),
+          (draft, catalog) =>
+            stampIdentity(applyCodexModelCatalog(offerNativeCodexDeviceCode(draft), catalog)),
           { concurrent: true },
         ),
       ),
@@ -433,6 +439,33 @@ export const CodexDriver: ProviderDriver<
         Effect.forkScoped,
       );
     }
+    const deviceCodeEnvironment = { ...processEnv };
+    delete deviceCodeEnvironment.OPENAI_API_KEY;
+    const deviceCodeAuth = yield* makeCodexDeviceCodeAuth({
+      instanceId,
+      connect: withCodexAppServerClient({
+        binaryPath: effectiveConfig.binaryPath,
+        homePath: effectiveConfig.homePath,
+        launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
+        cwd: process.cwd(),
+        environment: deviceCodeEnvironment,
+      }).pipe(
+        Effect.map((opened) => codexDeviceCodeConnection(instanceId, opened.client)),
+        Effect.mapError(
+          () =>
+            new ProviderSetupError({
+              instanceId,
+              operation: "start",
+              detail: "Codex could not start device-code sign-in.",
+            }),
+        ),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, pathService),
+        Effect.provideService(HostProcess.HomeDirectory, yield* HostProcess.HomeDirectory),
+        Effect.provideService(HostProcess.Platform, yield* HostProcess.Platform),
+      ),
+    });
     return {
       instanceId,
       driverKind: DRIVER_KIND,
@@ -445,6 +478,7 @@ export const CodexDriver: ProviderDriver<
       consumeResetCredit,
       orchestrationAdapter,
       textGeneration,
+      auth: deviceCodeAuth,
     } satisfies ProviderInstance;
   }),
 };

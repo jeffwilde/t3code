@@ -1,0 +1,214 @@
+import { ProviderInstanceId, ProviderSetupError } from "@t3tools/contracts";
+import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
+import { CODEX_DEVICE_CODE_METHOD_ID } from "@t3tools/shared/subscriptionAccounts";
+import type * as CodexClient from "effect-codex-app-server/client";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
+import type { ProviderAuthFlowContext } from "@t3tools/provider-core/server/providerAuthFlow";
+
+export interface CodexDeviceCodeLogin {
+  readonly loginId: string;
+  readonly userCode: string;
+  readonly verificationUrl: string;
+  readonly completed: Effect.Effect<
+    { readonly success: boolean; readonly error: string | null },
+    ProviderSetupError
+  >;
+  readonly cancel: Effect.Effect<void>;
+}
+
+export interface CodexDeviceCodeConnection {
+  readonly begin: Effect.Effect<CodexDeviceCodeLogin, ProviderSetupError>;
+  readonly readAccount: Effect.Effect<
+    { readonly type: string; readonly email: string | null } | null,
+    ProviderSetupError
+  >;
+  readonly logout: Effect.Effect<void, ProviderSetupError>;
+}
+
+const httpsSignInUrl = (value: string): string | undefined => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+};
+
+const setupError = (instanceId: ProviderInstanceId, detail: string) =>
+  new ProviderSetupError({ instanceId, operation: "start", detail });
+
+const stopLogin = (login: CodexDeviceCodeLogin) =>
+  Effect.uninterruptible(login.cancel.pipe(Effect.timeout("2 seconds"), Effect.ignore));
+
+/**
+ * Native Codex hosts can offer device-code sign-in. An API key or Bedrock
+ * session stays on its own credential, so this control does not sign it out.
+ */
+export function offerNativeCodexDeviceCode(draft: ServerProviderDraft): ServerProviderDraft {
+  const type = draft.auth.type;
+  if (!draft.installed || type === "apiKey" || type === "amazonBedrock") return draft;
+  return {
+    ...draft,
+    setup: { canAuthenticate: true, canInstall: draft.setup?.canInstall ?? false },
+    auth: { ...draft.auth, canLogout: type === "chatgpt" },
+  };
+}
+
+export const runCodexDeviceCodeSignIn = Effect.fn("runCodexDeviceCodeSignIn")(function* (
+  instanceId: ProviderInstanceId,
+  connection: CodexDeviceCodeConnection,
+  context: ProviderAuthFlowContext,
+) {
+  const login = yield* connection.begin;
+  const verificationUrl = httpsSignInUrl(login.verificationUrl);
+  const userCode = login.userCode.trim();
+  if (!verificationUrl || userCode.length === 0 || userCode.length > 256) {
+    yield* stopLogin(login);
+    return yield* setupError(
+      instanceId,
+      "Codex did not provide a device-code sign-in page. Start again.",
+    );
+  }
+  yield* context.setInteraction({
+    type: "deviceCode",
+    id: context.flowId,
+    url: verificationUrl,
+    userCode,
+  });
+  const result = yield* login.completed.pipe(Effect.onInterrupt(() => stopLogin(login)));
+  if (!result.success) {
+    const error = result.error ?? "";
+    return yield* setupError(
+      instanceId,
+      /expired/i.test(error)
+        ? "Sign-in expired. Start again."
+        : "ChatGPT device-code sign-in did not finish. Start again.",
+    );
+  }
+  yield* context.verifying;
+  const account = yield* connection.readAccount;
+  if (account?.type !== "chatgpt") {
+    return yield* setupError(
+      instanceId,
+      "The selected host did not report a ChatGPT account after device-code sign-in.",
+    );
+  }
+});
+
+export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(function* (options: {
+  readonly instanceId: ProviderInstanceId;
+  readonly connect: Effect.Effect<CodexDeviceCodeConnection, ProviderSetupError, Scope.Scope>;
+  readonly timeoutMs?: number;
+}) {
+  return yield* ProviderAuthFlow.make({
+    instanceId: options.instanceId,
+    credentialBinding: { owner: "provider", key: `codex-device:${options.instanceId}` },
+    defaultMethodId: CODEX_DEVICE_CODE_METHOD_ID,
+    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    methods: Effect.succeed([
+      {
+        id: CODEX_DEVICE_CODE_METHOD_ID,
+        name: "Sign in with device code",
+        description:
+          "Open the provider page on a trusted device and enter the code. This host keeps the ChatGPT session.",
+        type: "agent" as const,
+      },
+    ]),
+    authenticate: (method, context) =>
+      method === CODEX_DEVICE_CODE_METHOD_ID
+        ? options.connect.pipe(
+            Effect.flatMap((connection) =>
+              runCodexDeviceCodeSignIn(options.instanceId, connection, context),
+            ),
+          )
+        : Effect.fail(
+            setupError(options.instanceId, "This host does not advertise that sign-in method."),
+          ),
+    logout: Effect.scoped(
+      options.connect.pipe(
+        Effect.flatMap((connection) => connection.logout),
+        Effect.mapError(
+          () =>
+            new ProviderSetupError({
+              instanceId: options.instanceId,
+              operation: "logout",
+              detail: "Codex could not sign out of the ChatGPT account on this host.",
+            }),
+        ),
+      ),
+    ),
+  });
+});
+
+type AppServerClient = CodexClient.CodexAppServerClient["Service"];
+
+export const codexDeviceCodeConnection = (
+  instanceId: ProviderInstanceId,
+  client: AppServerClient,
+): CodexDeviceCodeConnection => {
+  const fail = (detail: string) => Effect.fail(setupError(instanceId, detail));
+  return {
+    begin: Effect.gen(function* () {
+      const notices = yield* Queue.unbounded<{
+        readonly success: boolean;
+        readonly error?: string | null;
+        readonly loginId?: string | null;
+      }>();
+      yield* client.handleServerNotification("account/login/completed", (params) =>
+        Queue.offer(notices, params).pipe(Effect.asVoid),
+      );
+      const started = yield* client
+        .request("account/login/start", { type: "chatgptDeviceCode" })
+        .pipe(Effect.catch(() => fail("Codex could not start device-code sign-in.")));
+      if (started.type !== "chatgptDeviceCode") {
+        const loginId = started.type === "chatgpt" ? started.loginId : undefined;
+        if (loginId) {
+          yield* client
+            .request("account/login/cancel", { loginId })
+            .pipe(Effect.timeout("2 seconds"), Effect.ignore);
+        }
+        return yield* fail("Codex could not start device-code sign-in.");
+      }
+      const loginId = started.loginId;
+      return {
+        loginId,
+        userCode: started.userCode,
+        verificationUrl: started.verificationUrl,
+        completed: Stream.fromQueue(notices).pipe(
+          Stream.filter((notice) => notice.loginId == null || notice.loginId === loginId),
+          Stream.runHead,
+          Effect.flatMap((notice) =>
+            Option.match(notice, {
+              onNone: () => fail("Codex closed device-code sign-in before it finished."),
+              onSome: (value) =>
+                Effect.succeed({ success: value.success, error: value.error ?? null }),
+            }),
+          ),
+        ),
+        cancel: client
+          .request("account/login/cancel", { loginId })
+          .pipe(Effect.ignore, Effect.asVoid),
+      };
+    }),
+    readAccount: client.request("account/read", {}).pipe(
+      Effect.map((response) => {
+        const account = response.account;
+        if (!account) return null;
+        return account.type === "chatgpt"
+          ? { type: account.type, email: account.email }
+          : { type: account.type, email: null };
+      }),
+      Effect.catch(() => fail("Codex could not report the account on this host.")),
+    ),
+    logout: client.request("account/logout", undefined).pipe(
+      Effect.asVoid,
+      Effect.catch(() => fail("Codex could not sign out of the ChatGPT account on this host.")),
+    ),
+  };
+};

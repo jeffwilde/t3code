@@ -7,7 +7,7 @@ Use your ChatGPT plan or an existing Codex CLI login to run Codex in T3 Code.
 Connect during onboarding or in **Settings → Providers** (select your target environment first for remote machines). T3 Code manages the Codex runtime and signs you in via OpenAI.
 
 - Manage shared usage and credits through **Manage usage** in T3 Code.
-- **Phone sign-in**: On Android, **Sign in** opens the provider page in the app for the selected host. When the provider redirects to that host's localhost callback, the app returns the callback to the host. The host keeps the Codex session. Another phone sees that account only while it is connected to a host that already holds it. Another host needs its own sign-in. This is not `codex login --device-auth`, and the session is not copied. An API key (`codex login --with-api-key`) is a separate login.
+- **Phone sign-in**: On Android, **Sign in** starts device-code login only when the selected host advertises it. The phone opens the provider page in the system browser; enter the code on that page. The host keeps the ChatGPT session. Approval is still the provider's own login. A managed host does not offer that device-code step, and the phone does not start its localhost callback. Another host needs its own sign-in. The session is not copied. An API key (`codex login --with-api-key`) is a separate login.
 - **Remote sign-in**: If sign-in doesn't return automatically, paste the full `localhost` redirect URL into the sign-in panel.
 - **Speed options**: Fast and Ultrafast speeds are not available through ChatGPT sharing—[use an existing Codex login](#use-an-existing-codex-login) instead.
 - Disconnecting stops running threads while preserving history.

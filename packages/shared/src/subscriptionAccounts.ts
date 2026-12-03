@@ -20,8 +20,8 @@ import { codexAuthorizationRequest, codexCallbackUrl } from "./codexAuthHandoff.
  *   A host that reports `type: "apiKey"` stays an API-key row.
  * - Claude subscription: the selected host starts unmodified `claude auth login`.
  *   The phone opens that attempt's first-party page in the system browser. If
- *   the page shows a one-time code, Return to sign-in sends it to the same host
- *   prompt. The app does not redeem the code or store the token. The CLI stores
+ *   the page shows a one-time code, the phone's sign-in terminal writes it to
+ *   that same host prompt. The app does not redeem the code or store the token. The CLI stores
  *   the session on the host. Another host needs its own sign-in.
  * - Claude API key, Bedrock, and a custom endpoint stay off the subscription row.
  * - Mistral Vibe documents a browser sign-in for the Mistral plan. The
