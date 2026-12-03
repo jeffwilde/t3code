@@ -16,6 +16,7 @@ import {
   ProviderInstanceId,
   ProviderInteractionMode,
   RuntimeMode,
+  SecretRequestError,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -108,8 +109,10 @@ const client = McpSchema.McpServerClient.of({
   getClient: Effect.die("unused"),
 });
 const blindSecret = {
-  consume: (_input: { readonly ref: string; readonly projectId: string }): Effect.Effect<string> =>
-    Effect.die("secret consume was not stubbed"),
+  consume: (_input: {
+    readonly ref: string;
+    readonly projectId: string;
+  }): Effect.Effect<string, SecretRequestError> => Effect.die("secret consume was not stubbed"),
 };
 const layerTest = McpHttpServer.layerPreviewToolkit.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
@@ -694,8 +697,12 @@ it.effect("types a secret ref without returning the value", () =>
       const refSecret = "BLIND-REF-9f3a";
       const traced = recordSpans();
       let consumed = 0;
-      blindSecret.consume = () => {
+      // One use, as the real store: the first read takes the value and a later one fails.
+      const used = new Set<string>();
+      blindSecret.consume = ({ ref }) => {
         consumed += 1;
+        if (used.has(ref)) return Effect.fail(new SecretRequestError({ reason: "consume_failed" }));
+        used.add(ref);
         return Effect.succeed(refSecret);
       };
 
@@ -719,6 +726,17 @@ it.effect("types a secret ref without returning the value", () =>
       });
       expect(both.isError).toBe(true);
       expect(consumed).toBe(1);
+      expect(inputs).toHaveLength(2);
+
+      const reused = yield* callTool("preview_act", {
+        action: "type",
+        selector: "#password",
+        secretRef: `secret-ref:${"cd".repeat(16)}`,
+      });
+      expect(reused.isError).toBe(true);
+      expect(JSON.stringify(reused)).toContain("Could not use that secretRef");
+      expect(JSON.stringify(reused)).not.toContain(refSecret);
+      expect(consumed).toBe(2);
       expect(inputs).toHaveLength(2);
 
       blindSecret.consume = () => Effect.succeed("");
