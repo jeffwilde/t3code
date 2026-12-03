@@ -691,6 +691,8 @@ export type FleetCredentialOfferResult = typeof FleetCredentialOfferResult.Type;
 export const FleetCredentialBrokerRequest = Schema.Struct({
   credentialId: FleetId,
   instanceId: ProviderInstanceId,
+  /** `unauthorized` when the provider just rejected the member's token, so the custodian refreshes. */
+  reason: Schema.optionalKey(Schema.Literals(["initial", "unauthorized"])),
 });
 export type FleetCredentialBrokerRequest = typeof FleetCredentialBrokerRequest.Type;
 
