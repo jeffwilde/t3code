@@ -51,7 +51,41 @@ const fixtureResolver = (seen: string[]) =>
       }),
   });
 
+/** A fixture with W6's storage convention: route keys arrive as `T3CODE_ROUTE_<ROUTE>__<NAME>`. */
+const conventionResolver = Layer.succeed(BurnRouteResolver, {
+  resolveRoute: (request) =>
+    Effect.sync(() => {
+      const stored = request.environment.find(
+        (variable) => variable.name === "T3CODE_ROUTE_API__MISTRAL_API_KEY",
+      );
+      return request.routeId === "api" && stored
+        ? { envOverlay: { MISTRAL_API_KEY: stored.value }, strip: [stored.name] }
+        : { envOverlay: {}, strip: [...(stored ? [stored.name] : []), "MISTRAL_API_KEY"] };
+    }),
+});
+
 describe("Mistral spawn route", () => {
+  it.effect("hands an in-app key to the resolver under the route variable, never to Vibe", () =>
+    Effect.gen(function* () {
+      const environment = {
+        PATH: "/bin",
+        T3CODE_ROUTE_API__MISTRAL_API_KEY: "test-only-route-key-0001",
+      };
+      const api = yield* mistralSpawnEnvironment(settings, routing(STUDIO_KEY), {
+        environment,
+        modelSelection: selection("api"),
+      }).pipe(Effect.provide(conventionResolver));
+      assert.equal(api.MISTRAL_API_KEY, STUDIO_KEY);
+      const vibe = yield* mistralSpawnEnvironment(settings, routing(STUDIO_KEY), {
+        environment,
+        modelSelection: selection("vibe"),
+      }).pipe(Effect.provide(conventionResolver));
+      assert.isFalse(Object.hasOwn(vibe, "MISTRAL_API_KEY"));
+      for (const result of [api, vibe])
+        assert.isFalse(Object.keys(result).some((name) => name.startsWith("T3CODE_ROUTE_")));
+    }),
+  );
+
   it.effect("gives the API route the Studio key and the Vibe route none", () =>
     Effect.gen(function* () {
       const environment = { MISTRAL_API_KEY: "test-only-ambient", PATH: "/bin" };
@@ -96,7 +130,8 @@ describe("Mistral spawn route", () => {
         modelSelection: selection("api"),
         threadId,
       }).pipe(Effect.provide(fixtureResolver(seen)));
-      assert.deepEqual(seen, ["api:thread-1:1"]);
+      // The instance variable plus the in-app key under its route name.
+      assert.deepEqual(seen, ["api:thread-1:2"]);
       assert.equal(environment.ROUTE_MARK, "api");
       assert.isFalse(Object.hasOwn(environment, "STRIP_ME"));
       assert.equal(environment.MISTRAL_API_KEY, STUDIO_KEY);
