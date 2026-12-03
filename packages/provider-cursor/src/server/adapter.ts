@@ -80,6 +80,7 @@ import {
 } from "@t3tools/provider-core/server/subagentProjection";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import { isCursorSdkError } from "./sdk.ts";
+import { fleetCopy } from "./fleetCopy.ts";
 export { cursorSdkModelSelection } from "./sdkModel.ts";
 
 const CURSOR_DRIVER_KIND = CursorAgentSdk.CURSOR_PROVIDER;
@@ -392,7 +393,9 @@ function cursorBlockedMcpServersNotice(servers: ReadonlyArray<string>): string {
   return [
     ...(servers.includes(T3_MCP_SERVER)
       ? [
-          "Your Grok Build team's MCP policy blocks T3 Code's MCP server, so Grok Build runs in this thread without T3 Code tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the t3-code server.",
+          fleetCopy(
+            "Your Grok Build team's MCP policy blocks T3 Code's MCP server, so Grok Build runs in this thread without T3 Code tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the t3-code server.",
+          ),
         ]
       : []),
     ...(others.length === 0

@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as LaunchedChild from "../process/launchedChild.ts";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -850,7 +851,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         status: "error",
         auth: { status: "unauthenticated" },
         message:
-          configDir === undefined
+          configDir === undefined && !fleetPrivateBuild
             ? "Claude Code is not authenticated. Run `claude auth login` and try again."
             : claudeSignedOutMessage({ configDir, cwd: path.resolve(cwd ?? ".") }),
       },

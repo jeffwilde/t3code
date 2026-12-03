@@ -12,6 +12,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
+import type * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 
@@ -56,6 +57,13 @@ export class ProviderAuthService extends Context.Service<
     ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
     readonly logout: (
       input: ProviderAuthTarget,
+    ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
+    /** A credential another host shared, installed like a sign-in: sessions on it stop first. */
+    readonly installStaticCredential: (
+      input: ProviderAuthTarget & {
+        readonly methodId: string;
+        readonly secret: Redacted.Redacted<string>;
+      },
     ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
     readonly subscribe: (
       input: ProviderAuthTarget,
@@ -178,7 +186,7 @@ export const makeProviderAuthService = Effect.gen(function* () {
 
   const checkSharedBinding = Effect.fnUntraced(function* (
     instanceId: ProviderInstanceId,
-    operation: "start" | "logout" | "removeMethod",
+    operation: "start" | "logout" | "removeMethod" | "installStaticCredential",
     auth: ProviderAuthController,
   ) {
     const binding = auth.credentialBinding;
@@ -290,6 +298,28 @@ export const makeProviderAuthService = Effect.gen(function* () {
         }),
       );
     }),
+    installStaticCredential: Effect.fn("ProviderAuthService.installStaticCredential")(
+      function* (input) {
+        return yield* credentialChanges.withPermit(
+          Effect.gen(function* () {
+            const auth = yield* getController(input.instanceId, "installStaticCredential");
+            if (auth.installStaticCredential === undefined) {
+              return yield* new ProviderSetupError({
+                instanceId: input.instanceId,
+                operation: "installStaticCredential",
+                detail: "This provider cannot take a shared credential.",
+              });
+            }
+            yield* checkSharedBinding(input.instanceId, "installStaticCredential", auth);
+            return yield* auth.installStaticCredential(
+              input.methodId,
+              input.secret,
+              stopSessions(input.instanceId, auth.credentialBinding),
+            );
+          }),
+        );
+      },
+    ),
     subscribe: Function.flow(
       Effect.fn("ProviderAuthService.subscribe")(function* (input, ownerSessionId) {
         const changes = yield* registry.subscribeChanges;

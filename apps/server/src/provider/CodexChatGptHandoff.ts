@@ -1,5 +1,7 @@
 import type { ChatGptHandoffInput, ChatGptHandoffState } from "@t3tools/contracts";
 import { ProviderSetupError } from "@t3tools/contracts";
+import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -8,11 +10,32 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { makeCodexChatGptAuth } from "./CodexChatGptAuth.ts";
 
+const fleetRefusal = (instanceId: ChatGptHandoffInput["instanceId"]) =>
+  new ProviderSetupError({
+    instanceId,
+    operation: "handoff",
+    detail:
+      "In a fleet, hosts share Codex's ChatGPT sign-in among themselves; it does not pass through this device.",
+  });
+
+/**
+ * A transferred profile carries its refresh token, so fleet builds never send one through a
+ * client: hosts share the sign-in through the fleet's broker instead.
+ */
+export const withoutClientProfileTransfer = (
+  controller: ProviderAuthController,
+): ProviderAuthController => {
+  const { importProfile: _clientImport, ...rest } = controller;
+  return rest;
+};
+
 export function subscribeChatGptHandoff(
   input: ChatGptHandoffInput,
   owner: string,
   endpoints: { discoveryUrl: string; resource: string } | undefined = undefined,
+  fleet = fleetPrivateBuild,
 ) {
+  if (fleet) return Stream.fail(fleetRefusal(input.instanceId));
   return Stream.unwrap(
     Effect.gen(function* () {
       const bytes = new Map<string, Uint8Array>();

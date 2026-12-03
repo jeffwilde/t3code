@@ -9,6 +9,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import {
   claudeLocalSettingsDirectory,
+  claudeSignedOutMessage,
   makeClaudeCapabilitiesCacheKey,
   makeClaudeContinuationGroupKey,
   makeClaudeEnvironment,
@@ -146,4 +147,15 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
         ).toBe("instance");
       }),
   );
+});
+
+describe("claudeSignedOutMessage", () => {
+  it("states the fact in fleet builds instead of a login command", () => {
+    const where = { configDir: "/srv/claude", cwd: "/srv" };
+    expect(claudeSignedOutMessage(where, true)).toBe("Claude is signed out on this host.");
+    expect(claudeSignedOutMessage({ configDir: undefined, cwd: "/srv" }, true)).toBe(
+      "Claude is signed out on this host.",
+    );
+    expect(claudeSignedOutMessage(where, false)).toContain("claude auth login");
+  });
 });

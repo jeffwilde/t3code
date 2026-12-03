@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
@@ -174,10 +175,15 @@ export const makeClaudeCapabilitiesCacheKey = Effect.fn("makeClaudeCapabilitiesC
 );
 
 /** Separate spawn env from login commands to preserve literal paths, including relative inherited values. */
-export const claudeSignedOutMessage = (input: {
-  readonly configDir: string | undefined;
-  readonly cwd: string;
-}): string => {
+export const claudeSignedOutMessage = (
+  input: {
+    readonly configDir: string | undefined;
+    readonly cwd: string;
+  },
+  fleet = fleetPrivateBuild,
+): string => {
+  // Fleet builds state the fact; the client offers the in-app sign-in beside it.
+  if (fleet) return "Claude is signed out on this host.";
   const configuration =
     input.configDir !== undefined
       ? ` from ${quotePath(input.cwd)}, with CLAUDE_CONFIG_DIR set to ${quotePath(input.configDir)}`

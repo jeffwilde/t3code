@@ -1,0 +1,290 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import { ProviderInstanceId, type ProviderAuthState } from "@t3tools/contracts";
+import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
+import { CLAUDE_HOST_LOGIN_METHOD_ID } from "@t3tools/shared/subscriptionAccounts";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
+
+import { ServerSettingsService } from "../serverSettings.ts";
+import { makeClaudeAuth, type ClaudeSharedSignIn } from "./ClaudeAuth.ts";
+import type { ClaudeHostLoginConnection, ClaudeLoginEvent } from "./ClaudeHostLogin.ts";
+import {
+  CLAUDE_OAUTH_TOKEN_ENV,
+  CLAUDE_SETUP_TOKEN_METHOD_ID,
+  initialClaudeSetupTokenObservation,
+  observeClaudeSetupTokenChunk,
+  readClaudeOAuthToken,
+  writeClaudeOAuthToken,
+  type ClaudeSetupTokenConnection,
+  type ClaudeSetupTokenEvent,
+} from "./ClaudeSetupToken.ts";
+
+const instanceId = ProviderInstanceId.make("claude-fleet-test");
+const layer = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+const PAGE = "https://claude.ai/oauth/authorize?code=true&x=1";
+const FIXTURE_CODE = "fixture-page-code";
+const FIXTURE_TOKEN = `sk-ant-oat01-${"fixtureTokenBody_-".repeat(5)}`;
+
+const login = (patch: Partial<ClaudeLoginEvent>): ClaudeSetupTokenEvent => ({
+  login: {
+    codePrompt: false,
+    success: false,
+    interrupted: false,
+    expired: false,
+    wrongCode: false,
+    ...patch,
+  },
+});
+
+const unusedHostLogin: ClaudeHostLoginConnection = {
+  begin: Effect.die("host login is not used here"),
+  readStatus: Effect.succeed("none"),
+};
+
+const makeHarness = () =>
+  Effect.gen(function* () {
+    const opened = yield* Deferred.make<(event: ClaudeSetupTokenEvent) => Effect.Effect<void>>();
+    const writes: Array<string> = [];
+    const saved: Array<string | undefined> = [];
+    const connection: ClaudeSetupTokenConnection = {
+      begin: Effect.gen(function* () {
+        const notices = yield* Queue.unbounded<ClaudeSetupTokenEvent>();
+        yield* Deferred.succeed(opened, (event) => Queue.offer(notices, event).pipe(Effect.asVoid));
+        return {
+          observations: Stream.fromQueue(notices),
+          write: (data) =>
+            Effect.sync(() => {
+              writes.push(data);
+            }),
+          stop: Queue.shutdown(notices).pipe(Effect.asVoid),
+        };
+      }),
+    };
+    const shared: ClaudeSharedSignIn = {
+      connect: Effect.succeed(connection),
+      save: (token) =>
+        Effect.sync(() => {
+          saved.push(token === undefined ? undefined : Redacted.value(token));
+          return true;
+        }),
+    };
+    return { opened, writes, saved, shared };
+  });
+
+const waitFor = (
+  controller: ProviderAuthController,
+  match: (state: ProviderAuthState) => boolean,
+) =>
+  controller
+    .subscribe("owner")
+    .pipe(Stream.filter(match), Stream.runHead, Effect.map(Option.getOrThrow));
+
+const record = (controller: ProviderAuthController) =>
+  Effect.gen(function* () {
+    const seen: Array<string> = [];
+    yield* controller.subscribe("owner").pipe(
+      Stream.runForEach((state) =>
+        Effect.sync(() => {
+          seen.push(JSON.stringify(state));
+        }),
+      ),
+      Effect.forkScoped,
+    );
+    return seen;
+  });
+
+it.effect("creates one long-lived sign-in from a page and a code on the user's device", () =>
+  Effect.gen(function* () {
+    const harness = yield* makeHarness();
+    const controller = yield* makeClaudeAuth({
+      instanceId,
+      connect: Effect.succeed(unusedHostLogin),
+      shared: harness.shared,
+    });
+    const seen = yield* record(controller);
+    const started = yield* controller.start(
+      "owner",
+      Effect.void,
+      CLAUDE_SETUP_TOKEN_METHOD_ID,
+      undefined,
+      undefined,
+      ["browser", "code"],
+    );
+    const emit = yield* Deferred.await(harness.opened);
+    yield* emit(login({ url: PAGE }));
+    const page = yield* waitFor(controller, (state) => state.interaction?.type === "browser");
+    assert.equal(page.authorizationUrl, PAGE);
+    yield* emit(login({ codePrompt: true }));
+    const prompted = yield* waitFor(controller, (state) => state.interaction?.type === "code");
+    assert.deepStrictEqual(prompted.interaction, {
+      type: "code",
+      id: started.flowId!,
+      url: PAGE,
+      label: "Code from the Claude sign-in page",
+    });
+    yield* controller.respond!("owner", {
+      instanceId,
+      flowId: started.flowId!,
+      interactionId: started.flowId!,
+      response: { type: "code", value: FIXTURE_CODE },
+    });
+    assert.deepStrictEqual(harness.writes, [`${FIXTURE_CODE}\r`]);
+    yield* emit({ token: Redacted.make(FIXTURE_TOKEN) });
+    const done = yield* waitFor(controller, (state) => state.phase === "succeeded");
+    assert.equal(done.message, "Sign-in complete.");
+    assert.deepStrictEqual(harness.saved, [FIXTURE_TOKEN]);
+    assert.isFalse(seen.some((state) => state.includes(FIXTURE_TOKEN)));
+    assert.isFalse(seen.some((state) => state.includes(FIXTURE_CODE)));
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("falls back to the per-host sign-in when policy refuses a shared one", () =>
+  Effect.gen(function* () {
+    const harness = yield* makeHarness();
+    const controller = yield* makeClaudeAuth({
+      instanceId,
+      connect: Effect.succeed(unusedHostLogin),
+      shared: harness.shared,
+    });
+    const methods = (yield* waitFor(controller, (state) => (state.methods?.length ?? 0) > 0))
+      .methods!;
+    assert.deepStrictEqual(
+      methods.map((method) => [method.id, method.credentialScope, method.preferred]),
+      [
+        [CLAUDE_SETUP_TOKEN_METHOD_ID, "fleet-replicable", true],
+        [CLAUDE_HOST_LOGIN_METHOD_ID, "per-host", false],
+      ],
+    );
+    assert.isTrue(methods.every((method) => method.remoteCapable === true));
+    assert.equal(controller.credentialScope, "fleet-replicable");
+    yield* controller.start("owner");
+    const emit = yield* Deferred.await(harness.opened);
+    yield* emit({ refused: true });
+    const failed = yield* waitFor(controller, (state) => state.phase === "failed");
+    assert.equal(
+      failed.message,
+      "This host's Claude Code policy does not allow a sign-in shared across hosts. Sign in for this host only.",
+    );
+    assert.deepStrictEqual(harness.saved, []);
+
+    const perHost = yield* makeClaudeAuth({ instanceId, connect: Effect.succeed(unusedHostLogin) });
+    const only = (yield* waitFor(perHost, (state) => (state.methods?.length ?? 0) > 0)).methods!;
+    assert.deepStrictEqual(
+      only.map((method) => [method.id, method.credentialScope, method.preferred]),
+      [[CLAUDE_HOST_LOGIN_METHOD_ID, "per-host", true]],
+    );
+    assert.equal(perHost.credentialScope, "per-host");
+    assert.isUndefined(perHost.installStaticCredential);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("one host's long-lived sign-in reaches every host, and each can sign out", () =>
+  Effect.gen(function* () {
+    const hosts = yield* Effect.forEach(["alpha", "beta", "gamma"], () =>
+      Effect.service(ServerSettingsService).pipe(Effect.provide(ServerSettingsService.layerTest())),
+    );
+    const harness = yield* makeHarness();
+    const controllers = yield* Effect.forEach(hosts, (settings) =>
+      makeClaudeAuth({
+        instanceId,
+        connect: Effect.succeed(unusedHostLogin),
+        shared: {
+          connect: harness.shared.connect,
+          save: (token) => writeClaudeOAuthToken(settings, instanceId, token),
+        },
+      }),
+    );
+    yield* controllers[0]!.start("owner", Effect.void, CLAUDE_SETUP_TOKEN_METHOD_ID);
+    const emit = yield* Deferred.await(harness.opened);
+    yield* emit({ token: Redacted.make(FIXTURE_TOKEN) });
+    yield* waitFor(controllers[0]!, (state) => state.phase === "succeeded");
+
+    // What the fleet's credential.propagate does: read the coordinator's token, install it on each recipient.
+    const shared = yield* readClaudeOAuthToken(hosts[0]!, instanceId);
+    assert.isDefined(shared);
+    let stopped = 0;
+    for (const controller of controllers.slice(1)) {
+      const state = yield* controller.installStaticCredential!(
+        CLAUDE_SETUP_TOKEN_METHOD_ID,
+        shared!,
+        Effect.sync(() => {
+          stopped += 1;
+        }),
+      );
+      assert.equal(state.phase, "succeeded");
+    }
+    assert.equal(stopped, 2);
+    for (const settings of hosts) {
+      const variable = (yield* settings.getSettings).providerInstances[
+        instanceId
+      ]?.environment?.find((candidate) => candidate.name === CLAUDE_OAUTH_TOKEN_ENV);
+      assert.deepStrictEqual(variable, {
+        name: CLAUDE_OAUTH_TOKEN_ENV,
+        value: FIXTURE_TOKEN,
+        sensitive: true,
+      });
+    }
+
+    const signedOut = yield* controllers[1]!.logout(Effect.void);
+    assert.equal(signedOut.phase, "idle");
+    assert.isUndefined(yield* readClaudeOAuthToken(hosts[1]!, instanceId));
+    assert.isDefined(yield* readClaudeOAuthToken(hosts[2]!, instanceId));
+    const refused = yield* controllers[2]!.installStaticCredential!(
+      "chatgpt-device-code",
+      shared!,
+      Effect.void,
+    ).pipe(Effect.flip);
+    assert.equal(refused.detail, "This host does not advertise that sign-in method.");
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("signs the host's own Claude login out when no shared sign-in is saved", () =>
+  Effect.gen(function* () {
+    let hostLogouts = 0;
+    const controller = yield* makeClaudeAuth({
+      instanceId,
+      connect: Effect.succeed(unusedHostLogin),
+      shared: { connect: Effect.die("unused"), save: () => Effect.succeed(false) },
+      hostLogout: Effect.sync(() => {
+        hostLogouts += 1;
+      }),
+    });
+    const state = yield* controller.logout(Effect.void);
+    assert.equal(state.message, "Signed out.");
+    assert.equal(hostLogouts, 1);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("reads the token from split output and never exposes it in the event", () =>
+  Effect.sync(() => {
+    const chunks = [
+      "\u001b[2K Long-lived authentication token created\n Your OAuth token (valid for 1 year):\n\n",
+      `\u001b[1m${FIXTURE_TOKEN.slice(0, 30)}`,
+      `${FIXTURE_TOKEN.slice(30)}\u001b[22m\n\n Store this token securely.`,
+    ];
+    let observation = initialClaudeSetupTokenObservation;
+    const events: Array<ClaudeSetupTokenEvent> = [];
+    for (const chunk of chunks) {
+      observation = observeClaudeSetupTokenChunk(observation, chunk);
+      if (observation.event) events.push(observation.event);
+    }
+    const token = events.find((event) => event.token)?.token;
+    assert.equal(token && Redacted.value(token), FIXTURE_TOKEN);
+    assert.equal(observation.tail, "");
+    assert.isFalse(JSON.stringify(events).includes(FIXTURE_TOKEN));
+
+    const refused = observeClaudeSetupTokenChunk(
+      initialClaudeSetupTokenObservation,
+      "setup-token creates a long-lived Claude.ai subscription token, which this machine's allowedProviders policy does not permit.\n",
+    );
+    assert.isTrue(refused.event?.refused);
+    assert.isUndefined(refused.event?.token);
+  }),
+);
