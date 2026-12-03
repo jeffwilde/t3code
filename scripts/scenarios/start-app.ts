@@ -132,6 +132,13 @@ const startApp = Effect.fn("startApp")(function* (input: {
   const checkout = yield* HostProcess.WorkingDirectory;
   const hostEnvironment = yield* HostProcess.Environment;
   yield* prepareHome(input.home);
+  const presetEnvironmentId = hostEnvironment.T3_FIXTURE_ENVIRONMENT_ID?.trim();
+  if (presetEnvironmentId) {
+    yield* fs.writeFileString(
+      path.join(input.home, "userdata/environment-id"),
+      `${presetEnvironmentId}\n`,
+    );
+  }
   const env = {
     ...hostEnvironment,
     PATH: [path.join(input.home, "bin"), hostEnvironment.PATH ?? ""].join(
@@ -212,6 +219,9 @@ const startApp = Effect.fn("startApp")(function* (input: {
     env,
     onLine: (line) => (line.includes("pairingUrl:") ? Effect.void : Console.log(line)),
   });
+  if (hostEnvironment.T3_FIXTURE_SERVER_ONLY === "1") {
+    return yield* server.exitCode;
+  }
   yield* net.hasListenerOnHost(Number(serverPort), "127.0.0.1").pipe(
     Effect.filterOrFail(
       (listening) => listening,
