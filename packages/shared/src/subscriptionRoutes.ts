@@ -17,8 +17,8 @@ import {
  * allowance bundled with it. A route is a line inside its subscription, never another account.
  */
 
-export const PLAN_ROUTE_ID = "plan";
-export const INCLUDED_API_ROUTE_ID = INCLUDED_API_WINDOW_ID;
+const PLAN_ROUTE_ID = "plan";
+const INCLUDED_API_ROUTE_ID = INCLUDED_API_WINDOW_ID;
 
 type RouteKind = ProviderBurnRoute["kind"];
 type RouteSetup = ProviderBurnRoute["setup"];
@@ -56,7 +56,9 @@ export function windowRouteId(
   );
 }
 
-/** Routes a report declares, plus those its windows imply when it declares none of theirs. */
+/**
+ * @public
+ * Routes a report declares, plus those its windows imply when it declares none of theirs. */
 export function usageRoutes(
   limits: ServerProviderUsageLimits | undefined,
 ): readonly ProviderBurnRoute[] {
@@ -110,7 +112,9 @@ export function planRouteId(limits: ServerProviderUsageLimits | undefined): stri
   return usageRoutes(limits).find((route) => route.kind === "plan")?.id ?? PLAN_ROUTE_ID;
 }
 
-/** The instance's default route: the owner's choice, else its plan. */
+/**
+ * @public
+ * The instance's default route: the owner's choice, else its plan. */
 export function defaultRouteIdFor(
   instanceId: ProviderInstanceId,
   provider: ServerProvider | undefined,
@@ -132,7 +136,7 @@ export function selectionRouteId(
   return selection.routeId ?? defaultRouteIdFor(selection.instanceId, provider, settings);
 }
 
-export function routeOf(
+function routeOf(
   provider: ServerProvider | undefined,
   routeId: string,
 ): ProviderBurnRoute | undefined {

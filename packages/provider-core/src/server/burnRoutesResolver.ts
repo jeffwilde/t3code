@@ -8,7 +8,7 @@ import * as BurnRoutes from "./burnRoutes.ts";
  * A route's credential is an instance environment variable no CLI reads,
  * `T3CODE_ROUTE_<ROUTE>__<VARIABLE>`, so a spawn that skips the resolver never spends it.
  */
-export const ROUTE_CREDENTIAL_PREFIX = "T3CODE_ROUTE_";
+const ROUTE_CREDENTIAL_PREFIX = "T3CODE_ROUTE_";
 
 // Plan routes spend the subscription's own sign-in and need no stored key.
 const PLAN_ROUTE_IDS: ReadonlySet<string> = new Set(["plan", "vibe"]);
@@ -25,7 +25,7 @@ export function routeCredentialVariable(routeId: string, variable: string): stri
  * their real names. A real name another route would use is stripped too, so a plan session never
  * inherits that key from the host.
  */
-export function routeEnvironment(
+function routeEnvironment(
   routeId: string | undefined,
   environment: ResolvedProviderInstanceEnvironment,
 ): BurnRoutes.BurnRouteOverlay {

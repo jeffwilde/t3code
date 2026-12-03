@@ -206,7 +206,7 @@ export function claudeRateLimitEventToUpdate(
  * The plan, and the included API route, which no Claude endpoint meters yet: it is `unreported`
  * until the instance says how it is set up.
  */
-export function claudeBurnRoutes(
+function claudeBurnRoutes(
   windows: ReadonlyArray<ServerProviderUsageWindow>,
   states?: ClaudeRouteStates,
 ): ReadonlyArray<ProviderBurnRoute> {
