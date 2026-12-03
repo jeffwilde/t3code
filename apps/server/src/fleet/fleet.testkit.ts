@@ -60,6 +60,10 @@ export interface TestHostOptions {
   /** Stand-ins for a provider stream's credential store and custodian token source. */
   readonly credentialMethods?: FleetCredentials.FleetCredentialMethods["Service"];
   readonly custodian?: FleetCredentials.FleetBrokerCustodian["Service"];
+  /** Provider-side seams built over this host's settings, as the server's glue layers are. */
+  readonly providerLayer?:
+    | Layer.Layer<FleetCredentials.FleetCredentialMethods, never, ServerSettings.ServerSettingsService>
+    | Layer.Layer<FleetCredentials.FleetBrokerCustodian, never, ServerSettings.ServerSettingsService>;
   /** `http` sends every fleet call through the members' real fleet API handlers. */
   readonly transport?: "in-process" | "http";
 }
@@ -147,6 +151,14 @@ const makeHostLayer = (
       : FleetTransport.layerInProcess(network, environmentId),
     FleetHostKeys.layerEphemeral,
   ).pipe(
+    // Seams built over this host's own settings; the core finds them as optional services.
+    Layer.provideMerge(
+      (options.providerLayer ?? Layer.empty) as Layer.Layer<
+        never,
+        never,
+        ServerSettings.ServerSettingsService
+      >,
+    ),
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.succeed(

@@ -103,7 +103,7 @@ const REFUSED = step("failed", "The credential does not match the approved one."
 export class FleetCredentialMethods extends Context.Service<
   FleetCredentialMethods,
   {
-    readonly handles: (grant: CredentialGrant) => boolean;
+    readonly handles: (grant: CredentialGrant) => Effect.Effect<boolean, FleetError>;
     readonly read: (
       grant: CredentialGrant,
     ) => Effect.Effect<Option.Option<Redacted.Redacted<string>>, FleetError>;
@@ -124,12 +124,18 @@ export class FleetBrokerCustodian extends Context.Service<
     readonly issue: (input: {
       readonly grant: CredentialGrant;
       readonly requester: EnvironmentId;
+      /** `unauthorized`: the provider just rejected the member's token, so refresh it. */
+      readonly reason: BrokerReason;
     }) => Effect.Effect<
       { readonly token: Redacted.Redacted<string>; readonly expiresAt?: string | undefined },
       FleetError
     >;
+    /** A removed host gets nothing more from this custodian. */
+    readonly revoke: (requester: EnvironmentId) => Effect.Effect<void>;
   }
 >()("t3/fleet/FleetCredentials/FleetBrokerCustodian") {}
+
+export type BrokerReason = NonNullable<FleetCredentialBrokerRequest["reason"]>;
 
 export class BrokerRefused extends Schema.TaggedError<BrokerRefused>()("BrokerRefused", {
   detail: Schema.String,
@@ -181,6 +187,7 @@ export class FleetCredentials extends Context.Service<
     /** As a member: a token from the custodian this host's own grant names, checked and opened. */
     readonly fetchBrokered: (
       credentialId: string,
+      reason?: BrokerReason,
     ) => Effect.Effect<
       { readonly token: Redacted.Redacted<string>; readonly expiresAt?: string | undefined },
       FleetError | BrokerRefused
@@ -200,8 +207,12 @@ export const make = Effect.gen(function* () {
   const installs = yield* Semaphore.make(1);
   const methods = yield* Effect.serviceOption(FleetCredentialMethods);
   const custodian = yield* Effect.serviceOption(FleetBrokerCustodian);
-  const providerMethod = (grant: CredentialGrant) =>
-    Option.filter(methods, (service) => service.handles(grant));
+  const providerMethod = Effect.fn("FleetCredentials.providerMethod")(function* (
+    grant: CredentialGrant,
+  ) {
+    if (Option.isNone(methods)) return Option.none<FleetCredentialMethods["Service"]>();
+    return (yield* methods.value.handles(grant)) ? methods : Option.none();
+  });
 
   const grants = store.list("grants", StandingGrant).pipe(Effect.mapError(storeFailure));
 
@@ -241,6 +252,7 @@ export const make = Effect.gen(function* () {
   const dropHolder = Effect.fn("FleetCredentials.dropHolder")(function* (
     environmentId: EnvironmentId,
   ) {
+    if (Option.isSome(custodian)) yield* custodian.value.revoke(environmentId);
     for (const entry of yield* grants) {
       if (!entry.holders.includes(environmentId)) continue;
       yield* write({ ...entry, holders: entry.holders.filter((id) => id !== environmentId) });
@@ -256,7 +268,7 @@ export const make = Effect.gen(function* () {
 
   /** This host's copy of the credential the grant names, trimmed, if it holds one. */
   const localValue = Effect.fn("FleetCredentials.localValue")(function* (grant: CredentialGrant) {
-    const provider = providerMethod(grant);
+    const provider = yield* providerMethod(grant);
     if (Option.isSome(provider)) {
       const held = yield* provider.value.read(grant);
       return Option.flatMap(held, (secret) => {
@@ -278,7 +290,7 @@ export const make = Effect.gen(function* () {
     secret: string,
   ) {
     const name = variableName(grant.methodId);
-    const provider = providerMethod(grant);
+    const provider = yield* providerMethod(grant);
     if (name === undefined && Option.isNone(provider)) {
       return step("skipped", "This host cannot install that kind of credential yet.");
     }
@@ -404,7 +416,7 @@ export const make = Effect.gen(function* () {
     }
     if (
       grant.fingerprint === undefined ||
-      (variableName(grant.methodId) === undefined && Option.isNone(providerMethod(grant)))
+      (variableName(grant.methodId) === undefined && Option.isNone(yield* providerMethod(grant)))
     ) {
       return step("failed", "A shared key's grant names its fingerprint and variable.");
     }
@@ -518,7 +530,11 @@ export const make = Effect.gen(function* () {
     if (Option.isNone(custodian)) return yield* refuseBroker("This host cannot issue tokens yet.");
     const member = yield* membership.member(from);
     if (Option.isNone(member)) return yield* refuseBroker("The caller is not pinned here.");
-    const issued = yield* custodian.value.issue({ grant, requester: from });
+    const issued = yield* custodian.value.issue({
+      grant,
+      requester: from,
+      reason: request.reason ?? "initial",
+    });
     const envelope = sealForHost({
       senderSigningKey: hostKeys.keys.signing,
       recipientSealingKey: member.value.sealing,
@@ -539,6 +555,7 @@ export const make = Effect.gen(function* () {
 
   const fetchBrokered = Effect.fn("FleetCredentials.fetchBrokered")(function* (
     credentialId: string,
+    reason: BrokerReason = "initial",
   ) {
     const self = yield* environment.getEnvironmentId;
     const entry = yield* standing(credentialId);
@@ -551,6 +568,7 @@ export const make = Effect.gen(function* () {
     const answer = yield* transport.broker(grant.custodian, {
       credentialId: grant.credentialId,
       instanceId: grant.instanceId,
+      reason,
     });
     const opened = openSealed({
       envelope: answer.envelope,

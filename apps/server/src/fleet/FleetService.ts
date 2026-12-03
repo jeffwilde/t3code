@@ -24,6 +24,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -40,6 +41,7 @@ import * as FleetMembership from "./FleetMembership.ts";
 import * as FleetOperations from "./FleetOperations.ts";
 import * as FleetStore from "./FleetStore.ts";
 import * as FleetHttp from "./http.ts";
+import * as ProviderCredentials from "./providerCredentials.ts";
 import * as FleetTransport from "./FleetTransport.ts";
 
 /**
@@ -108,6 +110,11 @@ const makeLive = Effect.gen(function* () {
   const records = yield* FleetHostRecords.FleetHostRecords;
   const membership = yield* FleetMembership.FleetMembership;
   const keys = yield* FleetApprovalKeys.FleetApprovalKeys;
+  // Codex instances, built below the fleet core, reach its credentials through the relay.
+  const relay = yield* Effect.serviceOption(ProviderCredentials.FleetCredentialsRelay);
+  if (Option.isSome(relay)) {
+    yield* Ref.set(relay.value, Option.some(yield* FleetCredentials.FleetCredentials));
+  }
   // Operations a restart interrupted are delivered again; recipients apply each id once.
   yield* operations.resume.pipe(Effect.ignore({ log: true }), Effect.forkScoped);
   return FleetService.of({

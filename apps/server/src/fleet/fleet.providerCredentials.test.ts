@@ -34,7 +34,8 @@ const providerStore = (locked = false) => {
   const secrets = new Map<string, string>();
   const bindings: Array<string> = [];
   const service: FleetCredentials.FleetCredentialMethods["Service"] = {
-    handles: (grant) => grant.methodId === SETUP_TOKEN_METHOD || grant.mode === "fleet-brokered",
+    handles: (grant) =>
+      Effect.succeed(grant.methodId === SETUP_TOKEN_METHOD || grant.mode === "fleet-brokered"),
     read: (grant) =>
       Effect.succeed(Option.map(Option.fromNullishOr(secrets.get(grant.methodId)), Redacted.make)),
     install: (grant, secret) =>
@@ -150,6 +151,7 @@ it.effect("members get Codex tokens only from their grant's custodian, sealed, w
           issued.push(requester);
           return { token: Redacted.make(`access-token-for-${requester}`) };
         }),
+      revoke: () => Effect.void,
     };
     const stores = { beta: providerStore(), gamma: providerStore() };
     const { owner, alpha, beta, gamma, all } = yield* fleetOver({
