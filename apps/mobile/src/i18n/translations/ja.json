@@ -5372,6 +5372,8 @@
   ],
   "c0866aaf188ceac1": ["今日 ", ["hour"]],
   "0104ebdbc1ec7df1": ["昨日 ", ["hour"]],
+  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
+  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
   "d940d01c67aba38b": "全体",
   "94edf69eaf5edc87": "この請求期間におけるプランの全使用量です。",
   "9de99270831274a7": "Cursor のモデル",
@@ -6250,6 +6252,7 @@
       }
     ]
   ],
+  "51b7a4502718bb66": "Unlimited",
   "3625dcd6c3fe7c45": "利用できる上限情報はありません",
   "2d5547e5bb344a77": [
     [
@@ -7270,6 +7273,7 @@
   "e5303c69b96c06dc": "変更を確認",
   "d06b4f34bb41ab30": "PR のリンクまたはスレッドをコピー",
   "ee6c5844f9bfa854": "ゲストと共有",
+  "37217296b2d03faf": "プロジェクトに移動…",
   "338147cdb95ab166": "別のマシンで続ける",
   "4e5476e3ca5fb3ab": ["新しいスレッド · ", ["environment"]],
   "f101ed3586e8039c": "コマンドパレットを閉じる",
@@ -7312,6 +7316,7 @@
   "b7dc7d87177ab427": "プロジェクトは作成されましたが、まだこのデバイスに届いていません。接続が追いつくとプロジェクト一覧に表示されます。",
   "f547f83be0bbe900": "最初のコミットなしで作成されました",
   "9311d191093f2b50": [["provider"], " のリポジトリを作成できませんでした"],
+  "3b89afbe41e33667": "フォルダーのパス",
   "ea5758af01cd62b9": "プロジェクトを追加する前に、環境を起動または再接続してください。",
   "e0d8f72e5eb2c0a9": [["provider"], " のリポジトリ"],
   "50202720d8a9c7b6": "リモート URL からクローン",
@@ -7335,6 +7340,9 @@
   "47d6ff1f1ce9259b": "プロジェクトを作成",
   "773b27e0db18f18e": "既存のプロジェクトを追加",
   "ba013365eeb16a3c": "フォルダーを開くか、リポジトリをクローン",
+  "a2b6a9bf7a33afb7": "プロジェクトフォルダーを変更",
+  "e7bd97e7e42f893c": "作業フォルダーを選択",
+  "39db243430e8a76e": "このフォルダーを使用",
   "a0f6a0dbc5d114e1": "このデバイスに送信待ちのメッセージがあります。先に送信するか破棄してください。",
   "36ece9a6a959f73c": "クローンを開始できませんでした。",
   "314c0ce228e82d6e": "クローン先",
@@ -8674,7 +8682,11 @@
   "14e2cedff2cdec36": [["provider"], " アカウントを保存できませんでした。"],
   "2b2a670d42a82cb0": "オフ",
   "2c5ad3233c3687d6": "サインイン済み",
-  "2da10feda785e931": "サインインしていません",
+  "39038306c945e8b7": [
+    "Not signed in on ",
+    ["environment"],
+    ". Sign in starts Claude Code on this host."
+  ],
   "0ff2465b58b32b0c": "未インストール",
   "be53fcb88a74fd09": "編集",
   "9b8cb359d2026cd5": [["account"], " を削除しますか？"],
@@ -8685,20 +8697,19 @@
   "9b65a664cac0ff3b": "デフォルトの設定フォルダー",
   "01b8416f538d6481": [["account"], " のオプション"],
   "0ed4879986a0ea7c": [["provider"], " アカウントを追加"],
-  "b44ae3182f1aa316": [
-    "このサーバーですでにサインイン済みの ",
+  "56db76537d754288": [
+    "Use a ",
     ["provider"],
-    " の設定フォルダーを使用します。"
+    " config folder that is already signed in on this host. This does not copy a session from another host."
   ],
-  "f86c9de8d9bae612": [
-    ["environment"],
-    " 上の、",
-    ["product"],
-    " がすでにサインインしている ",
+  "ade940aa38bf4863": [
+    "Point at a ",
     ["variable"],
-    " フォルダーを指定します。先にそこで ",
-    ["cli"],
-    " を使ってサインインしてください。"
+    " folder on ",
+    ["environment"],
+    ". Sign in from this phone starts ",
+    ["product"],
+    " there. A folder that is already signed in is not copied from another host."
   ],
   "9c239cd8bbce4799": "アカウント名",
   "a68b246164e32833": "名前 (例: 仕事用)",
@@ -9075,10 +9086,18 @@
     ["environment"],
     " のプロバイダーを表示できますが、設定は変更できません。"
   ],
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "7b09352f3267f212": "Subscriptions",
+  "0a9da88de55937b9": "API keys",
   "caa7d94f4b91f896": "プロバイダーのサインインを更新できませんでした。",
+  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "サインイン方法を検出しています…",
+  "5a7fc2a11f70ca93": "Checking this host's sign-in.",
+  "0656957353430883": "This host does not offer device-code sign-in from the phone.",
+  "f8e4614e8deffc10": "This host does not offer Mistral AI Studio sign-in from the phone.",
   "706a381ab54273c1": "アプリ内でのサインイン方法は提供されていません。プロバイダーのドキュメントに従ってセットアップを完了してください。",
   "e127a4080352792f": "モデルを読み込むには接続してください",
+  "2da10feda785e931": "サインインしていません",
   "4a5edce8eacf5f5a": "未完了の接続を削除",
   "5f8eaa146e285169": "サインアウトしますか？",
   "8f1fce0f4909c836": [
@@ -9096,13 +9115,17 @@
   "d2c60c72dce56502": "サインイン",
   "54696ff0d5fe1b8e": "接続",
   "ee2a86b9e8fc959c": [["provider"], " に接続"],
-  "19c9f7874920b6af": "ターミナルへの応答",
-  "589f0207741dde84": "応答を送信",
-  "5124470f73c12ee5": "最後の localhost の URL",
   "667cfc8bcb7590ba": "サインインページを開く",
   "46537f0d9f731ba8": "サインインページを開けませんでした。",
+  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "5124470f73c12ee5": "最後の localhost の URL",
   "f40cc9d7837350f8": "アカウントのメールアドレスを非表示にします",
   "0adc7b8dee7ac46e": "アカウントのメールアドレスを表示します",
+  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
+  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
+  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
+  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "16bc6f6dc21e6167": "接続済みの環境を選択してください。",
   "229961ee1c32a532": "制限された権限",
   "7cc151a4ae532ee7": "Web またはデスクトップの設定で、アプリ内サインインに対応したプロバイダーを設定してください。",
@@ -9435,6 +9458,7 @@
   "de8c535b20542f32": "削除",
   "c067130b3f0daf9d": [["title"], " を削除"],
   "a71ffae963a09dca": "設定を選択",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "上",
   "0406a08168fb1f93": "中",
   "a115c2a37255cde3": "下",
@@ -10442,6 +10466,7 @@
   "2d70e3b344c65591": "会話を表示できませんでした",
   "84f4cf2931251360": "このリクエストを拒否するにはフィードバックを送信してください",
   "071b8c1c6ac06f60": "メッセージを送信して拒否し、エージェントに別の指示を出します",
+  "4cf9f622f256004d": "作業フォルダーが見つかりません",
   "3931dd33281646aa": "タスクを開始しています…",
   "1e4799a24780496c": "プロンプトのリンクをコピー",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " トークン"],
@@ -10799,6 +10824,16 @@
   ],
   "ad759f5617a56aad": "スレッドはまだ利用できません",
   "2a61b633ec5035a5": "エージェントはまだいません",
+  "16b4c53c12aac779": "フォルダーを選択",
+  "73ec94623d406aa9": "プロジェクトなしで続ける",
+  "82bae19370780d87": "再確認",
+  "498701a5b08b60f0": "スレッドをプロジェクトに移動",
+  "fcd156036dc2d6e9": "作業場所を変更できませんでした。",
+  "6984eaf8ef935d1e": "スレッドを移動",
+  "0ee67c40e79362f8": "作業フォルダーが見つかりません",
+  "2df76011417604dd": "このスレッドは空のフォルダーで続きます。会話履歴はここに残ります。",
+  "9ed416604a3e6a5f": "会話履歴はスレッドに残ります。ファイルは現在のフォルダーに残ります。",
+  "6837963e9a802a65": "現在のフォルダー",
   "d78f456d2f703d4b": [["date"], " に再開します。"],
   "d9bd02973d2041d5": [["date"], " にリセットされました。"],
   "08dda9f2f412fd4b": [["date"], " にリセットされます。"],
@@ -11278,6 +11313,10 @@
   ],
   "748868c96e771b99": "上限を表示するには環境を選択してください。",
   "51aa0219340d940c": "選択した環境には、サブスクリプションの上限を報告するプロバイダーがありません。",
+  "ad3c31fced43f7ba": [
+    ["host"],
+    " is not signed in. Included allowance and an API key are separate from this account."
+  ],
   "1d27750e85c2b8dc": "アカウント",
   "d0fa717d49d42313": "アカウントのメールアドレスを非表示",
   "9028c87074e02483": "アカウントのメールアドレスを表示",
@@ -11297,6 +11336,14 @@
         "%"
       ]
     }
+  ],
+  "3ff81a3f874ebb4b": "left",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
   ],
   "ef6f24ec951d5f6b": [
     {
@@ -12079,24 +12126,5 @@
   "729aee320c60dae6": "すべて非表示",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "チャット内のツール呼び出し",
-  "8d545d54c0a9e950": "エージェントが実行するコマンド、編集、検索を非表示にします。「成功したものを非表示」では失敗は表示されます。Zen では最終的な回答だけを表示します。承認、質問、エラーは常に表示されます。",
-  "37217296b2d03faf": "プロジェクトに移動…",
-  "3b89afbe41e33667": "フォルダーのパス",
-  "a2b6a9bf7a33afb7": "プロジェクトフォルダーを変更",
-  "e7bd97e7e42f893c": "作業フォルダーを選択",
-  "39db243430e8a76e": "このフォルダーを使用",
-  "4cf9f622f256004d": "作業フォルダーが見つかりません",
-  "16b4c53c12aac779": "フォルダーを選択",
-  "73ec94623d406aa9": "プロジェクトなしで続ける",
-  "82bae19370780d87": "再確認",
-  "498701a5b08b60f0": "スレッドをプロジェクトに移動",
-  "fcd156036dc2d6e9": "作業場所を変更できませんでした。",
-  "6984eaf8ef935d1e": "スレッドを移動",
-  "0ee67c40e79362f8": "作業フォルダーが見つかりません",
-  "2df76011417604dd": "このスレッドは空のフォルダーで続きます。会話履歴はここに残ります。",
-  "9ed416604a3e6a5f": "会話履歴はスレッドに残ります。ファイルは現在のフォルダーに残ります。",
-  "6837963e9a802a65": "現在のフォルダー",
-  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
-  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
-  "6672ca5d2b59f467": [{"i":1,"v":"v"}," remaining"]
+  "8d545d54c0a9e950": "エージェントが実行するコマンド、編集、検索を非表示にします。「成功したものを非表示」では失敗は表示されます。Zen では最終的な回答だけを表示します。承認、質問、エラーは常に表示されます。"
 }
