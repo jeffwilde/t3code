@@ -13,7 +13,7 @@ import {
   AuthSessionId,
   EnvironmentHttpApi,
   EnvironmentId,
-  type FleetError,
+  FleetError,
   type AuthEnvironmentScope,
   type ChangePolicy,
   type ConfigOwnership,
@@ -57,6 +57,14 @@ export interface TestHostOptions {
   readonly changePolicy?: ChangePolicy;
   readonly policy?: ManagedPolicyDocument;
   readonly providers?: ReadonlyArray<ServerProvider>;
+  /** Stand-ins for a provider stream's credential store and custodian token source. */
+  readonly credentialMethods?: FleetCredentials.FleetCredentialMethods["Service"];
+  readonly custodian?: FleetCredentials.FleetBrokerCustodian["Service"];
+  /** Provider-side seams built over this host's settings, as the server's glue layers are. */
+  readonly providerLayer?:
+    | Layer.Layer<FleetCredentials.FleetCredentialMethods, never, ServerSettings.ServerSettingsService>
+    | Layer.Layer<FleetCredentials.FleetBrokerCustodian, never, ServerSettings.ServerSettingsService>
+    | Layer.Layer<FleetCredentials.FleetCredentialSeams>;
   /** `http` sends every fleet call through the members' real fleet API handlers. */
   readonly transport?: "in-process" | "http";
 }
@@ -144,6 +152,14 @@ const makeHostLayer = (
       : FleetTransport.layerInProcess(network, environmentId),
     FleetHostKeys.layerEphemeral,
   ).pipe(
+    // Seams built over this host's own settings; the core finds them as optional services.
+    Layer.provideMerge(
+      (options.providerLayer ?? Layer.empty) as Layer.Layer<
+        never,
+        never,
+        ServerSettings.ServerSettingsService
+      >,
+    ),
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.succeed(
@@ -180,6 +196,12 @@ const makeHostLayer = (
             Effect.sync(() => [...sessions].map(([sessionId, scopes]) => ({ sessionId, scopes }))),
         } as unknown as SessionStore.SessionStore["Service"]),
         ManagedPolicy.layerTest(options.policy),
+        options.credentialMethods === undefined
+          ? Layer.empty
+          : Layer.succeed(FleetCredentials.FleetCredentialMethods, options.credentialMethods),
+        options.custodian === undefined
+          ? Layer.empty
+          : Layer.succeed(FleetCredentials.FleetBrokerCustodian, options.custodian),
         ServerSettings.ServerSettingsService.layerTest(),
         ServerConfig.layerTest(process.cwd(), { prefix: `t3-fleet-${options.name}-` }),
       ),
@@ -214,6 +236,13 @@ export const makeTestHost = Effect.fn("fleetTestHosts.makeTestHost")(function* (
     deliver: (message, from) => delivery.deliver({ ...message, from }),
     hostRecord: records.own,
     offer: credentials.receiveOffer,
+    broker: (request, from) =>
+      credentials.serveBroker(request, from).pipe(
+        Effect.catchTags({
+          BrokerRefused: (refused) =>
+            Effect.fail(new FleetError({ reason: "refused", detail: refused.detail })),
+        }),
+      ),
   });
   const host = { environmentId, name: options.name, sessions, context } satisfies TestHost;
   if (options.transport === "http") yield* serveFleetApi(network, host);

@@ -5,11 +5,14 @@
  * @module FleetTransport
  */
 import {
+  FleetCredentialBrokerResult as FleetCredentialBrokerResultSchema,
   FleetCredentialOfferResult as FleetCredentialOfferResultSchema,
   FleetError,
   FleetHostRecord as FleetHostRecordSchema,
   FleetOperationHost,
   type EnvironmentId,
+  type FleetCredentialBrokerRequest,
+  type FleetCredentialBrokerResult,
   type FleetCredentialOffer,
   type FleetCredentialOfferResult,
   type FleetHostRecord,
@@ -54,6 +57,10 @@ export interface FleetPeerEndpoint {
     offer: FleetCredentialOffer,
     from: EnvironmentId,
   ) => Effect.Effect<FleetCredentialOfferResult, FleetError>;
+  readonly broker: (
+    request: FleetCredentialBrokerRequest,
+    from: EnvironmentId,
+  ) => Effect.Effect<FleetCredentialBrokerResult, FleetError>;
 }
 
 export class FleetTransport extends Context.Service<
@@ -68,6 +75,11 @@ export class FleetTransport extends Context.Service<
       target: EnvironmentId,
       offer: FleetCredentialOffer,
     ) => Effect.Effect<FleetCredentialOfferResult, FleetError>;
+    /** Asks a custodian for a short-lived token, sealed to this host (trust design 7.6). */
+    readonly broker: (
+      custodian: EnvironmentId,
+      request: FleetCredentialBrokerRequest,
+    ) => Effect.Effect<FleetCredentialBrokerResult, FleetError>;
   }
 >()("t3/fleet/FleetTransport") {}
 
@@ -122,6 +134,14 @@ export const layerInProcess = (network: InProcessFleetNetwork, self: Environment
         if (endpoint === undefined) return yield* unreachable;
         return yield* endpoint.offer(offer, self);
       }),
+      broker: Effect.fn("FleetTransport.inProcess.broker")(function* (
+        custodian: EnvironmentId,
+        request: FleetCredentialBrokerRequest,
+      ) {
+        const endpoint = network.endpoint(custodian);
+        if (endpoint === undefined) return yield* unreachable;
+        return yield* endpoint.broker(request, self);
+      }),
     }),
   );
 
@@ -138,6 +158,9 @@ export const layerUnlinked = Layer.succeed(
     offer: Effect.fn("FleetTransport.unlinked.offer")(function* () {
       return yield* unreachable;
     }),
+    broker: Effect.fn("FleetTransport.unlinked.broker")(function* () {
+      return yield* unreachable;
+    }),
   }),
 );
 
@@ -150,6 +173,7 @@ const FLEET_PATHS = {
   deliver: "/api/fleet/operation/deliver",
   hostRecord: "/api/fleet/host-record",
   offer: "/api/fleet/credential/offer",
+  broker: "/api/fleet/credential/broker",
 } as const;
 
 /**
@@ -234,6 +258,12 @@ export const layerHttp = Layer.effect(
         offer: FleetCredentialOffer,
       ) {
         return yield* call(target, FLEET_PATHS.offer, offer, FleetCredentialOfferResultSchema);
+      }),
+      broker: Effect.fn("FleetTransport.http.broker")(function* (
+        custodian: EnvironmentId,
+        request: FleetCredentialBrokerRequest,
+      ) {
+        return yield* call(custodian, FLEET_PATHS.broker, request, FleetCredentialBrokerResultSchema);
       }),
     });
   }),
