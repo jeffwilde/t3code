@@ -744,6 +744,25 @@ const layerServerRestart = Layer.effect(
   }),
 );
 
+// `T3CODE_FLEET_FAKES=1` swaps in a scripted three-host fleet, so clients and streams can build
+// against every fleet call before the real services exist.
+const layerFleetServices = Layer.unwrap(
+  Effect.gen(function* () {
+    const fakes = yield* Config.Boolean("T3CODE_FLEET_FAKES").pipe(Config.withDefault(false));
+    return fakes
+      ? Layer.mergeAll(
+          FleetService.layerFake,
+          InstallationService.layerFake,
+          RepairService.layerFake,
+        )
+      : Layer.mergeAll(
+          FleetService.layer.pipe(Layer.provide(InstallationService.layer)),
+          InstallationService.layer,
+          RepairService.layer,
+        );
+  }),
+);
+
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
@@ -795,7 +814,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ReplayMarkers.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 ).pipe(
-  Layer.provideMerge(layerOrchestrationApplication),
+  // The fleet services sit above the settings, sessions and providers they read.
+  Layer.provideMerge(layerOrchestrationApplication.pipe(Layer.provideMerge(layerFleetServices))),
   // One hub, which the feeders above and the workflow store inside the runtime publish to.
   Layer.provideMerge(MilestoneHub.layer),
   Layer.provideMerge(Layer.merge(layerTaskFolders, LayoutCommandApprovalWrites.layer)),
@@ -885,21 +905,6 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   ),
 );
 
-// `T3CODE_FLEET_FAKES=1` swaps in a scripted three-host fleet, so clients and streams can build
-// against every fleet call before the real services exist.
-const layerFleetServices = Layer.unwrap(
-  Effect.gen(function* () {
-    const fakes = yield* Config.Boolean("T3CODE_FLEET_FAKES").pipe(Config.withDefault(false));
-    return fakes
-      ? Layer.mergeAll(
-          FleetService.layerFake,
-          InstallationService.layerFake,
-          RepairService.layerFake,
-        )
-      : Layer.mergeAll(FleetService.layer, InstallationService.layer, RepairService.layer);
-  }),
-);
-
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(layerUsage),
   Layer.provideMerge(layerBackground),
@@ -908,7 +913,6 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(layerResourceDiagnostics),
   Layer.provideMerge(TraceDiagnostics.layer),
   Layer.provideMerge(TriageService.layer.pipe(Layer.provide(GitVcsDriver.layer))),
-  Layer.provideMerge(layerFleetServices),
   // Layers memoize by reference, so this is the same policy the settings layer reads.
   Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),
   Layer.provideMerge(ExternalLauncher.layer),
