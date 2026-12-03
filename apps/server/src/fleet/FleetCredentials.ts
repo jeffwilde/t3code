@@ -11,6 +11,8 @@ import {
   FleetError,
   ProviderInstanceId,
   TrimmedNonEmptyString,
+  type FleetCredentialBrokerRequest,
+  type FleetCredentialBrokerResult,
   type FleetCredentialOfferResult,
   type ProviderInstanceConfig,
 } from "@t3tools/contracts";
@@ -19,6 +21,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
@@ -92,6 +95,46 @@ const LOCAL_DIFFERS = step(
 );
 const REFUSED = step("failed", "The credential does not match the approved one.");
 
+/**
+ * A provider's own store for the methods it shares (Claude setup-token, a Grok key, a Codex
+ * brokered binding): read on the host that holds a key, install on one that receives it. Methods it
+ * does not handle use the `env:NAME` instance variable. Optional: provider streams supply it.
+ */
+export class FleetCredentialMethods extends Context.Service<
+  FleetCredentialMethods,
+  {
+    readonly handles: (grant: CredentialGrant) => boolean;
+    readonly read: (
+      grant: CredentialGrant,
+    ) => Effect.Effect<Option.Option<Redacted.Redacted<string>>, FleetError>;
+    /** `locked` when this host's policy manages the credential. */
+    readonly install: (
+      grant: CredentialGrant,
+      secret: Redacted.Redacted<string>,
+    ) => Effect.Effect<"installed" | "locked", FleetError>;
+    /** A member of a brokered grant starts asking the custodian the grant names. */
+    readonly bindBrokered: (grant: CredentialGrant) => Effect.Effect<"installed" | "locked", FleetError>;
+  }
+>()("t3/fleet/FleetCredentials/FleetCredentialMethods") {}
+
+/** The custodian's token source for a brokered grant (trust design 7.6): never a refresh token. */
+export class FleetBrokerCustodian extends Context.Service<
+  FleetBrokerCustodian,
+  {
+    readonly issue: (input: {
+      readonly grant: CredentialGrant;
+      readonly requester: EnvironmentId;
+    }) => Effect.Effect<
+      { readonly token: Redacted.Redacted<string>; readonly expiresAt?: string | undefined },
+      FleetError
+    >;
+  }
+>()("t3/fleet/FleetCredentials/FleetBrokerCustodian") {}
+
+export class BrokerRefused extends Schema.TaggedError<BrokerRefused>()("BrokerRefused", {
+  detail: Schema.String,
+}) {}
+
 function variableName(methodId: string): string | undefined {
   return ENV_METHOD.exec(methodId)?.[1];
 }
@@ -130,6 +173,18 @@ export class FleetCredentials extends Context.Service<
     ) => Effect.Effect<FleetCredentialOfferResult, FleetError>;
     /** Offers every credential this host holds to the other holders; no client needed (7.3). */
     readonly reconcile: Effect.Effect<void, FleetError>;
+    /** `credential.broker` as the custodian: a token sealed to a holder of the grant. */
+    readonly serveBroker: (
+      request: FleetCredentialBrokerRequest,
+      from: EnvironmentId,
+    ) => Effect.Effect<FleetCredentialBrokerResult, FleetError | BrokerRefused>;
+    /** As a member: a token from the custodian this host's own grant names, checked and opened. */
+    readonly fetchBrokered: (
+      credentialId: string,
+    ) => Effect.Effect<
+      { readonly token: Redacted.Redacted<string>; readonly expiresAt?: string | undefined },
+      FleetError | BrokerRefused
+    >;
   }
 >()("t3/fleet/FleetCredentials") {}
 
@@ -143,6 +198,10 @@ export const make = Effect.gen(function* () {
   const ledger = yield* FleetLedger.FleetLedger;
   const transport = yield* FleetTransport.FleetTransport;
   const installs = yield* Semaphore.make(1);
+  const methods = yield* Effect.serviceOption(FleetCredentialMethods);
+  const custodian = yield* Effect.serviceOption(FleetBrokerCustodian);
+  const providerMethod = (grant: CredentialGrant) =>
+    Option.filter(methods, (service) => service.handles(grant));
 
   const grants = store.list("grants", StandingGrant).pipe(Effect.mapError(storeFailure));
 
@@ -197,6 +256,14 @@ export const make = Effect.gen(function* () {
 
   /** This host's copy of the credential the grant names, trimmed, if it holds one. */
   const localValue = Effect.fn("FleetCredentials.localValue")(function* (grant: CredentialGrant) {
+    const provider = providerMethod(grant);
+    if (Option.isSome(provider)) {
+      const held = yield* provider.value.read(grant);
+      return Option.flatMap(held, (secret) => {
+        const value = Redacted.value(secret).trim();
+        return value.length > 0 ? Option.some(value) : Option.none<string>();
+      });
+    }
     const name = variableName(grant.methodId);
     if (name === undefined) return Option.none<string>();
     const instance = yield* instanceOf(grant.instanceId);
@@ -211,7 +278,8 @@ export const make = Effect.gen(function* () {
     secret: string,
   ) {
     const name = variableName(grant.methodId);
-    if (name === undefined) {
+    const provider = providerMethod(grant);
+    if (name === undefined && Option.isNone(provider)) {
       return step("skipped", "This host cannot install that kind of credential yet.");
     }
     return yield* installs.withPermits(1)(
@@ -223,6 +291,11 @@ export const make = Effect.gen(function* () {
           if (local === grant.fingerprint) return step("succeeded");
           if (grant.replacesLocal?.fingerprint !== local) return LOCAL_DIFFERS;
         }
+        if (Option.isSome(provider)) {
+          const installed = yield* provider.value.install(grant, Redacted.make(secret));
+          return installed === "locked" ? LOCKED : step("succeeded");
+        }
+        if (name === undefined) return step("skipped", "This host cannot install that kind of credential yet.");
         const instance = yield* instanceOf(grant.instanceId);
         const base: ProviderInstanceConfig = instance ?? {
           driver: grant.instanceId as unknown as ProviderInstanceConfig["driver"],
@@ -315,11 +388,24 @@ export const make = Effect.gen(function* () {
       holders: [...new Set(input.holders)],
       approvalId: input.approvalId,
     };
+    if (grant.mode === "fleet-brokered") {
+      if (grant.custodian === undefined) {
+        return step("failed", "A brokered grant names its custodian.");
+      }
+      yield* write(entry);
+      const self = yield* environment.getEnvironmentId;
+      if (grant.custodian === self || Option.isNone(methods)) return step("succeeded");
+      const bound = yield* methods.value.bindBrokered(grant);
+      return bound === "locked" ? LOCKED : step("succeeded");
+    }
     if (grant.mode !== "fleet-replicable") {
       yield* write(entry);
       return step("succeeded");
     }
-    if (grant.fingerprint === undefined || variableName(grant.methodId) === undefined) {
+    if (
+      grant.fingerprint === undefined ||
+      (variableName(grant.methodId) === undefined && Option.isNone(providerMethod(grant)))
+    ) {
       return step("failed", "A shared key's grant names its fingerprint and variable.");
     }
     const local = yield* localValue(grant);
@@ -409,7 +495,85 @@ export const make = Effect.gen(function* () {
     }
   }).pipe(Effect.withSpan("FleetCredentials.reconcile"));
 
+  const refuseBroker = (detail: string) => Effect.fail(new BrokerRefused({ detail }));
+
+  const serveBroker = Effect.fn("FleetCredentials.serveBroker")(function* (
+    request: FleetCredentialBrokerRequest,
+    from: EnvironmentId,
+  ) {
+    const self = yield* environment.getEnvironmentId;
+    const entry = yield* standing(request.credentialId);
+    if (Option.isNone(entry)) return yield* refuseBroker("This host holds no such grant.");
+    const { grant, holders } = entry.value;
+    if (grant.mode !== "fleet-brokered" || grant.custodian !== self) {
+      return yield* refuseBroker("This host is not that credential's custodian.");
+    }
+    // A removed host is no holder, so it gets no fresh token (7.6).
+    if (!holders.includes(from) || from === self) {
+      return yield* refuseBroker("The caller does not hold that grant.");
+    }
+    if (request.instanceId !== grant.instanceId) {
+      return yield* refuseBroker("The grant is for another provider instance.");
+    }
+    if (Option.isNone(custodian)) return yield* refuseBroker("This host cannot issue tokens yet.");
+    const member = yield* membership.member(from);
+    if (Option.isNone(member)) return yield* refuseBroker("The caller is not pinned here.");
+    const issued = yield* custodian.value.issue({ grant, requester: from });
+    const envelope = sealForHost({
+      senderSigningKey: hostKeys.keys.signing,
+      recipientSealingKey: member.value.sealing,
+      associatedData: {
+        v: 1,
+        from: self,
+        to: from,
+        purpose: "broker-token",
+        credentialId: grant.credentialId,
+      },
+      plaintext: Buffer.from(Redacted.value(issued.token), "utf8"),
+    });
+    return {
+      envelope,
+      ...(issued.expiresAt === undefined ? {} : { expiresAt: issued.expiresAt }),
+    } as FleetCredentialBrokerResult;
+  });
+
+  const fetchBrokered = Effect.fn("FleetCredentials.fetchBrokered")(function* (
+    credentialId: string,
+  ) {
+    const self = yield* environment.getEnvironmentId;
+    const entry = yield* standing(credentialId);
+    if (Option.isNone(entry)) return yield* refuseBroker("This host holds no such grant.");
+    const { grant } = entry.value;
+    // Only the custodian named in this host's own grant is asked, and only its answer opens.
+    if (grant.mode !== "fleet-brokered" || grant.custodian === undefined) {
+      return yield* refuseBroker("That credential is not brokered.");
+    }
+    const answer = yield* transport.broker(grant.custodian, {
+      credentialId: grant.credentialId,
+      instanceId: grant.instanceId,
+    });
+    const opened = openSealed({
+      envelope: answer.envelope,
+      self,
+      pinnedSigningThumbprint: yield* pins(),
+      recipientSealingKey: hostKeys.keys.sealing,
+    });
+    if (
+      !opened.ok ||
+      opened.associatedData.from !== grant.custodian ||
+      opened.associatedData.purpose !== "broker-token" ||
+      opened.associatedData.credentialId !== grant.credentialId
+    ) {
+      return yield* refuseBroker("The custodian's answer did not verify.");
+    }
+    const token = Redacted.make(opened.plaintext.toString("utf8"));
+    opened.plaintext.fill(0);
+    return { token, ...(answer.expiresAt === undefined ? {} : { expiresAt: answer.expiresAt }) };
+  });
+
   return FleetCredentials.of({
+    serveBroker,
+    fetchBrokered,
     grants,
     applyGrant,
     adoptGrant,

@@ -196,10 +196,15 @@ export const layer = HttpApiBuilder.group(
       )
       .handle(
         "credentialBroker",
-        Effect.fn("environment.fleet.credentialBroker")(function* () {
-          yield* admit(true);
-          // The custodian's token source arrives with the Codex broker (trust design 7.6).
-          return yield* forbidden("This host does not broker credentials yet.");
+        Effect.fn("environment.fleet.credentialBroker")(function* (args) {
+          const caller = yield* admit(true);
+          if (caller._tag !== "pinned") return yield* unauthorized("Only a pinned member asks.");
+          return yield* credentials.serveBroker(args.payload, caller.id).pipe(
+            Effect.catchTags({
+              BrokerRefused: (refused) => Effect.fail(forbidden(refused.detail)),
+              FleetError: (error) => Effect.fail(internal(error)),
+            }),
+          );
         }),
       );
   }),
