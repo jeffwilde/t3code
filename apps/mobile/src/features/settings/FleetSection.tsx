@@ -15,6 +15,9 @@ import {
 import { RepairActions } from "../connection/RepairActions";
 import { useFleetView } from "../connection/useFleetView";
 import { SettingsSection } from "./components/SettingsSection";
+import { ChangesSection } from "./ChangesSection";
+import { FleetOperationCard, useFleetOperationStarter } from "./FleetOperations";
+import * as Dialog from "../../components/ui/Dialog";
 
 /** The fleet as its hosts report it: every host, every agent on each, and what needs fixing. */
 export function FleetSection({
@@ -30,7 +33,30 @@ export function FleetSection({
     (environmentId) => serverConfigs.get(environmentId)?.environment.capabilities.fleet === true,
   );
   const { view, error, loading, refresh } = useFleetView(coordinator);
+  const { operationIds, startOperation } = useFleetOperationStarter(coordinator);
   if (coordinator === null) return null;
+  const members = view?.model.hosts.map((host) => host.member) ?? [];
+  const everyHost = members.map((member) => member.environmentId);
+  const policy = view?.model.hosts.find((host) => host.member.environmentId === coordinator)?.record
+    ?.change.policy;
+  const removeHost = (environmentId: EnvironmentId, name: string) =>
+    Dialog.alert(
+      gt`Remove ${{ host: name }} from the fleet?`,
+      gt`The other hosts stop trusting it, and credentials it held are marked exposed.`,
+      [
+        { text: gt`Cancel`, style: "cancel" },
+        {
+          text: gt`Remove`,
+          style: "destructive",
+          onPress: () =>
+            void startOperation(
+              { kind: "host.remove", environmentId },
+              everyHost,
+              everyHost.filter((id) => id !== environmentId),
+            ),
+        },
+      ],
+    );
   const cellLabel: Record<FleetAgentCellState, string> = {
     "signed-in": gt`Signed in`,
     "signed-out": gt`Not signed in`,
@@ -67,6 +93,23 @@ export function FleetSection({
             {error}
           </Text>
         ) : null}
+        {view?.model.hosts
+          .filter(({ member }) => member.environmentId !== coordinator)
+          .map(({ member }) => (
+            <ListActionRow
+              key={`remove:${member.environmentId}`}
+              icon="slash.circle"
+              tone="danger"
+              label={gt`Remove ${{ host: member.name }}`}
+              onPress={() => removeHost(member.environmentId, member.name)}
+            />
+          ))}
+        <ListActionRow
+          icon="plus"
+          label={gt`Add a host`}
+          description={gt`The installation sets up the new host.`}
+          onPress={() => void startOperation({ kind: "host.add" }, everyHost)}
+        />
         <ListActionRow
           icon="arrow.clockwise"
           label={gt`Refresh`}
@@ -100,6 +143,23 @@ export function FleetSection({
             onPress={() => navigation.navigate("SettingsProviderAccounts")}
           />
         </SettingsSection>
+      ) : null}
+      {operationIds.map((operationId) => (
+        <FleetOperationCard
+          key={operationId}
+          coordinator={coordinator}
+          operationId={operationId}
+          members={members}
+        />
+      ))}
+      {policy ? (
+        <ChangesSection
+          policy={policy}
+          members={members}
+          onChange={(next, targets) =>
+            void startOperation({ kind: "policy.change", policy: next }, targets)
+          }
+        />
       ) : null}
       {view && view.repairs.length > 0 ? (
         <SettingsSection title={gt`Needs attention`}>
