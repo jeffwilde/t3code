@@ -25,7 +25,9 @@ import {
   threadLinkRefs,
   type ThreadLink,
 } from "@t3tools/shared/threadLinks";
+import { linkRouterConfigFromExtra } from "@t3tools/shared/linkRouter";
 import { relabelThreadLinks } from "@t3tools/shared/threadLinksCopy";
+import Constants from "expo-constants";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -269,6 +271,7 @@ export function useLiveThreadLinkLabels(
       return title && resolve(msg({ context: "fallback title of a linked thread" })`Thread`);
     },
     resolve,
+    linkRouterConfigFromExtra(Constants.expoConfig?.extra?.linkRouter),
   );
 }
 

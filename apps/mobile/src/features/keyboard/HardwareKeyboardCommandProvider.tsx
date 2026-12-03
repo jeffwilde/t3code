@@ -1,7 +1,9 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
+import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
+import { linkRouterConfigFromExtra } from "@t3tools/shared/linkRouter";
 import {
   createContext,
   use,
@@ -71,6 +73,7 @@ export function HardwareKeyboardCommandProvider({
               pullRequests: activeThread?.pullRequests,
               linkedPullRequestUrl:
                 (activeThread?.linkedPullRequest ?? activeThread?.branchPullRequest)?.url ?? null,
+              router: linkRouterConfigFromExtra(Constants.expoConfig?.extra?.linkRouter),
             },
             messages,
           ),

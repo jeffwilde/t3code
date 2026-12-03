@@ -1,6 +1,7 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -21,6 +22,7 @@ import {
 } from "@react-navigation/native";
 import { pipe } from "effect/Function";
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { linkRouterConfigFromExtra } from "@t3tools/shared/linkRouter";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
@@ -56,7 +58,11 @@ import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-
 import { environmentThreadShells, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
-import { shouldHandleAppLink, restoreDraftLinkState } from "./lib/appLinking";
+import {
+  presentIncomingThreadUrl,
+  shouldHandleAppLink,
+  restoreDraftLinkState,
+} from "./lib/appLinking";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
@@ -138,9 +144,30 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
   );
 }
 
+function configuredAppScheme(): string | null {
+  const scheme = Constants.expoConfig?.scheme;
+  if (typeof scheme === "string" && scheme.length > 0) return scheme;
+  if (!Array.isArray(scheme)) return null;
+  return scheme.find((item) => typeof item === "string" && item.length > 0) ?? null;
+}
+
+/** Stored links stay as written. This build's router table decides what the app opens. */
+function presentIncomingUrl(url: string): string {
+  const scheme = configuredAppScheme();
+  if (scheme === null) return url;
+  return presentIncomingThreadUrl(
+    url,
+    linkRouterConfigFromExtra(Constants.expoConfig?.extra?.linkRouter),
+    scheme,
+  );
+}
+
+const configuredSchemePrefix = configuredAppScheme();
+
 const appLinking = {
   prefixes: [
     Linking.createURL("/"),
+    ...(configuredSchemePrefix ? [`${configuredSchemePrefix}://`] : []),
     "t3code://",
     "t3code-dev://",
     "t3code-preview://",
@@ -148,7 +175,19 @@ const appLinking = {
   ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
-  getInitialURL: async () => (await Linking.getInitialURL()) ?? (await launchWorkspaceURL()),
+  getInitialURL: async () => {
+    const initial = await Linking.getInitialURL();
+    if (initial) return presentIncomingUrl(initial);
+    return launchWorkspaceURL();
+  },
+  subscribe(listener: (url: string) => void) {
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      listener(presentIncomingUrl(url));
+    });
+    return () => {
+      subscription.remove();
+    };
+  },
   getActionFromState: (
     state: Parameters<typeof getActionFromState>[0],
     options: Parameters<typeof getActionFromState>[1],
