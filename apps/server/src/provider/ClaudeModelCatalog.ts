@@ -24,6 +24,7 @@ import {
 } from "./ClaudeModelManifest.ts";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 import { BUNDLED_MODEL_MANIFEST, resolveProviderCatalog } from "./ModelManifest.ts";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 
 const CLAUDE = ProviderDriverKind.make("claudeAgent");
 const EMPTY_CAPABILITIES: ModelCapabilities = { optionDescriptors: [] };
@@ -370,6 +371,7 @@ export function formatClaudeVersionUpgradeMessage(
   catalog: ClaudeModelCatalog,
   version: string | null,
   channel?: { readonly latestVersion: string | null; readonly updateCommand: string | null },
+  fleet = fleetPrivateBuild,
 ): string | undefined {
   const unavailable = catalog.models
     .filter(
@@ -384,6 +386,13 @@ export function formatClaudeVersionUpgradeMessage(
   const versionLabel = version ? `v${version}` : "the installed version";
   const minVersion = unavailable.compatibility.minVersion;
   const latestVersion = channel?.latestVersion;
+  // Fleet builds state the versions; the repair agent updates the host through its installation.
+  if (fleet)
+    return `Claude Code ${versionLabel} is installed on this host; ${unavailable.model.name} needs v${minVersion} or newer${
+      latestVersion && compareSemverVersions(latestVersion, minVersion) < 0
+        ? `, and this host's install channel offers up to v${latestVersion}`
+        : ""
+    }.`;
   if (latestVersion && compareSemverVersions(latestVersion, minVersion) < 0) {
     const tooOld = `Claude Code ${versionLabel} is too old for ${unavailable.model.name}, which needs v${minVersion} or newer`;
     if (channel?.updateCommand === HOMEBREW_STABLE_CASK_UPDATE_COMMAND) {

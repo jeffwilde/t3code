@@ -1,4 +1,10 @@
-import { ClaudeSettings, ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
+import {
+  ClaudeSettings,
+  ProviderDriverKind,
+  type ServerProvider,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as BurnRoutes from "@t3tools/provider-core/server/burnRoutes";
 import * as Cache from "effect/Cache";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -7,6 +13,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -28,11 +35,14 @@ import {
   type ClaudeAdapterV2DriverEnv,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
+import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import {
-  makeClaudeHostLoginAuth,
   makeClaudeHostLoginConnection,
   offerClaudeHostLogin,
+  runClaudeAuthLogout,
 } from "../ClaudeHostLogin.ts";
+import { makeClaudeSetupTokenConnection, writeClaudeOAuthToken } from "../ClaudeSetupToken.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import { claudeUsageReader } from "./claudeUsage.ts";
 import { makeClaudeScopedLimitNames, recordClaudeUsageResponse } from "../claudeUsageLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
@@ -73,6 +83,7 @@ import {
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
@@ -115,6 +126,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     environment,
     enabled,
     usageAccess = Effect.succeed(false),
+    defaultRouteId,
     config,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -128,6 +140,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
     const catalogService = yield* ModelCatalog.ModelCatalog;
+    const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+    const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
     const modelCatalog = catalogService
       .current(DRIVER_KIND)
       .pipe(Effect.map(resolveClaudeModelCatalog));
@@ -207,6 +221,17 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         onSessionInit: (cwd) => Queue.offer(workspaceRescans, cwd).pipe(Effect.asVoid),
         modelCatalog,
         routeModelCatalog: modelRoutes.route,
+        ...(Option.isSome(routeResolver)
+          ? {
+              resolveRoute: (routeId: string | undefined, threadId: ThreadId) =>
+                routeResolver.value.resolveRoute({
+                  instanceId,
+                  routeId: routeId ?? defaultRouteId,
+                  threadId,
+                  environment,
+                }),
+            }
+          : {}),
       },
     ).pipe(
       Effect.mapError(
@@ -329,7 +354,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               ? Cache.invalidateAll(capabilitiesProbeCache)
               : Effect.void,
           ),
-          Effect.map((provider) => stampIdentity(offerClaudeHostLogin(provider))),
+          Effect.map((provider) =>
+            stampIdentity(offerClaudeHostLogin(provider, { canLogout: fleetPrivateBuild })),
+          ),
         ),
       ),
       // Disabled, failed version checks and interruption never reach the probe.
@@ -560,7 +587,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       orchestrationAdapter,
       textGeneration,
       consumeResetCredit,
-      auth: yield* makeClaudeHostLoginAuth({
+      auth: yield* makeClaudeAuth({
         instanceId,
         connect: Effect.succeed(
           makeClaudeHostLoginConnection({
@@ -576,6 +603,35 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.andThen(snapshot.refresh),
           Effect.ignore,
         ),
+        // Fleet builds prefer one long-lived sign-in shared by every host and sign out in the app.
+        ...(fleetPrivateBuild && Option.isSome(serverSettings)
+          ? {
+              shared: {
+                connect: Effect.succeed(
+                  makeClaudeSetupTokenConnection({
+                    instanceId,
+                    binaryPath: effectiveConfig.binaryPath,
+                    configDir,
+                    cwd: process.cwd(),
+                    environment: processEnv,
+                  }),
+                ),
+                save: (token) => writeClaudeOAuthToken(serverSettings.value, instanceId, token),
+              },
+            }
+          : {}),
+        ...(fleetPrivateBuild
+          ? {
+              hostLogout: runClaudeAuthLogout({
+                instanceId,
+                binaryPath: effectiveConfig.binaryPath,
+                configDir,
+                cwd: process.cwd(),
+                environment: processEnv,
+                spawner,
+              }),
+            }
+          : {}),
       }),
     } satisfies ProviderInstance;
   }),

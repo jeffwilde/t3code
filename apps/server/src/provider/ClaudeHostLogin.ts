@@ -3,12 +3,8 @@ import {
   spawnAndCollect,
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
-import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
 import type { ProviderAuthFlowContext } from "@t3tools/provider-core/server/providerAuthFlow";
-import {
-  CLAUDE_HOST_LOGIN_METHOD_ID,
-  claudeBrowserSignInUrl,
-} from "@t3tools/shared/subscriptionAccounts";
+import { claudeBrowserSignInUrl } from "@t3tools/shared/subscriptionAccounts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
@@ -21,7 +17,7 @@ import { NodePtyModuleLoaderRef } from "../terminal/NodePtyAdapter.ts";
 type ProcessSpawner = Context.Service.Shape<typeof ChildProcessSpawner.ChildProcessSpawner>;
 
 const PASTE_PROMPT = "Paste code here if prompted";
-const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]/g;
+export const ANSI_SEQUENCE = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 const URL_IN_TEXT = /https:\/\/[^\s<>"']+/g;
 const SECRET_ENV = [
   "ANTHROPIC_API_KEY",
@@ -69,7 +65,10 @@ const subscriptionMissing = (instanceId: ProviderInstanceId) =>
  * custom endpoint, or env-var credential stays off this control, and this
  * control does not sign the host out.
  */
-export function offerClaudeHostLogin(draft: ServerProviderDraft): ServerProviderDraft {
+export function offerClaudeHostLogin(
+  draft: ServerProviderDraft,
+  options?: { readonly canLogout?: boolean },
+): ServerProviderDraft {
   const type = draft.auth.type;
   if (
     !draft.installed ||
@@ -83,7 +82,10 @@ export function offerClaudeHostLogin(draft: ServerProviderDraft): ServerProvider
   return {
     ...draft,
     setup: { canAuthenticate: true, canInstall: draft.setup?.canInstall ?? false },
-    auth: { ...draft.auth, canLogout: false },
+    auth: {
+      ...draft.auth,
+      canLogout: (options?.canLogout ?? false) && draft.auth.status === "authenticated",
+    },
   };
 }
 
@@ -127,7 +129,7 @@ export function observeClaudeLoginChunk(input: {
   readonly urlFound: boolean;
   readonly prompted: boolean;
 }): ClaudeLoginObservation {
-  const text = input.chunk.replace(ANSI, "");
+  const text = input.chunk.replace(ANSI_SEQUENCE, "");
   const combined = input.prompted ? text : `${input.pending}${text}`.slice(-8192);
   let url: string | undefined;
   if (!input.urlFound) {
@@ -175,6 +177,34 @@ const finishFromStatus = (
   return Effect.succeed(false);
 };
 
+/**
+ * Ask for the code Claude's page shows. Clients that render `code` get a field; older ones get the
+ * prompt as terminal output. Either answer is typed into the same host prompt.
+ */
+export const publishClaudeCodePrompt = (
+  context: ProviderAuthFlowContext,
+  page: string,
+  write: (data: string) => Effect.Effect<void, ProviderSetupError>,
+) =>
+  context.interactionKinds?.includes("code")
+    ? context.setInteraction(
+        { type: "code", id: context.flowId, url: page, label: "Code from the Claude sign-in page" },
+        (response) => (response.type === "code" ? write(`${response.value}\r`) : Effect.void),
+      )
+    : context.setInteraction(
+        { type: "terminal", id: context.flowId, output: `${page}\n${PASTE_PROMPT}` },
+        (response) => (response.type === "terminal" ? write(response.data) : Effect.void),
+      );
+
+export const publishClaudeSignInPage = (context: ProviderAuthFlowContext, url: string) =>
+  context.setInteraction({
+    type: "browser",
+    id: context.flowId,
+    url,
+    requiresConsent: false,
+    acceptsCallback: false,
+  });
+
 export const runClaudeHostLogin = Effect.fn("runClaudeHostLogin")(function* (
   instanceId: ProviderInstanceId,
   connection: ClaudeHostLoginConnection,
@@ -196,24 +226,6 @@ export const runClaudeHostLogin = Effect.fn("runClaudeHostLogin")(function* (
     Effect.sleep(pollMs).pipe(Effect.andThen(Queue.offer(notices, "poll").pipe(Effect.asVoid))),
   ).pipe(Effect.forkScoped);
 
-  const publishPage = (url: string) =>
-    context.setInteraction({
-      type: "browser",
-      id: context.flowId,
-      url,
-      requiresConsent: false,
-      acceptsCallback: false,
-    });
-  const publishPrompt = (url: string) =>
-    context.setInteraction(
-      {
-        type: "terminal",
-        id: context.flowId,
-        output: `${url}\n${PASTE_PROMPT}`,
-      },
-      (response) => (response.type === "terminal" ? session.write(response.data) : Effect.void),
-    );
-
   while (true) {
     const notice = yield* Queue.take(notices);
     if (notice === "poll") {
@@ -230,62 +242,16 @@ export const runClaudeHostLogin = Effect.fn("runClaudeHostLogin")(function* (
     if (notice.expired) return yield* setupError(instanceId, "Sign-in expired. Start again.");
     if (notice.url && page === undefined) {
       page = notice.url;
-      yield* publishPage(notice.url);
+      yield* publishClaudeSignInPage(context, notice.url);
     }
-    if ((notice.codePrompt || notice.wrongCode) && page) yield* publishPrompt(page);
+    if ((notice.codePrompt || notice.wrongCode) && page)
+      yield* publishClaudeCodePrompt(context, page, session.write);
     if (notice.success) {
       if (yield* finishFromStatus(instanceId, yield* connection.readStatus, context.verifying))
         return;
       return yield* subscriptionMissing(instanceId);
     }
   }
-});
-
-export const makeClaudeHostLoginAuth = Effect.fn("makeClaudeHostLoginAuth")(function* (options: {
-  readonly instanceId: ProviderInstanceId;
-  readonly connect: Effect.Effect<ClaudeHostLoginConnection, ProviderSetupError, Scope.Scope>;
-  readonly timeoutMs?: number;
-  readonly statusPollMs?: number;
-  readonly onAuthenticated?: Effect.Effect<void>;
-}) {
-  return yield* ProviderAuthFlow.make({
-    instanceId: options.instanceId,
-    credentialBinding: { owner: "provider", key: `claude-host:${options.instanceId}` },
-    defaultMethodId: CLAUDE_HOST_LOGIN_METHOD_ID,
-    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    methods: Effect.succeed([
-      {
-        id: CLAUDE_HOST_LOGIN_METHOD_ID,
-        name: "Sign in with Claude",
-        description:
-          "Open the provider page from this host's Claude Code login. A one-time code goes back to that same prompt. This host keeps the session.",
-        type: "agent" as const,
-      },
-    ]),
-    authenticate: (method, context) =>
-      method === CLAUDE_HOST_LOGIN_METHOD_ID
-        ? options.connect.pipe(
-            Effect.flatMap((connection) =>
-              runClaudeHostLogin(options.instanceId, connection, context, {
-                ...(options.statusPollMs === undefined
-                  ? {}
-                  : { statusPollMs: options.statusPollMs }),
-              }),
-            ),
-            Effect.andThen(options.onAuthenticated ?? Effect.void),
-          )
-        : Effect.fail(
-            setupError(options.instanceId, "This host does not advertise that sign-in method."),
-          ),
-    logout: Effect.fail(
-      new ProviderSetupError({
-        instanceId: options.instanceId,
-        operation: "logout",
-        detail:
-          "Sign out of Claude Code on this host with Claude Code. This app does not remove that session.",
-      }),
-    ),
-  });
 });
 
 const definedEnv = (environment: NodeJS.ProcessEnv): Record<string, string> => {
@@ -296,8 +262,7 @@ const definedEnv = (environment: NodeJS.ProcessEnv): Record<string, string> => {
   return env;
 };
 
-const readClaudeAuthStatus = (input: {
-  readonly instanceId: ProviderInstanceId;
+export const readClaudeAuthStatus = (input: {
   readonly binaryPath: string;
   readonly cwd: string;
   readonly environment: NodeJS.ProcessEnv;
@@ -322,6 +287,66 @@ const readClaudeAuthStatus = (input: {
   );
 
 /**
+ * Run unmodified `claude <args>` in a pty on this host. Every chunk goes to `onChunk` on the host;
+ * callers publish only what their observer extracts. Keystrokes are written to the same process.
+ */
+export const spawnClaudeCliPty = Effect.fn("spawnClaudeCliPty")(function* (input: {
+  readonly instanceId: ProviderInstanceId;
+  readonly binaryPath: string;
+  readonly args: ReadonlyArray<string>;
+  /** Wide enough that a printed token is never wrapped. */
+  readonly cols: number;
+  readonly cwd: string;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly onChunk: (chunk: string) => Effect.Effect<void>;
+  readonly onExit: Effect.Effect<void>;
+}) {
+  const loadNodePty = yield* NodePtyModuleLoaderRef;
+  const nodePty = yield* Effect.tryPromise({
+    try: () => loadNodePty(),
+    catch: () => setupError(input.instanceId, "Claude Code could not start sign-in on this host."),
+  });
+  const pty = yield* Effect.try({
+    try: () =>
+      nodePty.spawn(input.binaryPath, [...input.args], {
+        name: "xterm-256color",
+        cols: input.cols,
+        rows: 30,
+        cwd: input.cwd,
+        env: definedEnv(input.environment),
+      }),
+    catch: () => setupError(input.instanceId, "Claude Code could not start sign-in on this host."),
+  });
+  const stop = Effect.sync(() => {
+    try {
+      pty.kill();
+    } catch {
+      // The process has already exited.
+    }
+  });
+  yield* Effect.addFinalizer(() => Effect.uninterruptible(stop));
+  const runtime = yield* Effect.context<never>();
+  const fork = (effect: Effect.Effect<void>) => Effect.runForkWith(runtime)(effect);
+  pty.onData((chunk) => {
+    fork(input.onChunk(chunk));
+  });
+  pty.onExit(() => {
+    fork(input.onExit);
+  });
+  return {
+    write: (data: string) =>
+      Effect.try({
+        try: () => {
+          pty.write(data);
+        },
+        catch: () =>
+          setupError(input.instanceId, "Claude Code could not accept the sign-in response."),
+      }),
+    stop,
+  };
+});
+
+/**
  * Start unmodified `claude auth login --claudeai` on this host. Output is
  * reduced to a page URL and phase flags. Keystrokes are written to that
  * process and are not copied into the published sign-in state.
@@ -337,60 +362,30 @@ export function makeClaudeHostLoginConnection(input: {
   const environment = claudeLoginEnvironment(input.environment, input.configDir);
   return {
     begin: Effect.gen(function* () {
-      const loadNodePty = yield* NodePtyModuleLoaderRef;
-      const nodePty = yield* Effect.tryPromise({
-        try: () => loadNodePty(),
-        catch: () =>
-          setupError(input.instanceId, "Claude Code could not start sign-in on this host."),
-      });
-      const pty = yield* Effect.try({
-        try: () =>
-          nodePty.spawn(input.binaryPath, ["auth", "login", "--claudeai"], {
-            name: "xterm-256color",
-            cols: 100,
-            rows: 30,
-            cwd: input.cwd,
-            env: definedEnv(environment),
-          }),
-        catch: () =>
-          setupError(input.instanceId, "Claude Code could not start sign-in on this host."),
-      });
       const notices = yield* Queue.unbounded<ClaudeLoginEvent>();
       let observer = { pending: "", urlFound: false, prompted: false };
-      const stop = Effect.sync(() => {
-        try {
-          pty.kill();
-        } catch {
-          // The process has already exited.
-        }
-      });
-      yield* Effect.addFinalizer(() => Effect.uninterruptible(stop));
-      const runtime = yield* Effect.context<never>();
-      const fork = (effect: Effect.Effect<void>) => Effect.runForkWith(runtime)(effect);
-      pty.onData((chunk) => {
-        const next = observeClaudeLoginChunk({ ...observer, chunk });
-        observer = { pending: next.pending, urlFound: next.urlFound, prompted: next.prompted };
-        if (!next.event) return;
-        fork(Queue.offer(notices, next.event).pipe(Effect.asVoid));
-      });
-      pty.onExit(() => {
-        fork(Queue.shutdown(notices).pipe(Effect.asVoid));
+      const pty = yield* spawnClaudeCliPty({
+        instanceId: input.instanceId,
+        binaryPath: input.binaryPath,
+        args: ["auth", "login", "--claudeai"],
+        cols: 100,
+        cwd: input.cwd,
+        environment,
+        onChunk: (chunk) =>
+          Effect.suspend(() => {
+            const next = observeClaudeLoginChunk({ ...observer, chunk });
+            observer = { pending: next.pending, urlFound: next.urlFound, prompted: next.prompted };
+            return next.event ? Queue.offer(notices, next.event).pipe(Effect.asVoid) : Effect.void;
+          }),
+        onExit: Queue.shutdown(notices).pipe(Effect.asVoid),
       });
       return {
         observations: Stream.fromQueue(notices),
-        write: (data: string) =>
-          Effect.try({
-            try: () => {
-              pty.write(data);
-            },
-            catch: () =>
-              setupError(input.instanceId, "Claude Code could not accept the sign-in response."),
-          }),
-        stop,
+        write: pty.write,
+        stop: pty.stop,
       } satisfies ClaudeHostLoginSession;
     }),
     readStatus: readClaudeAuthStatus({
-      instanceId: input.instanceId,
       binaryPath: input.binaryPath,
       cwd: input.cwd,
       environment,
@@ -400,3 +395,38 @@ export function makeClaudeHostLoginConnection(input: {
     ),
   };
 }
+
+/** Sign this host's own Claude Code login out with `claude auth logout`, then confirm it. */
+export const runClaudeAuthLogout = Effect.fn("runClaudeAuthLogout")(function* (input: {
+  readonly instanceId: ProviderInstanceId;
+  readonly binaryPath: string;
+  readonly configDir: string;
+  readonly cwd: string;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly spawner: ProcessSpawner;
+}) {
+  const environment = claudeLoginEnvironment(input.environment, input.configDir);
+  const failed = new ProviderSetupError({
+    instanceId: input.instanceId,
+    operation: "logout",
+    detail: "Claude Code could not sign this host out. Try again.",
+  });
+  yield* spawnAndCollect(
+    input.binaryPath,
+    ChildProcess.make(input.binaryPath, ["auth", "logout"], {
+      cwd: input.cwd,
+      env: environment,
+      extendEnv: false,
+    }),
+    { maxStdoutBytes: 8192 },
+  ).pipe(
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, input.spawner),
+    Effect.mapError(() => failed),
+  );
+  const status = yield* readClaudeAuthStatus({
+    binaryPath: input.binaryPath,
+    cwd: input.cwd,
+    environment,
+  }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, input.spawner));
+  if (status === "subscription") return yield* failed;
+});

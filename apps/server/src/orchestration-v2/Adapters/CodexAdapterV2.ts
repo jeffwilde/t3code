@@ -24,7 +24,17 @@ import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapsh
 import type { CodexEffectiveRuntime } from "../../provider/CodexManagedRuntime.ts";
 import { classifyCodexManagedError } from "../../provider/CodexManagedErrors.ts";
 import {
+  codexRouteThreadParams,
+  stripCodexRouteEnvironment,
+  type CodexRouteThreadParams,
+} from "../../provider/CodexBurnRoute.ts";
+import type {
+  BurnRouteOverlay,
+  BurnRouteUnavailableError,
+} from "@t3tools/provider-core/server/burnRoutes";
+import {
   buildCodexInitializeParams,
+  type CodexClientAuthenticate,
   codexAppServerEnvironment,
   codexDefaultReasoningEffortOverride,
   resolveCodexAppServerArgs,
@@ -1755,16 +1765,18 @@ function codexStdioMcpServerNames(mcpServers: unknown): ReadonlyArray<string> {
     .map(([name]) => name);
 }
 
-function codexThreadRuntimeParams(input: {
+export function codexThreadRuntimeParams(input: {
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly stdioMcpServers?: ReadonlyArray<string>;
   readonly modelSelection?: { readonly model: string };
   readonly runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
   readonly reasoningEffort?: string | undefined;
+  readonly route?: CodexRouteThreadParams | undefined;
 }): {
   readonly cwd?: string;
   readonly model?: string;
+  readonly modelProvider?: string;
   readonly config: Readonly<Record<string, Schema.Json>>;
 } {
   const { mcpSession } = input;
@@ -1780,8 +1792,10 @@ function codexThreadRuntimeParams(input: {
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
+    ...(input.route === undefined ? {} : { modelProvider: input.route.modelProvider }),
     config: {
       ...CODEX_THREAD_CONFIG,
+      ...input.route?.config,
       ...(input.reasoningEffort === undefined
         ? {}
         : { model_reasoning_effort: input.reasoningEffort }),
@@ -2166,7 +2180,12 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
   hooks: Pick<
     CodexAdapterV2Options,
-    "onUsageLimits" | "resolveRuntime" | "compatibility" | "models"
+    | "onUsageLimits"
+    | "resolveRuntime"
+    | "compatibility"
+    | "models"
+    | "authenticateClient"
+    | "resolveRoute"
   > = {},
 ) {
   const clientFactory = yield* CodexAppServerClientFactory;
@@ -2223,6 +2242,13 @@ export interface CodexAdapterV2Options {
   /** The provider's published models, read per turn for catalog defaults. */
   readonly models?: Effect.Effect<ReadonlyArray<ServerProviderModel>>;
   readonly resolveRuntime?: Effect.Effect<CodexEffectiveRuntime, ProviderSetupError, Scope.Scope>;
+  /** Runs once per app-server after `initialized`, such as a fleet custodian's token login. */
+  readonly authenticateClient?: CodexClientAuthenticate;
+  /** The burn route of a thread (`ModelSelection.routeId`, else the default), or of the instance. */
+  readonly resolveRoute?: (
+    routeId: string | undefined,
+    threadId: ThreadId | undefined,
+  ) => Effect.Effect<BurnRouteOverlay, BurnRouteUnavailableError>;
   readonly compatibility?: (
     version: string,
   ) => Effect.Effect<ServerProviderCompatibilityAdvisory | undefined>;
@@ -2280,14 +2306,37 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     }),
                 ),
               );
+        const instanceRoute =
+          adapterOptions.resolveRoute === undefined
+            ? undefined
+            : yield* adapterOptions.resolveRoute(undefined, undefined).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderAdapter.ProviderAdapterOpenSessionError({
+                      driver: CODEX_PROVIDER,
+                      providerSessionId: input.providerSessionId,
+                      cause,
+                    }),
+                ),
+              );
         const client = yield* clientFactory.open({
           instanceId: adapterOptions.instanceId,
           threadId: input.threadId,
           providerSessionId: input.providerSessionId,
           runtimePolicy: input.runtimePolicy,
           settings: resolvedRuntime?.config ?? adapterOptions.settings,
-          environment: resolvedRuntime?.environment ?? adapterOptions.environment,
+          environment: stripCodexRouteEnvironment(
+            resolvedRuntime?.environment ?? adapterOptions.environment,
+            instanceRoute,
+          ),
         });
+        // One app-server serves every thread, so a thread's route rides in its own thread config.
+        const threadRoute = (threadId: ThreadId | null, routeId: string | undefined) =>
+          adapterOptions.resolveRoute === undefined
+            ? Effect.undefined
+            : adapterOptions
+                .resolveRoute(routeId, threadId ?? undefined)
+                .pipe(Effect.map(codexRouteThreadParams));
         const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
         const additionalContextByThread = yield* Ref.make(
           new Map<string, NonNullable<CodexTurnStartParams["additionalContext"]>>(),
@@ -2401,6 +2450,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               });
             if (refused) return yield* refused;
             yield* client.notify("initialized", undefined);
+            if (adapterOptions.authenticateClient) yield* adapterOptions.authenticateClient(client);
             yield* Ref.set(initialized, true);
           }),
         );
@@ -8843,9 +8893,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   mcpSessions.read(threadInput.threadId),
                   readStdioMcpServers(threadInput.runtimePolicy.cwd),
                   adapterOptions.models ?? Effect.succeed([]),
+                  threadRoute(threadInput.threadId, threadInput.modelSelection.routeId),
                 ]),
               ),
-              Effect.flatMap(([mcpSession, stdioMcpServers, models]) =>
+              Effect.flatMap(([mcpSession, stdioMcpServers, models, route]) =>
                 client
                   .request("thread/start", {
                     ...codexThreadRuntimeParams({
@@ -8855,6 +8906,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       modelSelection: threadInput.modelSelection,
                       runtimePolicy: threadInput.runtimePolicy,
                       reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
+                      route,
                     }),
                     threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
                       ? "subagent"
@@ -8897,12 +8949,14 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               const appThreadId = threadInput.threadId ?? threadInput.providerThread.appThreadId;
               if (appThreadId != null) appThreadByNativeThread.set(nativeThreadId, appThreadId);
               const stdioMcpServers = yield* readStdioMcpServers(threadInput.runtimePolicy?.cwd);
+              const route = yield* threadRoute(appThreadId, threadInput.modelSelection?.routeId);
               const resume = resumeNativeThread(nativeThreadId, stdioMcpServers, {
                 excludeTurns: true,
                 ...codexThreadRuntimeParams({
                   threadId: appThreadId,
                   mcpSession: yield* readMcpSession(appThreadId),
                   stdioMcpServers,
+                  route,
                   ...(threadInput.modelSelection === undefined
                     ? {}
                     : {
