@@ -12,6 +12,7 @@ import {
   type ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as DateTime from "effect/DateTime";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
@@ -62,7 +63,9 @@ const PROVIDER_FAILURE_CATEGORIES: Partial<
   },
   ProviderAdapterOpenSessionError: {
     summary: "The provider session could not be opened",
-    guidance: "Check that the provider is installed and signed in, then retry the turn.",
+    guidance: fleetPrivateBuild
+      ? "The provider could not start. Use Fix on its card, then retry the turn."
+      : "Check that the provider is installed and signed in, then retry the turn.",
   },
   ProviderAdapterResumeThreadError: {
     summary: "The provider conversation could not be resumed",
@@ -79,8 +82,12 @@ const PERMISSION_DENIED_OUTPUT = /\bEPERM\b|Operation not permitted/u;
  */
 export function providerProcessExitGuidance(output: unknown): string {
   return typeof output === "string" && PERMISSION_DENIED_OUTPUT.test(output)
-    ? "It was denied access to a file or folder (EPERM). On macOS, allow T3 Code under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
-    : "Check the server logs for the provider's output, then retry the turn.";
+    ? fleetPrivateBuild
+      ? "It was denied access to a file or folder (EPERM). Use Fix on the provider's card, then retry the turn."
+      : "It was denied access to a file or folder (EPERM). On macOS, allow T3 Code under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
+    : fleetPrivateBuild
+      ? "The provider stopped unexpectedly. Use Fix on its card, then retry the turn."
+      : "Check the server logs for the provider's output, then retry the turn.";
 }
 
 // codex_protocol::protocol::validate_thread_goal_objective
@@ -205,8 +212,9 @@ function curatedCauseMessages(cause: unknown): {
         case "AcpRequestError":
           if ((cause as Record<string, unknown>).code !== -32000) break;
           return {
-            known:
-              "The provider needs you to sign in. Sign in from its provider settings or with its own CLI or app, then retry the turn.",
+            known: fleetPrivateBuild
+              ? "The provider needs you to sign in. Use Sign in on its card, then retry the turn."
+              : "The provider needs you to sign in. Sign in from its provider settings or with its own CLI or app, then retry the turn.",
             category: categoryMessage(),
           };
         case "ContextHandoffDeliveryUncertainError":
