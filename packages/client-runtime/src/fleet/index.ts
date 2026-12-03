@@ -322,6 +322,7 @@ export function fleetViewModel(
 }
 
 export * from "./environmentFleetRpc.ts";
+export * from "./joinAttachedHosts.ts";
 export * from "./models.ts";
 export * from "./signIn.ts";
 export * from "./signInNavigation.ts";

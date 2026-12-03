@@ -257,14 +257,16 @@ export const make = Effect.gen(function* () {
           ...(approver === undefined ? {} : { addedBy: { approver } }),
         });
         if (body.hosts.some((host) => host.environmentId === self)) {
-          // A joining host takes the whole list from the statement; addresses come only from statements.
+          // A joining host pins every host the statement names; addresses come only from statements.
+          // It keeps members an earlier approval pinned, so vouching for the hosts a client reaches
+          // never drops one that was down at the time.
           const joined = new Map(
             [...(body.newHost?.members ?? []), ...body.hosts].map((host) => [
               host.environmentId,
               pin(host),
             ]),
           );
-          yield* membership.replace([...joined.values()]);
+          yield* membership.add([...joined.values()]);
           for (const grant of body.newHost?.grants ?? []) {
             yield* credentials.adoptGrant(grant, [...joined.keys()]);
           }
