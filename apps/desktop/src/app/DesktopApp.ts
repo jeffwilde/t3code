@@ -329,12 +329,6 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
     Effect.catch((error) => logStartupError("desktop app control socket unavailable", { error })),
   );
   if (settings.localEnvironmentEnabled && (!backendStarted || (yield* Ref.get(state.quitting)))) {
-    // The Nix session servers stay up on their own home. Robo pairing still
-    // has to reach this window when the app's local server does not start.
-    if (fleetPrivateBuild && !(yield* Ref.get(state.quitting))) {
-      yield* desktopWindow.ensureMain;
-      yield* startAppActivation;
-    }
     return;
   }
 
@@ -465,7 +459,9 @@ const startup = Effect.gen(function* () {
     return yield* fatalStartupCause(
       "fleet-storage",
       Cause.fail(
-        new Error("Fleet desktop refused to start because it would touch the macOS login keychain."),
+        new Error(
+          "Fleet desktop refused to start because it would touch the macOS login keychain.",
+        ),
       ),
     );
   }
@@ -475,7 +471,9 @@ const startup = Effect.gen(function* () {
     if (path.basename(userDataPath) !== "t3code-fleet-isolated") {
       return yield* fatalStartupCause(
         "fleet-storage",
-        Cause.fail(new Error("Fleet storage canary refused a directory other than t3code-fleet-isolated.")),
+        Cause.fail(
+          new Error("Fleet storage canary refused a directory other than t3code-fleet-isolated."),
+        ),
       );
     }
     const encryptionAvailable = yield* safeStorage.isEncryptionAvailable.pipe(
@@ -487,22 +485,22 @@ const startup = Effect.gen(function* () {
         Cause.fail(new Error("Secure storage is unavailable.")),
       );
     }
-    const encrypted = yield* safeStorage.encryptString(FLEET_STORAGE_CANARY_PLAINTEXT).pipe(
-      Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)),
-    );
+    const encrypted = yield* safeStorage
+      .encryptString(FLEET_STORAGE_CANARY_PLAINTEXT)
+      .pipe(Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)));
     const canaryPath = path.join(userDataPath, FLEET_STORAGE_CANARY_FILE);
-    yield* fileSystem.makeDirectory(userDataPath, { recursive: true }).pipe(
-      Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)),
-    );
-    yield* fileSystem.writeFile(canaryPath, encrypted).pipe(
-      Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)),
-    );
-    const stored = yield* fileSystem.readFile(canaryPath).pipe(
-      Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)),
-    );
-    const decrypted = yield* safeStorage.decryptString(stored).pipe(
-      Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)),
-    );
+    yield* fileSystem
+      .makeDirectory(userDataPath, { recursive: true })
+      .pipe(Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)));
+    yield* fileSystem
+      .writeFile(canaryPath, encrypted)
+      .pipe(Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)));
+    const stored = yield* fileSystem
+      .readFile(canaryPath)
+      .pipe(Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)));
+    const decrypted = yield* safeStorage
+      .decryptString(stored)
+      .pipe(Effect.catchCause((cause) => fatalStartupCause("fleet-storage", cause)));
     if (
       decrypted !== FLEET_STORAGE_CANARY_PLAINTEXT ||
       !ciphertextHidesPlaintext(stored, FLEET_STORAGE_CANARY_PLAINTEXT)
