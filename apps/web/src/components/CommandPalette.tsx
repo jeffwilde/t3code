@@ -3,6 +3,7 @@ import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
+import { bakedLinkRouterConfig } from "@t3tools/shared/linkRouter";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import {
@@ -570,6 +571,7 @@ function OpenCommandPaletteDialog(props: {
             linkedPullRequestUrl:
               activeThread?.linkedPullRequest?.url ?? activeThread?.branchPullRequest?.url ?? null,
             hostedAppUrl: configuredHostedAppUrl(),
+            router: bakedLinkRouterConfig(),
           },
           messages,
         );
