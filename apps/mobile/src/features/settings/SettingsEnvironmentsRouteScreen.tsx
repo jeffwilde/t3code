@@ -9,6 +9,7 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SettingsScreen } from "./components/SettingsScreen";
+import { FleetAccountSection } from "./FleetAccountSection";
 import { FleetSection } from "./FleetSection";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
@@ -131,6 +132,7 @@ export function SettingsEnvironmentsRouteScreen() {
           ) : undefined
         }
       >
+        <FleetAccountSection />
         <FleetSection
           connectedEnvironmentIds={connectedEnvironments.map(
             (environment) => environment.environmentId,
