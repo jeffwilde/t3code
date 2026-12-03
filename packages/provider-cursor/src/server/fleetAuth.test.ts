@@ -22,7 +22,13 @@ import {
   CURSOR_BROWSER_METHOD_ID,
   makeCursorFleetAuth,
 } from "./fleetAuth.ts";
-import { MINTED_KEY_TTL_MS, RENEWAL_RETRY_MS, RENEWAL_WINDOW_MS } from "./keyRenewal.ts";
+import {
+  CursorKeyRenewals,
+  MINTED_KEY_TTL_MS,
+  RENEWAL_RETRY_MS,
+  RENEWAL_WINDOW_MS,
+  type CursorKeyRenewedEvent,
+} from "./keyRenewal.ts";
 import type { CursorAuthOptions } from "./auth.ts";
 
 const owner = "owner-client";
@@ -390,6 +396,59 @@ it.layer(
       );
       yield* harness.auth.renewMintedKey.pipe(Effect.provideService(HttpClient.HttpClient, client));
       expect(yield* stored(harness)).toBeUndefined();
+    }),
+  );
+  it.effect("tells the fleet after the sign-in host renews, with the replaced key's text", () =>
+    Effect.gen(function* () {
+      const events: CursorKeyRenewedEvent[] = [];
+      const harness = yield* makeHarness("grok-renewer").pipe(
+        Effect.provideService(CursorKeyRenewals, {
+          renewed: (event) =>
+            Effect.sync(() => {
+              events.push(event);
+            }),
+        }),
+      );
+      yield* save(harness, { apiKeyExpiresAtMs: (yield* Clock.currentTimeMillis) + DAY });
+      const before = yield* readCursorSharedCredential(harness.instanceId);
+      yield* harness.auth.renewMintedKey.pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          fakeBackend([], { exchange: 200, create: 200 }),
+        ),
+      );
+      expect(events.map((event) => [event.instanceId, event.methodId])).toEqual([
+        [harness.instanceId, CURSOR_BROWSER_METHOD_ID],
+      ]);
+      expect(Redacted.value(events[0]!.predecessor)).toBe(Redacted.value(before!));
+      expect((yield* stored(harness))?.apiKey).toBe("test-only-successor-key");
+    }),
+  );
+
+  it.effect("never renews a key installed from another host", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness("grok-follower");
+      const calls: string[] = [];
+      const expiring = JSON.stringify({
+        apiKey: "test-only-installed-key",
+        apiKeyExpiresAtMs: (yield* Clock.currentTimeMillis) + DAY,
+      });
+      yield* harness.auth.controller.installStaticCredential!(
+        CURSOR_BROWSER_METHOD_ID,
+        Redacted.make(expiring),
+        Effect.void,
+      );
+      yield* harness.auth.renewMintedKey.pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          fakeBackend(calls, { exchange: 200, create: 200 }),
+        ),
+      );
+      expect(calls).toEqual([]);
+      expect((yield* stored(harness))?.apiKey).toBe("test-only-installed-key");
+      // The follower still exports the key, without its marker.
+      const shared = yield* readCursorSharedCredential(harness.instanceId);
+      expect(Redacted.value(shared!)).not.toContain("follower");
     }),
   );
 });

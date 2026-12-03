@@ -17,8 +17,13 @@ const Credentials = Schema.fromJsonString(
     createdAtMs: Schema.Finite,
     apiKeyExpiresAtMs: Schema.optionalKey(Schema.Finite),
     email: Schema.optionalKey(Schema.String),
+    /** Installed from another host: only the host that signed in renews it (design 7.4). */
+    follower: Schema.optionalKey(Schema.Boolean),
   }),
 );
+
+/** The SDK's stored sign-in plus T3's fleet marker; the SDK ignores the extra field. */
+export type CursorStoredCredentials = typeof Credentials.Type;
 
 const decodeCredentials = Schema.decodeUnknownEffect(Credentials);
 // Field order here is the shared text's order.
@@ -80,12 +85,15 @@ export const makeCursorCredentialStore = Effect.fn("makeCursorCredentialStore")(
         ),
       ),
     // The SDK can supply undefined optional fields despite its exact optional types.
-    save: ({ email, apiKeyExpiresAtMs, ...requiredFields }) =>
-      runPromise(
+    save: (saved) => {
+      const { email, apiKeyExpiresAtMs, follower, ...requiredFields } =
+        saved as CursorStoredCredentials;
+      return runPromise(
         encodeCredentials({
           ...requiredFields,
           ...(email === undefined ? {} : { email }),
           ...(apiKeyExpiresAtMs === undefined ? {} : { apiKeyExpiresAtMs }),
+          ...(follower ? { follower } : {}),
         }).pipe(
           Effect.mapError(
             () =>
@@ -97,7 +105,8 @@ export const makeCursorCredentialStore = Effect.fn("makeCursorCredentialStore")(
           ),
           Effect.flatMap((encoded) => credentials.set(new TextEncoder().encode(encoded))),
         ),
-      ),
+      );
+    },
     clear: () => runPromise(credentials.remove),
   };
   return { store, binding: credentials.binding };
@@ -139,9 +148,20 @@ export const readCursorSharedCredential = Effect.fn("readCursorSharedCredential"
     Effect.option,
   );
   if (Option.isNone(credentials)) return undefined;
-  const { apiKey, backendUrl, apiKeyExpiresAtMs, email } = credentials.value;
+  const { apiKeyExpiresAtMs } = credentials.value;
   if (apiKeyExpiresAtMs !== undefined && apiKeyExpiresAtMs <= (yield* Clock.currentTimeMillis))
     return undefined;
+  return yield* cursorSharedCredentialText(credentials.value);
+});
+
+/** The fleet's text for one key: the same on every holder, so its fingerprint matches. */
+export const cursorSharedCredentialText = Effect.fn("cursorSharedCredentialText")(function* (
+  credentials: Pick<
+    CursorStoredCredentials,
+    "apiKey" | "backendUrl" | "apiKeyExpiresAtMs" | "email"
+  >,
+) {
+  const { apiKey, backendUrl, apiKeyExpiresAtMs, email } = credentials;
   const shared = yield* encodeShared({
     apiKey,
     backendUrl,
