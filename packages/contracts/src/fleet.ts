@@ -334,6 +334,13 @@ export const FleetHostCredential = Schema.Struct({
   custodian: Schema.optionalKey(EnvironmentId),
   /** For a brokered Codex sign-in: the account every member's tokens must belong to. */
   chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
+  /**
+   * Removed hosts that keep this credential, or tokens issued from it, until it is rotated
+   * (a new sign-in shared under a new grant). The client offers that rotation.
+   */
+  exposedTo: Schema.optionalKey(
+    ForwardCompatibleArray(Schema.Struct({ environmentId: EnvironmentId, since: IsoDateTime })),
+  ),
 });
 export type FleetHostCredential = typeof FleetHostCredential.Type;
 
