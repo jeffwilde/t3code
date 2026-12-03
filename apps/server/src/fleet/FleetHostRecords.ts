@@ -15,6 +15,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as InstallationService from "../installation/InstallationService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
+import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
 import { projectProvider } from "./fleetHostRecord.ts";
 import * as FleetTransport from "./FleetTransport.ts";
@@ -37,6 +38,7 @@ export const make = Effect.gen(function* () {
   const policies = yield* FleetChangePolicyStore.FleetChangePolicyStore;
   const transport = yield* FleetTransport.FleetTransport;
   const { identity } = yield* FleetHostKeys.FleetHostKeys;
+  const credentials = yield* FleetCredentials.FleetCredentials;
 
   const own = Effect.gen(function* () {
     const descriptor = yield* environment.getDescriptor;
@@ -59,6 +61,7 @@ export const make = Effect.gen(function* () {
       // Declared versions reach the record once the installation snapshot carries them (W2).
       providers: list.map((provider) => projectProvider(provider, new Map())),
       hostKeys: { signing: { ...identity.signing }, sealing: { ...identity.sealing } },
+      credentials: (yield* credentials.summaries).map((summary) => summary.credential),
     } satisfies FleetHostRecord;
   }).pipe(Effect.withSpan("FleetHostRecords.own"));
 
