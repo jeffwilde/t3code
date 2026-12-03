@@ -309,7 +309,7 @@ const signInStep = (index: number): FleetOperationHost => ({
   },
 });
 
-const ASK_FIRST = new Set(["config.change-request", "host.add", "host.remove"]);
+const ASK_FIRST = new Set(["config.change-request", "host.add", "host.remove", "policy.change"]);
 
 /** A new operation as the fake coordinator (alpha) starts it. */
 export function startFakeFleetOperation(

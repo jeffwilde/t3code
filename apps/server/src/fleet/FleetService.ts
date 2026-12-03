@@ -32,6 +32,7 @@ import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
 import * as FleetApprovals from "./FleetApprovals.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
+import * as FleetHostKeys from "./FleetHostKeys.ts";
 import * as FleetHostRecords from "./FleetHostRecords.ts";
 import * as FleetLedger from "./FleetLedger.ts";
 import * as FleetMembership from "./FleetMembership.ts";
@@ -102,7 +103,10 @@ export const layer = Layer.succeed(
 );
 
 /** The fleet core over one transport: in-process for tests, the fleet API once links exist. */
-export const makeLayerCore = <E, R>(transport: Layer.Layer<FleetTransport.FleetTransport, E, R>) =>
+export const makeLayerCore = <E, R, E2, R2>(
+  transport: Layer.Layer<FleetTransport.FleetTransport, E, R>,
+  hostKeys: Layer.Layer<FleetHostKeys.FleetHostKeys, E2, R2>,
+) =>
   FleetOperations.layer.pipe(
     Layer.provideMerge(FleetHostRecords.layer),
     Layer.provideMerge(FleetDelivery.layer),
@@ -118,6 +122,7 @@ export const makeLayerCore = <E, R>(transport: Layer.Layer<FleetTransport.FleetT
     Layer.provideMerge(FleetApprovalKeys.layerSessions),
     Layer.provideMerge(FleetStore.layer),
     Layer.provideMerge(transport),
+    Layer.provideMerge(hostKeys),
   );
 
 const makeLive = Effect.gen(function* () {
@@ -128,7 +133,9 @@ const makeLive = Effect.gen(function* () {
   // Operations a restart interrupted are delivered again; recipients apply each id once.
   yield* operations.resume.pipe(Effect.ignore({ log: true }), Effect.forkScoped);
   return FleetService.of({
-    members: membership.members.pipe(Effect.map((members) => ({ members }))),
+    members: membership.members.pipe(
+      Effect.map((members) => ({ members: members.map(FleetMembership.publicMember) })),
+    ),
     hostRecord: Effect.fn("FleetService.hostRecord")(function* (input: FleetHostRecordInput) {
       return yield* records.read(input.environmentId);
     }),
@@ -163,7 +170,7 @@ const makeLive = Effect.gen(function* () {
  * `server.ts` switches to it once its dependencies are wired (change request w1-003).
  */
 export const layerLive = Layer.effect(FleetService, makeLive).pipe(
-  Layer.provide(makeLayerCore(FleetTransport.layerUnlinked)),
+  Layer.provide(makeLayerCore(FleetTransport.layerUnlinked, FleetHostKeys.layer)),
 );
 
 const notFound = (detail: string) => new FleetError({ reason: "not-found", detail });

@@ -4,11 +4,13 @@
  * (trust design 5.3). In automatic mode it also takes a member's proposal of an eligible kind (5.4).
  */
 import {
+  AuthAccessWriteScope,
   ChangePolicy,
+  CredentialScope,
+  TrimmedNonEmptyString,
   defaultInstanceIdForDriver,
   EnvironmentId,
   FleetError,
-  FleetMember,
   ProviderDriverKind,
   ProviderInstanceConfig,
   ProviderInstanceId,
@@ -68,9 +70,26 @@ export const SettingsChangeBody = Schema.Struct({
   providerInstanceMutation: Schema.optionalKey(ProviderInstanceMutation),
 });
 /** The added host, and for that host the whole member list it joins (trust design 4.2). */
+export const CredentialGrant = Schema.Struct({
+  credentialId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  instanceId: ProviderInstanceId,
+  methodId: TrimmedNonEmptyString,
+  mode: CredentialScope,
+  fingerprint: Schema.optionalKey(TrimmedNonEmptyString),
+  custodian: Schema.optionalKey(EnvironmentId),
+  chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type CredentialGrant = typeof CredentialGrant.Type;
+
+/** The added hosts, and for them the members they join and the grants they hold (trust design 4.2). */
 export const HostAddBody = Schema.Struct({
-  member: FleetMember,
-  members: Schema.Array(FleetMember),
+  hosts: Schema.Array(FleetMembership.FleetHostIdentity).check(Schema.isMinLength(1)),
+  newHost: Schema.optionalKey(
+    Schema.Struct({
+      members: Schema.Array(FleetMembership.FleetHostIdentity),
+      grants: Schema.Array(CredentialGrant),
+    }),
+  ),
 });
 const HostRemoveBody = Schema.Struct({ environmentId: EnvironmentId });
 const PolicyChangeBody = Schema.Struct({ policy: ChangePolicy });
@@ -132,13 +151,13 @@ export function objectKeys(payload: FleetApprovalPayload): Option.Option<Readonl
       );
     case "host.add":
       return optionalHostAdd(payload.body).pipe(
-        Option.map((body) => [`member:${body.member.environmentId}`]),
+        Option.map((body) => body.hosts.map((host) => `member:${host.environmentId}`)),
       );
     case "host.remove":
       return optionalHostRemove(payload.body).pipe(
         Option.map((body) => [`member:${body.environmentId}`]),
       );
-    case FleetApprovals.POLICY_CHANGE_KIND:
+    case "policy.change":
       return optionalPolicyChange(payload.body).pipe(Option.map(() => ["change-policy"]));
     default:
       return Option.none();
@@ -226,20 +245,28 @@ export const make = Effect.gen(function* () {
       case "host.add": {
         const body = yield* decodeHostAdd(payload.body);
         const addedAt = DateTime.formatIso(yield* DateTime.now);
-        const stamp = (member: FleetMember): FleetMember => ({
-          ...member,
-          addedAt: member.addedAt ?? addedAt,
+        const pin = (
+          identity: FleetMembership.FleetHostIdentity,
+        ): FleetMembership.PinnedMember => ({
+          ...identity,
+          addedAt,
           ...(approver === undefined ? {} : { addedBy: { approver } }),
         });
-        if (body.member.environmentId === self) {
-          const others = body.members.filter((member) => member.environmentId !== self);
-          yield* membership.replace([stamp(body.member), ...others.map(stamp)]);
+        if (body.hosts.some((host) => host.environmentId === self)) {
+          // A joining host takes the whole list from the statement; addresses come only from statements.
+          const joined = new Map(
+            [...(body.newHost?.members ?? []), ...body.hosts].map((host) => [
+              host.environmentId,
+              pin(host),
+            ]),
+          );
+          yield* membership.replace([...joined.values()]);
         } else {
-          // A host bootstrapping a fleet joins it with its first addition.
+          // Each existing member pins exactly the added hosts; a host forming the fleet also its own entry.
           const ownEntry = Option.isNone(yield* membership.member(self))
-            ? body.members.filter((member) => member.environmentId === self)
+            ? (body.newHost?.members ?? []).filter((host) => host.environmentId === self)
             : [];
-          yield* membership.add([...ownEntry, body.member].map(stamp));
+          yield* membership.add([...ownEntry, ...body.hosts].map(pin));
         }
         return answer("succeeded");
       }
@@ -250,7 +277,7 @@ export const make = Effect.gen(function* () {
         else yield* membership.remove(body.environmentId);
         return answer("succeeded");
       }
-      case FleetApprovals.POLICY_CHANGE_KIND: {
+      case "policy.change": {
         const body = yield* decodePolicyChange(payload.body);
         yield* policies.set(body.policy);
         return answer("succeeded");
@@ -261,10 +288,14 @@ export const make = Effect.gen(function* () {
   });
 
   const acceptsProposal = Effect.fn("FleetDelivery.acceptsProposal")(function* (
-    kind: string,
+    payload: FleetApprovalPayload,
     from: EnvironmentId,
   ) {
+    const kind = payload.kind;
     if (!AUTOMATIC_ELIGIBLE.has(kind)) return false;
+    // Handing out access is never automatic, whatever the kind (trust design 5.4).
+    const scopes = FleetApprovals.requiredApprovalScopes(payload as FleetApprovals.ApprovedPayload);
+    if (Option.isNone(scopes) || scopes.value.includes(AuthAccessWriteScope)) return false;
     const self = yield* environment.getEnvironmentId;
     if (from !== self && Option.isNone(yield* membership.member(from))) return false;
     const snapshot = yield* installation.read;
@@ -296,7 +327,7 @@ export const make = Effect.gen(function* () {
     if (!input.payload.targets.includes(self)) {
       return yield* Effect.fail(answer("failed", "The proposal does not name this host."));
     }
-    const accepted = yield* acceptsProposal(input.payload.kind, input.from).pipe(
+    const accepted = yield* acceptsProposal(input.payload, input.from).pipe(
       Effect.orElseSucceed(() => false),
     );
     if (!accepted) {
