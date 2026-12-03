@@ -36,6 +36,7 @@ import * as Ref from "effect/Ref";
 
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import {
+  layerCustodian as CodexChatGptCustodianLayer,
   CODEX_BROKERED_METHOD_ID,
   CodexChatGptBrokerClient,
   CodexChatGptCustodian,
@@ -236,3 +237,23 @@ export const layerBrokerClient = Layer.effect(
     });
   }),
 ).pipe(Layer.provideMerge(Layer.effect(FleetCredentialsRelay, Ref.make(Option.none()))));
+
+/**
+ * Below the providers: W4's custodian and the Codex broker client (the Codex driver reads both
+ * when it builds an instance), and the slots the fleet core reads its seams and credentials from.
+ */
+export const layerBelowProviders = Layer.mergeAll(
+  CodexChatGptCustodianLayer,
+  layerBrokerClient,
+  FleetCredentials.layerSeams,
+);
+
+/** At the top, once the provider services exist: fills the fleet core's seam slot. */
+export const layerFillSeams = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const seams = yield* FleetCredentials.FleetCredentialSeams;
+    const methods = yield* FleetCredentials.FleetCredentialMethods;
+    const custodian = yield* FleetCredentials.FleetBrokerCustodian;
+    yield* Ref.set(seams, { methods, custodian });
+  }),
+).pipe(Layer.provide(Layer.merge(layerMethods, layerCustodian)));

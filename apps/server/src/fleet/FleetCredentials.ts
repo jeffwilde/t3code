@@ -22,6 +22,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
@@ -137,6 +138,25 @@ export class FleetBrokerCustodian extends Context.Service<
 
 export type BrokerReason = NonNullable<FleetCredentialBrokerRequest["reason"]>;
 
+/**
+ * Where the server leaves the provider seams once the provider services exist. The fleet core is
+ * built below them, so it looks the seams up here when it needs them, not when it is built.
+ */
+export interface FleetCredentialSeamValues {
+  readonly methods?: FleetCredentialMethods["Service"];
+  readonly custodian?: FleetBrokerCustodian["Service"];
+}
+
+export class FleetCredentialSeams extends Context.Service<
+  FleetCredentialSeams,
+  Ref.Ref<FleetCredentialSeamValues>
+>()("t3/fleet/FleetCredentials/FleetCredentialSeams") {}
+
+export const layerSeams = Layer.effect(
+  FleetCredentialSeams,
+  Ref.make<FleetCredentialSeamValues>({}),
+);
+
 export class BrokerRefused extends Schema.TaggedError<BrokerRefused>()("BrokerRefused", {
   detail: Schema.String,
 }) {}
@@ -205,11 +225,25 @@ export const make = Effect.gen(function* () {
   const ledger = yield* FleetLedger.FleetLedger;
   const transport = yield* FleetTransport.FleetTransport;
   const installs = yield* Semaphore.make(1);
-  const methods = yield* Effect.serviceOption(FleetCredentialMethods);
-  const custodian = yield* Effect.serviceOption(FleetBrokerCustodian);
+  const staticMethods = yield* Effect.serviceOption(FleetCredentialMethods);
+  const staticCustodian = yield* Effect.serviceOption(FleetBrokerCustodian);
+  const seams = yield* Effect.serviceOption(FleetCredentialSeams);
+  const relayed = seams.pipe(
+    Option.match({
+      onNone: () => Effect.succeed<FleetCredentialSeamValues>({}),
+      onSome: (ref) => Ref.get(ref),
+    }),
+  );
+  const currentMethods = Option.isSome(staticMethods)
+    ? Effect.succeed(staticMethods)
+    : Effect.map(relayed, (value) => Option.fromNullishOr(value.methods));
+  const currentCustodian = Option.isSome(staticCustodian)
+    ? Effect.succeed(staticCustodian)
+    : Effect.map(relayed, (value) => Option.fromNullishOr(value.custodian));
   const providerMethod = Effect.fn("FleetCredentials.providerMethod")(function* (
     grant: CredentialGrant,
   ) {
+    const methods = yield* currentMethods;
     if (Option.isNone(methods)) return Option.none<FleetCredentialMethods["Service"]>();
     return (yield* methods.value.handles(grant)) ? methods : Option.none();
   });
@@ -252,6 +286,7 @@ export const make = Effect.gen(function* () {
   const dropHolder = Effect.fn("FleetCredentials.dropHolder")(function* (
     environmentId: EnvironmentId,
   ) {
+    const custodian = yield* currentCustodian;
     if (Option.isSome(custodian)) yield* custodian.value.revoke(environmentId);
     for (const entry of yield* grants) {
       if (!entry.holders.includes(environmentId)) continue;
@@ -406,6 +441,7 @@ export const make = Effect.gen(function* () {
       }
       yield* write(entry);
       const self = yield* environment.getEnvironmentId;
+      const methods = yield* currentMethods;
       if (grant.custodian === self || Option.isNone(methods)) return step("succeeded");
       const bound = yield* methods.value.bindBrokered(grant);
       return bound === "locked" ? LOCKED : step("succeeded");
@@ -527,6 +563,7 @@ export const make = Effect.gen(function* () {
     if (request.instanceId !== grant.instanceId) {
       return yield* refuseBroker("The grant is for another provider instance.");
     }
+    const custodian = yield* currentCustodian;
     if (Option.isNone(custodian)) return yield* refuseBroker("This host cannot issue tokens yet.");
     const member = yield* membership.member(from);
     if (Option.isNone(member)) return yield* refuseBroker("The caller is not pinned here.");

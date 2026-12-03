@@ -63,7 +63,8 @@ export interface TestHostOptions {
   /** Provider-side seams built over this host's settings, as the server's glue layers are. */
   readonly providerLayer?:
     | Layer.Layer<FleetCredentials.FleetCredentialMethods, never, ServerSettings.ServerSettingsService>
-    | Layer.Layer<FleetCredentials.FleetBrokerCustodian, never, ServerSettings.ServerSettingsService>;
+    | Layer.Layer<FleetCredentials.FleetBrokerCustodian, never, ServerSettings.ServerSettingsService>
+    | Layer.Layer<FleetCredentials.FleetCredentialSeams>;
   /** `http` sends every fleet call through the members' real fleet API handlers. */
   readonly transport?: "in-process" | "http";
 }

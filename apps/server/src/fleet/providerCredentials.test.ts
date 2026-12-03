@@ -260,3 +260,50 @@ it.effect("the Codex driver's broker client reaches the custodian's own login ov
     assert.strictEqual(direct._tag, "ProviderSetupError");
   }).pipe(Effect.scoped),
 );
+
+it.effect("seams filled after the fleet core starts are used from then on", () =>
+  Effect.gen(function* () {
+    const betaInstalls: Array<{ instanceId: string; methodId: string; secret: string }> = [];
+    const alphaInstalls: Array<{ instanceId: string; methodId: string; secret: string }> = [];
+    const { owner, alpha, beta, all } = yield* twoHosts({
+      alpha: { providerLayer: methodsRecording(alphaInstalls) },
+      beta: { providerLayer: FleetCredentials.layerSeams },
+    });
+    // As the server does once the provider services exist above the fleet core.
+    const methods = yield* Layer.build(methodsRecording(betaInstalls)).pipe(
+      Effect.provide(beta.context),
+    );
+    // The test host's type leaves out its optional provider layer; the slot is in its context.
+    const seams = beta.context as unknown as Context.Context<FleetCredentials.FleetCredentialSeams>;
+    yield* Ref.set(Context.get(seams, FleetCredentials.FleetCredentialSeams), {
+      methods: Context.get(methods, FleetCredentials.FleetCredentialMethods),
+    });
+    yield* onHost(
+      alpha,
+      Effect.flatMap(ServerSettings.ServerSettingsService, (settings) =>
+        settings.updateProviderInstance({
+          operation: "upsert",
+          instanceId: CLAUDE,
+          instance: {
+            driver: "claudeAgent" as never,
+            environment: [{ name: CLAUDE_OAUTH_TOKEN_ENV, value: SETUP_TOKEN, sensitive: true }],
+          },
+        }),
+      ),
+    );
+    const operation = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-claude-late", kind: "credential.propagate", targets: all },
+      {
+        credentialId: "claude-subscription",
+        instanceId: CLAUDE,
+        methodId: CLAUDE_SETUP_TOKEN_METHOD_ID,
+        mode: "fleet-replicable",
+        fingerprint: credentialFingerprint(CLAUDE_SETUP_TOKEN_METHOD_ID, SETUP_TOKEN),
+      },
+    );
+    assert.deepStrictEqual(phases(operation, all), ["succeeded", "succeeded"]);
+    assert.deepStrictEqual(betaInstalls.map((entry) => entry.secret), [SETUP_TOKEN]);
+  }).pipe(Effect.scoped),
+);
