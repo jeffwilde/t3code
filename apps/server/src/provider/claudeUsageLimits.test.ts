@@ -371,7 +371,7 @@ describe("burn routes", () => {
   it("emits no routes for an account without subscription limits", () => {
     const { limits } = claudeUsageResponseToLimits({
       checkedAt: "2026-07-18T10:00:00.000Z",
-      response: { rate_limits_available: false },
+      response: { rate_limits_available: false, rate_limits: null },
     });
     expect(limits.routes).toBeUndefined();
   });
