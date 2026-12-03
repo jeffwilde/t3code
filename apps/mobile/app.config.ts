@@ -1,6 +1,10 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Expo evaluates this config in Node at prebuild, where it reads the bootstrap file the build names.
+import * as NodeFS from "node:fs";
+import * as Schema from "effect/Schema";
 import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
+import { ClientBootstrap } from "../../packages/contracts/src/fleet.ts";
 import { parseLinkRouterConfig } from "../../packages/shared/src/linkRouter.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
@@ -151,6 +155,49 @@ if (fleetLinkRouter && fleetLinkRouter.scheme !== fleetScheme) {
     "T3CODE_LINK_ROUTER_JSON and T3CODE_LINK_ROUTER_SCHEME must name the same scheme.",
   );
 }
+// The installation's client bootstrap, shipped in the Android package. Unset builds a generic app.
+const FLEET_BOOTSTRAP_MAX_BYTES = 65_536;
+// The app each owner-identity adapter asks for an account; the manifest must be able to see it.
+const OWNER_IDENTITY_AUTHENTICATORS: Record<string, readonly string[]> = { robo: ["ai.robo.auth"] };
+const decodeClientBootstrap = Schema.decodeUnknownSync(Schema.fromJsonString(ClientBootstrap));
+
+function readFleetBootstrap(): {
+  readonly json: string;
+  readonly bootstrap: ClientBootstrap;
+} | null {
+  const file = process.env.T3CODE_FLEET_BOOTSTRAP_FILE?.trim();
+  if (!file) return null;
+  const bytes = NodeFS.readFileSync(file);
+  if (bytes.byteLength > FLEET_BOOTSTRAP_MAX_BYTES) {
+    throw new Error(
+      `T3CODE_FLEET_BOOTSTRAP_FILE must be at most ${FLEET_BOOTSTRAP_MAX_BYTES} bytes.`,
+    );
+  }
+  const json = bytes.toString("utf8");
+  try {
+    return { json, bootstrap: decodeClientBootstrap(json) };
+  } catch (cause) {
+    throw new Error(
+      "T3CODE_FLEET_BOOTSTRAP_FILE is not a client bootstrap (fleet-bootstrap.json).",
+      {
+        cause,
+      },
+    );
+  }
+}
+
+const fleetBootstrap = readFleetBootstrap();
+const fleetBootstrapPlugin: NonNullable<ExpoConfig["plugins"]>[number] | null = fleetBootstrap
+  ? [
+      "./plugins/withFleetBootstrap.cjs",
+      {
+        json: fleetBootstrap.json,
+        authenticatorPackages:
+          OWNER_IDENTITY_AUTHENTICATORS[fleetBootstrap.bootstrap.ownerIdentity?.kind ?? ""] ?? [],
+      },
+    ]
+  : null;
+
 // Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
 const HOSTED_APP_HOST = "app.t3.codes";
 const iosBundleIdentifier = isIosPersonalTeamBuild
@@ -553,6 +600,7 @@ const config: ExpoConfig = {
     "./plugins/withAndroidWindowDisplayMetrics.cjs",
     "./plugins/withAndroidTabletOrientation.cjs",
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
+    ...(fleetBootstrapPlugin ? [fleetBootstrapPlugin] : []),
   ],
   extra: {
     appVariant: APP_VARIANT,
