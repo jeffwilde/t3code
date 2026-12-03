@@ -1,13 +1,22 @@
-/** A build-pinned allowlist of non-secret target identities, never credentials. */
-declare const __T3CODE_FLEET_TARGETS__: string | undefined;
-
+/**
+ * The fleet members a client may connect to on its own: non-secret identities, never credentials.
+ * The installation supplies them, through its client bootstrap or its fleet directory.
+ */
 type Target = { readonly environmentId: string; readonly origin: string };
 
+/** The installation's pinned list. Undefined until a bootstrap supplies one. */
+let pinnedFleetTargets: readonly Target[] | null | undefined;
+
 /**
- * Targets learned from the Liveplane feed. Undefined keeps the compile-time pin.
- * Null means the feed answered and authorized nothing.
+ * Targets learned from the fleet directory. Undefined keeps the pin.
+ * Null means the directory answered and authorized nothing.
  */
 let discoveredFleetTargets: readonly Target[] | null | undefined;
+
+/** A bootstrap that does not parse authorizes nothing; null forgets the pin. */
+export function applyPinnedFleetTargetDocument(raw: string | null): void {
+  pinnedFleetTargets = raw === null ? undefined : parseFleetTargets(raw);
+}
 
 export function rememberDiscoveredFleetTargets(
   targets: readonly Target[] | null | undefined,
@@ -16,8 +25,8 @@ export function rememberDiscoveredFleetTargets(
 }
 
 /**
- * A missing cache keeps the compile-time pin. A present cache that does not
- * parse authorizes nothing, including when the feed published an unreadable value.
+ * A missing cache keeps the pin. A present cache that does not parse authorizes
+ * nothing, including when the directory published an unreadable value.
  */
 export function applyDiscoveredFleetTargetDocument(raw: string | null): void {
   if (raw === null) return;
@@ -73,11 +82,7 @@ export function parseFleetTargets(raw: string): readonly Target[] | null {
 
 export function permitsFleetTarget(environmentId: string, origin: string): boolean {
   const targets =
-    discoveredFleetTargets === undefined
-      ? parseFleetTargets(
-          typeof __T3CODE_FLEET_TARGETS__ === "undefined" ? "[]" : __T3CODE_FLEET_TARGETS__,
-        )
-      : discoveredFleetTargets;
+    discoveredFleetTargets === undefined ? pinnedFleetTargets : discoveredFleetTargets;
   return (
     targets?.some((target) => target.environmentId === environmentId && target.origin === origin) ??
     false

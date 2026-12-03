@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  attachMissingFleetHostsViaGrant,
+  attachMissingHostsViaService,
+  type AttachServiceConfig,
+} from "./fleet/adapters/attach-service/attachService.ts";
+import {
+  configureFleetAttachService,
   decodeFleetPersistedGrants,
   divideFleetHosts,
   encodeFleetPersistedGrants,
@@ -19,7 +23,6 @@ import {
   fleetSignInGeneration,
   fleetTargetDocumentFromText,
   noteFleetSignIn,
-  pairingCodeFromAttach,
   probeFleetGrant,
   selectFleetHostsToAttach,
   selectMissingFleetHosts,
@@ -27,36 +30,25 @@ import {
   type FleetGrantLedger,
 } from "./fleetAttach.ts";
 
-const origin = "https://macked.bee-lime.ts.net:8445";
+const attachConfig: AttachServiceConfig = { port: "9444", path: "/v1/fleet/attach" };
+const origin = "https://macked.fleet.test:9443";
 
-it("rewrites only a tailnet T3 origin onto the attach grant", () => {
-  expect(fleetAttachUrl(origin)).toBe("https://macked.bee-lime.ts.net:8446/v1/fleet/attach");
-  expect(fleetAttachUrl("https://macked.bee-lime.ts.net:8445/extra")).toBeNull();
-  expect(fleetAttachUrl("https://example.com:8445")).toBeNull();
-  expect(fleetAttachUrl("http://macked.bee-lime.ts.net:8445")).toBeNull();
-});
-
-it("reads a pairing code only from the same origin", () => {
-  const code = "pairing-code-value";
-  expect(
-    pairingCodeFromAttach(origin, {
-      origin,
-      pairingUrl: `${origin}/pair#token=${code}`,
-    }),
-  ).toBe(code);
-  expect(
-    pairingCodeFromAttach(origin, {
-      origin: "https://other.bee-lime.ts.net:8445",
-      pairingUrl: `${origin}/pair#token=${code}`,
-    }),
-  ).toBeNull();
-  expect(pairingCodeFromAttach(origin, { origin, pairingUrl: `${origin}/pair#token=short` })).toBeNull();
+it("keeps the old attach names working only once the installation configures the service", async () => {
+  expect(fleetAttachUrl(origin)).toBeNull();
+  expect(await probeFleetGrant(origin, async () => new Response("", { status: 401 }))).toBe(false);
+  configureFleetAttachService(attachConfig);
+  try {
+    expect(fleetAttachUrl(origin)).toBe("https://macked.fleet.test:9444/v1/fleet/attach");
+    expect(await probeFleetGrant(origin, async () => new Response("", { status: 401 }))).toBe(true);
+  } finally {
+    configureFleetAttachService(null);
+  }
 });
 
 it("leaves saved hosts alone", () => {
   const targets = [
     { environmentId: "saved", origin },
-    { environmentId: "new", origin: "https://apex.bee-lime.ts.net:8445" },
+    { environmentId: "new", origin: "https://apex.fleet.test:9443" },
   ];
   expect(selectMissingFleetHosts(targets, new Set(["saved"]))).toEqual([targets[1]]);
 });
@@ -64,43 +56,20 @@ it("leaves saved hosts alone", () => {
 it("reattaches a saved computer that is not connected and leaves a live one alone", () => {
   const targets = [
     { environmentId: "live", origin },
-    { environmentId: "down", origin: "https://apex.bee-lime.ts.net:8445" },
-    { environmentId: "new", origin: "https://mack.bee-lime.ts.net:8445" },
+    { environmentId: "down", origin: "https://apex.fleet.test:9443" },
+    { environmentId: "new", origin: "https://mack.fleet.test:9443" },
   ];
-  expect(
-    selectFleetHostsToAttach(targets, new Set(["live", "down"]), new Set(["live"])),
-  ).toEqual([targets[1], targets[2]]);
-});
-
-it("pairs only the host the grant echoed", async () => {
-  const origin = "https://apex.bee-lime.ts.net:8445";
-  const calls: string[] = [];
-  const result = await attachMissingFleetHostsViaGrant({
-    accessToken: "a".repeat(20),
-    targets: [
-      { environmentId: "saved", origin: "https://macked.bee-lime.ts.net:8445" },
-      { environmentId: "apex", origin },
-    ],
-    savedEnvironmentIds: new Set(["saved"]),
-    fetchImpl: async () =>
-      new Response(
-        JSON.stringify({ origin, pairingUrl: `${origin}/pair#token=${"c".repeat(12)}` }),
-        { status: 200 },
-      ),
-    pair: async (pairingUrl) => {
-      calls.push(pairingUrl);
-      return true;
-    },
-  });
-  expect(result).toEqual({ paired: 1, pending: 0 });
-  expect(calls).toEqual([`${origin}/pair#token=${"c".repeat(12)}`]);
+  expect(selectFleetHostsToAttach(targets, new Set(["live", "down"]), new Set(["live"]))).toEqual([
+    targets[1],
+    targets[2],
+  ]);
 });
 
 const four = [
-  { environmentId: "macked", origin: "https://macked.bee-lime.ts.net:8445" },
-  { environmentId: "apex", origin: "https://apex.bee-lime.ts.net:8445" },
-  { environmentId: "mack", origin: "https://mack.bee-lime.ts.net:8445" },
-  { environmentId: "p1", origin: "https://p1.bee-lime.ts.net:8445" },
+  { environmentId: "macked", origin: "https://macked.fleet.test:9443" },
+  { environmentId: "apex", origin: "https://apex.fleet.test:9443" },
+  { environmentId: "mack", origin: "https://mack.fleet.test:9443" },
+  { environmentId: "p1", origin: "https://p1.fleet.test:9443" },
 ] as const;
 
 it("names an offline saved host and does not ask for a new pair", async () => {
@@ -160,9 +129,9 @@ it("does not mint again while a saved pair is waiting for its session", async ()
   expect(fleetHostSessionSettled({ connected: false, sessionId: "session" })).toBe(false);
   expect(fleetHostSessionSettled({ connected: true, sessionId: null })).toBe(false);
   expect(fleetHostSessionSettled({ connected: true, sessionId: "session" })).toBe(true);
-  expect(
-    fleetAttachPassComplete({ attachRemaining: 0, offline: 0, awaitingSession: 1 }),
-  ).toBe(false);
+  expect(fleetAttachPassComplete({ attachRemaining: 0, offline: 0, awaitingSession: 1 })).toBe(
+    false,
+  );
   expect(fleetAttachPassComplete({ attachRemaining: 0, offline: 0, awaitingSession: 0 })).toBe(
     true,
   );
@@ -226,7 +195,7 @@ it("keeps a reconnecting saved host and does not mint on the next ticker pass", 
     targets: [four[0]],
     savedEnvironmentIds: new Set(["macked"]),
     connectedEnvironmentIds: new Set(),
-    savedOrigins: new Map([["macked", "https://old.bee-lime.ts.net:8445"]]),
+    savedOrigins: new Map([["macked", "https://old.fleet.test:9443"]]),
     connectionPhases: new Map([["macked", "reconnecting"]]),
     probe: async () => true,
   });
@@ -239,142 +208,12 @@ it("repairs a reachable host whose saved origin is not the approved one", async 
     targets: [four[0]],
     savedEnvironmentIds: new Set(["macked"]),
     connectedEnvironmentIds: new Set(["macked"]),
-    savedOrigins: new Map([["macked", "https://old.bee-lime.ts.net:8445"]]),
+    savedOrigins: new Map([["macked", "https://old.fleet.test:9443"]]),
     probe: async () => true,
   });
   expect(plan.keep).toEqual([]);
   expect(plan.attach).toEqual([four[0]]);
   expect(plan.offline).toEqual([]);
-});
-
-it("keeps a live pair, repairs a disconnected one, and does not mint for an offline host", async () => {
-  const { createAttachApp, listenAttach } = (await import(
-    new URL("../../../tools/fleet-attach/fleet-attach.mjs", import.meta.url).href
-  )) as {
-    createAttachApp: (options: {
-      readonly origin: string;
-      readonly now: () => number;
-      readonly log: (status: number) => void;
-      readonly allowedSubjects: () => Promise<Set<string>>;
-      readonly verify: (token: string) => Promise<{ subject: string; fleetOwner?: boolean }>;
-      readonly pair: () => Promise<string>;
-    }) => (request: unknown, response: unknown) => Promise<void>;
-    listenAttach: (
-      app: unknown,
-      port: number,
-    ) => Promise<{ address: () => { port: number } | string | null; close: (done: () => void) => void }>;
-  };
-  const operator = "a".repeat(40);
-  const viewer = "v".repeat(40);
-  const subject = `google:${"ab".repeat(32)}`;
-  const mints = new Map<string, number>();
-  const ports = new Map<string, number>();
-  const servers: Array<{ close: (done: () => void) => void }> = [];
-  const up = four.filter((host) => host.environmentId !== "p1");
-  try {
-    for (const host of up) {
-      const handler = createAttachApp({
-        origin: host.origin,
-        now: () => 1_000_000,
-        log: () => {},
-        allowedSubjects: async () => new Set(["robo:abcdefghijklmnop"]),
-        verify: async (token) => {
-          if (token === viewer) return { subject, fleetOwner: false };
-          if (token === operator) return { subject, fleetOwner: true };
-          throw new Error("rejected");
-        },
-        pair: async () => {
-          const next = (mints.get(host.environmentId) ?? 0) + 1;
-          mints.set(host.environmentId, next);
-          return `code-${host.environmentId}-${next}`.padEnd(12, "x");
-        },
-      });
-      const server = await listenAttach(handler, 0);
-      const address = server.address();
-      if (address === null || typeof address === "string") throw new Error("port");
-      ports.set(new URL(host.origin).hostname, address.port);
-      servers.push(server);
-    }
-    const routed: typeof fetch = async (input, init) => {
-      const raw = input instanceof Request ? input.url : input;
-      const target = new URL(raw);
-      const port = ports.get(target.hostname);
-      if (port === undefined) throw new TypeError("offline");
-      return fetch(`http://127.0.0.1:${port}${target.pathname}`, init);
-    };
-
-    const cold = await divideFleetHosts({
-      targets: four,
-      savedEnvironmentIds: new Set(),
-      connectedEnvironmentIds: new Set(),
-      savedOrigins: new Map(),
-      probe: (origin) => probeFleetGrant(origin, routed),
-    });
-    expect(cold.keep).toEqual([]);
-    expect(cold.attach.map((host) => host.environmentId)).toEqual(["macked", "apex", "mack"]);
-    expect(cold.offline).toEqual([{ environmentId: "p1", label: "p1" }]);
-
-    const denied = await attachMissingFleetHostsViaGrant({
-      accessToken: viewer,
-      targets: [four[0]],
-      savedEnvironmentIds: new Set(),
-      fetchImpl: routed,
-      pair: async () => true,
-    });
-    expect(denied).toEqual({ paired: 0, pending: 1 });
-    expect(mints.size).toBe(0);
-
-    const paired: string[] = [];
-    const first = await attachMissingFleetHostsViaGrant({
-      accessToken: operator,
-      targets: cold.attach,
-      savedEnvironmentIds: new Set(),
-      fetchImpl: routed,
-      pair: async (_pairingUrl, environmentId) => {
-        paired.push(environmentId);
-        return true;
-      },
-    });
-    expect(first).toEqual({ paired: 3, pending: 0 });
-    expect(paired).toEqual(["macked", "apex", "mack"]);
-
-    const savedOrigins = new Map(up.map((host) => [host.environmentId, host.origin]));
-    const again = await divideFleetHosts({
-      targets: four,
-      savedEnvironmentIds: new Set(["macked", "apex", "mack"]),
-      connectedEnvironmentIds: new Set(["macked", "apex", "mack"]),
-      savedOrigins,
-      probe: (origin) => probeFleetGrant(origin, routed),
-    });
-    expect(again.keep).toEqual(["macked", "apex", "mack"]);
-    expect(again.attach).toEqual([]);
-    expect(again.offline).toEqual([{ environmentId: "p1", label: "p1" }]);
-    expect(mints.get("macked")).toBe(1);
-
-    const repair = await divideFleetHosts({
-      targets: four,
-      savedEnvironmentIds: new Set(["macked", "apex", "mack"]),
-      connectedEnvironmentIds: new Set(["macked", "mack"]),
-      savedOrigins,
-      probe: (origin) => probeFleetGrant(origin, routed),
-    });
-    expect(repair.keep).toEqual(["macked", "mack"]);
-    expect(repair.attach.map((host) => host.environmentId)).toEqual(["apex"]);
-    const repaired = await attachMissingFleetHostsViaGrant({
-      accessToken: operator,
-      targets: repair.attach,
-      savedEnvironmentIds: new Set(),
-      fetchImpl: routed,
-      pair: async () => true,
-    });
-    expect(repaired).toEqual({ paired: 1, pending: 0 });
-    expect(mints.get("apex")).toBe(2);
-    expect(mints.get("macked")).toBe(1);
-    expect(mints.get("mack")).toBe(1);
-    expect(mints.has("p1")).toBe(false);
-  } finally {
-    await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(resolve))));
-  }
 });
 
 function emptyBooks(): FleetGrantBooks {
@@ -388,7 +227,11 @@ function emptyBooks(): FleetGrantBooks {
 
 function ledgerFrom(
   books: FleetGrantBooks,
-  input: { readonly nowUnixMs: number; readonly signInGeneration: number; readonly retryAfterMs?: number },
+  input: {
+    readonly nowUnixMs: number;
+    readonly signInGeneration: number;
+    readonly retryAfterMs?: number;
+  },
 ): FleetGrantLedger {
   return {
     activeAttemptIds: new Set(books.active.keys()),
@@ -401,7 +244,7 @@ function ledgerFrom(
     failureSignInGeneration: books.failureSignInGeneration,
     nowUnixMs: input.nowUnixMs,
     signInGeneration: input.signInGeneration,
-    retryAfterMs: input.retryAfterMs,
+    ...(input.retryAfterMs === undefined ? {} : { retryAfterMs: input.retryAfterMs }),
   };
 }
 
@@ -427,7 +270,8 @@ describe("a grant attempt is in flight, persisted, or retryable", () => {
 
     const posts: string[] = [];
     const settled: string[] = [];
-    const skipped = await attachMissingFleetHostsViaGrant({
+    const skipped = await attachMissingHostsViaService({
+      config: attachConfig,
       accessToken: "a".repeat(20),
       targets: [four[3]],
       savedEnvironmentIds: new Set(),
@@ -472,7 +316,8 @@ describe("a grant attempt is in flight, persisted, or retryable", () => {
   it("retries a 503 after the cadence and immediately when sign-in changes", async () => {
     let books = emptyBooks();
     const failedAt = 5_000;
-    const first = await attachMissingFleetHostsViaGrant({
+    const first = await attachMissingHostsViaService({
+      config: attachConfig,
       accessToken: "a".repeat(20),
       targets: [four[3]],
       savedEnvironmentIds: new Set(),
@@ -549,7 +394,8 @@ describe("a grant attempt is in flight, persisted, or retryable", () => {
     expect(resign.attach).toEqual([four[3]]);
 
     const paired: string[] = [];
-    const second = await attachMissingFleetHostsViaGrant({
+    const second = await attachMissingHostsViaService({
+      config: attachConfig,
       accessToken: "a".repeat(20),
       targets: [four[3]],
       savedEnvironmentIds: new Set(),
@@ -596,7 +442,9 @@ describe("a grant attempt is in flight, persisted, or retryable", () => {
 
   it("does not mint a recent persisted pair on restart and still repairs a stale origin", async () => {
     const persistedAt = 10_000;
-    const records = [{ environmentId: "p1", origin: four[3].origin, persistedAtUnixMs: persistedAt }];
+    const records = [
+      { environmentId: "p1", origin: four[3].origin, persistedAtUnixMs: persistedAt },
+    ];
     const encoded = encodeFleetPersistedGrants(records);
     expect(encoded).not.toContain("token");
     expect(decodeFleetPersistedGrants(encoded)).toEqual(records);
@@ -625,7 +473,7 @@ describe("a grant attempt is in flight, persisted, or retryable", () => {
     const moved = fleetRecentPersistedIds({
       records,
       nowUnixMs: persistedAt + 1_000,
-      approvedOrigins: new Map([["p1", "https://other.bee-lime.ts.net:8445"]]),
+      approvedOrigins: new Map([["p1", "https://other.fleet.test:9443"]]),
     });
     expect(moved.has("p1")).toBe(false);
 
@@ -675,7 +523,7 @@ describe("a grant attempt is in flight, persisted, or retryable", () => {
       targets: [four[3]],
       savedEnvironmentIds: new Set(["p1"]),
       connectedEnvironmentIds: new Set(["p1"]),
-      savedOrigins: new Map([["p1", "https://old.bee-lime.ts.net:8445"]]),
+      savedOrigins: new Map([["p1", "https://old.fleet.test:9443"]]),
       grantLedger: {
         activeAttemptIds: new Set(),
         persistedEnvironmentIds: new Set(["p1"]),
@@ -761,7 +609,7 @@ describe("a grant attempt is in flight, persisted, or retryable", () => {
 
 it("finds one target list inside a feed payload", () => {
   const document = JSON.stringify([
-    { environmentId: "one", origin: "https://one.bee-lime.ts.net:8445" },
+    { environmentId: "one", origin: "https://one.fleet.test:9443" },
   ]);
   expect(fleetTargetDocumentFromText(`noise ${document} tail`)).toBe(document);
   expect(fleetTargetDocumentFromText("no list here")).toBeNull();
