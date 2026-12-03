@@ -13,6 +13,8 @@ import { ChildProcessSpawner } from "effect/process";
 import { makeCodexTextGeneration } from "../../textGeneration/CodexTextGeneration.ts";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { chatGptModels } from "../CodexChatGptModels.ts";
+import { withoutClientProfileTransfer } from "../CodexChatGptHandoff.ts";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { makeCodexManagedRuntime } from "../CodexManagedRuntime.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { createCodexAdapterV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
@@ -302,7 +304,9 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     snapshot,
     orchestrationAdapter,
     textGeneration,
-    auth: runtime.auth.controller,
+    auth: fleetPrivateBuild
+      ? withoutClientProfileTransfer(runtime.auth.controller)
+      : runtime.auth.controller,
     snapshotForCwd: (cwd: string) =>
       enabled
         ? resolveRuntime.pipe(
