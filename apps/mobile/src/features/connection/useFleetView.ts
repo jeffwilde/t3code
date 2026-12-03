@@ -33,7 +33,6 @@ export function useFleetView(coordinator: EnvironmentId | null): FleetViewState 
 
   async function load(environmentId: EnvironmentId) {
     const current = ++generation.current;
-    setState((previous) => ({ ...previous, coordinator: environmentId, loading: true }));
     const listed = await members({ environmentId, input: {} });
     if (current !== generation.current) return;
     if (listed._tag === "Failure") {
@@ -67,9 +66,10 @@ export function useFleetView(coordinator: EnvironmentId | null): FleetViewState 
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the fleet from the coordinator host whenever that host changes
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the state is set when the host answers, after the effect returns
     if (coordinator !== null) void load(coordinator);
     else generation.current++;
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- reload only when the coordinator changes
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- load is rebuilt every render; reload only when the coordinator changes
   }, [coordinator]);
 
   const own = state.coordinator === coordinator && coordinator !== null;
@@ -78,7 +78,9 @@ export function useFleetView(coordinator: EnvironmentId | null): FleetViewState 
     error: own ? state.error : null,
     loading: own ? state.loading : coordinator !== null,
     refresh: () => {
-      if (coordinator !== null) void load(coordinator);
+      if (coordinator === null) return;
+      setState((previous) => ({ ...previous, coordinator, loading: true }));
+      void load(coordinator);
     },
   };
 }
