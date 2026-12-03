@@ -14,7 +14,7 @@ import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import { fleetRoboConfig } from "../app/fleetClientBootstrap.ts";
 import {
-  fileFleetSecretStore,
+  fleetSecretStore,
   refreshFleetRoboAccess,
   restoreFleetIdentity,
 } from "../app/fleetRoboSignIn.ts";
@@ -234,7 +234,7 @@ export const make = Effect.gen(function* () {
       const audience = fleetConfig.audience;
       yield* Effect.tryPromise({
         try: async () => {
-          const store = await fileFleetSecretStore(environment.stateDir);
+          const store = await fleetSecretStore(environment.stateDir);
           const restored = await restoreFleetIdentity({ store, nowMs: Date.now(), audience });
           const identity =
             restored ?? (await refreshFleetRoboAccess({ store, config: fleetConfig }));

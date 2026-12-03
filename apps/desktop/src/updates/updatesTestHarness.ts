@@ -44,6 +44,8 @@ export interface UpdatesHarnessOptions {
   readonly savedChannel?: DesktopAppSettings.DesktopSettings["updateChannel"];
   /** Adds a WSL backend beside the primary, as on a Windows host with WSL enabled. */
   readonly wslBackend?: boolean;
+  /** The app's own files: writable (it can replace itself) or read-only. Unset: unknown. */
+  readonly installWritable?: boolean;
 }
 
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
@@ -267,6 +269,22 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
             }),
           );
     },
+    ...(options.installWritable === undefined
+      ? {}
+      : {
+          realPath: (path: string) => Effect.succeed(path),
+          access: (path: string) =>
+            options.installWritable
+              ? Effect.void
+              : Effect.fail(
+                  PlatformError.systemError({
+                    module: "FileSystem",
+                    method: "access",
+                    _tag: "PermissionDenied",
+                    pathOrDescriptor: path,
+                  }),
+                ),
+        }),
     exists: (path) => Effect.succeed(!deletedFiles.has(path)),
     makeDirectory: () => Effect.void,
     writeFileString: (path, data) =>
