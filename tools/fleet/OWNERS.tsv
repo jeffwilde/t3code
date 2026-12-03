@@ -1,0 +1,85 @@
+# RoboCode fleet workstream ownership (HANDOFF section 5). This in-repo file is the authority.
+# Columns: glob<TAB>stream. Streams in lower case. Explicit exceptions before globs; first match wins.
+# `**` spans directories, `*` stays within one, `{a,b}` is an alternation.
+# Check a branch with: node tools/fleet/check-ownership.ts <stream> [--base <sha>]
+#
+# Always the integrator's, whatever a later glob says.
+**/translations/*.json	w0b
+pnpm-lock.yaml	w0b
+**/package.json	w0b
+tools/fleet/**	w0b
+#
+# W3 keeps the maintenance seam after the contract freeze.
+packages/provider-core/src/server/maintenanceResolver.ts	w3
+packages/provider-core/src/server/maintenanceResolver.test.ts	w3
+#
+# W6 burn routes (listed before W4's Claude*/Codex* globs).
+packages/provider-core/src/server/burnRoutesResolver*	w6
+packages/shared/src/usageLimits*	w6
+packages/shared/src/subscriptionRoutes*	w6
+apps/server/src/provider/codexUsageLimits*	w6
+apps/server/src/provider/claudeUsageLimits*	w6
+apps/server/src/provider/claudeResetCredits*	w6
+apps/server/src/provider/Drivers/claudeUsage*	w6
+apps/server/src/provider/Drivers/codexUsage*	w6
+apps/server/src/usage/**	w6
+#
+# W4 Claude and Codex.
+apps/server/src/provider/Claude*	w4
+apps/server/src/provider/Codex*	w4
+apps/server/src/provider/codexLaunchArgs*	w4
+apps/server/src/provider/codexModelCatalog*	w4
+apps/server/src/provider/Drivers/Claude*	w4
+apps/server/src/provider/Drivers/Codex*	w4
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts	w4
+apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts	w4
+#
+# W5 Mistral and Grok.
+packages/provider-mistral/**	w5
+packages/provider-cursor/**	w5
+#
+# W3 repair.
+apps/server/src/repair/**	w3
+apps/server/src/provider/providerCompatibility*	w3
+apps/server/src/startupAccess*	w3
+apps/server/src/cloud/selfUpdate*	w3
+apps/server/src/cloud/bootService*	w3
+packages/provider-{fx,kiro,muse,opencode,pi}/src/server/status*	w3
+apps/server/src/mcp/toolkits/orchestrator/tools*	w3
+#
+# W2 installation.
+apps/server/src/installation/**	w2
+apps/server/src/cli/invocation*	w2
+docs/installation/**	w2
+#
+# W1 fleet core.
+apps/server/src/fleet/**	w1
+packages/shared/src/fleet/**	w1
+packages/shared/src/fleet*	w1
+#
+# W9 headless client layer.
+packages/client-runtime/src/fleet/**	w9
+packages/client-runtime/src/contractLabels*	w9
+packages/client-runtime/src/providerUpdateRequiredModels*	w9
+#
+# W7 desktop and web shell.
+apps/desktop/**	w7
+apps/web/src/components/fleet/**	w7
+apps/web/src/components/usage/**	w7
+apps/web/src/components/chat/ThreadDetailsUsage*	w7
+apps/web/src/state/primaryEnvironment*	w7
+apps/web/src/i18n/brandCopy*	w7
+#
+# W8 phone shell.
+apps/mobile/src/features/{settings,usage,connection}/**	w8
+apps/mobile/src/widgets/**	w8
+apps/mobile/modules/t3-subscription-widget/**	w8
+apps/mobile/modules/t3-widget-expiry/**	w8
+apps/mobile/modules/t3-install-source/**	w8
+apps/mobile/src/i18n/brandCopy*	w8
+apps/mobile/plugins/withRoboAuthQuery.cjs	w8
+apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt	w8
+#
+# Everything else: the section 4 contract files after the freeze, and one-line hooks into
+# upstream files, which other streams request from W0b.
+**	w0b
