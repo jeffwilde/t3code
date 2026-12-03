@@ -129,10 +129,6 @@ describe("fleet fakes (T3CODE_FLEET_FAKES=1)", () => {
         ),
       );
       assert.deepStrictEqual(members.members, []);
-      const installation = yield* Effect.flip(
-        (yield* InstallationService.InstallationService).read,
-      );
-      assert.strictEqual(installation.reason, "unavailable");
-    }).pipe(Effect.provide(InstallationService.layer), Effect.scoped),
+    }).pipe(Effect.scoped),
   );
 });

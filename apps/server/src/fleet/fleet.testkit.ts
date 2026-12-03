@@ -159,20 +159,19 @@ const makeHostLayer = (
             } as ExecutionEnvironmentDescriptor),
           }),
         ),
-        Layer.succeed(
-          InstallationService.InstallationService,
-          InstallationService.InstallationService.of({
-            read: Effect.succeed({
-              evidence: { executableRealPath: "/opt/t3/bin/t3", readOnly: false },
-              route: undefined,
-              declarationTrusted: false,
-              configOwnership: options.configOwnership ?? "app-owned",
-              configRepositoryPath: undefined,
-              changePolicy: options.changePolicy ?? { push: "pull-request", deploy: "automatic" },
-              skills: [],
-            }),
+        // Only `read` is used by the fleet core; the cast keeps this working whichever other
+        // methods InstallationService has (W2 adds `selectSkills` and `layerSnapshot`).
+        Layer.succeed(InstallationService.InstallationService, {
+          read: Effect.succeed({
+            evidence: { executableRealPath: "/opt/t3/bin/t3", readOnly: false },
+            route: undefined,
+            declarationTrusted: false,
+            configOwnership: options.configOwnership ?? "app-owned",
+            configRepositoryPath: undefined,
+            changePolicy: options.changePolicy ?? { push: "pull-request", deploy: "automatic" },
+            skills: [],
           }),
-        ),
+        } as unknown as InstallationService.InstallationService["Service"]),
         Layer.succeed(ProviderRegistry.ProviderRegistry, {
           getProviders: Effect.succeed(options.providers ?? []),
         } as unknown as ProviderRegistry.ProviderRegistry["Service"]),
