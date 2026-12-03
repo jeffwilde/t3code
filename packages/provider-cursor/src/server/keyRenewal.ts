@@ -1,4 +1,7 @@
+import type { ProviderInstanceId } from "@t3tools/contracts";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -82,3 +85,20 @@ export const mintSuccessorCursorApiKey = Effect.fn("mintSuccessorCursorApiKey")(
   );
   return created.apiKey;
 }, Effect.timeout("20 seconds"));
+
+export interface CursorKeyRenewedEvent {
+  readonly instanceId: ProviderInstanceId;
+  /** The method whose key was renewed; minted keys come only from browser sign-in. */
+  readonly methodId: string;
+  /** The replaced key's fleet text (`readCursorSharedCredential`'s form), for its fingerprint. */
+  readonly predecessor: Redacted.Redacted<string>;
+}
+
+/**
+ * Told when this host, the sign-in host, has stored a renewed key, so the fleet can offer the
+ * successor to every holder (design 7.4 step 5). Optional: without it renewal stays local.
+ */
+export class CursorKeyRenewals extends Context.Service<
+  CursorKeyRenewals,
+  { readonly renewed: (event: CursorKeyRenewedEvent) => Effect.Effect<void> }
+>()("@t3tools/provider-cursor/server/keyRenewal/CursorKeyRenewals") {}

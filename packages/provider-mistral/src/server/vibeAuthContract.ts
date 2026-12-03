@@ -37,9 +37,11 @@ export const VIBE_CLIENT_CAPABILITIES_META = {
 
 const DELEGATED_META_KEY = "browser-auth-delegated";
 
+/** Route keys (`T3CODE_ROUTE_*`) reach a session only through the burn-route resolver. */
 export function vibeRuntimeEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const next = { ...environment };
   delete next.MISTRAL_API_KEY;
+  for (const name of Object.keys(next)) if (name.startsWith("T3CODE_ROUTE_")) delete next[name];
   return next;
 }
 

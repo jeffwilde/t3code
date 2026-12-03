@@ -208,8 +208,8 @@ describe("Mistral provider status", () => {
           route.selectable,
         ]),
         [
-          ["vibe", "ready", true],
-          ["api", "ready", true],
+          ["vibe", "ready", false],
+          ["api", "ready", false],
         ],
       );
       assert.equal(snapshot.message?.includes("OS keyring"), true);
