@@ -77,6 +77,32 @@ export async function electronFleetSecretStore(stateDir: string): Promise<FleetS
   };
 }
 
+// What an older build left in plain text: printable ASCII. A sealed blob almost never is.
+const LEGACY_PLAINTEXT = /^[\x20-\x7e]*$/;
+
+/**
+ * Robo tokens sealed with Electron safeStorage (the platform's protected store). A token an older
+ * build left in plain text is sealed on first read, so nobody is signed out. Where the platform
+ * has no protected store, the owner-only files stay in use.
+ */
+export async function fleetSecretStore(stateDir: string): Promise<FleetSecretStore> {
+  const { safeStorage } = await import("electron");
+  const plain = await fileFleetSecretStore(stateDir);
+  if (!safeStorage.isEncryptionAvailable()) return plain;
+  const sealed = await electronFleetSecretStore(stateDir);
+  return {
+    put: sealed.put,
+    async get(name) {
+      const value = await sealed.get(name);
+      if (value !== null) return value;
+      const legacy = await plain.get(name);
+      if (legacy === null || !LEGACY_PLAINTEXT.test(legacy)) return null;
+      await sealed.put(name, legacy);
+      return legacy;
+    },
+  };
+}
+
 /** Restore a sealed subject after restart. A missing or unreadable record leaves sign-in empty. */
 export async function restoreFleetIdentity(input: {
   readonly store: FleetSecretStore;

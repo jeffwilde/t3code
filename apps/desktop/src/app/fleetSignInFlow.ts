@@ -2,11 +2,7 @@ import * as Electron from "electron";
 
 import { attachMissingFleetHosts } from "./fleetAutoAttach.ts";
 import { fleetRoboConfig } from "./fleetClientBootstrap.ts";
-import {
-  fileFleetSecretStore,
-  restoreFleetIdentity,
-  startFleetRoboSignIn,
-} from "./fleetRoboSignIn.ts";
+import { fleetSecretStore, restoreFleetIdentity, startFleetRoboSignIn } from "./fleetRoboSignIn.ts";
 import { currentFleetIdentity } from "./fleetRoboSession.ts";
 
 /** Open the system browser. A capture file is for tests and receives only the authorization URL. */
@@ -29,7 +25,7 @@ export async function fleetSessionSignedIn(stateDir: string): Promise<boolean> {
   if (currentFleetIdentity(Date.now()) !== null) return true;
   const config = fleetRoboConfig();
   if (config === null) return false;
-  const store = await fileFleetSecretStore(stateDir);
+  const store = await fleetSecretStore(stateDir);
   const restored = await restoreFleetIdentity({
     store,
     nowMs: Date.now(),
@@ -47,7 +43,7 @@ export async function signInAndAttachFleet(input: {
   readonly openBrowser?: (url: string) => Promise<boolean>;
 }): Promise<boolean> {
   if (fleetRoboConfig() === null) return false;
-  const store = await fileFleetSecretStore(input.stateDir);
+  const store = await fleetSecretStore(input.stateDir);
   try {
     await startFleetRoboSignIn({
       openBrowser: input.openBrowser ?? openFleetAuthBrowser,
