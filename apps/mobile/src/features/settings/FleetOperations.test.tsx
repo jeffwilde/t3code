@@ -203,7 +203,9 @@ describe("ask-first card", () => {
     expect(signed).toEqual([
       {
         type: "respond",
+        coordinator: ALPHA,
         operationId: "op-1",
+        request: operation.request,
         interactionId: "ask-1",
         response: { type: "approval", approved: true },
         targets: [ALPHA, BETA],

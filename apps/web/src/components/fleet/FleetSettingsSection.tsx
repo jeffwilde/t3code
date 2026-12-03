@@ -2,7 +2,7 @@ import { useGT } from "gt-react";
 
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { SettingsSection } from "../settings/settingsLayout";
-import { appFleetClient } from "./appFleetClient";
+import { useAppFleetClient } from "./appFleetClient";
 import { ChangesSettings } from "./ChangesSettings";
 import { FleetArea } from "./FleetArea";
 import { FleetClientContext } from "./fleetClient";
@@ -10,7 +10,7 @@ import { FleetClientContext } from "./fleetClient";
 /** Settings for the fleet as a whole: its hosts and agents, and how agents' changes reach it. */
 export function FleetSettingsSection() {
   const gt = useGT();
-  const client = appFleetClient();
+  const client = useAppFleetClient();
   const coordinator = usePrimaryEnvironmentId();
   return (
     <>

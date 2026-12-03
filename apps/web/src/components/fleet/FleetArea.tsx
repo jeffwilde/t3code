@@ -10,11 +10,11 @@ import {
 import { FleetClientContext } from "./fleetClient";
 import { overviewAgents, type OverviewStatus } from "./fleetOverview.logic";
 import { FleetView } from "./FleetView";
-import { appFleetClient } from "./appFleetClient";
+import { useAppFleetClient } from "./appFleetClient";
 
 /** The fleet's hosts and agents: fleet-wide actions where the hosts offer them. */
 export function FleetArea() {
-  const client = appFleetClient();
+  const client = useAppFleetClient();
   const coordinator = usePrimaryEnvironmentId();
   const { environments } = useEnvironments();
   const providers = useEnvironmentProviders();

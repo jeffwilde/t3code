@@ -18,10 +18,14 @@ export interface FleetClient {
   readonly platform: FleetPlatformAdapter;
   /** Web only: claims a tab during the click, because the page opens after the host answers. */
   readonly reserveTab?: () => void;
-  /** The owner's approval of exactly this request for these hosts (absent: every member). */
+  /**
+   * The owner's approval of exactly this request for these hosts (absent: every member). Approving
+   * a change a host waits on passes that operation's id, which the approval must carry.
+   */
   readonly approve: (
     request: FleetOperationRequest,
     hosts: ReadonlyArray<EnvironmentId> | undefined,
+    operationId?: string,
   ) => Effect.Effect<OwnerProof, FleetError>;
   /** Starts a prepared repair as a thread in the app; without it nothing offers a fix. */
   readonly launchRepair?: (prepared: FleetRepairPrepareResult) => Effect.Effect<void, FleetError>;

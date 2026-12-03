@@ -39,7 +39,7 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
     hosts?: ReadonlyArray<EnvironmentId>,
   ) {
     if (coordinator === null) return;
-    const proof = await ownerApproval({ type: "start", request, targets });
+    const proof = await ownerApproval({ type: "start", coordinator, request, targets });
     if (proof === null) {
       Dialog.alert(gt`Not approved`, gt`This device cannot approve fleet changes yet.`);
       return;
@@ -98,6 +98,7 @@ export function FleetOperationCard({
   const cancel = useAtomCommand(serverEnvironment.cancelFleetOperation, { reportFailure: false });
   const [pending, setPending] = useState(false);
   if (!operation) return null;
+  const request = operation.request;
   const name = (environmentId: EnvironmentId) =>
     members.find((member) => member.environmentId === environmentId)?.name ?? environmentId;
   const hosts = Object.entries(operation.hosts).map(
@@ -109,7 +110,9 @@ export function FleetOperationCard({
     const proof = approved
       ? await ownerApproval({
           type: "respond",
+          coordinator,
           operationId,
+          request,
           interactionId,
           response,
           targets: hosts.map(([id]) => id),

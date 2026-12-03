@@ -98,6 +98,11 @@ class T3NativeControlsModule : Module() {
 
     AsyncFunction("signDpop") { key: ByteArray, input: ByteArray -> T3DpopKeys.sign(key, input) }
 
+    // The owner approval key stays in the Android Keystore; only its public point leaves.
+    AsyncFunction("fleetApprovalPublicKey") { T3FleetApprovalKey.publicKey() }
+
+    AsyncFunction("signFleetApproval") { input: ByteArray -> T3FleetApprovalKey.sign(input) }
+
     AsyncFunction("openFile") { uri: String, mimeType: String, promise: Promise ->
       check(filePreviewPromise == null) { "A document viewer is already open." }
       val activity = appContext.currentActivity ?: error("The app is not active.")

@@ -130,6 +130,7 @@ export async function attachMissingFleetHosts(input: {
     if (!pending) break;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  // Fleet membership call site: vouch attached hosts to each other here, with the shared
-  // client helper from jeffwilde/robocode-rc4-fleet-membership.
+  // The renderer vouches the attached hosts to each other (FleetJoinCoordinator): it holds their
+  // sessions and this device's owner key, and joins them at these targets' fleet origins as soon
+  // as their sessions are live, again whenever the attached set changes.
 }

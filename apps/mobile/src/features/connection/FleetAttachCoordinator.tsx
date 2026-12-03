@@ -28,6 +28,11 @@ import {
   registerFleetAttachKick,
 } from "./fleetAttachKick";
 import { runFleetAttachPass, type FleetClientHosts } from "./fleetAttachPass";
+import {
+  attachedHostsToJoin,
+  installPhoneOwnerApproval,
+  joinPhoneAttachedHosts,
+} from "./fleetClient";
 import { installationFleetAdapters } from "./fleetBootstrap";
 import { loadFleetPersistedGrants, saveFleetPersistedGrants } from "./fleetGrantLedger";
 import { refreshRoboAccount, roboAccessToken } from "./roboAccount";
@@ -80,6 +85,8 @@ export function FleetAttachCoordinator() {
   useEffect(() => {
     const { robo, directory, attachService } = installationFleetAdapters();
     if (robo === null) return;
+    // Fleet screens approve changes with this phone's keystore key from here on.
+    installPhoneOwnerApproval();
     void refreshRoboAccount(robo);
     if (directory === null || attachService === null) return;
     configureFleetAttachService(attachService);
@@ -143,8 +150,9 @@ export function FleetAttachCoordinator() {
               if (!active()) return;
               publishFleetAttach(result.report);
               if (result.done) {
-                // Vouch attached hosts to each other here (result.report.hosts), so the hosts pin
-                // each other: the shared helper from jeffwilde/robocode-rc4-fleet-membership.
+                // Every host is connected with a session: vouch them to each other at their
+                // fleet origins, so the hosts pin each other and connect over the same route.
+                await joinPhoneAttachedHosts(attachedHostsToJoin(result.report.hosts));
                 return;
               }
             } catch {

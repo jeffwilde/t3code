@@ -100,7 +100,7 @@ internal object T3DpopKeys {
   }
 
   /** Big-endian and left-padded to 32 bytes, without BigInteger's sign byte. */
-  private fun scalar(value: BigInteger): ByteArray {
+  internal fun scalar(value: BigInteger): ByteArray {
     val bytes = value.toByteArray()
     return when {
       bytes.size > SCALAR_BYTES -> bytes.copyOfRange(bytes.size - SCALAR_BYTES, bytes.size)

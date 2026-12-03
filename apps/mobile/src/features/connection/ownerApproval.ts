@@ -5,16 +5,22 @@ import type {
   OwnerProof,
 } from "@t3tools/contracts";
 
-/** What the owner approves: one request or one ask-first answer, for exactly these hosts. */
+/**
+ * What the owner approves: one request or one ask-first answer (the waiting operation's request),
+ * for exactly these hosts, through the coordinator that runs it.
+ */
 export type OwnerApprovalSubject =
   | {
       readonly type: "start";
+      readonly coordinator: EnvironmentId;
       readonly request: FleetOperationRequest;
       readonly targets: ReadonlyArray<EnvironmentId>;
     }
   | {
       readonly type: "respond";
+      readonly coordinator: EnvironmentId;
       readonly operationId: string;
+      readonly request: FleetOperationRequest;
       readonly interactionId: string;
       readonly response: FleetOperationResponse;
       readonly targets: ReadonlyArray<EnvironmentId>;

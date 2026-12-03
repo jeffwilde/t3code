@@ -102,7 +102,7 @@ function OperationWithClient({
     void act(
       approved
         ? client
-            .approve(operation.request, approvalHosts(operation, interaction))
+            .approve(operation.request, approvalHosts(operation, interaction), operation.id)
             .pipe(
               Effect.flatMap((proof) =>
                 client.rpc.respondOperation(coordinator, { ...input, proof }),
