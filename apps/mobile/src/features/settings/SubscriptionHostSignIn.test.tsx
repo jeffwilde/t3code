@@ -1,0 +1,489 @@
+import {
+  EnvironmentId,
+  ProviderInstanceId,
+  type ProviderAuthState,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+
+const mocks = vi.hoisted(() => ({
+  nativeTerminal: false,
+  terminal: null as null | { buffer: string; onInput: (data: string) => void },
+  inputs: [] as string[],
+  providers: new Map<string, ServerProvider[]>(),
+  auth: new Map<string, ProviderAuthState>(),
+  commands: {
+    start: vi.fn(async () => ({ _tag: "Success" as const })),
+    respond: vi.fn(async () => ({ _tag: "Success" as const })),
+    complete: vi.fn(async () => ({ _tag: "Success" as const })),
+    cancel: vi.fn(async () => ({ _tag: "Success" as const })),
+    logout: vi.fn(async () => ({ _tag: "Success" as const })),
+    remove: vi.fn(async () => ({ _tag: "Success" as const })),
+  },
+  targets: [] as unknown[],
+}));
+
+function renderValue(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (Array.isArray(value)) return value.map(renderValue).join("");
+  if (typeof value === "object") {
+    return Object.values(value).map(renderValue).join(" ");
+  }
+  return String(value);
+}
+
+function renderTree(tree: unknown, vars: unknown): string {
+  if (typeof tree === "string") return tree;
+  if (!Array.isArray(tree)) return renderValue(tree);
+  const variables =
+    vars !== null && typeof vars === "object" ? (vars as Record<string, unknown>) : {};
+  return tree
+    .map((part) => {
+      if (typeof part === "string") return part;
+      if (Array.isArray(part) && part.length === 1 && typeof part[0] === "string") {
+        return renderValue(variables[part[0]]);
+      }
+      return renderTree(part, vars);
+    })
+    .join("");
+}
+
+/** Tagged templates, lowered calls, and `{ $_hash, $_tree }` messages. */
+function format(strings: unknown, ...values: unknown[]) {
+  if (strings !== null && typeof strings === "object" && "$_tree" in strings) {
+    return renderTree(strings.$_tree, values[0]);
+  }
+  if (typeof strings === "string") {
+    return values.length === 0 ? strings : `${strings}${values.map(renderValue).join("")}`;
+  }
+  if (!Array.isArray(strings)) return renderValue(strings);
+  const parts = strings as readonly unknown[];
+  let text = "";
+  parts.forEach((part, index) => {
+    text += renderValue(part);
+    if (index < values.length) text += renderValue(values[index]);
+  });
+  return text;
+}
+
+vi.mock("gt-react-native", () => ({
+  useGT: () => format,
+  T: ({ children }: { children?: ReactNode }) => children,
+  Var: ({ children }: { children?: ReactNode }) => children,
+}));
+vi.mock("react-native", () => ({
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  Pressable: ({
+    children,
+    onPress,
+    accessibilityLabel,
+  }: {
+    children?: ReactNode;
+    onPress?: () => void;
+    accessibilityLabel?: string;
+  }) => (
+    <button aria-label={accessibilityLabel} onClick={onPress}>
+      {children}
+    </button>
+  ),
+  TextInput: (props: { accessibilityLabel?: string }) => {
+    mocks.inputs.push(props.accessibilityLabel ?? "input");
+    return <input aria-label={props.accessibilityLabel} />;
+  },
+  useWindowDimensions: () => ({ fontScale: 1, width: 390, height: 800 }),
+}));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ bottom: 0 }),
+}));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: { kind?: string }) => (atom.kind === "permission" ? true : mocks.providers),
+}));
+vi.mock("../../state/presentation", () => ({
+  environmentPresentations: { providersByEnvironmentAtom: { kind: "providers" } },
+}));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: (target: { input: { instanceId: unknown } }) => ({
+    data: mocks.auth.get(String(target.input.instanceId)) ?? null,
+    error: null,
+  }),
+}));
+vi.mock("../../state/server", () => ({
+  serverEnvironment: {
+    providerAuthState: (target: unknown) => target,
+    startProviderAuth: { name: "start" },
+    respondProviderAuth: { name: "respond" },
+    completeProviderAuth: { name: "complete" },
+    cancelProviderAuth: { name: "cancel" },
+    logoutProviderAuth: { name: "logout" },
+    removeProviderAuthMethod: {
+      name: "remove",
+      permissionAtom: () => ({ kind: "permission" }),
+    },
+  },
+}));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: { name: keyof typeof mocks.commands }) => mocks.commands[command.name],
+}));
+vi.mock("../../state/session", () => ({
+  useEnvironmentsWithScope: () => new Set(["nix-host", "managed-host"]),
+}));
+vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn(async () => true) }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
+vi.mock("../../components/ui/Menu", () => ({
+  Menu: ({ children }: { children?: ReactNode }) => children,
+}));
+vi.mock("../../components/ui/ControlPill", () => ({
+  ControlPill: ({
+    label,
+    accessibilityLabel,
+    disabled,
+    onPress,
+  }: {
+    label?: string;
+    accessibilityLabel?: string;
+    disabled?: boolean;
+    onPress?: () => void;
+  }) => (
+    <button aria-label={accessibilityLabel ?? label} disabled={disabled} onClick={onPress}>
+      {label}
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/ListActionRow", () => ({
+  ListActionRow: ({
+    label,
+    disabled,
+    onPress,
+  }: {
+    label: string;
+    disabled?: boolean;
+    onPress?: () => void;
+  }) => (
+    <button aria-label={label} disabled={disabled} onClick={onPress}>
+      {label}
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/ScreenScrollView", () => ({
+  ScreenScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("../../components/ui/AppText", () => ({
+  AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+}));
+vi.mock("./components/SettingsScreen", () => ({
+  SettingsScreen: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("./components/SettingsSection", () => ({
+  SettingsSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
+}));
+vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
+  useSettingsEnvironmentMenu: () => ({
+    title: "Filter",
+    icon: "line.3.horizontal.decrease",
+    items: [],
+  }),
+}));
+vi.mock("./settings-environment-filter", () => ({
+  useSettingsEnvironmentFilter: () => ({ selectedTargets: mocks.targets }),
+}));
+vi.mock("./ClaudeAccounts", () => ({
+  AddClaudeAccount: () => null,
+  ClaudeAccount: () => null,
+}));
+vi.mock("./SubscriptionSignInSheet", () => ({ SubscriptionSignInSheet: () => null }));
+vi.mock("../terminal/nativeTerminalModule", () => ({
+  hasNativeTerminalSurface: () => mocks.nativeTerminal,
+}));
+vi.mock("../terminal/NativeTerminalSurface", () => ({
+  TerminalSurface: (props: { buffer: string; onInput: (data: string) => void }) => {
+    mocks.terminal = props;
+    return <div data-sign-in-terminal={props.buffer} />;
+  },
+}));
+
+import { SettingsProviderAccountsRouteScreen } from "./SettingsProviderAccountsRouteScreen.tsx";
+
+const USER_CODE = "TEST-CODE";
+const PAGE = "https://auth.openai.com/activate";
+const PROMPT = "https://claude.ai/login\nPaste code here if prompted";
+
+function provider(input: {
+  readonly instanceId: string;
+  readonly driver: ServerProvider["driver"];
+  readonly auth?: ServerProvider["auth"];
+}): ServerProvider {
+  return {
+    instanceId: ProviderInstanceId.make(input.instanceId),
+    driver: input.driver,
+    displayName: input.driver === "claudeAgent" ? "Claude" : "Codex",
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "ready",
+    auth: input.auth ?? { status: "unauthenticated" },
+    checkedAt: "2026-12-03T00:00:00.000Z",
+    models: [],
+    slashCommands: [],
+    skills: [],
+    setup: { canAuthenticate: true, canInstall: false },
+  };
+}
+
+function auth(input: Partial<ProviderAuthState> & { instanceId: string }): ProviderAuthState {
+  return {
+    instanceId: ProviderInstanceId.make(input.instanceId),
+    phase: input.phase ?? "idle",
+    flowId: input.flowId ?? null,
+    authorizationUrl: input.authorizationUrl ?? null,
+    expiresAt: null,
+    message: input.message ?? null,
+    ...(input.methods ? { methods: input.methods } : {}),
+    interaction: input.interaction ?? null,
+  };
+}
+
+function target(environmentId: string, label: string) {
+  return {
+    environmentId: EnvironmentId.make(environmentId),
+    label,
+    serverConfig: { managedPolicy: undefined },
+  };
+}
+
+async function renderScreen() {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(<SettingsProviderAccountsRouteScreen />);
+  });
+  return {
+    container,
+    async rerender() {
+      await act(async () => {
+        root.render(<SettingsProviderAccountsRouteScreen />);
+      });
+    },
+    async unmount() {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    },
+  };
+}
+
+function button(container: HTMLElement, label: string) {
+  const match = [...container.querySelectorAll("button")].find((entry) =>
+    `${entry.getAttribute("aria-label") ?? ""} ${entry.textContent ?? ""}`.includes(label),
+  );
+  if (match) return match;
+  const labels = [...container.querySelectorAll("button")].map(
+    (entry) => `${entry.getAttribute("aria-label") ?? ""} | ${entry.textContent ?? ""}`,
+  );
+  throw new Error(`No button including ${JSON.stringify(label)}. Buttons: ${labels.join(" || ")}`);
+}
+
+describe("Android host sign-in", () => {
+  afterEach(() => {
+    mocks.nativeTerminal = false;
+    mocks.terminal = null;
+    mocks.inputs = [];
+    mocks.providers = new Map();
+    mocks.auth = new Map();
+    mocks.targets = [];
+    mocks.commands.start.mockClear();
+    mocks.commands.respond.mockClear();
+    mocks.commands.cancel.mockClear();
+  });
+
+  it("shows the selected host and device code, then the fixture account after approval", async () => {
+    const native = provider({ instanceId: "codex-native", driver: "codex" });
+    mocks.targets = [target("nix-host", "Nix host")];
+    mocks.providers = new Map([["nix-host", [native]]]);
+    mocks.auth.set(
+      "codex-native",
+      auth({
+        instanceId: "codex-native",
+        phase: "waiting",
+        flowId: "flow-device",
+        message: "Complete sign-in to continue.",
+        authorizationUrl: PAGE,
+        methods: [
+          {
+            id: "chatgpt-device-code",
+            name: "Sign in with device code",
+            description: null,
+            type: "agent",
+          },
+        ],
+        interaction: {
+          type: "deviceCode",
+          id: "interaction-device",
+          url: PAGE,
+          userCode: USER_CODE,
+        },
+      }),
+    );
+    const screen = await renderScreen();
+    expect(screen.container.textContent).toContain("Nix host");
+    expect(screen.container.textContent).toContain(USER_CODE);
+    await act(async () => {
+      button(screen.container, "Cancel Codex sign-in").dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+    });
+    expect(mocks.commands.cancel).toHaveBeenCalledWith({
+      environmentId: EnvironmentId.make("nix-host"),
+      input: { instanceId: ProviderInstanceId.make("codex-native"), flowId: "flow-device" },
+    });
+
+    native.auth = { status: "authenticated", type: "chatgpt", email: "fixture-codex@example.com" };
+    mocks.auth.set(
+      "codex-native",
+      auth({
+        instanceId: "codex-native",
+        phase: "succeeded",
+        message: "Sign-in complete.",
+        methods: [
+          {
+            id: "chatgpt-device-code",
+            name: "Sign in with device code",
+            description: null,
+            type: "agent",
+          },
+        ],
+      }),
+    );
+    await screen.rerender();
+    expect(screen.container.textContent).toContain("Signed in");
+    const accountRow = button(screen.container, "Codex, Nix host · Signed in");
+    expect(accountRow.textContent).toContain("••••••@••••••");
+    expect(accountRow.textContent).not.toContain("fixture-codex@example.com");
+    await act(async () => {
+      accountRow.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(accountRow.textContent).toContain("fixture-codex@example.com");
+    await screen.unmount();
+  });
+
+  it("shows a managed host as unable to start device-code sign-in", async () => {
+    mocks.targets = [target("managed-host", "Managed host")];
+    mocks.providers = new Map([
+      ["managed-host", [provider({ instanceId: "codex-managed", driver: "codex" })]],
+    ]);
+    mocks.auth.set(
+      "codex-managed",
+      auth({
+        instanceId: "codex-managed",
+        methods: [
+          { id: "chatgpt", name: "Sign in with ChatGPT", description: null, type: "agent" },
+        ],
+      }),
+    );
+    const screen = await renderScreen();
+    expect(screen.container.textContent).toContain("Managed host");
+    expect(screen.container.textContent).toContain(
+      "This host does not offer device-code sign-in from the phone.",
+    );
+    expect(
+      [...screen.container.querySelectorAll("button")].some((entry) =>
+        `${entry.getAttribute("aria-label") ?? ""} ${entry.textContent ?? ""}`.includes(
+          "Sign in to Codex",
+        ),
+      ),
+    ).toBe(false);
+    expect(mocks.commands.start).not.toHaveBeenCalled();
+    await screen.unmount();
+  });
+
+  it("writes a Claude code into the same host prompt and keeps it out of a form", async () => {
+    mocks.nativeTerminal = true;
+    mocks.targets = [target("nix-host", "Nix host")];
+    mocks.providers = new Map([
+      ["nix-host", [provider({ instanceId: "claude-native", driver: "claudeAgent" })]],
+    ]);
+    mocks.auth.set(
+      "claude-native",
+      auth({
+        instanceId: "claude-native",
+        phase: "waiting",
+        flowId: "flow-claude",
+        message: "Complete sign-in to continue.",
+        methods: [
+          {
+            id: "claude-host-login",
+            name: "Sign in with Claude",
+            description: null,
+            type: "agent",
+          },
+        ],
+        interaction: { type: "terminal", id: "interaction-claude", output: PROMPT },
+      }),
+    );
+    const screen = await renderScreen();
+    expect(
+      screen.container
+        .querySelector("[data-sign-in-terminal]")
+        ?.getAttribute("data-sign-in-terminal"),
+    ).toBe(PROMPT);
+    expect(screen.container.textContent).not.toContain("Return to sign-in");
+    expect(mocks.inputs).toEqual([]);
+    await act(async () => {
+      mocks.terminal?.onInput("fixture-code");
+      await Promise.resolve();
+    });
+    expect(mocks.commands.respond).toHaveBeenCalledWith({
+      environmentId: EnvironmentId.make("nix-host"),
+      input: {
+        instanceId: ProviderInstanceId.make("claude-native"),
+        flowId: "flow-claude",
+        interactionId: "interaction-claude",
+        response: { type: "terminal", data: "fixture-code" },
+      },
+    });
+    expect(screen.container.textContent).not.toContain("fixture-code");
+    expect(mocks.inputs).toEqual([]);
+    await screen.unmount();
+  });
+
+  it("does not offer a code field when the phone has no sign-in terminal", async () => {
+    mocks.targets = [target("nix-host", "Nix host")];
+    mocks.providers = new Map([
+      ["nix-host", [provider({ instanceId: "claude-native", driver: "claudeAgent" })]],
+    ]);
+    mocks.auth.set(
+      "claude-native",
+      auth({
+        instanceId: "claude-native",
+        phase: "waiting",
+        flowId: "flow-claude",
+        message: "Complete sign-in to continue.",
+        methods: [
+          {
+            id: "claude-host-login",
+            name: "Sign in with Claude",
+            description: null,
+            type: "agent",
+          },
+        ],
+        interaction: { type: "terminal", id: "interaction-claude", output: PROMPT },
+      }),
+    );
+    const screen = await renderScreen();
+    expect(screen.container.querySelector("[data-sign-in-terminal]")).toBeNull();
+    expect(screen.container.textContent).toContain("cannot attach to the host prompt");
+    expect(screen.container.textContent).not.toContain("Return to sign-in");
+    expect(mocks.inputs).toEqual([]);
+    expect(mocks.commands.respond).not.toHaveBeenCalled();
+    await screen.unmount();
+  });
+});

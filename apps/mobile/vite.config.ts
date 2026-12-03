@@ -5,6 +5,8 @@ import "vite-plus/test/config";
 
 const reactTests = [
   "src/features/settings/SubscriptionSignInSheet.test.tsx",
+  "src/features/settings/SubscriptionHostSignIn.test.tsx",
+  "src/features/usage/UsageSubscriptionSignIn.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/threads/LinkedThreadSheet.test.tsx",
   "src/features/workflows/WorkflowStepCard.test.tsx",

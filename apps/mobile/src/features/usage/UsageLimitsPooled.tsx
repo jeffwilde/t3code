@@ -688,7 +688,12 @@ function MissingSubscriptionSignIn({
             {gt`Sign in to ${{ provider: link.label }}`}
           </Text>
           <Text className="text-sm text-foreground-muted">
-            {gt`The selected host is not signed in. Included allowance and an API key are separate from this account.`}
+            {gt`${{
+              host: link.hosts
+                .filter((host) => host.status === "missing")
+                .map((host) => host.environmentLabel)
+                .join(", "),
+            }} is not signed in. Included allowance and an API key are separate from this account.`}
           </Text>
         </Pressable>
       ))}

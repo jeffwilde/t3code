@@ -12,7 +12,7 @@ import {
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { appendOutput, EMPTY_TERMINAL_OUTPUT_STATE } from "@t3tools/client-runtime/state/terminal";
+import type { TerminalOutputState } from "@t3tools/client-runtime/state/terminal";
 import { useAtomValue } from "@effect/atom-react";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
@@ -273,6 +273,21 @@ function canManageProvider(provider: ServerProvider) {
   );
 }
 
+/** Static host-prompt text. Keystrokes stay out of this snapshot and go straight to the host. */
+function hostPromptOutput(output: string): TerminalOutputState {
+  const retainedBytes = new TextEncoder().encode(output).byteLength;
+  return {
+    generation: 1,
+    chunks:
+      output.length === 0 ? [] : [{ startOffset: 0, data: output, byteLength: retainedBytes }],
+    retainedBytes,
+    resetVersion: 0,
+    nextOffset: output.length,
+    sequenceState: 0,
+    textStartOffset: 0,
+  };
+}
+
 function HostPromptTerminal({
   terminalKey,
   output,
@@ -284,10 +299,7 @@ function HostPromptTerminal({
   readonly disabled: boolean;
   readonly onInput: (data: string) => void;
 }) {
-  const terminalOutput = useMemo(
-    () => appendOutput({ ...EMPTY_TERMINAL_OUTPUT_STATE, generation: 1 }, output, 64 * 1024),
-    [output],
-  );
+  const terminalOutput = useMemo(() => hostPromptOutput(output), [output]);
   return (
     <View className="h-60 overflow-hidden rounded-lg border border-border-subtle">
       <TerminalSurface
@@ -298,6 +310,7 @@ function HostPromptTerminal({
         readOnly={disabled}
         autoFocus={!disabled}
         onInput={onInput}
+        onPaste={onInput}
         onResize={() => {}}
       />
     </View>
