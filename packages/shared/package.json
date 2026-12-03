@@ -475,6 +475,18 @@
       "types": "./src/fleetFixtures.ts",
       "import": "./src/fleetFixtures.ts"
     },
+    "./fleet/adapters/attach-service": {
+      "types": "./src/fleet/adapters/attach-service/attachService.ts",
+      "import": "./src/fleet/adapters/attach-service/attachService.ts"
+    },
+    "./fleet/adapters/liveplane": {
+      "types": "./src/fleet/adapters/liveplane/feed.ts",
+      "import": "./src/fleet/adapters/liveplane/feed.ts"
+    },
+    "./fleet/adapters/robo": {
+      "types": "./src/fleet/adapters/robo/config.ts",
+      "import": "./src/fleet/adapters/robo/config.ts"
+    },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
       "import": "./src/desktopAppControl.ts"

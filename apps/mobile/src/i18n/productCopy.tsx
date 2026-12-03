@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { createElement, type ComponentProps } from "react";
 import { T as BaseT, useGT as useGTBase, useMessages as useMessagesBase } from "gt-react-native";
 
 import { brand } from "./brandCopy";
@@ -35,12 +35,13 @@ export function useMessages(): ReturnType<typeof useMessagesBase> {
   >;
 }
 
-/** Plain-string sentences keep their translation, then take the fleet product name. */
+/** Plain-string sentences that name the vendor product take the fleet name; the rest render gt-react-native's T. */
 export function T(props: ComponentProps<typeof BaseT>) {
   const gt = useGTBase();
-  if (typeof props.children === "string") {
+  // gt() misses the JSX-hash catalog entry of a <T>, so use it only where brand() changes the text.
+  if (typeof props.children === "string" && brand(props.children) !== props.children) {
     const translated = gt(props.children);
     return <>{typeof translated === "string" ? brand(translated) : translated}</>;
   }
-  return <BaseT {...props} />;
+  return createElement(BaseT, props);
 }

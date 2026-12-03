@@ -1,8 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
+import { AuthStandardClientScopes } from "./auth.ts";
 import { ExecutionEnvironmentCapabilities } from "./environment.ts";
 import {
+  FLEET_OPERATION_REQUIRED_SCOPES,
+  fleetOperationRequiredScopes,
   FleetHostRecord,
   FleetOperation,
   FleetOperationStartInput,
@@ -173,6 +176,48 @@ describe("fleet contracts", () => {
         ],
       }).credentials?.[0]?.custodian,
     ).toBe("host-a");
+
+    const deploying = decode(FleetHostRecord)({
+      ...record,
+      change: {
+        policy: { push: "merge", deploy: "automatic" },
+        lastDeploy: { phase: "waiting-for-idle", finishedAt: "2026-12-03T12:00:00.000Z" },
+      },
+    });
+    expect(deploying.change.lastDeploy?.phase).toBe("waiting-for-idle");
+    expect(deploying.change.lastDeploy?.revision).toBeUndefined();
+    const newerDeployService = decode(FleetHostRecord)({
+      ...record,
+      change: {
+        policy: { push: "merge", deploy: "automatic" },
+        deployedRevision: "0123456789abcdef",
+        lastDeploy: {
+          revision: "0123456789abcdef",
+          phase: "rolling-back",
+          finishedAt: "2026-12-03T12:00:00.000Z",
+        },
+      },
+    });
+    expect(newerDeployService.change.lastDeploy).toBeUndefined();
+    expect(newerDeployService.change.deployedRevision).toBe("0123456789abcdef");
+
+    const policyChange = decode(FleetOperationStartInput)({
+      request: { kind: "policy.change", policy: { push: "merge", deploy: "ask" } },
+      proof: { approval: "fake-approval" },
+    });
+    expect(policyChange.request.kind).toBe("policy.change");
+    expect(FLEET_OPERATION_REQUIRED_SCOPES["policy.change"]).toEqual(
+      FLEET_OPERATION_REQUIRED_SCOPES["host.remove"],
+    );
+    // A member receives the fleet's credentials, so adding one takes an owner-grade session.
+    expect(FLEET_OPERATION_REQUIRED_SCOPES["host.add"]).toEqual(AuthStandardClientScopes);
+    // A settings body needs what the same patch needs on one host, here project scripts.
+    expect(
+      fleetOperationRequiredScopes({
+        kind: "settings.change",
+        patch: { defaultProjectScripts: [] },
+      }),
+    ).toContain("orchestration:operate");
 
     const start = decode(FleetOperationStartInput)({
       request: { kind: "settings.change", patch: { linkedEnvironmentsEnabled: true } },

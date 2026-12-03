@@ -5577,6 +5577,8 @@
   ],
   "c0866aaf188ceac1": [["hour"], " today"],
   "0104ebdbc1ec7df1": [["hour"], " yesterday"],
+  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
+  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
   "d940d01c67aba38b": "Overall",
   "94edf69eaf5edc87": "All usage on your plan this billing cycle.",
   "9de99270831274a7": "Cursor Models",
@@ -6547,6 +6549,7 @@
       }
     ]
   ],
+  "51b7a4502718bb66": "Unlimited",
   "3625dcd6c3fe7c45": "No limits available",
   "2d5547e5bb344a77": [
     [
@@ -7586,6 +7589,7 @@
   "e5303c69b96c06dc": "Review changes",
   "d06b4f34bb41ab30": "Copy PR link or thread",
   "ee6c5844f9bfa854": "Share with guest",
+  "37217296b2d03faf": "Move to project…",
   "338147cdb95ab166": "Continue on another machine",
   "4e5476e3ca5fb3ab": ["New thread · ", ["environment"]],
   "f101ed3586e8039c": "Close command palette",
@@ -7628,6 +7632,7 @@
   "b7dc7d87177ab427": "The project was created but has not reached this device yet. It will appear in the project list once the connection catches up.",
   "f547f83be0bbe900": "Created without a first commit",
   "9311d191093f2b50": ["Could not create the ", ["provider"], " repository"],
+  "3b89afbe41e33667": "Folder path",
   "ea5758af01cd62b9": "Start or reconnect an environment before adding a project.",
   "e0d8f72e5eb2c0a9": [["provider"], " repository"],
   "50202720d8a9c7b6": "Clone from a remote URL",
@@ -7651,6 +7656,9 @@
   "47d6ff1f1ce9259b": "Create project",
   "773b27e0db18f18e": "Add existing project",
   "ba013365eeb16a3c": "Open a folder or clone a repository",
+  "a2b6a9bf7a33afb7": "Change project folder",
+  "e7bd97e7e42f893c": "Choose a workspace folder",
+  "39db243430e8a76e": "Use folder",
   "a0f6a0dbc5d114e1": "A message is still waiting to send from this device. Send or discard it first.",
   "36ece9a6a959f73c": "Could not start the clone.",
   "314c0ce228e82d6e": "Clone destination",
@@ -9120,7 +9128,11 @@
   "14e2cedff2cdec36": ["Could not save the ", ["provider"], " account."],
   "2b2a670d42a82cb0": "Turned off",
   "2c5ad3233c3687d6": "Signed in",
-  "2da10feda785e931": "Not signed in",
+  "39038306c945e8b7": [
+    "Not signed in on ",
+    ["environment"],
+    ". Sign in starts Claude Code on this host."
+  ],
   "0ff2465b58b32b0c": "Not installed",
   "be53fcb88a74fd09": "Edit",
   "9b8cb359d2026cd5": ["Remove ", ["account"], "?"],
@@ -9132,21 +9144,19 @@
   "9b65a664cac0ff3b": "Default config folder",
   "01b8416f538d6481": [["account"], " options"],
   "0ed4879986a0ea7c": ["Add ", ["provider"], " account"],
-  "b44ae3182f1aa316": [
+  "56db76537d754288": [
     "Use a ",
     ["provider"],
-    " config folder that is already signed in on this server."
+    " config folder that is already signed in on this host. This does not copy a session from another host."
   ],
-  "f86c9de8d9bae612": [
+  "ade940aa38bf4863": [
     "Point at a ",
     ["variable"],
     " folder on ",
     ["environment"],
-    " where ",
+    ". Sign in from this phone starts ",
     ["product"],
-    " is already signed in. Sign in there with the ",
-    ["cli"],
-    " first."
+    " there. A folder that is already signed in is not copied from another host."
   ],
   "9c239cd8bbce4799": "Account name",
   "a68b246164e32833": "Name, e.g. Work",
@@ -9522,10 +9532,18 @@
     ["environment"],
     "'s providers but can't change their settings."
   ],
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "7b09352f3267f212": "Subscriptions",
+  "0a9da88de55937b9": "API keys",
   "caa7d94f4b91f896": "Could not update provider sign-in.",
+  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Discovering sign-in methods…",
+  "5a7fc2a11f70ca93": "Checking this host's sign-in.",
+  "0656957353430883": "This host does not offer device-code sign-in from the phone.",
+  "f8e4614e8deffc10": "This host does not offer Mistral AI Studio sign-in from the phone.",
   "706a381ab54273c1": "No in-app sign-in advertised. Follow the provider's docs to finish setup.",
   "e127a4080352792f": "Connect to load models",
+  "2da10feda785e931": "Not signed in",
   "4a5edce8eacf5f5a": "Remove incomplete connection",
   "5f8eaa146e285169": "Sign out?",
   "8f1fce0f4909c836": [
@@ -9544,13 +9562,17 @@
   "d2c60c72dce56502": "Sign in",
   "54696ff0d5fe1b8e": "Connect",
   "ee2a86b9e8fc959c": ["Connect to ", ["provider"]],
-  "19c9f7874920b6af": "Terminal response",
-  "589f0207741dde84": "Send response",
-  "5124470f73c12ee5": "Final localhost URL",
   "667cfc8bcb7590ba": "Open sign-in page",
   "46537f0d9f731ba8": "Could not open the sign-in page.",
+  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "5124470f73c12ee5": "Final localhost URL",
   "f40cc9d7837350f8": "Hides the account email",
   "0adc7b8dee7ac46e": "Reveals the account email",
+  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
+  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
+  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
+  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "16bc6f6dc21e6167": "Select a connected environment.",
   "229961ee1c32a532": "Limited permissions",
   "7cc151a4ae532ee7": "Configure a provider with in-app sign-in in web or desktop Settings.",
@@ -9877,6 +9899,7 @@
   "de8c535b20542f32": "Forget",
   "c067130b3f0daf9d": ["Forget ", ["title"]],
   "a71ffae963a09dca": "Select a setting",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Top",
   "0406a08168fb1f93": "Middle",
   "a115c2a37255cde3": "Bottom",
@@ -10896,6 +10919,7 @@
   "2d70e3b344c65591": "The conversation couldn't be displayed",
   "84f4cf2931251360": "Send feedback to decline this request",
   "071b8c1c6ac06f60": "Send a message to decline and redirect the agent",
+  "4cf9f622f256004d": "Workspace folder missing",
   "3931dd33281646aa": "Starting the task…",
   "1e4799a24780496c": "Copy prompt link",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
@@ -11254,6 +11278,16 @@
   ],
   "ad759f5617a56aad": "Its thread is not available yet",
   "2a61b633ec5035a5": "No agents yet",
+  "16b4c53c12aac779": "Choose folder",
+  "73ec94623d406aa9": "Continue without project",
+  "82bae19370780d87": "Check again",
+  "498701a5b08b60f0": "Move thread to project",
+  "fcd156036dc2d6e9": "Could not change the workspace.",
+  "6984eaf8ef935d1e": "Move thread",
+  "0ee67c40e79362f8": "Workspace folder missing",
+  "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
+  "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
+  "6837963e9a802a65": "Current folder",
   "d78f456d2f703d4b": ["Resumes ", ["date"], "."],
   "d9bd02973d2041d5": ["Reset ", ["date"], "."],
   "08dda9f2f412fd4b": ["Resets ", ["date"], "."],
@@ -11745,6 +11779,10 @@
   ],
   "748868c96e771b99": "Select an environment to see limits.",
   "51aa0219340d940c": "No provider on the selected environments reports subscription limits.",
+  "ad3c31fced43f7ba": [
+    ["host"],
+    " is not signed in. Included allowance and an API key are separate from this account."
+  ],
   "1d27750e85c2b8dc": "Account",
   "d0fa717d49d42313": "Hide account email",
   "9028c87074e02483": "Reveal account email",
@@ -11764,6 +11802,14 @@
     },
     " ",
     "left"
+  ],
+  "3ff81a3f874ebb4b": "left",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
   ],
   "ef6f24ec951d5f6b": [
     {
@@ -12593,24 +12639,5 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-  "37217296b2d03faf": "Move to project…",
-  "3b89afbe41e33667": "Folder path",
-  "a2b6a9bf7a33afb7": "Change project folder",
-  "e7bd97e7e42f893c": "Choose a workspace folder",
-  "39db243430e8a76e": "Use folder",
-  "4cf9f622f256004d": "Workspace folder missing",
-  "16b4c53c12aac779": "Choose folder",
-  "73ec94623d406aa9": "Continue without project",
-  "82bae19370780d87": "Check again",
-  "498701a5b08b60f0": "Move thread to project",
-  "fcd156036dc2d6e9": "Could not change the workspace.",
-  "6984eaf8ef935d1e": "Move thread",
-  "0ee67c40e79362f8": "Workspace folder missing",
-  "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
-  "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
-  "6837963e9a802a65": "Current folder",
-  "95a7c30fdad920bd": "Mistral's own harness over ACP spends this pool.",
-  "1d140c7541d6cfd2": "A third-party harness spends this pool.",
-  "6672ca5d2b59f467": [{"i":1,"v":"v"}," remaining"]
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
 }

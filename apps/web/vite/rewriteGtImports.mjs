@@ -20,8 +20,9 @@ export function splitSpecifiers(inner) {
 
 /** Move T, useGT, and useMessages to the fleet wrapper. Other gt-react imports stay. */
 export function rewriteGtImports(code, packageName, replacement) {
+  // The clause is one brace list, so a match cannot run from an earlier import into this one.
   const pattern = new RegExp(
-    String.raw`(^[ \t]*)import\s+([\s\S]*?)\s+from\s+(['"])${packageName}\3\s*;?`,
+    String.raw`(^[ \t]*)import\s+(\{[^{}]*\})\s+from\s+(['"])${packageName}\3\s*;?`,
     "gm",
   );
   return code.replace(pattern, (full, indent, clause, quote) => {
@@ -32,7 +33,10 @@ export function rewriteGtImports(code, packageName, replacement) {
     const branded = [];
     const rest = [];
     for (const spec of splitSpecifiers(brace[1])) {
-      const imported = spec.replace(/^type\s+/, "").split(/\s+as\s+/)[0].trim();
+      const imported = spec
+        .replace(/^type\s+/, "")
+        .split(/\s+as\s+/)[0]
+        .trim();
       if (!spec.startsWith("type ") && BRANDED.has(imported)) branded.push(spec);
       else rest.push(spec);
     }
