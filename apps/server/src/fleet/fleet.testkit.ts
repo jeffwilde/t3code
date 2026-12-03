@@ -1,0 +1,190 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Effect's crypto has no ECDSA key pairs or signing.
+/**
+ * Fleet test hosts: each a real fleet core over its own state directory, settings and policy,
+ * joined to the others by an in-process network; and an owner client with one device key that
+ * registers it on hosts and signs approvals the way the apps do.
+ */
+import * as NodeCrypto from "node:crypto";
+
+import * as NodeCryptoLayer from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import {
+  AuthAdministrativeClientScopes,
+  AuthSessionId,
+  EnvironmentId,
+  type FleetError,
+  type AuthEnvironmentScope,
+  type ChangePolicy,
+  type ConfigOwnership,
+  type ExecutionEnvironmentDescriptor,
+  type ManagedPolicyDocument,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import type { DpopPublicJwk } from "@t3tools/shared/dpop";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import * as SessionStore from "../auth/SessionStore.ts";
+import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as InstallationService from "../installation/InstallationService.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
+import { FLEET_APPROVAL_TYP, type FleetApprovalPayload } from "./fleetApproval.ts";
+import * as FleetDelivery from "./FleetDelivery.ts";
+import * as FleetHostRecords from "./FleetHostRecords.ts";
+import * as FleetService from "./FleetService.ts";
+import * as FleetTransport from "./FleetTransport.ts";
+
+export interface TestHostOptions {
+  readonly name: string;
+  readonly configOwnership?: ConfigOwnership;
+  readonly changePolicy?: ChangePolicy;
+  readonly policy?: ManagedPolicyDocument;
+  readonly providers?: ReadonlyArray<ServerProvider>;
+}
+
+const makeHostLayer = (
+  network: FleetTransport.InProcessFleetNetwork,
+  environmentId: EnvironmentId,
+  sessions: Map<string, ReadonlyArray<AuthEnvironmentScope>>,
+  options: TestHostOptions,
+) =>
+  FleetService.makeLayerCore(FleetTransport.layerInProcess(network, environmentId)).pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.succeed(
+          ServerEnvironment.ServerEnvironment,
+          ServerEnvironment.ServerEnvironment.of({
+            getEnvironmentId: Effect.succeed(environmentId),
+            getDescriptor: Effect.succeed({
+              environmentId,
+              label: options.name,
+              platform: { os: "linux", arch: "x64" },
+              serverVersion: "0.0.0-test",
+              capabilities: { repositoryIdentity: true },
+            } as ExecutionEnvironmentDescriptor),
+          }),
+        ),
+        Layer.succeed(
+          InstallationService.InstallationService,
+          InstallationService.InstallationService.of({
+            read: Effect.succeed({
+              evidence: { executableRealPath: "/opt/t3/bin/t3", readOnly: false },
+              route: undefined,
+              declarationTrusted: false,
+              configOwnership: options.configOwnership ?? "app-owned",
+              configRepositoryPath: undefined,
+              changePolicy: options.changePolicy ?? { push: "pull-request", deploy: "automatic" },
+              skills: [],
+            }),
+          }),
+        ),
+        Layer.succeed(ProviderRegistry.ProviderRegistry, {
+          getProviders: Effect.succeed(options.providers ?? []),
+        } as unknown as ProviderRegistry.ProviderRegistry["Service"]),
+        Layer.succeed(SessionStore.SessionStore, {
+          listActive: () =>
+            Effect.sync(() => [...sessions].map(([sessionId, scopes]) => ({ sessionId, scopes }))),
+        } as unknown as SessionStore.SessionStore["Service"]),
+        ManagedPolicy.layerTest(options.policy),
+        ServerSettings.ServerSettingsService.layerTest(),
+        ServerConfig.layerTest(process.cwd(), { prefix: `t3-fleet-${options.name}-` }),
+      ),
+    ),
+    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCryptoLayer.layer)),
+  );
+
+export type TestHostServices = Layer.Success<ReturnType<typeof makeHostLayer>>;
+
+export interface TestHost {
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  /** Live sessions on this host and their scopes; tests add and revoke them. */
+  readonly sessions: Map<string, ReadonlyArray<AuthEnvironmentScope>>;
+  readonly context: Context.Context<TestHostServices>;
+}
+
+/** A host joined to `network`, answering deliveries and record reads as a member would. */
+export const makeTestHost = Effect.fn("fleetTestHosts.makeTestHost")(function* (
+  network: FleetTransport.InProcessFleetNetwork,
+  options: TestHostOptions,
+) {
+  const environmentId = EnvironmentId.make(`host-${options.name}`);
+  const sessions = new Map<string, ReadonlyArray<AuthEnvironmentScope>>();
+  const context = yield* Layer.build(makeHostLayer(network, environmentId, sessions, options)).pipe(
+    Effect.orDie,
+  );
+  const delivery = Context.get(context, FleetDelivery.FleetDelivery);
+  const records = Context.get(context, FleetHostRecords.FleetHostRecords);
+  network.register(environmentId, {
+    deliver: (message, from) =>
+      delivery.deliver(message._tag === "approval" ? message : { ...message, from }),
+    hostRecord: records.own,
+  });
+  return { environmentId, name: options.name, sessions, context } satisfies TestHost;
+});
+
+export const onHost = <A, E>(host: TestHost, effect: Effect.Effect<A, E, TestHostServices>) =>
+  Effect.provide(effect, host.context);
+
+/** An owner client app with one device key, holding sessions on the hosts it pairs with. */
+export interface TestOwner {
+  readonly sign: (payload: FleetApprovalPayload) => string;
+  /** Opens a session on `host` with `scopes` and registers the device key from it. */
+  readonly pair: (
+    host: TestHost,
+    scopes?: ReadonlyArray<AuthEnvironmentScope>,
+  ) => Effect.Effect<AuthSessionId, FleetError>;
+}
+
+let sessionCounter = 0;
+
+export function makeTestOwner(): TestOwner {
+  const { privateKey, publicKey } = NodeCrypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" }) as DpopPublicJwk;
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const sign = (payload: FleetApprovalPayload) => {
+    const input = `${encode({ typ: FLEET_APPROVAL_TYP, alg: "ES256", jwk })}.${encode(payload)}`;
+    const signature = NodeCrypto.sign("sha256", Buffer.from(input), {
+      key: privateKey,
+      dsaEncoding: "ieee-p1363",
+    }).toString("base64url");
+    return `${input}.${signature}`;
+  };
+  const pair = (
+    host: TestHost,
+    scopes: ReadonlyArray<AuthEnvironmentScope> = AuthAdministrativeClientScopes,
+  ) =>
+    Effect.gen(function* () {
+      sessionCounter += 1;
+      const sessionId = AuthSessionId.make(`session-${host.name}-${sessionCounter}`);
+      host.sessions.set(sessionId, scopes);
+      const keys = yield* onHost(host, FleetApprovalKeys.FleetApprovalKeys);
+      yield* keys.register({ jwk }, sessionId);
+      return sessionId;
+    });
+  return { sign, pair };
+}
+
+export function approvalPayload(input: {
+  readonly id: string;
+  readonly kind: string;
+  readonly targets: ReadonlyArray<TestHost>;
+  readonly body: FleetApprovalPayload["body"];
+  readonly iat: number;
+  readonly lifetimeSeconds?: number | null;
+}): FleetApprovalPayload {
+  return {
+    v: 1,
+    id: input.id,
+    kind: input.kind,
+    targets: input.targets.map((host) => host.environmentId),
+    iat: input.iat,
+    ...(input.lifetimeSeconds === null ? {} : { exp: input.iat + (input.lifetimeSeconds ?? 600) }),
+    body: input.body,
+  };
+}

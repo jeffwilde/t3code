@@ -1,0 +1,359 @@
+/**
+ * FleetDelivery - a host's side of a fleet change: it checks the owner's approval itself, applies each
+ * operation once with the newest change to each object winning, and acts only through its own services
+ * (trust design 5.3). In automatic mode it also takes a member's proposal of an eligible kind (5.4).
+ */
+import {
+  ChangePolicy,
+  defaultInstanceIdForDriver,
+  EnvironmentId,
+  FleetError,
+  FleetMember,
+  ProviderDriverKind,
+  ProviderInstanceConfig,
+  ProviderInstanceId,
+  ProviderInstanceMutation,
+  ServerSettingsPatch,
+  ServerSettingsPerHostKey,
+  type FleetOperationHostReason,
+  type FleetOperationKind,
+} from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as InstallationService from "../installation/InstallationService.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as FleetApprovals from "./FleetApprovals.ts";
+import type { FleetApprovalPayload } from "./fleetApproval.ts";
+import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
+import { asksBeforeApplying } from "./fleetChangePolicy.ts";
+import * as FleetLedger from "./FleetLedger.ts";
+import * as FleetMembership from "./FleetMembership.ts";
+
+/** Kinds a member may propose without a per-change approval, when this host's policy says so. */
+export const AUTOMATIC_ELIGIBLE: ReadonlySet<string> = new Set<FleetOperationKind>([
+  "agent.enable",
+  "agent.disable",
+  "agent.configure",
+  "settings.change",
+  "route.setup",
+]);
+
+/** One delivery: an owner approval, or a member's proposal under the owner's standing approval. */
+export type FleetDeliveryInput =
+  | { readonly _tag: "approval"; readonly approval: string }
+  | {
+      readonly _tag: "proposal";
+      readonly payload: FleetApprovalPayload;
+      readonly from: EnvironmentId;
+    };
+
+export const AgentEnableBody = Schema.Struct({
+  driver: ProviderDriverKind,
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+  instance: Schema.optionalKey(ProviderInstanceConfig),
+});
+const AgentDisableBody = Schema.Struct({ instanceId: ProviderInstanceId });
+const AgentConfigureBody = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  instance: ProviderInstanceConfig,
+});
+export const SettingsChangeBody = Schema.Struct({
+  patch: ServerSettingsPatch,
+  providerInstanceMutation: Schema.optionalKey(ProviderInstanceMutation),
+});
+/** The added host, and for that host the whole member list it joins (trust design 4.2). */
+export const HostAddBody = Schema.Struct({
+  member: FleetMember,
+  members: Schema.Array(FleetMember),
+});
+const HostRemoveBody = Schema.Struct({ environmentId: EnvironmentId });
+const PolicyChangeBody = Schema.Struct({ policy: ChangePolicy });
+
+const decodeAgentEnable = Schema.decodeUnknownEffect(AgentEnableBody);
+const decodeAgentDisable = Schema.decodeUnknownEffect(AgentDisableBody);
+const decodeAgentConfigure = Schema.decodeUnknownEffect(AgentConfigureBody);
+const decodeSettingsChange = Schema.decodeUnknownEffect(SettingsChangeBody);
+const decodeHostAdd = Schema.decodeUnknownEffect(HostAddBody);
+const decodeHostRemove = Schema.decodeUnknownEffect(HostRemoveBody);
+const decodePolicyChange = Schema.decodeUnknownEffect(PolicyChangeBody);
+const optionalSettingsChange = Schema.decodeUnknownOption(SettingsChangeBody);
+const optionalAgentEnable = Schema.decodeUnknownOption(AgentEnableBody);
+const optionalAgentDisable = Schema.decodeUnknownOption(AgentDisableBody);
+const optionalHostAdd = Schema.decodeUnknownOption(HostAddBody);
+const optionalHostRemove = Schema.decodeUnknownOption(HostRemoveBody);
+const optionalPolicyChange = Schema.decodeUnknownOption(PolicyChangeBody);
+
+const isPerHostKey = Schema.is(ServerSettingsPerHostKey);
+
+type StepResult = FleetLedger.FleetStepResult;
+
+const answer = (
+  phase: StepResult["phase"],
+  detail?: string,
+  reason?: FleetOperationHostReason,
+): StepResult => ({
+  phase,
+  ...(reason === undefined ? {} : { reason }),
+  ...(detail === undefined ? {} : { detail }),
+});
+
+const NOT_YET = "This host does not apply that kind of change yet.";
+
+/** What a change touches, for the newer-wins order; None when the body does not decode. */
+export function objectKeys(payload: FleetApprovalPayload): Option.Option<ReadonlyArray<string>> {
+  switch (payload.kind) {
+    case "settings.change":
+      return optionalSettingsChange(payload.body).pipe(
+        Option.map((body) => [
+          ...Object.entries(body.patch)
+            .filter(([, value]) => value !== undefined)
+            .map(([key]) => `settings:${key}`),
+          ...(body.providerInstanceMutation === undefined
+            ? []
+            : [`provider-instance:${body.providerInstanceMutation.instanceId}`]),
+        ]),
+      );
+    case "agent.enable":
+      return optionalAgentEnable(payload.body).pipe(
+        Option.map((body) => [
+          `provider-instance:${body.instanceId ?? defaultInstanceIdForDriver(body.driver)}`,
+        ]),
+      );
+    case "agent.disable":
+    case "agent.configure":
+      return optionalAgentDisable(payload.body).pipe(
+        Option.map((body) => [`provider-instance:${body.instanceId}`]),
+      );
+    case "host.add":
+      return optionalHostAdd(payload.body).pipe(
+        Option.map((body) => [`member:${body.member.environmentId}`]),
+      );
+    case "host.remove":
+      return optionalHostRemove(payload.body).pipe(
+        Option.map((body) => [`member:${body.environmentId}`]),
+      );
+    case FleetApprovals.POLICY_CHANGE_KIND:
+      return optionalPolicyChange(payload.body).pipe(Option.map(() => ["change-policy"]));
+    default:
+      return Option.none();
+  }
+}
+
+export class FleetDelivery extends Context.Service<
+  FleetDelivery,
+  {
+    readonly deliver: (input: FleetDeliveryInput) => Effect.Effect<StepResult, FleetError>;
+  }
+>()("t3/fleet/FleetDelivery") {}
+
+export const make = Effect.gen(function* () {
+  const environment = yield* ServerEnvironment.ServerEnvironment;
+  const approvals = yield* FleetApprovals.FleetApprovals;
+  const ledger = yield* FleetLedger.FleetLedger;
+  const membership = yield* FleetMembership.FleetMembership;
+  const settings = yield* ServerSettings.ServerSettingsService;
+  const installation = yield* InstallationService.InstallationService;
+  const policies = yield* FleetChangePolicyStore.FleetChangePolicyStore;
+
+  const upsertInstance = Effect.fn("FleetDelivery.upsertInstance")(function* (
+    instanceId: ProviderInstanceId,
+    change: (existing: ProviderInstanceConfig | undefined) => ProviderInstanceConfig,
+  ) {
+    const current = yield* settings.getSettings;
+    yield* settings.updateProviderInstance({
+      operation: "upsert",
+      instanceId,
+      instance: change(current.providerInstances[instanceId]),
+    });
+  });
+
+  /** Applies the change's live objects; settings errors come back as typed failures. */
+  const apply = Effect.fn("FleetDelivery.apply")(function* (
+    payload: FleetApprovalPayload,
+    live: ReadonlyArray<string>,
+    approver: string | undefined,
+  ) {
+    const self = yield* environment.getEnvironmentId;
+    switch (payload.kind) {
+      case "settings.change": {
+        const body = yield* decodeSettingsChange(payload.body);
+        const keys = new Set(live);
+        const patch = Object.fromEntries(
+          Object.entries(body.patch).filter(([key]) => keys.has(`settings:${key}`)),
+        ) as ServerSettingsPatch;
+        if (Object.keys(patch).some(isPerHostKey) && payload.targets.length !== 1) {
+          return answer("failed", "A per-host setting changes on one host at a time.");
+        }
+        const mutation = body.providerInstanceMutation;
+        if (mutation !== undefined && keys.has(`provider-instance:${mutation.instanceId}`)) {
+          yield* settings.updateProviderInstance(mutation, patch);
+        } else {
+          yield* settings.updateSettings(patch);
+        }
+        return answer("succeeded");
+      }
+      case "agent.enable": {
+        const body = yield* decodeAgentEnable(payload.body);
+        yield* upsertInstance(
+          body.instanceId ?? defaultInstanceIdForDriver(body.driver),
+          (existing) => ({
+            ...(existing ?? { driver: body.driver }),
+            ...body.instance,
+            enabled: true,
+          }),
+        );
+        return answer("succeeded");
+      }
+      case "agent.disable": {
+        const body = yield* decodeAgentDisable(payload.body);
+        yield* upsertInstance(body.instanceId, (existing) => ({
+          ...(existing ?? { driver: ProviderDriverKind.make(body.instanceId) }),
+          enabled: false,
+        }));
+        return answer("succeeded");
+      }
+      case "agent.configure": {
+        const body = yield* decodeAgentConfigure(payload.body);
+        yield* upsertInstance(body.instanceId, () => body.instance);
+        return answer("succeeded");
+      }
+      case "host.add": {
+        const body = yield* decodeHostAdd(payload.body);
+        const addedAt = DateTime.formatIso(yield* DateTime.now);
+        const stamp = (member: FleetMember): FleetMember => ({
+          ...member,
+          addedAt: member.addedAt ?? addedAt,
+          ...(approver === undefined ? {} : { addedBy: { approver } }),
+        });
+        if (body.member.environmentId === self) {
+          const others = body.members.filter((member) => member.environmentId !== self);
+          yield* membership.replace([stamp(body.member), ...others.map(stamp)]);
+        } else {
+          // A host bootstrapping a fleet joins it with its first addition.
+          const ownEntry = Option.isNone(yield* membership.member(self))
+            ? body.members.filter((member) => member.environmentId === self)
+            : [];
+          yield* membership.add([...ownEntry, body.member].map(stamp));
+        }
+        return answer("succeeded");
+      }
+      case "host.remove": {
+        const body = yield* decodeHostRemove(payload.body);
+        // A cooperative removed host forgets the fleet; a hostile one is no worse off.
+        if (body.environmentId === self) yield* membership.replace([]);
+        else yield* membership.remove(body.environmentId);
+        return answer("succeeded");
+      }
+      case FleetApprovals.POLICY_CHANGE_KIND: {
+        const body = yield* decodePolicyChange(payload.body);
+        yield* policies.set(body.policy);
+        return answer("succeeded");
+      }
+      default:
+        return answer("skipped", NOT_YET);
+    }
+  });
+
+  const acceptsProposal = Effect.fn("FleetDelivery.acceptsProposal")(function* (
+    kind: string,
+    from: EnvironmentId,
+  ) {
+    if (!AUTOMATIC_ELIGIBLE.has(kind)) return false;
+    const self = yield* environment.getEnvironmentId;
+    if (from !== self && Option.isNone(yield* membership.member(from))) return false;
+    const snapshot = yield* installation.read;
+    if (snapshot.configOwnership !== "app-owned") return false;
+    return !asksBeforeApplying(yield* policies.effective, kind);
+  });
+
+  /** The verified change, or this host's answer when it will not act on it. */
+  const admit = Effect.fn("FleetDelivery.admit")(function* (input: FleetDeliveryInput) {
+    const self = yield* environment.getEnvironmentId;
+    if (input._tag === "approval") {
+      return yield* approvals.verify(input.approval, self).pipe(
+        Effect.map((verified) => ({
+          payload: verified.payload as FleetApprovalPayload,
+          approver: verified.approver.keyId as string | undefined,
+        })),
+        Effect.catchTags({
+          FleetApprovalRefused: (refusal) =>
+            Effect.fail(
+              refusal.reason === "unknown-approver" ||
+                refusal.reason === "insufficient-scope" ||
+                refusal.reason === "expired"
+                ? answer("needs-user", refusal.message, refusal.reason)
+                : answer("failed", refusal.message),
+            ),
+        }),
+      );
+    }
+    if (!input.payload.targets.includes(self)) {
+      return yield* Effect.fail(answer("failed", "The proposal does not name this host."));
+    }
+    const accepted = yield* acceptsProposal(input.payload.kind, input.from).pipe(
+      Effect.orElseSucceed(() => false),
+    );
+    if (!accepted) {
+      return yield* Effect.fail(
+        answer("needs-user", "This host applies that change only with the owner's approval."),
+      );
+    }
+    return { payload: input.payload, approver: undefined };
+  });
+
+  const deliver = Effect.fn("FleetDelivery.deliver")(function* (input: FleetDeliveryInput) {
+    const admitted = yield* admit(input).pipe(Effect.result);
+    if (admitted._tag === "Failure") {
+      const failure = admitted.failure;
+      return yield* "phase" in failure ? Effect.succeed(failure) : Effect.fail(failure);
+    }
+    const { payload, approver } = admitted.success;
+    return yield* ledger.exclusive(
+      Effect.gen(function* () {
+        const done = yield* ledger.applied(payload.id);
+        if (Option.isSome(done)) return done.value;
+        const keys = objectKeys(payload);
+        if (Option.isNone(keys)) {
+          const unsupported = answer("skipped", NOT_YET);
+          yield* ledger.recordApplied(payload.id, unsupported);
+          return unsupported;
+        }
+        const stamp = { iat: payload.iat, id: payload.id };
+        const live = yield* ledger.current(keys.value, stamp);
+        if (live.length === 0) {
+          const superseded = answer(
+            "skipped",
+            "A newer change to the same setting was applied here.",
+            "superseded",
+          );
+          yield* ledger.recordApplied(payload.id, superseded);
+          return superseded;
+        }
+        const outcome = yield* apply(payload, live, approver).pipe(
+          Effect.catchTags({
+            ServerSettingsError: (error) =>
+              error.operation === "write-managed-setting" ||
+              error.operation === "use-disallowed-provider"
+                ? Effect.succeed(answer("failed", "The installation manages this setting here."))
+                : Effect.fail(new FleetError({ reason: "failed", detail: error.message })),
+            SchemaError: () =>
+              Effect.succeed(answer("failed", "The change is not valid on this host.")),
+          }),
+        );
+        if (outcome.phase === "succeeded") yield* ledger.recordObjects(live, stamp);
+        yield* ledger.recordApplied(payload.id, outcome);
+        return outcome;
+      }),
+    );
+  });
+
+  return FleetDelivery.of({ deliver });
+});
+
+export const layer = Layer.effect(FleetDelivery, make);
