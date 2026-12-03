@@ -341,6 +341,10 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getUpdateState: () => ipcRenderer.invoke(IpcChannels.UPDATE_GET_STATE_CHANNEL),
   setUpdateChannel: (channel, minimumVersion) =>
     ipcRenderer.invoke(IpcChannels.UPDATE_SET_CHANNEL_CHANNEL, { channel, minimumVersion }),
+  setClientUpdateBehavior: (behavior) =>
+    ipcRenderer.invoke(IpcChannels.UPDATE_SET_CLIENT_BEHAVIOR_CHANNEL, { behavior }),
+  reportRunningBackends: (servers) =>
+    ipcRenderer.invoke(IpcChannels.UPDATE_REPORT_BACKENDS_CHANNEL, servers),
   checkForUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL),
   downloadUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL),
   installUpdate: (expectedVersion) =>

@@ -301,6 +301,8 @@ export interface DesktopUpdateState {
   errorContext: "check" | "download" | "install" | null;
   canRetry: boolean;
   notAppliedVersion?: string;
+  /** Fleet desktop only. How this app installs a newer build. */
+  clientUpdateBehavior?: "automatic" | "delayed" | "manual";
   /** Off only because a managed policy rules out this channel; switching channels turns it on. */
   channelBlockedByPolicy?: true;
   /** The check failed only because this build's track differs from the saved `channel`. */
@@ -348,6 +350,7 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   errorContext: Schema.NullOr(Schema.Literals(["check", "download", "install"])),
   canRetry: Schema.Boolean,
   notAppliedVersion: Schema.optionalKey(Schema.String),
+  clientUpdateBehavior: Schema.optionalKey(Schema.Literals(["automatic", "delayed", "manual"])),
   channelBlockedByPolicy: Schema.optionalKey(Schema.Literal(true)),
   trackMismatch: Schema.optionalKey(Schema.Struct({ buildChannel: DesktopUpdateChannelSchema })),
 });
@@ -1251,6 +1254,21 @@ export interface DesktopBridge {
   downloadUpdate: () => Promise<DesktopUpdateActionResult>;
   /** With a version, installs only that downloaded build. */
   installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
+  /** Fleet desktop. Saves automatic, delayed, or manual app updates. Absent on older shells. */
+  setClientUpdateBehavior?: (
+    behavior: "automatic" | "delayed" | "manual",
+  ) => Promise<DesktopUpdateState>;
+  /**
+   * Fleet desktop. Session servers an upgrade would leave running.
+   * The app's own local server is marked replaced. Absent on older shells.
+   */
+  reportRunningBackends?: (
+    servers: readonly {
+      readonly serverVersion: string;
+      readonly orchestrationProtocol: number | null;
+      readonly replacedWithApp: boolean;
+    }[],
+  ) => Promise<void>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
   cliCommand: {
     getState: () => Promise<DesktopCliCommandState>;
