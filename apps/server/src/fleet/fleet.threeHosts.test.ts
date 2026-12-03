@@ -567,33 +567,50 @@ it.effect(
 
 it.effect("changing the change policy always needs the owner's approval", () =>
   Effect.gen(function* () {
-    const { alpha, beta } = yield* threeHosts();
+    const { alpha, beta, all } = yield* threeHosts();
     const owner = makeTestOwner();
-    yield* owner.pair(alpha);
+    yield* pairAll(owner, all);
+    yield* enrol(owner, all, 0);
     const iat = yield* nowSeconds;
     const loosened = { push: "merge" as const, deploy: "automatic" as const };
     const policyChange = approvalPayload({
       id: "op-policy",
       kind: "policy.change",
-      targets: [alpha],
+      targets: all,
       body: { policy: loosened },
-      iat,
+      iat: iat + 10,
     });
-    const proposed = yield* onHost(
-      alpha,
+    const proposedHere = yield* onHost(
+      beta,
       Effect.flatMap(FleetDelivery.FleetDelivery, (delivery) =>
-        delivery.deliver({ _tag: "proposal", payload: policyChange, from: beta.environmentId }),
+        delivery.deliver({ _tag: "proposal", payload: policyChange, from: alpha.environmentId }),
       ),
     );
-    assert.strictEqual(proposed.phase, "needs-user");
-    const effective = () =>
+    assert.strictEqual(proposedHere.phase, "needs-user");
+    const proposed = yield* propose(alpha, policyChange);
+    assert.deepStrictEqual(hostPhases(proposed, all), ["needs-user", "needs-user", "needs-user"]);
+    const effective = (host: TestHost) =>
       onHost(
-        alpha,
+        host,
         Effect.flatMap(FleetChangePolicyStore.FleetChangePolicyStore, (store) => store.effective),
       );
-    assert.deepStrictEqual(yield* effective(), { push: "pull-request", deploy: "automatic" });
-    assert.strictEqual((yield* deliver(alpha, owner.sign(policyChange))).phase, "succeeded");
-    assert.deepStrictEqual(yield* effective(), loosened);
+    for (const host of all) {
+      assert.deepStrictEqual(yield* effective(host), { push: "pull-request", deploy: "automatic" });
+    }
+    const approved = yield* onHost(
+      alpha,
+      Effect.flatMap(FleetOperations.FleetOperations, (operations) =>
+        operations.respond({
+          operationId: proposed.id,
+          environmentId: alpha.environmentId,
+          interactionId: "approve",
+          response: { type: "approval", approved: true },
+          proof: { approval: owner.sign(policyChange) },
+        }),
+      ),
+    );
+    assert.strictEqual((yield* settled(alpha, approved.id)).phase, "succeeded");
+    for (const host of all) assert.deepStrictEqual(yield* effective(host), loosened);
   }).pipe(Effect.scoped),
 );
 

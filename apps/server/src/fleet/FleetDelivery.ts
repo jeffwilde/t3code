@@ -138,7 +138,7 @@ export function objectKeys(payload: FleetApprovalPayload): Option.Option<Readonl
       return optionalHostRemove(payload.body).pipe(
         Option.map((body) => [`member:${body.environmentId}`]),
       );
-    case FleetApprovals.POLICY_CHANGE_KIND:
+    case "policy.change":
       return optionalPolicyChange(payload.body).pipe(Option.map(() => ["change-policy"]));
     default:
       return Option.none();
@@ -250,7 +250,7 @@ export const make = Effect.gen(function* () {
         else yield* membership.remove(body.environmentId);
         return answer("succeeded");
       }
-      case FleetApprovals.POLICY_CHANGE_KIND: {
+      case "policy.change": {
         const body = yield* decodePolicyChange(payload.body);
         yield* policies.set(body.policy);
         return answer("succeeded");

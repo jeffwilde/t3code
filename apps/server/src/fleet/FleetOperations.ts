@@ -88,6 +88,7 @@ export function requestFromApproval(
     case "agent.configure":
     case "settings.change":
     case "host.remove":
+    case "policy.change":
       return decodeRequest({ ...payload.body, kind: payload.kind });
     default:
       return Option.none();

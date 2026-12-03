@@ -6,8 +6,6 @@
  * @module FleetApprovals
  */
 import {
-  AuthAccessWriteScope,
-  AuthEnvironmentMaintainScope,
   AuthProvidersManageScope,
   FLEET_OPERATION_REQUIRED_SCOPES,
   FleetError,
@@ -27,20 +25,11 @@ import * as Schema from "effect/Schema";
 import * as FleetApprovalKeys from "./FleetApprovalKeys.ts";
 import { decodeFleetApproval, type FleetApprovalPayload } from "./fleetApproval.ts";
 
-/** Changes the owner's change policy; joins FleetOperationKind with change request w1-002. */
-export const POLICY_CHANGE_KIND = "policy.change";
-
-export type ApprovedKind = FleetOperationKind | typeof POLICY_CHANGE_KIND;
-
 export interface ApprovedPayload extends FleetApprovalPayload {
-  readonly kind: ApprovedKind;
+  readonly kind: FleetOperationKind;
 }
 
 const isOperationKind = Schema.is(FleetOperationKind);
-
-export function isApprovedKind(kind: string): kind is ApprovedKind {
-  return kind === POLICY_CHANGE_KIND || isOperationKind(kind);
-}
 
 export class FleetApprovalRefused extends Schema.TaggedError<FleetApprovalRefused>()(
   "FleetApprovalRefused",
@@ -90,9 +79,6 @@ const decodeSettingsChangeBody = Schema.decodeUnknownOption(SettingsChangeBody);
 export function requiredApprovalScopes(
   payload: ApprovedPayload,
 ): Option.Option<ReadonlyArray<AuthEnvironmentScope>> {
-  if (payload.kind === POLICY_CHANGE_KIND) {
-    return Option.some([AuthEnvironmentMaintainScope, AuthAccessWriteScope]);
-  }
   const base = FLEET_OPERATION_REQUIRED_SCOPES[payload.kind];
   if (payload.kind !== "settings.change") return Option.some(base);
   return decodeSettingsChangeBody(payload.body).pipe(
@@ -135,7 +121,7 @@ export const make = Effect.gen(function* () {
     self: EnvironmentId,
   ) {
     const decoded = decodeFleetApproval(approval);
-    if (Option.isNone(decoded) || !isApprovedKind(decoded.value.payload.kind)) {
+    if (Option.isNone(decoded) || !isOperationKind(decoded.value.payload.kind)) {
       return yield* new FleetApprovalRefused({ reason: "malformed" });
     }
     const payload = decoded.value.payload as ApprovedPayload;
