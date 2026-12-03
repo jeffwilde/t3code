@@ -7,6 +7,7 @@
  */
 import {
   AuthProvidersManageScope,
+  AuthStandardClientScopes,
   FLEET_OPERATION_REQUIRED_SCOPES,
   FleetError,
   FleetOperationKind,
@@ -64,8 +65,18 @@ export interface VerifiedApproval {
   readonly approver: FleetApprovalKeys.Approver;
 }
 
-/** Removing trust late is always safe (trust design 5.3), so these approvals never expire. */
-const NEVER_EXPIRES: ReadonlySet<string> = new Set(["host.remove", "credential.revoke"]);
+/**
+ * Configuration can also change outside statements, so a configuration statement expires within a
+ * week; membership, credentials, the policy and revocations never do (trust design 5.3 step 5).
+ */
+const CONFIGURATION_KINDS: ReadonlySet<string> = new Set([
+  "agent.enable",
+  "agent.disable",
+  "agent.configure",
+  "settings.change",
+  "route.setup",
+  "config.change-request",
+]);
 const MAX_FUTURE_SECONDS = 300;
 const MAX_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 
@@ -75,10 +86,15 @@ const SettingsChangeBody = Schema.Struct({
 });
 const decodeSettingsChangeBody = Schema.decodeUnknownOption(SettingsChangeBody);
 
-/** Scopes the approving session must hold on this host; None when the body does not decode. */
+/**
+ * Scopes the approving session must hold on this host: the kind's plus what its body needs, as the
+ * same change on one host would. A member receives the fleet's credentials, so adding one takes an
+ * owner-grade session. None when the body does not decode.
+ */
 export function requiredApprovalScopes(
   payload: ApprovedPayload,
 ): Option.Option<ReadonlyArray<AuthEnvironmentScope>> {
+  if (payload.kind === "host.add") return Option.some(AuthStandardClientScopes);
   const base = FLEET_OPERATION_REQUIRED_SCOPES[payload.kind];
   if (payload.kind !== "settings.change") return Option.some(base);
   return decodeSettingsChangeBody(payload.body).pipe(
@@ -92,10 +108,10 @@ export function requiredApprovalScopes(
   );
 }
 
-/** Steps 4-5 of the time window: not from the future, and within its lifetime. */
+/** Steps 4-5 of the time window: not from the future, and within its lifetime where it has one. */
 export function approvalWithinWindow(payload: FleetApprovalPayload, nowSeconds: number): boolean {
   if (payload.iat > nowSeconds + MAX_FUTURE_SECONDS) return false;
-  if (NEVER_EXPIRES.has(payload.kind)) return true;
+  if (!CONFIGURATION_KINDS.has(payload.kind)) return true;
   return (
     payload.exp !== undefined &&
     payload.exp - payload.iat <= MAX_LIFETIME_SECONDS &&

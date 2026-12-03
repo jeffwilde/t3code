@@ -4,6 +4,7 @@
  * (trust design 5.3). In automatic mode it also takes a member's proposal of an eligible kind (5.4).
  */
 import {
+  AuthAccessWriteScope,
   ChangePolicy,
   defaultInstanceIdForDriver,
   EnvironmentId,
@@ -261,10 +262,14 @@ export const make = Effect.gen(function* () {
   });
 
   const acceptsProposal = Effect.fn("FleetDelivery.acceptsProposal")(function* (
-    kind: string,
+    payload: FleetApprovalPayload,
     from: EnvironmentId,
   ) {
+    const kind = payload.kind;
     if (!AUTOMATIC_ELIGIBLE.has(kind)) return false;
+    // Handing out access is never automatic, whatever the kind (trust design 5.4).
+    const scopes = FleetApprovals.requiredApprovalScopes(payload as FleetApprovals.ApprovedPayload);
+    if (Option.isNone(scopes) || scopes.value.includes(AuthAccessWriteScope)) return false;
     const self = yield* environment.getEnvironmentId;
     if (from !== self && Option.isNone(yield* membership.member(from))) return false;
     const snapshot = yield* installation.read;
@@ -296,7 +301,7 @@ export const make = Effect.gen(function* () {
     if (!input.payload.targets.includes(self)) {
       return yield* Effect.fail(answer("failed", "The proposal does not name this host."));
     }
-    const accepted = yield* acceptsProposal(input.payload.kind, input.from).pipe(
+    const accepted = yield* acceptsProposal(input.payload, input.from).pipe(
       Effect.orElseSucceed(() => false),
     );
     if (!accepted) {
