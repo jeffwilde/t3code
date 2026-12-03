@@ -1,0 +1,84 @@
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, FleetHostRecord } from "@t3tools/contracts";
+import { useEffect, useRef, useState } from "react";
+
+import { m } from "../../i18n/messages";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { fleetView, type FleetView } from "./fleetView";
+
+export interface FleetViewState {
+  readonly view: FleetView | null;
+  readonly error: string | null;
+  readonly loading: boolean;
+  readonly refresh: () => void;
+}
+
+/** Members and their published records, read from one coordinator host. */
+export function useFleetView(coordinator: EnvironmentId | null): FleetViewState {
+  const options = { reportFailure: false, reportDefect: false };
+  const members = useAtomCommand(serverEnvironment.fleetMembers, options);
+  const hostRecord = useAtomCommand(serverEnvironment.fleetHostRecord, options);
+  const [state, setState] = useState<{
+    readonly coordinator: EnvironmentId | null;
+    readonly view: FleetView | null;
+    readonly error: string | null;
+    readonly loading: boolean;
+  }>({ coordinator: null, view: null, error: null, loading: false });
+  const generation = useRef(0);
+
+  async function load(environmentId: EnvironmentId) {
+    const current = ++generation.current;
+    setState((previous) => ({ ...previous, coordinator: environmentId, loading: true }));
+    const listed = await members({ environmentId, input: {} });
+    if (current !== generation.current) return;
+    if (listed._tag === "Failure") {
+      const failure = isAtomCommandInterrupted(listed) ? null : squashAtomCommandFailure(listed);
+      setState({
+        coordinator: environmentId,
+        view: null,
+        loading: false,
+        error:
+          failure instanceof Error ? (errorDisplayMessage(failure, m) ?? failure.message) : null,
+      });
+      return;
+    }
+    const results = await Promise.all(
+      listed.value.members.map((member) =>
+        hostRecord({ environmentId, input: { environmentId: member.environmentId } }),
+      ),
+    );
+    if (current !== generation.current) return;
+    // A member that has not published yet keeps an empty row.
+    const records: FleetHostRecord[] = results.flatMap((result) =>
+      result._tag === "Success" ? [result.value] : [],
+    );
+    setState({
+      coordinator: environmentId,
+      view: fleetView(listed.value.members, records),
+      error: null,
+      loading: false,
+    });
+  }
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the fleet from the coordinator host whenever that host changes
+  useEffect(() => {
+    if (coordinator !== null) void load(coordinator);
+    else generation.current++;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- reload only when the coordinator changes
+  }, [coordinator]);
+
+  const own = state.coordinator === coordinator && coordinator !== null;
+  return {
+    view: own ? state.view : null,
+    error: own ? state.error : null,
+    loading: own ? state.loading : coordinator !== null,
+    refresh: () => {
+      if (coordinator !== null) void load(coordinator);
+    },
+  };
+}
