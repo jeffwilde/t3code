@@ -436,14 +436,16 @@ const startup = Effect.gen(function* () {
   yield* logStartupInfo("app ready");
   const launchArguments = yield* HostProcess.Arguments;
   const mockStorageFlag = mockStorageArgument(launchArguments);
-  if (fleetPrivateBuild && environment.platform === "darwin" && mockStorageFlag === null) {
+  // Fleet secrets are sealed by the OS keychain. A mock keychain's key is public, so only a
+  // synthetic test launch (see electron-launcher.mjs) may select one.
+  if (
+    fleetPrivateBuild &&
+    mockStorageFlag !== null &&
+    (yield* HostProcess.Environment).T3CODE_FLEET_SYNTHETIC_KEYCHAIN !== "1"
+  ) {
     return yield* fatalStartupCause(
       "fleet-storage",
-      Cause.fail(
-        new Error(
-          "Fleet desktop refused to start because it would touch the macOS login keychain.",
-        ),
-      ),
+      Cause.fail(new Error(`Fleet desktop refused mock storage flag ${mockStorageFlag}.`)),
     );
   }
   if ((yield* HostProcess.Environment).T3CODE_FLEET_STORAGE_CANARY === "1") {

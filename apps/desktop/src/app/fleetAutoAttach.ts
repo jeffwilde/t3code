@@ -1,35 +1,62 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Fleet attach uses the local control socket and the owner token file.
-import * as NodeFSP from "node:fs/promises";
+// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalTimers:off -- Fleet attach uses the local control socket and the owner token file.
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { resolveDesktopAppControlAddress } from "@t3tools/shared/desktopAppControl";
-import { fleetAttachUrl, pairingCodeFromAttach } from "@t3tools/shared/fleetAttach";
-import { parseFleetTargets } from "@t3tools/shared/fleetTopology";
+import {
+  readFleetFeedTargets,
+  resolveFleetTargets,
+} from "@t3tools/shared/fleet/adapters/liveplane";
+import {
+  fleetAttachUrl,
+  fleetRequestSignal,
+  pairingCodeFromAttach,
+} from "@t3tools/shared/fleetAttach";
+import {
+  applyDiscoveredFleetTargetDocument,
+  parseFleetTargets,
+} from "@t3tools/shared/fleetTopology";
 
+import { fleetLiveplaneRef } from "./fleetClientBootstrap.ts";
 import type { FleetSecretStore } from "./fleetRoboSignIn.ts";
 import { sendFleetPairRequest } from "./fleetPairingSubmit.ts";
+import { currentFleetTargetDocument, rememberFleetTargetDocument } from "./fleetTargetDocument.ts";
 
 const ACCESS_SECRET = "fleet-robo-access";
 
 export { fleetAttachUrl, pairingCodeFromAttach };
 
-async function readTargets(stateDir: string, homeDirectory: string): Promise<ReturnType<typeof parseFleetTargets>> {
-  for (const candidate of [
-    NodePath.join(stateDir, "fleet-targets.json"),
-    NodePath.join(homeDirectory, ".local", "share", "t3code-fleet", "fleet-targets.json"),
-  ]) {
-    try {
-      const parsed = parseFleetTargets(await NodeFSP.readFile(candidate, "utf8"));
-      if (parsed !== null && parsed.length > 0) return parsed;
-    } catch {
-      continue;
-    }
+/**
+ * The fleet's members. A Liveplane directory is the source; the hosts loaded at startup (the
+ * installation's pinned members, else the cached `fleet-targets.json`) are used only when the
+ * feed cannot be read. A feed answer replaces them for the main process and the renderer.
+ */
+export async function discoverFleetTargets(input: {
+  readonly accessToken: string;
+  readonly fetchImpl?: typeof fetch;
+}): Promise<ReturnType<typeof parseFleetTargets>> {
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const resolved = await resolveFleetTargets({
+    pinnedJson: currentFleetTargetDocument() ?? "[]",
+    ref: fleetLiveplaneRef(),
+    bearer: input.accessToken,
+    nowUnixMs: Date.now(),
+    readKey: (subscription) =>
+      readFleetFeedTargets({ subscription, fetchImpl, signal: fleetRequestSignal() }),
+  });
+  if (resolved.source === "feed") {
+    const document = JSON.stringify(resolved.targets ?? []);
+    applyDiscoveredFleetTargetDocument(document);
+    rememberFleetTargetDocument(document);
   }
-  return null;
+  return resolved.targets;
 }
 
-async function mint(origin: string, accessToken: string, fetchImpl: typeof fetch): Promise<string | null> {
+async function mint(
+  origin: string,
+  accessToken: string,
+  fetchImpl: typeof fetch,
+): Promise<string | null> {
   const attach = fleetAttachUrl(origin);
   if (attach === null) return null;
   let response: Response;
@@ -51,8 +78,9 @@ async function mint(origin: string, accessToken: string, fetchImpl: typeof fetch
 }
 
 /**
- * Ask each saved fleet host for a pairing code after Robo sign-in.
- * A host that is already connected is left alone, so startup does not mint unused codes.
+ * After Robo sign-in, discover the fleet's members and ask each one that is not saved yet for
+ * a pairing code. A host that is already connected is left alone, so startup does not mint
+ * unused codes.
  */
 export async function attachMissingFleetHosts(input: {
   readonly store: FleetSecretStore;
@@ -64,8 +92,9 @@ export async function attachMissingFleetHosts(input: {
 }): Promise<void> {
   const accessToken = await input.store.get(ACCESS_SECRET);
   if (accessToken === null || accessToken.length < 20 || /\s/.test(accessToken)) return;
-  const targets = await readTargets(input.stateDir, input.homeDirectory);
-  if (targets === null) return;
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const targets = await discoverFleetTargets({ accessToken, fetchImpl });
+  if (targets === null || targets.length === 0) return;
   const address = resolveDesktopAppControlAddress({
     stateDir: input.stateDir,
     platform: input.platform,
@@ -73,7 +102,6 @@ export async function attachMissingFleetHosts(input: {
     userId: input.userId,
     joinPath: NodePath.join,
   }).address;
-  const fetchImpl = input.fetchImpl ?? fetch;
   for (let attempt = 0; attempt < 60; attempt += 1) {
     let pending = false;
     for (const target of targets) {
@@ -99,7 +127,9 @@ export async function attachMissingFleetHosts(input: {
       });
       if (paired === "retry") pending = true;
     }
-    if (!pending) return;
+    if (!pending) break;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
+  // Fleet membership call site: vouch attached hosts to each other here, with the shared
+  // client helper from jeffwilde/robocode-rc4-fleet-membership.
 }

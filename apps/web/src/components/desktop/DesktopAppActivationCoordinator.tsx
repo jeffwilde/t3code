@@ -8,9 +8,20 @@ import { connectPairing } from "../../connection/onboarding";
 import { planFleetConnection } from "../../fleetConnection";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { permitsFleetTarget } from "@t3tools/shared/fleetTopology";
+import { parseFleetTargets } from "@t3tools/shared/fleetTopology";
 import { msg } from "gt-react";
 import { m } from "../../i18n/messages";
+
+/** The main process owns fleet discovery; the renderer asks it for the current members. */
+function permitsFleetTarget(environmentId: string, origin: string): boolean {
+  const document = window.desktopBridge?.getFleetTargets?.() ?? null;
+  if (document === null) return false;
+  return (
+    parseFleetTargets(document)?.some(
+      (target) => target.environmentId === environmentId && target.origin === origin,
+    ) ?? false
+  );
+}
 
 export function DesktopAppActivationCoordinator() {
   const openLocalWorkspace = useOpenLocalWorkspace();

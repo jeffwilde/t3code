@@ -24,8 +24,18 @@ it("reads only a complete service location from the installation", () => {
     port: "9444",
     path: "/attach",
   });
+  // The installation's bootstrap writes the port as a number beside its own settings.
+  expect(
+    parseAttachServiceConfig({
+      label: "Robo fleet",
+      localPort: 3775,
+      path: "/v1/fleet/attach",
+      port: 8446,
+    }),
+  ).toEqual({ port: "8446", path: "/v1/fleet/attach" });
   for (const value of [
     null,
+    { port: 9444.5, path: "/attach" },
     [],
     { path: "/attach" },
     { port: "0", path: "/attach" },

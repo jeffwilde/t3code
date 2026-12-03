@@ -154,8 +154,10 @@ export function prepareFleetFeedSubscription(input: {
 }
 
 /**
- * One unary read of the subscribed keys over the Connect JSON protocol. Null on any transport
- * or status failure, so the caller falls back to its pin; the text of a 200 is returned as is.
+ * Read the first frame of the subscription over the Connect streaming JSON protocol, then stop.
+ * Null on any transport, status or stream error, so the caller falls back to its pin. The
+ * first frame is the bootstrap page with the exact keys; record values arrive as base64 bytes
+ * and are returned decoded. An unframed 200 body is returned as is.
  */
 export async function readFleetFeedText(input: {
   readonly subscription: FleetFeedSubscription;
@@ -163,6 +165,15 @@ export async function readFleetFeedText(input: {
   readonly signal?: AbortSignal;
 }): Promise<string | null> {
   const endpoint = input.subscription.accessRequest.audience.replace(/\/$/, "");
+  const request = new TextEncoder().encode(
+    JSON.stringify({
+      stateSet: input.subscription.body.stateSet,
+      selector: { exactKeys: input.subscription.body.selector.exactKeys, keyPrefixes: [] },
+    }),
+  );
+  const envelope = new Uint8Array(5 + request.byteLength);
+  new DataView(envelope.buffer).setUint32(1, request.byteLength);
+  envelope.set(request, 5);
   try {
     const response = await input.fetchImpl(
       `${endpoint}/${input.subscription.service}/${input.subscription.method}`,
@@ -175,14 +186,78 @@ export async function readFleetFeedText(input: {
           "content-type": "application/connect+json",
           "connect-protocol-version": "1",
         },
-        body: JSON.stringify({
-          stateSet: input.subscription.body.stateSet,
-          selector: { exactKeys: input.subscription.body.selector.exactKeys, keyPrefixes: [] },
-        }),
+        body: envelope,
       },
     );
     if (!response.ok) return null;
-    return await response.text();
+    if (!(response.headers.get("content-type") ?? "").startsWith("application/connect+json")) {
+      return await response.text();
+    }
+    const reader = response.body?.getReader();
+    if (reader === undefined) return null;
+    let buffered = new Uint8Array(0);
+    try {
+      for (;;) {
+        if (buffered.byteLength >= 5) {
+          const flags = buffered[0] ?? 0;
+          const length = new DataView(buffered.buffer, buffered.byteOffset).getUint32(1);
+          if (length > 4 * 1024 * 1024) return null;
+          if (buffered.byteLength >= 5 + length) {
+            // Flag 2 ends the stream: a refusal or an end before any page.
+            if ((flags & 0x02) !== 0) return null;
+            return feedFrameText(new TextDecoder().decode(buffered.subarray(5, 5 + length)));
+          }
+        }
+        const chunk = await reader.read();
+        if (chunk.done) return null;
+        const next = new Uint8Array(buffered.byteLength + chunk.value.byteLength);
+        next.set(buffered);
+        next.set(chunk.value, buffered.byteLength);
+        buffered = next;
+      }
+    } finally {
+      // The feed stays open for changes; one page is all a client needs here.
+      void reader.cancel().catch(() => undefined);
+    }
+  } catch {
+    return null;
+  }
+}
+
+/** The decoded record values in one feed frame, or the frame itself when it holds none. */
+function feedFrameText(frame: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(frame);
+  } catch {
+    return frame;
+  }
+  const values: string[] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    for (const [key, item] of Object.entries(value)) {
+      if (key === "canonicalValue" && typeof item === "string") {
+        const decoded = decodeBase64Text(item);
+        if (decoded !== null) values.push(decoded);
+      } else {
+        visit(item);
+      }
+    }
+  };
+  visit(parsed);
+  return values.length === 0 ? frame : values.join("\n");
+}
+
+function decodeBase64Text(value: string): string | null {
+  try {
+    const binary = atob(value);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
     return null;
   }

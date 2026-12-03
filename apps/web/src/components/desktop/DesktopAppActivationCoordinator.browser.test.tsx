@@ -18,7 +18,6 @@ vi.mock("../../connection/catalog", () => ({ environmentCatalog: { catalogValueA
 vi.mock("../../connection/onboarding", () => ({ connectPairing: {} }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => state.pair }));
 vi.mock("../../rpc/atomRegistry", () => ({ appAtomRegistry: { get: () => state.catalog } }));
-vi.mock("@t3tools/shared/fleetTopology", () => ({ permitsFleetTarget: () => true }));
 
 import { DesktopAppActivationCoordinator } from "./DesktopAppActivationCoordinator";
 
@@ -26,6 +25,9 @@ it("keeps workspace queued through catalog hydration until its snapshot is ready
   const broker = new DesktopAppActivationBroker({ requestTimeoutMs: 1000, activate: () => {} });
   let listener: ((request: never) => void) | undefined;
   const bridge = {
+    // The renderer authorizes fleet targets from the main process's document.
+    getFleetTargets: () =>
+      JSON.stringify([{ environmentId: "env", origin: "https://host.example" }]),
     appActivation: {
       onRequest: (fn: (request: never) => void) => {
         listener = fn;
@@ -77,6 +79,16 @@ it("keeps workspace queued through catalog hydration until its snapshot is ready
     });
     await act(async () => {
       await expect(fleet).resolves.toMatchObject({ ok: true, result: "absent" });
+    });
+    const stranger = broker.request({
+      version: 1,
+      requestId: "stranger",
+      type: "fleet-pair",
+      environmentId: EnvironmentId.make("other"),
+      origin: "https://other.example",
+    });
+    await act(async () => {
+      await expect(stranger).resolves.toMatchObject({ ok: false, code: "invalid-request" });
     });
     expect(state.open).not.toHaveBeenCalled();
     state.ready = true;

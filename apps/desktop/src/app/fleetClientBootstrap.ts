@@ -1,4 +1,10 @@
 import { ClientBootstrap } from "@t3tools/contracts";
+import { configureFleetAttachService } from "@t3tools/shared/fleetAttach";
+import { parseAttachServiceConfig } from "@t3tools/shared/fleet/adapters/attach-service";
+import {
+  fleetLiveplaneRefFromValue,
+  type FleetLiveplaneRef,
+} from "@t3tools/shared/fleet/adapters/liveplane";
 import { applyDiscoveredFleetTargetDocument } from "@t3tools/shared/fleetTopology";
 import { parseFleetRoboConfig, type FleetRoboConfig } from "@t3tools/shared/fleetRoboConfig";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -96,13 +102,23 @@ export function fleetRoboConfig(
 
 /** A directory's pinned hosts, as the document `fleet-targets.json` would hold them. */
 export function fleetTargetPin(bootstrap: ClientBootstrap | null = current): string | null {
-  const targets = bootstrap?.directory?.config?.targets;
+  const targets = bootstrap?.directory?.config?.pinnedMembers;
   return targets === undefined ? null : JSON.stringify(targets);
 }
 
+/** The Liveplane reference of a directory the installation names, or null. */
+export function fleetLiveplaneRef(
+  bootstrap: ClientBootstrap | null = current,
+): FleetLiveplaneRef | null {
+  const directory = bootstrap?.directory;
+  if (directory?.kind !== "liveplane") return null;
+  return fleetLiveplaneRefFromValue(directory.config?.ref);
+}
+
 /**
- * Loads the installation's client configuration, then the fleet's hosts: a cached directory
- * document (`fleet-targets.json`) wins over the hosts the installation pins.
+ * Loads the installation's client configuration, then the fleet's fallback hosts: the members
+ * the installation pins, else a cached directory document (`fleet-targets.json`). Signed-in
+ * discovery (`discoverFleetTargets`) replaces them with the directory's answer.
  */
 export const loadFleetClientConfiguration = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -120,6 +136,10 @@ export const loadFleetClientConfiguration = Effect.gen(function* () {
     environment.platform,
   );
   current = read.bootstrap;
+  const pairing = read.bootstrap?.pairing;
+  const attachService =
+    pairing?.kind === "attach-service" ? parseAttachServiceConfig(pairing.config) : null;
+  configureFleetAttachService(attachService);
   for (const refusal of read.refused) {
     yield* logWarning("ignored a fleet bootstrap file", refusal);
   }
@@ -127,20 +147,21 @@ export const loadFleetClientConfiguration = Effect.gen(function* () {
     bootstrap: read.path,
     ownerIdentity: read.bootstrap?.ownerIdentity?.kind ?? null,
     directory: read.bootstrap?.directory?.kind ?? null,
+    attachService: attachService !== null,
   });
 
-  let document: string | null = null;
+  let document = fleetTargetPin(read.bootstrap);
   for (const candidate of [
     path.join(environment.stateDir, "fleet-targets.json"),
     path.join(home, ".local", "share", "t3code-fleet", "fleet-targets.json"),
   ]) {
+    if (document !== null) break;
     const contents = yield* fs.readFileString(candidate).pipe(Effect.option);
     if (Option.isSome(contents)) {
       document = contents.value;
       break;
     }
   }
-  const targets = document ?? fleetTargetPin(read.bootstrap);
-  applyDiscoveredFleetTargetDocument(targets);
-  rememberFleetTargetDocument(targets);
+  applyDiscoveredFleetTargetDocument(document);
+  rememberFleetTargetDocument(document);
 }).pipe(Effect.withSpan("desktop.fleet.loadClientConfiguration"));
