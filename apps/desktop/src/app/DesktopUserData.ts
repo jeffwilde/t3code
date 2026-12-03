@@ -1,3 +1,4 @@
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -36,12 +37,18 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
     readonly appDataDirectory: string;
     readonly isDevelopment: boolean;
     readonly platform: NodeJS.Platform;
+    readonly isolateCatalog?: boolean;
   }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const names = input.isDevelopment
-      ? { current: "t3code-dev", legacy: "T3 Code (Dev)" }
-      : { current: "t3code-v2", legacy: "T3 Code (Alpha)" };
+    // A fleet profile never opens t3code-v2 or the legacy dev directory, including
+    // when a development server URL is set. Vendor ciphertext stays where it is.
+    const isolateCatalog = input.isolateCatalog === true || fleetPrivateBuild;
+    const names = isolateCatalog
+      ? { current: "t3code-fleet-isolated", legacy: "t3code-fleet-isolated" }
+      : input.isDevelopment
+        ? { current: "t3code-dev", legacy: "T3 Code (Dev)" }
+        : { current: "t3code-v2", legacy: "T3 Code (Alpha)" };
     const destinationPath = path.join(input.appDataDirectory, names.current);
     const legacyPath = path.join(input.appDataDirectory, names.legacy);
     const inspect = (resourcePath: string) =>
@@ -52,6 +59,9 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
             DesktopUserDataInitializationError.fromFileSystem(cause, "inspect", resourcePath),
           ),
         );
+    if (isolateCatalog) {
+      return destinationPath;
+    }
     if (input.isDevelopment) {
       return (yield* inspect(legacyPath)) ? legacyPath : destinationPath;
     }

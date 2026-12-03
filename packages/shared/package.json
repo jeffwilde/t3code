@@ -455,6 +455,18 @@
       "types": "./src/usageLimits.ts",
       "import": "./src/usageLimits.ts"
     },
+    "./fleetTopology": {
+      "types": "./src/fleetTopology.ts",
+      "import": "./src/fleetTopology.ts"
+    },
+    "./fleetRoboConfig": {
+      "types": "./src/fleetRoboConfig.ts",
+      "import": "./src/fleetRoboConfig.ts"
+    },
+    "./fleetLiveplaneFeed": {
+      "types": "./src/fleetLiveplaneFeed.ts",
+      "import": "./src/fleetLiveplaneFeed.ts"
+    },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
       "import": "./src/desktopAppControl.ts"
