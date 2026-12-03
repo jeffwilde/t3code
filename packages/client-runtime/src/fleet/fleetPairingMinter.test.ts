@@ -2,7 +2,7 @@ import * as NodeCrypto from "node:crypto";
 
 import { expect, it } from "vite-plus/test";
 
-import { generateSigningKey, publicJwk, signAccessToken } from "./testJwtFixture.mjs";
+import { generateSigningKey, publicJwk, signAccessToken } from "./adapters/robo/testJwtFixture.mjs";
 import { createFleetPairingMinter, issueVerifiedFleetPairingCode } from "./fleetPairingMinter.ts";
 
 const issuer = "https://auth-test.robo.ai";

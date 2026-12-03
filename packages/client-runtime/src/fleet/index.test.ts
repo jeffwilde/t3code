@@ -93,8 +93,8 @@ describe("useProviderSignIn", () => {
       }
       expect(walked).toEqual(["browser", "code", "deviceCode", "credentials"]);
       expect(state.phase).toBe("succeeded");
+      // The code step shares the browser step's page, which is already open.
       expect(opened).toEqual([
-        "https://provider.example/sign-in",
         "https://provider.example/sign-in",
         "https://provider.example/device",
       ]);

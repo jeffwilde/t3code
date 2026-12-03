@@ -1,8 +1,2 @@
-export function verifyRoboIdentity(input: {
-  token: string;
-  issuer: string;
-  audience: string;
-  fetchJwks: (url: string) => Promise<Response>;
-  now?: () => number;
-  allowSyntheticTestSubject?: boolean;
-}): Promise<{ subject: string; audience: string; expiresAtMs: number }>;
+// Moved to ./adapters/robo/verifyRobo.d.mts; kept for the package export.
+export * from "./adapters/robo/verifyRobo.mjs";

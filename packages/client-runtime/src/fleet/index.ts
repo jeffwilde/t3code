@@ -33,6 +33,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
+import { isLoopbackAuthorization } from "./signInNavigation.ts";
+
 /** The fleet RPCs of the hosts a client holds sessions to, addressed by environment. */
 export interface FleetRpc {
   readonly members: (environmentId: EnvironmentId) => Effect.Effect<FleetMembersResult, FleetError>;
@@ -134,7 +136,23 @@ const pageToOpen = (interaction: ProviderAuthInteraction | null | undefined) => 
   return undefined;
 };
 
-/** Opens, through the platform, the page each step returned by `start` or `respond` names. */
+// A loopback page the platform can catch: it opens the page itself and hands back the redirect.
+const loopbackPage = (
+  platform: FleetPlatformAdapter,
+  interaction: ProviderAuthInteraction | null | undefined,
+) =>
+  platform.captureLoopback !== undefined &&
+  interaction?.type === "browser" &&
+  interaction.acceptsCallback === true &&
+  isLoopbackAuthorization(interaction.url)
+    ? interaction.url
+    : undefined;
+
+/**
+ * Opens, through the platform, the page each step returned by `start` or `respond` names. Where the
+ * platform captures loopback redirects, a loopback page runs to completion inside `start` or
+ * `respond`, which then return the finished state.
+ */
 export function useProviderSignIn(
   rpc: FleetRpc,
   platform: FleetPlatformAdapter,
@@ -142,8 +160,31 @@ export function useProviderSignIn(
   instanceId: ProviderInstanceId,
 ): ProviderSignIn {
   const state = rpc.providerAuth.state(environmentId, instanceId);
-  const open = (url: string | undefined) =>
-    url === undefined ? Effect.void : platform.openUrl(url);
+  const current = Effect.gen(function* () {
+    // Read from the host rather than cached: clients rebuild this model on every render.
+    const latest = Option.getOrUndefined(yield* Stream.runHead(state));
+    if (latest === undefined || latest.flowId === null) {
+      return yield* new FleetError({ reason: "invalid", detail: "No sign-in is running." });
+    }
+    return { ...latest, flowId: latest.flowId };
+  });
+  const completeFlow = (flowId: string, callbackUrl: string) =>
+    rpc.providerAuth.complete(environmentId, { instanceId, flowId, callbackUrl });
+  const capture = (flowId: string, url: string) =>
+    Effect.flatMap(platform.captureLoopback!(url), (callbackUrl) =>
+      completeFlow(flowId, callbackUrl),
+    );
+  // The browser and code steps of one sign-in often share a page; it opens once.
+  const show = (next: ProviderAuthState, alreadyOpen: string | undefined) => {
+    const loopback = loopbackPage(platform, next.interaction);
+    if (loopback !== undefined && next.flowId !== null && pageToOpen(next.interaction)) {
+      return capture(next.flowId, loopback);
+    }
+    const url = pageToOpen(next.interaction);
+    return url === undefined || url === alreadyOpen
+      ? Effect.succeed(next)
+      : Effect.as(platform.openUrl(url), next);
+  };
 
   return {
     state,
@@ -155,45 +196,38 @@ export function useProviderSignIn(
           callbackMode: platform.captureLoopback === undefined ? "server" : "client",
           interactionKinds: SIGN_IN_INTERACTION_KINDS,
         })
-        .pipe(Effect.tap((started) => open(pageToOpen(started.interaction)))),
+        .pipe(Effect.flatMap((started) => show(started, undefined))),
     respond: Effect.fn("ProviderSignIn.respond")(function* (
       interactionId: string,
       response: ProviderAuthResponse,
     ) {
-      // Read from the host rather than cached: clients rebuild this model on every render.
-      const current = Option.getOrUndefined(yield* Stream.runHead(state));
-      if (current === undefined || current.flowId === null) {
-        return yield* new FleetError({ reason: "invalid", detail: "No sign-in is running." });
-      }
-      const answered = current.interaction;
-      const consented =
+      const running = yield* current;
+      const answered = running.interaction?.id === interactionId ? running.interaction : null;
+      const accepted =
         answered?.type === "browser" &&
-        answered.id === interactionId &&
         answered.requiresConsent &&
         response.type === "browser" &&
-        response.action === "accept"
-          ? answered.url
-          : undefined;
+        response.action === "accept";
       const next = yield* rpc.providerAuth.respond(environmentId, {
         instanceId,
-        flowId: current.flowId,
+        flowId: running.flowId,
         interactionId,
         response,
       });
-      yield* open(consented ?? pageToOpen(next.interaction));
-      return next;
+      if (accepted) {
+        const loopback = loopbackPage(platform, answered);
+        if (loopback !== undefined && next.flowId !== null && next.phase === "waiting") {
+          return yield* capture(next.flowId, loopback);
+        }
+        yield* platform.openUrl(answered.url);
+        return yield* show(next, answered.url);
+      }
+      return yield* show(next, pageToOpen(answered));
     }),
     cancel: (flowId) => rpc.providerAuth.cancel(environmentId, { instanceId, flowId }),
     complete: Effect.fn("ProviderSignIn.complete")(function* (callbackUrl: string) {
-      const current = Option.getOrUndefined(yield* Stream.runHead(state));
-      if (current === undefined || current.flowId === null) {
-        return yield* new FleetError({ reason: "invalid", detail: "No sign-in is running." });
-      }
-      return yield* rpc.providerAuth.complete(environmentId, {
-        instanceId,
-        flowId: current.flowId,
-        callbackUrl,
-      });
+      const running = yield* current;
+      return yield* completeFlow(running.flowId, callbackUrl);
     }),
   };
 }
@@ -286,3 +320,8 @@ export function fleetViewModel(
     repairs: providers.flatMap((provider) => provider.repair ?? []),
   };
 }
+
+export * from "./environmentFleetRpc.ts";
+export * from "./models.ts";
+export * from "./signIn.ts";
+export * from "./signInNavigation.ts";
