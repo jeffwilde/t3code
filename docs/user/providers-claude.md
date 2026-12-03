@@ -4,7 +4,7 @@ T3 Code drives your Claude Code installation, login, skills, and plugins. See [p
 
 ## Sign in from a phone
 
-Claude Code keeps the subscription session on the host that runs unmodified `claude auth login`. The app does not collect, store, or finish Claude.ai tokens. From Android, **Settings → Providers** shows the account once that host reports it, including on a second phone connected to the same host. A host that does not have the session stays **Not signed in on this host**. Sign in on that host with Claude Code. An API key, Bedrock credential, or custom endpoint is a separate fallback, not this account.
+On Android, **Sign in** starts unmodified `claude auth login` on the selected host and opens that attempt's first-party page in the phone's browser. If the page finishes on its own, the host status refreshes and sign-in continues. If the page shows a one-time code, **Return to sign-in** sends it to that same host prompt. The app does not redeem the code or store the Claude session. The CLI keeps the session on that host. A second phone sees the account only for a host that already reports it. Another host needs its own sign-in. An API key, Bedrock credential, or custom endpoint is a separate fallback, not this account.
 
 ## Multiple accounts and presets
 

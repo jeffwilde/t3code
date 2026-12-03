@@ -18,9 +18,11 @@ import { codexAuthorizationRequest, codexCallbackUrl } from "./codexAuthHandoff.
  *   `auth.json` is not a supported path here.
  * - Codex API key: `codex login --with-api-key` is a different credential.
  *   A host that reports `type: "apiKey"` stays an API-key row.
- * - Claude subscription: only unmodified `claude auth login` on that host.
- *   The app does not collect or store Claude.ai tokens. The CLI options are
- *   `--claudeai`, `--console`, `--email`, and `--sso`.
+ * - Claude subscription: the selected host starts unmodified `claude auth login`.
+ *   The phone opens that attempt's first-party page in the system browser. If
+ *   the page shows a one-time code, Return to sign-in sends it to the same host
+ *   prompt. The app does not redeem the code or store the token. The CLI stores
+ *   the session on the host. Another host needs its own sign-in.
  * - Claude API key, Bedrock, and a custom endpoint stay off the subscription row.
  * - Mistral Vibe documents a browser sign-in for the Mistral plan. The
  *   installed connector reports `type: "api_key"` only, so a key is not that
@@ -28,6 +30,7 @@ import { codexAuthorizationRequest, codexCallbackUrl } from "./codexAuthHandoff.
  */
 
 export const CODEX_DEVICE_CODE_METHOD_ID = "chatgpt-device-code";
+export const CLAUDE_HOST_LOGIN_METHOD_ID = "claude-host-login";
 
 export const SUBSCRIPTION_DRIVERS = ["codex", "claudeAgent", "mistral"] as const;
 export type SubscriptionDriver = (typeof SUBSCRIPTION_DRIVERS)[number];
@@ -84,6 +87,11 @@ const DRIVER_LABEL: Record<SubscriptionDriver, string> = {
 /** The phone starts this method only when the selected host advertises it. */
 export function codexSignInMethodId(methodIds: readonly string[]): string | undefined {
   return methodIds.includes(CODEX_DEVICE_CODE_METHOD_ID) ? CODEX_DEVICE_CODE_METHOD_ID : undefined;
+}
+
+/** The phone starts Claude's host CLI only when that host advertises it. */
+export function claudeSignInMethodId(methodIds: readonly string[]): string | undefined {
+  return methodIds.includes(CLAUDE_HOST_LOGIN_METHOD_ID) ? CLAUDE_HOST_LOGIN_METHOD_ID : undefined;
 }
 
 export function isSubscriptionDriver(driver: string): driver is SubscriptionDriver {
@@ -375,6 +383,30 @@ export function isLoopbackProviderAuthorization(authorizationUrl: string): boole
     return true;
   } catch {
     return false;
+  }
+}
+
+const CLAUDE_SIGN_IN_HOSTS = new Set([
+  "claude.ai",
+  "www.claude.ai",
+  "claude.com",
+  "www.claude.com",
+  "platform.claude.com",
+]);
+
+/**
+ * An https page the phone may open for the selected host's Claude Code login.
+ * The one-time code, when the page shows one, goes back to that same host
+ * prompt. This does not accept a token or a callback.
+ */
+export function claudeBrowserSignInUrl(value: string): string | undefined {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:" || url.username || url.password) return undefined;
+    if (!CLAUDE_SIGN_IN_HOSTS.has(url.hostname.toLowerCase())) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
   }
 }
 

@@ -40,6 +40,7 @@ import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
 import {
+  claudeSignInMethodId,
   isSubscriptionDriver,
   subscriptionAccountLinks,
   subscriptionSignInStep,
@@ -154,11 +155,19 @@ function SubscriptionAccountList({
           if (!environment || !provider) return null;
           if (provider.driver === CLAUDE_DRIVER) {
             return (
-              <ClaudeAccount
-                key={`${host.environmentId}:${host.instanceId}`}
-                environment={environment}
-                provider={provider}
-              />
+              <View key={`${host.environmentId}:${host.instanceId}`}>
+                <ClaudeAccount environment={environment} provider={provider} />
+                {entry.kind === "account" &&
+                provider.setup?.canAuthenticate &&
+                provider.auth.status !== "authenticated" ? (
+                  <ProviderAccount
+                    environment={environment}
+                    provider={provider}
+                    divider={false}
+                    hostLabel={host.environmentLabel}
+                  />
+                ) : null}
+              </View>
             );
           }
           return (
@@ -204,7 +213,7 @@ function subscriptionRestrictionCopy(
     case "codex-host-session":
       return gt`ChatGPT sign-in finishes on this host. Another host needs its own sign-in. This is not device-code login, and the session is not copied.`;
     case "claude-host-login":
-      return gt`Claude Code stores the subscription on this host. Sign in there with Claude Code. The app does not collect the session.`;
+      return gt`Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code goes back to that same host prompt. The app does not collect the session. Another host needs its own sign-in.`;
     case "mistral-api-key":
       return gt`This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.`;
     case "api-key-fallback":
@@ -256,6 +265,50 @@ function managedProviders(
 function canManageProvider(provider: ServerProvider) {
   return Boolean(
     provider.setup?.canAuthenticate || (provider.driver === "acpRegistry" && provider.installed),
+  );
+}
+
+function ClaudeReturnToSignIn({
+  disabled,
+  onSubmit,
+}: {
+  readonly disabled: boolean;
+  readonly onSubmit: (code: string) => void;
+}) {
+  const gt = useGT();
+  const inputRef = useRef<TextInput>(null);
+  const codeRef = useRef("");
+  function submit() {
+    const code = codeRef.current.trim();
+    codeRef.current = "";
+    inputRef.current?.clear();
+    if (code) onSubmit(code);
+  }
+  return (
+    <>
+      <SettingsActionRow
+        icon="person.crop.circle"
+        label={gt`Return to sign-in`}
+        disabled={disabled}
+        onPress={() => inputRef.current?.focus()}
+      />
+      <TextInput
+        ref={inputRef}
+        accessibilityLabel={gt`Paste code here if prompted`}
+        className="rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
+        placeholderTextColorClassName="accent-foreground-muted"
+        placeholder={gt`Paste code here if prompted`}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        editable={!disabled}
+        maxLength={4096}
+        onChangeText={(value) => {
+          codeRef.current = value;
+        }}
+        onSubmitEditing={submit}
+      />
+    </>
   );
 }
 
@@ -442,7 +495,14 @@ function ProviderAccount({
       ]
     : [];
   function startSignIn(methodId?: string) {
-    void run(() => start(methodId ? { environmentId, input: { instanceId, methodId } } : target));
+    const advertised =
+      methodId ??
+      (provider.driver === CLAUDE_DRIVER
+        ? claudeSignInMethodId(methods.map((method) => method.id))
+        : undefined);
+    void run(() =>
+      start(advertised ? { environmentId, input: { instanceId, methodId: advertised } } : target),
+    );
   }
   function signOut() {
     Dialog.alert(
@@ -612,6 +672,14 @@ function ProviderAccount({
                 )}
               </Text>
             )
+          ) : null}
+          {provider.driver === CLAUDE_DRIVER && interaction?.type === "terminal" ? (
+            <ClaudeReturnToSignIn
+              disabled={disabled}
+              onSubmit={(code) => {
+                void send({ type: "terminal", data: `${code}\n` });
+              }}
+            />
           ) : null}
           {interaction?.type === "credentials" ? (
             <>

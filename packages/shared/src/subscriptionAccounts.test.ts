@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  claudeBrowserSignInUrl,
+  claudeSignInMethodId,
   codexSignInMethodId,
   isApiKeyAuth,
   providerSignInNavigation,
@@ -208,6 +210,30 @@ describe("Codex remote sign-in method", () => {
   it("starts device code only when the selected host advertises it", () => {
     expect(codexSignInMethodId(["chatgpt", "chatgpt-device-code"])).toBe("chatgpt-device-code");
     expect(codexSignInMethodId(["chatgpt"])).toBeUndefined();
+  });
+});
+
+describe("Claude host sign-in", () => {
+  it("starts the host CLI only when that host advertises it", () => {
+    expect(claudeSignInMethodId(["claude-host-login"])).toBe("claude-host-login");
+    expect(claudeSignInMethodId(["chatgpt"])).toBeUndefined();
+  });
+
+  it("accepts only a first-party https sign-in page", () => {
+    expect(claudeBrowserSignInUrl("https://platform.claude.com/oauth/authorize?x=1")).toBe(
+      "https://platform.claude.com/oauth/authorize?x=1",
+    );
+    expect(claudeBrowserSignInUrl("https://claude.ai/login")).toBe("https://claude.ai/login");
+    expect(claudeBrowserSignInUrl("https://claude.com/cai/oauth/authorize")).toBe(
+      "https://claude.com/cai/oauth/authorize",
+    );
+    expect(claudeBrowserSignInUrl("http://platform.claude.com/oauth/authorize")).toBeUndefined();
+    expect(claudeBrowserSignInUrl("https://evil.com/oauth/authorize")).toBeUndefined();
+    expect(claudeBrowserSignInUrl("https://platform.claude.com.evil.com/oauth")).toBeUndefined();
+    expect(
+      claudeBrowserSignInUrl("https://user:pass@platform.claude.com/oauth/authorize"),
+    ).toBeUndefined();
+    expect(claudeBrowserSignInUrl("javascript:alert(1)")).toBeUndefined();
   });
 });
 

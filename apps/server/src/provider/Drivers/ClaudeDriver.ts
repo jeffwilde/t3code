@@ -28,6 +28,11 @@ import {
   type ClaudeAdapterV2DriverEnv,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
+import {
+  makeClaudeHostLoginAuth,
+  makeClaudeHostLoginConnection,
+  offerClaudeHostLogin,
+} from "../ClaudeHostLogin.ts";
 import { claudeUsageReader } from "./claudeUsage.ts";
 import { makeClaudeScopedLimitNames, recordClaudeUsageResponse } from "../claudeUsageLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
@@ -324,7 +329,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               ? Cache.invalidateAll(capabilitiesProbeCache)
               : Effect.void,
           ),
-          Effect.map(stampIdentity),
+          Effect.map((provider) => stampIdentity(offerClaudeHostLogin(provider))),
         ),
       ),
       // Disabled, failed version checks and interruption never reach the probe.
@@ -555,6 +560,23 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       orchestrationAdapter,
       textGeneration,
       consumeResetCredit,
+      auth: yield* makeClaudeHostLoginAuth({
+        instanceId,
+        connect: Effect.succeed(
+          makeClaudeHostLoginConnection({
+            instanceId,
+            binaryPath: effectiveConfig.binaryPath,
+            configDir,
+            cwd: process.cwd(),
+            environment: processEnv,
+            spawner,
+          }),
+        ),
+        onAuthenticated: Cache.invalidateAll(capabilitiesProbeCache).pipe(
+          Effect.andThen(snapshot.refresh),
+          Effect.ignore,
+        ),
+      }),
     } satisfies ProviderInstance;
   }),
 };
