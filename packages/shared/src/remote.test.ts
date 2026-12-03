@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   buildPairingAppLink,
@@ -158,5 +158,24 @@ describe("remote", () => {
     expect(
       readPairingAppLink(`https://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`),
     ).toBeNull();
+  });
+
+  it("writes and reads pairing links on the baked link router's scheme", () => {
+    const pairingUrl = "https://vps.example.com/pair#token=ABC123";
+    expect(
+      readPairingAppLink(buildPairingAppLink(pairingUrl).replace("t3code:", "robocode:")),
+    ).toBe(pairingUrl);
+    expect(
+      readPairingAppLink(`fleetapp://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`),
+    ).toBeNull();
+    vi.stubGlobal("__T3CODE_LINK_ROUTER_JSON__", '{"scheme":"fleetapp","routes":[]}');
+    try {
+      const appLink = buildPairingAppLink(pairingUrl);
+      expect(appLink.startsWith("fleetapp://pair?")).toBe(true);
+      expect(readPairingAppLink(appLink)).toBe(pairingUrl);
+      expect(readPairingAppLink(appLink.replace("fleetapp:", "t3code:"))).toBe(pairingUrl);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

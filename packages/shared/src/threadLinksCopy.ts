@@ -2,6 +2,7 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import type { LinkRouterConfig } from "./linkRouter.ts";
 import {
   formatThreadLink,
   replaceThreadLinks,
@@ -30,6 +31,7 @@ export function relabelThreadLinks(
   messageEnvironmentId: EnvironmentId,
   title: (ref: ScopedThreadRef, label: string | undefined) => string | undefined,
   resolve: M = mFallback,
+  router: LinkRouterConfig | null = null,
 ): string {
   return replaceThreadLinks(markdown, (written, label) => {
     for (const ref of threadLinkCandidates(written, messageEnvironmentId)) {
@@ -38,6 +40,7 @@ export function relabelThreadLinks(
       return formatThreadLink(
         { environmentId: written.environmentId, threadId: ref.threadId },
         current.trim() || label || ref.threadId,
+        router,
       );
     }
     if (label !== undefined && written.environmentId === null) return undefined;

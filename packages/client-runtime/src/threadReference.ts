@@ -4,6 +4,7 @@ import type {
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+import { displayAppLink, type LinkRouterConfig } from "@t3tools/shared/linkRouter";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 
 import { resolveThreadCurrentPullRequestLink } from "./threadPullRequests.ts";
@@ -25,18 +26,21 @@ export interface ThreadReferenceCopyTarget {
 
 /**
  * A link that opens the thread from anywhere, through `hostedAppUrl`, this build's hosted app. It
- * pastes back as a chip into any composer whose agent reads that thread's machine.
+ * pastes back as a chip into any composer whose agent reads that thread's machine. A build with a
+ * link `router` copies the thread's app link under the router's scheme instead.
  */
 export function threadChipCopyTarget(
   threadRef: ScopedThreadRef,
   title: string,
   hostedAppUrl?: string,
   resolve: M = mFallback,
+  router: LinkRouterConfig | null = null,
 ): ThreadReferenceCopyTarget {
   const record = threadContextRecord(threadRef, title);
+  const stored = `t3-thread://v2/${threadRef.environmentId}/${threadRef.threadId}`;
   return {
     kind: "thread",
-    value: hostedThreadLink(threadRef, hostedAppUrl),
+    value: router ? displayAppLink(stored, router) : hostedThreadLink(threadRef, hostedAppUrl),
     description: record.title,
     fragment: { version: 1, source: { environmentId: threadRef.environmentId }, records: [record] },
     clipboardTarget: "thread",
@@ -54,6 +58,7 @@ export function resolveThreadReferenceCopyTarget(
     readonly pullRequests?: ReadonlyArray<ThreadPullRequestLink> | undefined;
     readonly linkedPullRequestUrl?: string | null;
     readonly hostedAppUrl?: string;
+    readonly router?: LinkRouterConfig | null;
   },
   resolve: M = mFallback,
 ): ThreadReferenceCopyTarget | null {
@@ -71,5 +76,5 @@ export function resolveThreadReferenceCopyTarget(
         successTitle: resolve(msg("PR link copied")),
         failureTitle: resolve(msg("Failed to copy PR link")),
       }
-    : threadChipCopyTarget(input.threadRef, input.title, input.hostedAppUrl, resolve);
+    : threadChipCopyTarget(input.threadRef, input.title, input.hostedAppUrl, resolve, input.router);
 }
