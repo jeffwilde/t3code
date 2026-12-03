@@ -308,6 +308,8 @@ const FLEET_OPERATION_KIND_LABELS: Record<FleetOperationKind, string> = {
   "config.change-request": msg("Propose a configuration change"),
   "host.add": msg("Add a host"),
   "host.remove": msg("Remove a host"),
+  "policy.change": msg("Change how changes reach the fleet"),
+  "credential.revoke": msg("Revoke a shared sign-in"),
 };
 
 /** @public What a fleet operation does. */
