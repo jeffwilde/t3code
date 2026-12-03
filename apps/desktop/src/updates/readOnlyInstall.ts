@@ -3,7 +3,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 /** Folders this copy must be able to write to replace itself: a macOS bundle and its folder. */
-export function selfUpdateRoots(
+function selfUpdateRoots(
   platform: NodeJS.Platform,
   executableRealPath: string,
   path: Path.Path,

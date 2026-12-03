@@ -3,7 +3,7 @@ import { fleetPrivateWeb } from "../fleetPrivate";
 const VENDOR_PRODUCT = "T3 Code";
 const FLEET_PRODUCT = "RoboCode";
 
-// A fleet client runs no agents of its own; hosts do. Nothing sends the user to a terminal (S1, S3).
+// A fleet client runs no agents of its own; hosts do (S1). Out-of-app steps are gated where shown.
 const FLEET_SENTENCES = new Map<string, string>([
   ["Not installed on this machine.", "Not installed on this host."],
   ["Device unavailable", "Host unavailable"],
@@ -24,18 +24,9 @@ const FLEET_SENTENCES = new Map<string, string>([
     "Connect an execution environment before configuring providers.",
     "Add a host before setting up agents.",
   ],
-  [
-    "Run it in a terminal when you are ready to update.",
-    "Use Fix on the agent to update it from the app.",
-  ],
 ]);
 
-const FLEET_PHRASES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/ \(Local\)/g, ""],
-  [/,? or t3 pair\b/g, ""],
-  // The triage fallback: the sentence names a command to run elsewhere.
-  [/\s*(?:Run [^.]*? )?in a terminal on that machine instead\./g, ""],
-];
+const FLEET_PHRASES: ReadonlyArray<readonly [RegExp, string]> = [[/ \(Local\)/g, ""]];
 
 function fleetCopy(text: string): string {
   let next = FLEET_SENTENCES.get(text) ?? text;

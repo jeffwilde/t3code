@@ -52,7 +52,7 @@ export async function fileFleetSecretStore(stateDir: string): Promise<FleetSecre
 }
 
 /** Persist Robo tokens with Electron safeStorage. The plaintext is not written. */
-export async function electronFleetSecretStore(stateDir: string): Promise<FleetSecretStore> {
+async function electronFleetSecretStore(stateDir: string): Promise<FleetSecretStore> {
   const { safeStorage } = await import("electron");
   const directory = NodePath.join(stateDir, "fleet-robo");
   return {
