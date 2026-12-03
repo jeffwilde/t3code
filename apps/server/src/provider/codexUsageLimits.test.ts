@@ -9,6 +9,7 @@ import {
   codexRateLimitsFailureMessage,
   codexRateLimitsToLimits,
   codexRateLimitsToUpdate,
+  type CodexRateLimitSnapshot,
   codexTimeZone,
   mergeCodexRateLimits,
 } from "./codexUsageLimits.ts";
@@ -35,13 +36,15 @@ describe("codexRateLimitsToLimits", () => {
     ];
 
     expect(
-      codexRateLimitsToLimits({
-        checkedAt,
-        snapshot: { limitId: "spark" },
-        rateLimitsByLimitId: { codex: snapshot },
-      }),
+      withoutRoutes(
+        codexRateLimitsToLimits({
+          checkedAt,
+          snapshot: { limitId: "spark" },
+          rateLimitsByLimitId: { codex: snapshot },
+        }),
+      ),
     ).toEqual({ checkedAt, windows });
-    expect(codexRateLimitsToUpdate(snapshot)).toEqual({ windows });
+    expect(withoutRoutes(codexRateLimitsToUpdate(snapshot))).toEqual({ windows });
   });
 
   it("keeps a seat-based workspace with a zero credit cap usable while its plan windows have room", () => {
@@ -80,14 +83,16 @@ describe("codexRateLimitsToLimits", () => {
 
   it("maps primary and secondary onto the session and weekly windows", () => {
     expect(
-      codexRateLimitsToLimits({
-        checkedAt,
-        snapshot: {
-          planType: "plus",
-          primary: { usedPercent: 12, resetsAt: 1_784_000_000, windowDurationMins: 300 },
-          secondary: { usedPercent: 47, resetsAt: 1_784_500_000, windowDurationMins: 10080 },
-        },
-      }),
+      withoutRoutes(
+        codexRateLimitsToLimits({
+          checkedAt,
+          snapshot: {
+            planType: "plus",
+            primary: { usedPercent: 12, resetsAt: 1_784_000_000, windowDurationMins: 300 },
+            secondary: { usedPercent: 47, resetsAt: 1_784_500_000, windowDurationMins: 10080 },
+          },
+        }),
+      ),
     ).toEqual({
       checkedAt,
       windows: [
@@ -113,10 +118,12 @@ describe("codexRateLimitsToLimits", () => {
 
   it("treats a lone duration-less primary as monthly on Free and Go", () => {
     expect(
-      codexRateLimitsToLimits({
-        checkedAt,
-        snapshot: { planType: "free", primary: { usedPercent: 80, resetsAt: null } },
-      }).windows,
+      withoutRoutes(
+        codexRateLimitsToLimits({
+          checkedAt,
+          snapshot: { planType: "free", primary: { usedPercent: 80, resetsAt: null } },
+        }).windows,
+      ),
     ).toEqual([
       {
         id: "primary",
@@ -136,14 +143,16 @@ describe("codexRateLimitsToLimits", () => {
       secondary: { usedPercent: 90, windowDurationMins: 10080 },
     };
     expect(
-      codexRateLimitsToLimits({
-        checkedAt,
-        snapshot: spark,
-        rateLimitsByLimitId: {
-          codex_bengalfox: spark,
-          codex: { secondary: { usedPercent: 42, windowDurationMins: 10080 } },
-        },
-      }).windows,
+      withoutRoutes(
+        codexRateLimitsToLimits({
+          checkedAt,
+          snapshot: spark,
+          rateLimitsByLimitId: {
+            codex_bengalfox: spark,
+            codex: { secondary: { usedPercent: 42, windowDurationMins: 10080 } },
+          },
+        }).windows,
+      ),
     ).toEqual([
       {
         id: "secondary",
@@ -176,9 +185,9 @@ describe("codexRateLimitsToUpdate", () => {
     expect(codexRateLimitsToUpdate(structuredClone(cached), cached)).toBeUndefined();
 
     const changed = { ...cached, secondary: { ...cached.secondary, usedPercent: 21 } };
-    expect(codexRateLimitsToUpdate(changed, cached)?.windows.map((window) => window.id)).toEqual([
-      "secondary",
-    ]);
+    expect(
+      withoutRoutes(codexRateLimitsToUpdate(changed, cached)?.windows.map((window) => window.id)),
+    ).toEqual(["secondary"]);
     expect(codexRateLimitsToUpdate({ primary: cached.primary }, cached)).toBeUndefined();
     expect(
       codexRateLimitsToUpdate({ primary: { ...cached.primary, resetsAt: 1_784_001_000 } }, cached)
@@ -192,9 +201,11 @@ describe("codexRateLimitsToUpdate", () => {
 
   it("carries only the windows the notification names", () => {
     expect(
-      codexRateLimitsToUpdate({
-        secondary: { usedPercent: 51, windowDurationMins: 10080 },
-      }),
+      withoutRoutes(
+        codexRateLimitsToUpdate({
+          secondary: { usedPercent: 51, windowDurationMins: 10080 },
+        }),
+      ),
     ).toEqual({
       windows: [
         {
@@ -219,10 +230,12 @@ describe("codexRateLimitsToUpdate", () => {
       }),
     ).toBeUndefined();
     expect(
-      codexRateLimitsToUpdate({
-        limitId: "codex",
-        secondary: { usedPercent: 42, windowDurationMins: 10080 },
-      })?.windows,
+      withoutRoutes(
+        codexRateLimitsToUpdate({
+          limitId: "codex",
+          secondary: { usedPercent: 42, windowDurationMins: 10080 },
+        })?.windows,
+      ),
     ).toEqual([
       {
         id: "secondary",
@@ -258,8 +271,8 @@ describe("mergeCodexRateLimits", () => {
     };
     const individualLimit = { remainingPercent: 75, resetsAt: 1_787_000_000 };
     const changed = mergeCodexRateLimits(snapshot, { individualLimit });
-    expect(changed).toEqual({ ...snapshot, individualLimit });
-    expect(codexRateLimitsToUpdate(changed!)).toEqual({
+    expect(withoutRoutes(changed)).toEqual({ ...snapshot, individualLimit });
+    expect(withoutRoutes(codexRateLimitsToUpdate(changed!))).toEqual({
       windows: [
         {
           id: "primary",
@@ -279,10 +292,12 @@ describe("mergeCodexRateLimits", () => {
     });
 
     const retained = mergeCodexRateLimits(changed, { primary: null });
-    expect(retained).toEqual({ ...snapshot, primary: null, individualLimit });
+    expect(withoutRoutes(retained)).toEqual({ ...snapshot, primary: null, individualLimit });
     const cleared = mergeCodexRateLimits(retained, { individualLimit: null });
-    expect(cleared).toEqual({ ...snapshot, primary: null, individualLimit: null });
-    expect(codexRateLimitsToLimits({ checkedAt, snapshot: cleared! }).windows).toEqual([]);
+    expect(withoutRoutes(cleared)).toEqual({ ...snapshot, primary: null, individualLimit: null });
+    expect(
+      withoutRoutes(codexRateLimitsToLimits({ checkedAt, snapshot: cleared! }).windows),
+    ).toEqual([]);
   });
 
   it("ignores a model-specific snapshot so it cannot replace the main allowance", () => {
@@ -301,6 +316,17 @@ describe("mergeCodexRateLimits", () => {
 });
 
 import { codexUsageLimitResetAt } from "./codexUsageLimits.ts";
+
+/** Routes have their own tests below; these compare windows and caps as before routes existed. */
+function withoutRoutes(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutRoutes);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => key !== "routes" && key !== "routeId")
+      .map(([key, entry]) => [key, withoutRoutes(entry)]),
+  );
+}
 
 describe("codexUsageLimitResetAt", () => {
   it("waits for every exhausted window and never invents an unknown reset", () => {
@@ -334,20 +360,22 @@ describe("included API allowance", () => {
 
   it("keeps a reported credit balance beside the monthly cap and the plan windows", () => {
     expect(
-      codexRateLimitsToLimits({
-        checkedAt,
-        snapshot: {
-          planType: "plus",
-          primary: { usedPercent: 12, resetsAt: 1_784_000_000, windowDurationMins: 300 },
-          secondary: { usedPercent: 47, resetsAt: 1_784_500_000, windowDurationMins: 10080 },
-          individualLimit: {
-            remaining_percent: 99,
-            reset_at: 1_784_500_000,
-            remaining: "963.20",
+      withoutRoutes(
+        codexRateLimitsToLimits({
+          checkedAt,
+          snapshot: {
+            planType: "plus",
+            primary: { usedPercent: 12, resetsAt: 1_784_000_000, windowDurationMins: 300 },
+            secondary: { usedPercent: 47, resetsAt: 1_784_500_000, windowDurationMins: 10080 },
+            individualLimit: {
+              remaining_percent: 99,
+              reset_at: 1_784_500_000,
+              remaining: "963.20",
+            },
+            credits: { balance: "62500.00", has_credits: true, unlimited: false },
           },
-          credits: { balance: "62500.00", has_credits: true, unlimited: false },
-        },
-      }).windows,
+        }).windows,
+      ),
     ).toEqual([
       expect.objectContaining({ id: "primary", kind: "session", usedPercent: 12 }),
       expect.objectContaining({ id: "secondary", kind: "weekly", usedPercent: 47 }),
@@ -391,28 +419,30 @@ describe("included API allowance", () => {
         snapshot: { primary: { usedPercent: 12, windowDurationMins: 300 }, credits },
       }).windows.find((window) => window.id === "included-api");
 
-    expect(row({ unlimited: true, balance: null, hasCredits: true })).toEqual({
+    expect(withoutRoutes(row({ unlimited: true, balance: null, hasCredits: true }))).toEqual({
       ...included,
       usedPercent: 0,
       meter: "unlimited",
     });
-    expect(row({ hasCredits: true, balance: null })).toEqual({
+    expect(withoutRoutes(row({ hasCredits: true, balance: null }))).toEqual({
       ...included,
       usedPercent: 0,
       meter: "unreported",
     });
     expect(row({ has_credits: false, balance: null })).toBeUndefined();
-    expect(row({ balance: "0.00", hasCredits: true })).toEqual({
+    expect(withoutRoutes(row({ balance: "0.00", hasCredits: true }))).toEqual({
       ...included,
       usedPercent: 100,
       meter: "amount",
       remainingAmount: "0.00",
     });
     expect(
-      codexRateLimitsToLimits({
-        checkedAt,
-        snapshot: { primary: { usedPercent: 12, windowDurationMins: 300 }, credits: null },
-      }).windows.map((window) => window.id),
+      withoutRoutes(
+        codexRateLimitsToLimits({
+          checkedAt,
+          snapshot: { primary: { usedPercent: 12, windowDurationMins: 300 }, credits: null },
+        }).windows.map((window) => window.id),
+      ),
     ).toEqual(["primary"]);
   });
 
@@ -427,11 +457,13 @@ describe("included API allowance", () => {
       }).windows.find((window) => window.id === "included-api")?.remainingAmount,
     ).toBe("62500.00");
     expect(
-      codexRateLimitsToLimits({
-        checkedAt,
-        snapshot: { credits },
-        rateLimitsByLimitId: { codex: { primary, credits: null } },
-      }).windows.map((window) => window.id),
+      withoutRoutes(
+        codexRateLimitsToLimits({
+          checkedAt,
+          snapshot: { credits },
+          rateLimitsByLimitId: { codex: { primary, credits: null } },
+        }).windows.map((window) => window.id),
+      ),
     ).toEqual(["primary"]);
   });
 
@@ -444,17 +476,18 @@ describe("included API allowance", () => {
     const retained = mergeCodexRateLimits(previous, {
       primary: { usedPercent: 13, windowDurationMins: 300 },
     });
-    expect(retained?.credits).toEqual(previous.credits);
-    expect(codexRateLimitsToUpdate(retained!)?.windows.map((window) => window.id)).toEqual([
-      "primary",
-      "included-api",
-    ]);
+    expect(withoutRoutes(retained?.credits)).toEqual(previous.credits);
+    expect(
+      withoutRoutes(codexRateLimitsToUpdate(retained!)?.windows.map((window) => window.id)),
+    ).toEqual(["primary", "included-api"]);
     expect(mergeCodexRateLimits(retained, { credits: null })?.credits).toBeNull();
     expect(
-      codexRateLimitsToUpdate(
-        { ...previous, credits: { balance: "1", hasCredits: true } },
-        previous,
-      )?.windows,
+      withoutRoutes(
+        codexRateLimitsToUpdate(
+          { ...previous, credits: { balance: "1", hasCredits: true } },
+          previous,
+        )?.windows,
+      ),
     ).toEqual([
       {
         ...included,
@@ -521,5 +554,76 @@ describe("codexTimeZone", () => {
     expect(DateTime.zoneToString(codexTimeZone({ TZ: ":Asia/Dhaka" }))).toBe("Asia/Dhaka");
     expect(DateTime.zoneToString(codexTimeZone({ TZ: "not/a-zone" }))).toBe(local);
     expect(DateTime.zoneToString(codexTimeZone({}))).toBe(local);
+  });
+});
+
+describe("burn routes", () => {
+  const snapshot: CodexRateLimitSnapshot = {
+    primary: { usedPercent: 12, windowDurationMins: 300 },
+    secondary: { usedPercent: 47, windowDurationMins: 10080 },
+    individualLimit: { remainingPercent: 99 },
+    credits: { balance: "62500.00" },
+  };
+
+  it("puts plan windows and the monthly credit cap on the plan route, credits on included API", () => {
+    const limits = codexRateLimitsToLimits({ checkedAt, snapshot });
+    expect(limits.windows.map((window) => [window.id, window.routeId])).toEqual([
+      ["primary", "plan"],
+      ["secondary", "plan"],
+      ["included-api", "included-api"],
+      ["individual", "plan"],
+    ]);
+    expect(limits.routes).toEqual([
+      {
+        id: "plan",
+        kind: "plan",
+        label: "Plan",
+        windowIds: ["primary", "secondary", "individual"],
+        setup: { state: "ready" },
+        credentialScope: "per-host",
+        selectable: false,
+      },
+      {
+        id: "included-api",
+        kind: "included-api",
+        label: "Included API",
+        windowIds: ["included-api"],
+        setup: { state: "unreported" },
+        credentialScope: "fleet-replicable",
+        selectable: false,
+      },
+    ]);
+  });
+
+  it("offers no included API route without credits until the instance sets one up", () => {
+    const { credits: _credits, ...planOnly } = snapshot;
+    expect(
+      codexRateLimitsToLimits({ checkedAt, snapshot: planOnly }).routes?.map((route) => route.id),
+    ).toEqual(["plan"]);
+    const needsKey = codexRateLimitsToLimits({
+      checkedAt,
+      snapshot: planOnly,
+      routes: {
+        plan: { setup: { state: "ready" }, selectable: true, credentialScope: "fleet-brokered" },
+        includedApi: {
+          setup: { state: "needs-setup", methodId: "openai-api-key" },
+          selectable: false,
+          credentialScope: "fleet-replicable",
+        },
+      },
+    }).routes;
+    expect(needsKey?.map((route) => [route.id, route.setup, route.selectable])).toEqual([
+      ["plan", { state: "ready" }, true],
+      ["included-api", { state: "needs-setup", methodId: "openai-api-key" }, false],
+    ]);
+  });
+
+  it("names the route of every window a notification carries", () => {
+    expect(codexRateLimitsToUpdate(snapshot)?.windows.map((window) => window.routeId)).toEqual([
+      "plan",
+      "plan",
+      "plan",
+      "included-api",
+    ]);
   });
 });

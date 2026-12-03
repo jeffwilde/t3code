@@ -24,6 +24,36 @@ import {
 import * as DateTime from "effect/DateTime";
 
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
+import {
+  alternateRouteSelection,
+  boundRouteWindow,
+  type LimitRoute,
+  type LimitRouteReport,
+  limitRoutes,
+  planRouteId,
+  routeBindingFor,
+  routeBindingsFromSettings,
+  routeWindowStillExhausted,
+  selectionRouteId,
+  windowRouteId,
+} from "./subscriptionRoutes.ts";
+
+export {
+  agentLaunchSelection,
+  defaultRouteIdFor,
+  INCLUDED_API_ROUTE_ID,
+  type LimitRoute,
+  type LimitRouteAction,
+  type LimitRouteHost,
+  limitRouteActions,
+  migrateIncludedApiAllowances,
+  PLAN_ROUTE_ID,
+  type RouteBinding,
+  routeBindingsFromSettings,
+  selectionRouteId,
+  usageRoutes,
+  windowRouteId,
+} from "./subscriptionRoutes.ts";
 
 const MINUTE = 60_000;
 
@@ -31,8 +61,21 @@ export function exhaustedUsageWindow(
   provider: ServerProvider | undefined,
   now: number,
   model?: string,
+  routeId?: string,
 ) {
-  const windows = provider?.usageLimits?.windows ?? [];
+  const reported = provider?.usageLimits?.windows ?? [];
+  // A route spends only its own windows; the plan keeps each driver's rules below.
+  const windows =
+    routeId === undefined
+      ? reported
+      : reported.filter((window) => windowRouteId(window) === routeId);
+  if (routeId !== undefined && routeId !== planRouteId(provider?.usageLimits)) {
+    return windows.find(
+      (window) =>
+        routeWindowStillExhausted(window, now) &&
+        (model === undefined || window.modelIds === undefined || window.modelIds.includes(model)),
+    );
+  }
   const exhausted = windows.filter(
     (window) =>
       (window.usedPercent ?? 0) >= 100 &&
@@ -83,11 +126,7 @@ export function exhaustedUsageWindow(
   }
 }
 
-const INCLUDED_API_SOURCE_DRIVER = {
-  codex: "codex",
-  claude: "claudeAgent",
-} as const;
-
+/** @deprecated Read `includedApiAllowances` as route bindings with `routeBindingsFromSettings`. */
 export function includedApiAllowanceFor(
   allowances: readonly IncludedApiAllowance[] | undefined,
   selection: { readonly instanceId: ProviderInstanceId; readonly model: string },
@@ -99,44 +138,35 @@ export function includedApiAllowanceFor(
   );
 }
 
-function sourceIncludedApi(
-  providers: readonly ServerProvider[],
-  source: IncludedApiAllowance["source"],
-): { readonly provider: ServerProvider; readonly window: ServerProviderUsageWindow } | undefined {
-  const driver = INCLUDED_API_SOURCE_DRIVER[source];
-  for (const provider of providers) {
-    if (provider.driver !== driver) continue;
-    const window = provider.usageLimits?.windows.find(
-      (candidate) => candidate.id === INCLUDED_API_WINDOW_ID,
-    );
-    if (window) return { provider, window };
-  }
-  return undefined;
+type RouteSettings = Pick<ServerSettings, "includedApiAllowances"> &
+  Partial<Pick<ServerSettings, "providerInstances">>;
+
+interface RoutedSelection {
+  readonly instanceId: ProviderInstanceId;
+  readonly model: string;
+  readonly routeId?: string | undefined;
 }
 
-function windowStillExhausted(window: ServerProviderUsageWindow, now: number): boolean {
-  if (window.meter === "unlimited" || window.meter === "unreported") return false;
-  if ((window.usedPercent ?? 0) < 100) return false;
-  if (!window.resetsAt) return true;
-  const at = Date.parse(window.resetsAt);
-  return !Number.isFinite(at) || at > now;
-}
-
-/** The window a selection spends. A bound harness spends only the source included API row. */
+/** The window a selection spends: its route's, or the bound subscription route for a harness. */
 export function exhaustedSelectionWindow(
   providers: readonly ServerProvider[],
-  selection: { readonly instanceId: ProviderInstanceId; readonly model: string },
+  selection: RoutedSelection,
   now: number,
-  settings?: Pick<ServerSettings, "includedApiAllowances">,
+  settings?: RouteSettings,
 ): { readonly provider: ServerProvider; readonly window: ServerProviderUsageWindow } | undefined {
-  const allowance = includedApiAllowanceFor(settings?.includedApiAllowances, selection);
-  if (allowance) {
-    const source = sourceIncludedApi(providers, allowance.source);
-    if (!source || !windowStillExhausted(source.window, now)) return undefined;
+  const binding = routeBindingFor(routeBindingsFromSettings(settings), selection);
+  if (binding) {
+    const source = boundRouteWindow(providers, binding);
+    if (!source || !routeWindowStillExhausted(source.window, now)) return undefined;
     return source;
   }
   const provider = providers.find((entry) => entry.instanceId === selection.instanceId);
-  const window = exhaustedUsageWindow(provider, now, selection.model);
+  const routeId =
+    selection.routeId ??
+    (settings?.providerInstances && Object.hasOwn(settings.providerInstances, selection.instanceId)
+      ? settings.providerInstances[selection.instanceId]?.defaultRouteId
+      : undefined);
+  const window = exhaustedUsageWindow(provider, now, selection.model, routeId);
   return provider && window ? { provider, window } : undefined;
 }
 
@@ -144,10 +174,10 @@ export function exhaustedSelectionWindow(
 export function includedApiWindowForSelection(
   providers: readonly ServerProvider[],
   selection: { readonly instanceId: ProviderInstanceId; readonly model: string },
-  settings?: Pick<ServerSettings, "includedApiAllowances">,
+  settings?: RouteSettings,
 ): ServerProviderUsageWindow | undefined {
-  const allowance = includedApiAllowanceFor(settings?.includedApiAllowances, selection);
-  return allowance ? sourceIncludedApi(providers, allowance.source)?.window : undefined;
+  const binding = routeBindingFor(routeBindingsFromSettings(settings), selection);
+  return binding ? boundRouteWindow(providers, binding)?.window : undefined;
 }
 
 export function resolveNewThreadModelSelection(input: {
@@ -161,13 +191,33 @@ export function resolveNewThreadModelSelection(input: {
 }) {
   const selection = input.explicitSelection ?? input.defaultSelection;
   const unchanged = { selection, fallback: null };
-  if (input.explicitSelection || !selection || !input.fallbackSelection) return unchanged;
+  if (input.explicitSelection || !selection) return unchanged;
   const exhausted = exhaustedSelectionWindow(input.providers, selection, input.now, input.settings);
+  if (!exhausted) return unchanged;
+  // Within a subscription, its other route comes before another provider.
+  const provider = input.providers.find((entry) => entry.instanceId === selection.instanceId);
+  const alternate = alternateRouteSelection(
+    provider,
+    selection,
+    selectionRouteId(selection, provider, input.settings),
+    (candidate) =>
+      exhaustedSelectionWindow(input.providers, candidate, input.now, input.settings) !== undefined,
+  );
+  if (alternate) {
+    return {
+      selection: alternate,
+      fallback: {
+        provider: exhausted.provider,
+        resetsAt: exhausted.window.resetsAt ?? null,
+        routeId: alternate.routeId,
+      },
+    };
+  }
+  if (!input.fallbackSelection) return unchanged;
   const fallback = input.providers.find(
     (entry) => entry.instanceId === input.fallbackSelection?.instanceId,
   );
   if (
-    !exhausted ||
     !fallback?.enabled ||
     !fallback.installed ||
     fallback.auth.status === "unauthenticated" ||
@@ -349,9 +399,11 @@ const nativeRowKey = (
   _environmentId: EnvironmentId,
   provider: ServerProvider,
 ) =>
-  // A named account or credential stays distinct. An unnamed login is one
-  // subscription shared by every host, not a second bar per computer.
-  resolveKey(nativeReport(provider)) ?? `${provider.driver}:subscription`;
+  // A named account or credential stays distinct. An unnamed login has no
+  // verified identity, so hosts share a row only when the instance and plan
+  // agree; it never joins a named account or another instance's login.
+  resolveKey(nativeReport(provider)) ??
+  `${provider.driver}:subscription:${provider.instanceId}:${provider.auth.label?.trim().toLowerCase() ?? ""}`;
 
 const hubRowKey = (
   resolveKey: ReturnType<typeof accountKeyResolver>,
@@ -393,6 +445,8 @@ export interface LimitAccount {
     readonly input: ProviderConsumeResetCreditInput;
   } | null;
   readonly limits: ServerProviderUsageLimits;
+  /** The ways this subscription pays for usage, each with its own windows: lines in one card. */
+  readonly routes: readonly LimitRoute[];
 }
 
 export function collectHttpQuotaSources(presentations: Parameters<typeof collectLimitAccounts>[0]) {
@@ -416,6 +470,9 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
 
 export function collectLimitAccounts(presentations: LimitPresentations): readonly LimitAccount[] {
   const accounts = new Map<string, LimitAccount>();
+  const routeReports = new Map<string, LimitRouteReport[]>();
+  const report = (key: string, next: LimitRouteReport) =>
+    routeReports.set(key, [...(routeReports.get(key) ?? []), next]);
   const creditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
   const planSources = new Map<string, LimitAccount>();
@@ -492,7 +549,12 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
     const label = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
       if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
-      merge(nativeRowKey(resolveKey, environmentId, provider), {
+      const rowKey = nativeRowKey(resolveKey, environmentId, provider);
+      report(rowKey, {
+        host: { environmentId, label, instanceId: provider.instanceId },
+        limits: provider.usageLimits,
+      });
+      merge(rowKey, {
         key: `${environmentId}:${provider.instanceId}`,
         driver: provider.driver,
         displayName: provider.displayName?.trim() || null,
@@ -503,6 +565,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         sourceLabel: null,
         redeem: { environmentId, input: { instanceId: provider.instanceId } },
         limits: provider.usageLimits,
+        routes: [],
       });
     }
   }
@@ -518,7 +581,9 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         // A resolved account already has an identity; its public key must stay distinct from others'.
         const hub = resolved ? `${environmentId}:${source.id}` : hubIdentity(environmentId, source);
         const key = `${hub}:${account.id}${account.workspaceId ? `:${account.workspaceId}` : ""}`;
-        merge(hubRowKey(resolveKey, environmentId, source, account), {
+        const rowKey = hubRowKey(resolveKey, environmentId, source, account);
+        report(rowKey, { host: null, limits: account.usageLimits });
+        merge(rowKey, {
           key,
           driver: account.driver,
           displayName: account.email ? null : hubAccountName(account),
@@ -538,11 +603,15 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
               }
             : null,
           limits: account.usageLimits,
+          routes: [],
         });
       }
     }
   }
-  return [...accounts.values()];
+  return [...accounts].map(([key, account]) => ({
+    ...account,
+    routes: limitRoutes(account.limits, routeReports.get(key) ?? []),
+  }));
 }
 
 /** Hub accounts whose read failed and that no other report shows as a row, with their names. */
@@ -629,6 +698,8 @@ export function pooledSpendPool(window: LimitPoolWindow): "vibe" | "api" | undef
 
 export interface LimitPoolWindow {
   readonly id: string;
+  /** The route of each member's subscription this row meters. */
+  readonly routeId: string;
   readonly kind: ServerProviderUsageWindow["kind"];
   readonly label: string;
   readonly members: readonly LimitPoolMember[];
@@ -897,6 +968,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
     const presentation = poolMeter(members);
     return {
       id,
+      routeId: windowRouteId(first),
       kind: first.kind,
       label: first.label,
       members,

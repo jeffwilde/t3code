@@ -1,5 +1,9 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  type ModelSelection,
+  type ProviderBurnRoute,
+  type ServerProviderUsageWindow,
+  ServerProviderUsageLimits,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -7,6 +11,7 @@ import {
   type UsageLimitSourceAccount,
   UsageLimitSourceId,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -30,9 +35,15 @@ import {
   resolveNewThreadModelSelection,
   usagePoolRemainder,
 } from "./usageLimits.ts";
+import {
+  agentLaunchSelection,
+  limitRouteActions,
+  migrateIncludedApiAllowances,
+} from "./subscriptionRoutes.ts";
 import { collectLimitNotices } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
+const decodeUsageLimits = Schema.decodeSync(ServerProviderUsageLimits);
 
 const window = {
   id: "five_hour",
@@ -491,6 +502,140 @@ describe("pools", () => {
         ]),
       ),
     ).toEqual(["Codex is not signed in."]);
+  });
+
+  describe("unnamed login identity", () => {
+    const unnamed = (overrides: Partial<ServerProvider> = {}) =>
+      provider({
+        auth: { status: "authenticated" },
+        usageLimits: { checkedAt, windows: [window] },
+        ...overrides,
+      });
+    const host = (label: string, providers: readonly ServerProvider[]) =>
+      [
+        EnvironmentId.make(label.toLowerCase()),
+        { entry: { target: { label } }, serverConfig: { providers } },
+      ] as const;
+
+    it("keeps two unnamed instances of one driver on one host as separate rows", () => {
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Mack", [unnamed(), unnamed({ instanceId: ProviderInstanceId.make("codex-work") })]),
+        ]),
+      );
+      expect(accounts).toHaveLength(2);
+    });
+
+    it("keeps unnamed logins with different plans on two hosts as separate rows", () => {
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Macked", [unnamed({ auth: { status: "authenticated", label: "Plus" } })]),
+          host("Mack", [unnamed({ auth: { status: "authenticated", label: "Pro" } })]),
+        ]),
+      );
+      expect(accounts.map((account) => account.plan)).toEqual(["Plus", "Pro"]);
+      expect(accounts.map((account) => account.environments.map(({ label }) => label))).toEqual([
+        ["Macked"],
+        ["Mack"],
+      ]);
+    });
+
+    it("merges unnamed logins whose plan differs only by case or spacing", () => {
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Macked", [unnamed({ auth: { status: "authenticated", label: "Pro" } })]),
+          host("Mack", [unnamed({ auth: { status: "authenticated", label: " pro " } })]),
+        ]),
+      );
+      expect(accounts).toHaveLength(1);
+      expect(accounts[0]?.environments).toHaveLength(2);
+    });
+
+    it("does not fold an unnamed login into another host's named account", () => {
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Macked", [
+            unnamed({ auth: { status: "authenticated", email: "known@example.com" } }),
+          ]),
+          host("Mack", [unnamed()]),
+        ]),
+      );
+      expect(accounts).toHaveLength(2);
+      const unknown = accounts.find((account) => account.email === undefined);
+      expect(unknown?.environments.map(({ label }) => label)).toEqual(["Mack"]);
+      expect(
+        accounts
+          .find((account) => account.email === "known@example.com")
+          ?.environments.map(({ label }) => label),
+      ).toEqual(["Macked"]);
+    });
+
+    it("shows one verified account once across four hosts with the freshest windows", () => {
+      const named = (minute: string, usedPercent: number) =>
+        unnamed({
+          auth: { status: "authenticated", email: "fleet@example.com" },
+          usageLimits: {
+            checkedAt: `2026-09-03T11:${minute}:00.000Z`,
+            windows: [{ ...window, usedPercent }],
+          },
+        });
+      const accounts = collectLimitAccounts(
+        new Map([
+          host("Macked", [named("10", 11)]),
+          host("Mack", [named("40", 44)]),
+          host("Apex", [named("20", 22)]),
+          host("P1", [named("30", 33)]),
+        ]),
+      );
+      expect(accounts).toHaveLength(1);
+      expect(accounts[0]?.limits.windows[0]?.usedPercent).toBe(44);
+      expect(accounts[0]?.environments.map(({ label }) => label)).toEqual([
+        "Macked",
+        "Mack",
+        "Apex",
+        "P1",
+      ]);
+      expect(collectLimitPools(accounts, now)[0]?.windows[0]?.members).toHaveLength(1);
+    });
+
+    it("adds no row and no shell text for a signed-out second instance", () => {
+      const signedOut = (message: string) =>
+        provider({
+          displayName: "Codex",
+          instanceId: ProviderInstanceId.make("codex-work"),
+          auth: { status: "unauthenticated" },
+          usageLimits: { checkedAt, windows: [], unavailable: { reason: "probeFailed", message } },
+        });
+      for (const message of [
+        "Codex CLI is not authenticated. Run `codex login` and try again.",
+        "No credentials found. Run `codex login` with CODEX_HOME set.",
+      ]) {
+        const presentations = new Map([
+          host("Macked", [unnamed()]),
+          host("P1", [signedOut(message)]),
+        ]);
+        expect(collectLimitAccounts(presentations)).toHaveLength(1);
+        expect(collectLimitNotices(presentations)).toEqual([]);
+      }
+    });
+
+    it("says a signed-out provider is not signed in whatever its probe message says", () => {
+      const signedOut = provider({
+        displayName: "Codex",
+        auth: { status: "unauthenticated" },
+        usageLimits: {
+          checkedAt,
+          windows: [],
+          unavailable: {
+            reason: "probeFailed",
+            message: "No credentials found. Run `codex login` with CODEX_HOME set.",
+          },
+        },
+      });
+      const presentations = new Map([host("P1", [signedOut]), host("Mack", [signedOut])]);
+      expect(collectLimitAccounts(presentations)).toEqual([]);
+      expect(collectLimitNotices(presentations)).toEqual(["Codex is not signed in."]);
+    });
   });
 
   it("merges a local Antigravity login with its hub account by Google account fingerprint", () => {
@@ -1271,6 +1416,7 @@ describe("pools", () => {
           environments: [],
           sourceLabel: null,
           redeem: null,
+          routes: [],
           limits: {
             checkedAt,
             windows: [
@@ -1320,6 +1466,7 @@ describe("pools", () => {
             environments: [],
             sourceLabel: null,
             redeem: null,
+            routes: [],
             limits: { checkedAt, windows: [{ ...window, usedPercent, resetsAt: order[index] }] },
           })),
           now,
@@ -1348,6 +1495,7 @@ describe("pooled account columns", () => {
     environments: [],
     sourceLabel: "Hub",
     redeem: null,
+    routes: [],
     limits: { checkedAt: "2026-09-03T11:00:00.000Z", windows },
   });
   const keys = (pool: ReturnType<typeof collectLimitPools>[number]) =>
@@ -2413,5 +2561,305 @@ describe("ChatGPT sharing presentation", () => {
         auth: { status: "unauthenticated", subscriptionSharing: true },
       }),
     ).toBe(false);
+  });
+});
+
+describe("burn routes", () => {
+  const checkedAt = "2026-09-03T11:00:00.000Z";
+  const env = (id: string) => EnvironmentId.make(id);
+  const plan = (id: "primary" | "secondary", usedPercent: number) => ({
+    id,
+    kind: id === "secondary" ? ("weekly" as const) : ("session" as const),
+    label: id === "secondary" ? "Weekly" : "Session",
+    usedPercent,
+    resetsAt: "2026-09-04T00:00:00.000Z",
+  });
+  const included = (usedPercent: number, remainingAmount = "62500.00") => ({
+    id: "included-api",
+    kind: "monthly" as const,
+    label: "Included API",
+    usedPercent,
+    meter: "amount" as const,
+    remainingAmount,
+  });
+  const planRoute = {
+    id: "plan",
+    kind: "plan" as const,
+    label: "Plan",
+    windowIds: ["primary", "secondary"],
+    setup: { state: "ready" as const },
+    credentialScope: "per-host" as const,
+    selectable: true,
+  };
+  const includedRoute = (state: "ready" | "needs-setup", selectable = state === "ready") => ({
+    id: "included-api",
+    kind: "included-api" as const,
+    label: "Included API",
+    windowIds: ["included-api"],
+    setup: state === "ready" ? { state } : { state, methodId: "openai-api-key" },
+    credentialScope: "fleet-replicable" as const,
+    selectable,
+  });
+  const codexWith = (
+    windows: readonly ServerProviderUsageWindow[],
+    routes?: readonly ProviderBurnRoute[],
+  ) =>
+    provider({
+      auth: { status: "authenticated", email: "jeff@example.com", label: "ChatGPT Pro" },
+      burnRoutes: true,
+      usageLimits: { checkedAt, windows, ...(routes ? { routes } : {}) },
+    });
+  const presentations = (...hosts: ReadonlyArray<readonly [string, ServerProvider]>) =>
+    new Map(
+      hosts.map(([id, snapshot]) => [
+        env(id),
+        { entry: { target: { label: id } }, serverConfig: { providers: [snapshot] } },
+      ]),
+    );
+
+  it("groups a Codex snapshot with plan and included API windows into one subscription with two routes", () => {
+    const routed = codexWith(
+      [
+        { ...plan("primary", 40), routeId: "plan" },
+        { ...plan("secondary", 20), routeId: "plan" },
+        { ...included(0), routeId: "included-api" },
+      ],
+      [planRoute, includedRoute("ready")],
+    );
+    const accounts = collectLimitAccounts(presentations(["mack", routed], ["apex", routed]));
+    expect(accounts).toHaveLength(1);
+    const [account] = accounts;
+    expect(account?.routes.map((route) => [route.id, route.windows.map((w) => w.id)])).toEqual([
+      ["plan", ["primary", "secondary"]],
+      ["included-api", ["included-api"]],
+    ]);
+    expect(account?.routes.every((route) => !route.hostsDiffer)).toBe(true);
+    expect(account?.routes[1]?.hosts.map((host) => host.environmentId)).toEqual([
+      env("mack"),
+      env("apex"),
+    ]);
+  });
+
+  it("reads the same two routes from an older server that reports no routes", () => {
+    const decoded = decodeUsageLimits({
+      checkedAt,
+      windows: [plan("primary", 40), plan("secondary", 20), included(0)],
+    });
+    expect(decoded.routes).toBeUndefined();
+    const [account] = collectLimitAccounts(presentations(["mack", codexWith(decoded.windows)]));
+    expect(account?.routes.map((route) => [route.id, route.kind, route.selectable])).toEqual([
+      ["plan", "plan", false],
+      ["included-api", "included-api", false],
+    ]);
+    expect(account?.routes[1]?.setup.state).toBe("unreported");
+  });
+
+  it("shows per-host detail only where hosts differ, and offers set up there", () => {
+    const ready = codexWith(
+      [
+        { ...plan("primary", 40), routeId: "plan" },
+        { ...included(0), routeId: "included-api" },
+      ],
+      [planRoute, includedRoute("ready")],
+    );
+    const unset = codexWith(
+      [
+        { ...plan("primary", 40), routeId: "plan" },
+        { ...included(0), routeId: "included-api" },
+      ],
+      [planRoute, includedRoute("needs-setup")],
+    );
+    const [account] = collectLimitAccounts(presentations(["mack", ready], ["apex", unset]));
+    const [planLine, includedLine] = account?.routes ?? [];
+    expect(planLine?.hostsDiffer).toBe(false);
+    expect(includedLine?.hostsDiffer).toBe(true);
+    expect(includedLine?.setup.state).toBe("ready");
+    expect(includedLine?.hosts.map((host) => host.setup.state)).toEqual(["ready", "needs-setup"]);
+    expect(limitRouteActions(includedLine!, "plan")).toEqual(["set-up", "use-by-default"]);
+    expect(limitRouteActions(planLine!, "plan")).toEqual([]);
+  });
+
+  it("keeps one subscription across a host that reports routes and an older one that does not", () => {
+    const routed = codexWith(
+      [
+        { ...plan("primary", 40), routeId: "plan" },
+        { ...included(0), routeId: "included-api" },
+      ],
+      [planRoute, includedRoute("ready")],
+    );
+    const older = codexWith([plan("primary", 40), included(0)]);
+    const accounts = collectLimitAccounts(presentations(["mack", routed], ["p1", older]));
+    expect(accounts).toHaveLength(1);
+    const includedLine = accounts[0]?.routes.find((route) => route.id === "included-api");
+    expect(includedLine?.hostsDiffer).toBe(true);
+    expect(
+      includedLine?.hosts.map((host) => [host.label, host.setup.state, host.selectable]),
+    ).toEqual([
+      ["mack", "ready", true],
+      ["p1", "unreported", false],
+    ]);
+  });
+
+  it("migrates includedApiAllowances to route bindings with the same meaning", () => {
+    expect(
+      migrateIncludedApiAllowances([
+        {
+          source: "codex",
+          providerInstanceId: ProviderInstanceId.make("opencode"),
+          modelIds: ["openai/gpt-5"],
+        },
+        { source: "claude", providerInstanceId: ProviderInstanceId.make("pi") },
+      ]),
+    ).toEqual([
+      {
+        instanceId: ProviderInstanceId.make("opencode"),
+        modelIds: ["openai/gpt-5"],
+        parentDriver: ProviderDriverKind.make("codex"),
+        routeId: "included-api",
+      },
+      {
+        instanceId: ProviderInstanceId.make("pi"),
+        parentDriver: ProviderDriverKind.make("claudeAgent"),
+        routeId: "included-api",
+      },
+    ]);
+  });
+
+  describe("fallback", () => {
+    const selection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.1-sol" };
+    const other = { instanceId: ProviderInstanceId.make("claude"), model: "claude-fable-5-1" };
+    const claude = provider({
+      instanceId: other.instanceId,
+      driver: ProviderDriverKind.make("claudeAgent"),
+    });
+    const spentPlan = (routes: readonly ProviderBurnRoute[], includedUsed = 0) =>
+      codexWith(
+        [
+          { ...plan("primary", 100), routeId: "plan" },
+          { ...plan("secondary", 100), routeId: "plan" },
+          {
+            ...included(includedUsed, includedUsed >= 100 ? "0" : "62500.00"),
+            routeId: "included-api",
+          },
+        ],
+        routes,
+      );
+    const resolve = (providers: readonly ServerProvider[], overrides = {}) =>
+      resolveNewThreadModelSelection({
+        defaultSelection: selection,
+        fallbackSelection: other,
+        providers,
+        now,
+        ...overrides,
+      });
+
+    it("prefers the subscription's other route before another provider", () => {
+      const result = resolve([spentPlan([planRoute, includedRoute("ready")]), claude]);
+      expect(result.selection).toEqual({ ...selection, routeId: "included-api" });
+      expect(result.fallback).toMatchObject({ routeId: "included-api" });
+    });
+    it.each([
+      ["not set up", [planRoute, includedRoute("needs-setup")], 0],
+      ["not selectable on this host", [planRoute, includedRoute("ready", false)], 0],
+      ["also spent", [planRoute, includedRoute("ready")], 100],
+    ] as const)(
+      "falls back to another provider when the other route is %s",
+      (_name, routes, used) => {
+        expect(resolve([spentPlan(routes, used), claude]).selection).toEqual(other);
+      },
+    );
+    it("goes back to the plan when the included API route a thread picked is spent", () => {
+      const spentIncluded = codexWith(
+        [
+          { ...plan("primary", 10), routeId: "plan" },
+          { ...included(100, "0"), routeId: "included-api" },
+        ],
+        [planRoute, includedRoute("ready")],
+      );
+      expect(
+        resolveNewThreadModelSelection({
+          defaultSelection: { ...selection, routeId: "included-api" },
+          fallbackSelection: other,
+          providers: [spentIncluded, claude],
+          now,
+        }).selection,
+      ).toEqual({ ...selection, routeId: "plan" });
+    });
+    it("spends the owner's default route when the selection names none", () => {
+      const settings = {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: {
+          [selection.instanceId]: {
+            driver: ProviderDriverKind.make("codex"),
+            defaultRouteId: "included-api",
+          },
+        },
+      };
+      const spentIncluded = codexWith(
+        [
+          { ...plan("primary", 10), routeId: "plan" },
+          { ...included(100, "0"), routeId: "included-api" },
+        ],
+        [planRoute, includedRoute("ready")],
+      );
+      expect(exhaustedSelectionWindow([spentIncluded], selection, now, settings)?.window.id).toBe(
+        "included-api",
+      );
+      expect(exhaustedSelectionWindow([spentIncluded], selection, now)).toBeUndefined();
+    });
+  });
+
+  describe("agent-launched threads", () => {
+    const instanceId = ProviderInstanceId.make("codex");
+    const routed = codexWith([], [planRoute, includedRoute("ready")]);
+    const launch = (parent: ModelSelection | null, requested: ModelSelection) =>
+      agentLaunchSelection({ parent, requested, provider: routed });
+    const base = { instanceId, model: "gpt-6.1-sol" };
+    it.each([
+      [
+        "inherits the parent's route",
+        { ...base, routeId: "included-api" },
+        base,
+        { ...base, routeId: "included-api" },
+      ],
+      [
+        "keeps the plan it names",
+        { ...base, routeId: "included-api" },
+        { ...base, routeId: "plan" },
+        { ...base, routeId: "plan" },
+      ],
+      [
+        "may name the route its parent spends",
+        { ...base, routeId: "included-api" },
+        { ...base, routeId: "included-api" },
+        { ...base, routeId: "included-api" },
+      ],
+      [
+        "cannot name a paid route its parent does not spend",
+        base,
+        { ...base, routeId: "included-api" },
+        base,
+      ],
+      [
+        "cannot carry a paid route to another instance",
+        { instanceId: ProviderInstanceId.make("claude"), model: "x", routeId: "included-api" },
+        { ...base, routeId: "included-api" },
+        base,
+      ],
+      ["starts on the instance default without a parent", null, base, base],
+    ] as const)("%s", (_name, parent, requested, expected) => {
+      expect(launch(parent, requested)).toEqual(expected);
+    });
+  });
+
+  it("labels pooled windows with the route they meter, for old payloads too", () => {
+    const [pool] = collectLimitPools(
+      collectLimitAccounts(presentations(["mack", codexWith([plan("primary", 40), included(0)])])),
+      now,
+    );
+    expect(pool?.windows.map((window) => [window.id, window.routeId])).toEqual([
+      ["session", "plan"],
+      ["monthly:included-api", "included-api"],
+    ]);
   });
 });

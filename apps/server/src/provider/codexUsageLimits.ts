@@ -1,5 +1,7 @@
 import {
+  type CredentialScope,
   INCLUDED_API_WINDOW_ID,
+  type ProviderBurnRoute,
   type ProviderUsageLimitsUpdate,
   type ServerProviderResetCredits,
   type ServerProviderUsageLimits,
@@ -52,6 +54,20 @@ export interface CodexResetCreditsSummary {
   }> | null;
 }
 
+const PLAN_ROUTE_ID = "plan";
+
+/** What the instance knows about one route; a hub account leaves it out. */
+export interface CodexRouteState {
+  readonly setup: ProviderBurnRoute["setup"];
+  readonly selectable: boolean;
+  readonly credentialScope: CredentialScope;
+}
+
+export interface CodexRouteStates {
+  readonly plan?: CodexRouteState;
+  readonly includedApi?: CodexRouteState;
+}
+
 const SESSION_MINS = 5 * 60;
 const WEEK_MINS = 7 * 24 * 60;
 const MONTH_MINS = 30 * 24 * 60;
@@ -94,6 +110,7 @@ function includedApiWindow(
   if (credits.unlimited === true) {
     return {
       id: INCLUDED_API_WINDOW_ID,
+      routeId: INCLUDED_API_WINDOW_ID,
       kind: "monthly",
       label: "Included API",
       usedPercent: 0,
@@ -104,6 +121,7 @@ function includedApiWindow(
   if (balance !== undefined) {
     return {
       id: INCLUDED_API_WINDOW_ID,
+      routeId: INCLUDED_API_WINDOW_ID,
       kind: "monthly",
       label: "Included API",
       usedPercent: reportedBalanceIsSpent(balance) ? 100 : 0,
@@ -114,6 +132,7 @@ function includedApiWindow(
   if (credits.hasCredits === true || credits.has_credits === true) {
     return {
       id: INCLUDED_API_WINDOW_ID,
+      routeId: INCLUDED_API_WINDOW_ID,
       kind: "monthly",
       label: "Included API",
       usedPercent: 0,
@@ -143,6 +162,7 @@ function codexRateLimitsToWindows(
     const resetsAt = isoFromEpochSeconds(window.resetsAt);
     windows.push({
       id,
+      routeId: PLAN_ROUTE_ID,
       kind,
       label: labelForKind(kind),
       usedPercent: clampPercent(window.usedPercent),
@@ -161,6 +181,8 @@ function codexRateLimitsToWindows(
     const remaining = reportedAmount(individualLimit.remaining);
     windows.push({
       id: "individual",
+      // The credit cap is spent past the plan windows, by the plan itself.
+      routeId: PLAN_ROUTE_ID,
       kind: "monthly",
       label: "Monthly credit limit",
       usedPercent: clampPercent(100 - remainingPercent),
@@ -189,6 +211,44 @@ function codexResetCreditsToContract(
   };
 }
 
+/**
+ * The plan and, when the account reports included API credit or the instance has set it up, the
+ * included API route. Without the instance's own states nothing is selectable.
+ */
+export function codexBurnRoutes(
+  windows: ReadonlyArray<ServerProviderUsageWindow>,
+  states?: CodexRouteStates,
+): ReadonlyArray<ProviderBurnRoute> {
+  const planWindowIds = windows
+    .filter((window) => window.routeId === PLAN_ROUTE_ID)
+    .map((window) => window.id);
+  const included = windows.filter((window) => window.routeId === INCLUDED_API_WINDOW_ID);
+  const routes: ProviderBurnRoute[] = [];
+  if (planWindowIds.length > 0 || states?.plan) {
+    routes.push({
+      id: PLAN_ROUTE_ID,
+      kind: "plan",
+      label: "Plan",
+      windowIds: planWindowIds,
+      setup: states?.plan?.setup ?? { state: "ready" },
+      credentialScope: states?.plan?.credentialScope ?? "per-host",
+      selectable: states?.plan?.selectable ?? false,
+    });
+  }
+  if (included.length > 0 || states?.includedApi) {
+    routes.push({
+      id: INCLUDED_API_WINDOW_ID,
+      kind: "included-api",
+      label: "Included API",
+      windowIds: included.map((window) => window.id),
+      setup: states?.includedApi?.setup ?? { state: "unreported" },
+      credentialScope: states?.includedApi?.credentialScope ?? "fleet-replicable",
+      selectable: states?.includedApi?.selectable ?? false,
+    });
+  }
+  return routes;
+}
+
 export function codexRateLimitsToLimits(input: {
   readonly snapshot: CodexRateLimitSnapshot;
   readonly rateLimitsByLimitId?:
@@ -197,6 +257,7 @@ export function codexRateLimitsToLimits(input: {
     | undefined;
   readonly resetCredits?: CodexResetCreditsSummary | null | undefined;
   readonly checkedAt: string;
+  readonly routes?: CodexRouteStates;
 }): ServerProviderUsageLimits {
   const resetCredits = codexResetCreditsToContract(input.resetCredits);
   const selected = input.rateLimitsByLimitId?.codex ?? input.snapshot;
@@ -207,11 +268,13 @@ export function codexRateLimitsToLimits(input: {
       ? { ...selected, credits: input.snapshot.credits }
       : selected;
   const windows = codexRateLimitsToWindows(snapshot);
+  const routes = codexBurnRoutes(windows, input.routes);
   return {
     ...makeUsageLimits({
       checkedAt: input.checkedAt,
       windows,
     }),
+    ...(routes.length > 0 ? { routes } : {}),
     ...(resetCredits ? { resetCredits } : {}),
   };
 }
