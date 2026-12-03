@@ -17,6 +17,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
@@ -130,6 +131,8 @@ const makeHarness = Effect.fn("ProviderAuthService.test.makeHarness")(function* 
     sharedBusy?: boolean;
     sharedBusyEffect?: Effect.Effect<boolean>;
     responds?: boolean;
+    /** The controller takes a credential another host shared (`installStaticCredential`). */
+    installs?: boolean;
     beforeLogout?: Effect.Effect<void>;
     beforeStop?: Effect.Effect<void>;
     beforeListSessions?: Effect.Effect<void>;
@@ -166,6 +169,17 @@ const makeHarness = Effect.fn("ProviderAuthService.test.makeHarness")(function* 
   const auth: ProviderAuthService.ProviderAuthController = {
     ...(input.sharedCredentials
       ? { credentialBinding: { owner: "provider" as const, key: "shared" } }
+      : {}),
+    ...(input.installs
+      ? {
+          installStaticCredential: Effect.fn(function* (methodId, secret, stopSessions) {
+            gateClosed = true;
+            actions.push("close-gate");
+            yield* stopSessions;
+            actions.push(`install:${methodId}:${Redacted.value(secret)}`);
+            return idle;
+          }),
+        }
       : {}),
     ...(input.responds
       ? {
@@ -641,6 +655,50 @@ describe("ProviderAuthService", () => {
         "native-logout",
       ]);
       assert.deepStrictEqual(released, ["running-session", "starting-session", "idle-session"]);
+    }),
+  );
+
+  it.effect("stops the instance's live sessions before installing a shared credential", () =>
+    Effect.gen(function* () {
+      const { service, actions, released } = yield* makeHarness({
+        installs: true,
+        threads: [makeThread("running")],
+        sessions: new Map([[ThreadId.make("running"), [makeSession("running-session", "running")]]]),
+      });
+      yield* service.installStaticCredential({
+        instanceId,
+        methodId: "api-key",
+        secret: Redacted.make("shared-key"),
+      });
+
+      assert.deepStrictEqual(actions, [
+        "close-gate",
+        "list-threads",
+        "sessions:running",
+        "stop:running-session",
+        "install:api-key:shared-key",
+      ]);
+      assert.deepStrictEqual(released, ["running-session"]);
+    }),
+  );
+
+  it.effect("refuses a shared credential for a provider that cannot take one", () =>
+    Effect.gen(function* () {
+      const { service, actions, released } = yield* makeHarness({
+        threads: [makeThread("running")],
+        sessions: new Map([[ThreadId.make("running"), [makeSession("running-session", "running")]]]),
+      });
+      const error = yield* Effect.flip(
+        service.installStaticCredential({
+          instanceId,
+          methodId: "api-key",
+          secret: Redacted.make("shared-key"),
+        }),
+      );
+
+      assert.strictEqual(error.detail, "This provider cannot take a shared credential.");
+      assert.deepStrictEqual(actions, []);
+      assert.deepStrictEqual(released, []);
     }),
   );
 
