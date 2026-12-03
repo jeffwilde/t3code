@@ -146,4 +146,39 @@ describe("repair descriptors", () => {
     assert.notInclude(serialized, fakeToken);
     assert.include(serialized, REDACTED);
   });
+  it("replaces status text that sends the user out of the app", () => {
+    const missing = presentProviderForFleet(
+      snapshot({
+        displayName: "Muse Code",
+        installed: false,
+        status: "error",
+        message:
+          "Muse Code CLI (`muse`) was not found. Install Muse Code and run `muse login` on this T3 server host.",
+      }),
+    );
+    assert.strictEqual(missing.message, "Muse Code is not installed on this host.");
+    const signedOut = presentProviderForFleet(
+      snapshot({
+        displayName: "Kiro",
+        auth: { status: "unauthenticated" },
+        message: "Kiro CLI is installed but not signed in. Run `kiro-cli login`.",
+        subProviders: [
+          {
+            name: "Codex subscription",
+            unavailableReason: "Signed out. Run `fx login codex` on this machine.",
+          },
+          { name: "Grok subscription" },
+        ],
+      }),
+    );
+    assert.strictEqual(signedOut.message, "Kiro is not signed in.");
+    assert.deepStrictEqual(signedOut.subProviders, [
+      { name: "Codex subscription", unavailableReason: "Codex subscription is not signed in." },
+      { name: "Grok subscription" },
+    ]);
+    // In-app text stays.
+    const disabled = snapshot({ message: "Pi is disabled in T3 Code settings." });
+    assert.strictEqual(presentProviderForFleet(disabled).message, disabled.message);
+    assert.deepStrictEqual(presentProviderForFleet(signedOut), signedOut);
+  });
 });

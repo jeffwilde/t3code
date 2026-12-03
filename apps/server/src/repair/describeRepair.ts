@@ -87,11 +87,55 @@ const withInstance = (repair: RepairDescriptor, provider: ServerProvider): Repai
     : { ...repair, subject: { ...repair.subject, instanceId: provider.instanceId } };
 
 /**
+ * Text that sends the user outside the app: a command, a path in their home, a terminal, system
+ * settings, or an install/run/update step on the host.
+ */
+const OUT_OF_APP = new RegExp(
+  [
+    "`",
+    "~/",
+    String.raw`\b(?:Run|Install|Update|Check|Configure)\b`,
+    "System Settings",
+    "in a terminal",
+    String.raw`on this (?:T3 server )?(?:host|machine)`,
+  ].join("|"),
+);
+
+export const sendsUserOutOfApp = (text: string | undefined): boolean =>
+  text !== undefined && OUT_OF_APP.test(text);
+
+const neutralStatusText = (provider: ServerProvider): string => {
+  const name = provider.displayName ?? "This provider";
+  if (!provider.installed) return `${name} is not installed on this host.`;
+  if (provider.auth.status === "unauthenticated") return `${name} is not signed in.`;
+  return `${name} needs attention on this host.`;
+};
+
+const withoutOutOfAppText = (provider: ServerProvider): ServerProvider => {
+  let next = provider;
+  if (sendsUserOutOfApp(next.message)) next = { ...next, message: neutralStatusText(next) };
+  if (sendsUserOutOfApp(next.unavailableReason)) {
+    next = { ...next, unavailableReason: neutralStatusText(next) };
+  }
+  if (next.subProviders?.some((sub) => sendsUserOutOfApp(sub.unavailableReason))) {
+    next = {
+      ...next,
+      subProviders: next.subProviders.map((sub) =>
+        sendsUserOutOfApp(sub.unavailableReason)
+          ? { ...sub, unavailableReason: `${sub.name} is not signed in.` }
+          : sub,
+      ),
+    };
+  }
+  return next;
+};
+
+/**
  * Applied to every provider snapshot a fleet build publishes. Idempotent, so a republished
  * snapshot compares equal and does not loop.
  */
 export const presentProviderForFleet = (provider: ServerProvider): ServerProvider => {
-  let next = provider;
+  let next = withoutOutOfAppText(provider);
   const advisory = provider.versionAdvisory;
   const versionRepair =
     advisory === undefined
