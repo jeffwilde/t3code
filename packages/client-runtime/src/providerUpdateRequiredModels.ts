@@ -3,11 +3,15 @@ import {
   type RepairDescriptor,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 import { mFallback, msg, select, part } from "gt-i18n";
 import { formatConjunctionList } from "./listFormat.ts";
 import type { M } from "gt-i18n";
+
+// Inlined from @t3tools/shared/otelEnvironment, which pulls node:fs into the mobile bundle.
+declare const __T3CODE_FLEET_PRIVATE__: boolean | undefined;
+const fleetPrivateBuild =
+  typeof __T3CODE_FLEET_PRIVATE__ !== "undefined" && __T3CODE_FLEET_PRIVATE__;
 
 const CLAUDE_CODE_NAME = "Claude Code";
 
