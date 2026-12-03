@@ -24,13 +24,16 @@ import { codexAuthorizationRequest, codexCallbackUrl } from "./codexAuthHandoff.
  *   that same host prompt. The app does not redeem the code or store the token. The CLI stores
  *   the session on the host. Another host needs its own sign-in.
  * - Claude API key, Bedrock, and a custom endpoint stay off the subscription row.
- * - Mistral Vibe documents a browser sign-in for the Mistral plan. The
- *   installed connector reports `type: "api_key"` only, so a key is not that
- *   sign-in and is not copied.
+ * - Mistral Vibe subscription: when the host reports `type: "vibe_subscription"`
+ *   and advertises `browser-auth-delegated`, the phone opens that attempt's
+ *   https page. The host checks until sign-in finishes. There is no callback,
+ *   and the session stays on the host. A host that reports `type: "api_key"`
+ *   is a different connection and does not use this sign-in.
  */
 
 export const CODEX_DEVICE_CODE_METHOD_ID = "chatgpt-device-code";
 export const CLAUDE_HOST_LOGIN_METHOD_ID = "claude-host-login";
+export const MISTRAL_VIBE_METHOD_ID = "browser-auth-delegated";
 
 export const SUBSCRIPTION_DRIVERS = ["codex", "claudeAgent", "mistral"] as const;
 export type SubscriptionDriver = (typeof SUBSCRIPTION_DRIVERS)[number];
@@ -38,6 +41,7 @@ export type SubscriptionDriver = (typeof SUBSCRIPTION_DRIVERS)[number];
 export type SubscriptionRestriction =
   | "codex-host-session"
   | "claude-host-login"
+  | "mistral-vibe"
   | "mistral-api-key"
   | "api-key-fallback";
 
@@ -94,6 +98,11 @@ export function claudeSignInMethodId(methodIds: readonly string[]): string | und
   return methodIds.includes(CLAUDE_HOST_LOGIN_METHOD_ID) ? CLAUDE_HOST_LOGIN_METHOD_ID : undefined;
 }
 
+/** The phone opens Mistral AI Studio only when the selected host advertises it. */
+export function mistralSignInMethodId(methodIds: readonly string[]): string | undefined {
+  return methodIds.includes(MISTRAL_VIBE_METHOD_ID) ? MISTRAL_VIBE_METHOD_ID : undefined;
+}
+
 export function isSubscriptionDriver(driver: string): driver is SubscriptionDriver {
   return (SUBSCRIPTION_DRIVERS as readonly string[]).includes(driver);
 }
@@ -133,19 +142,32 @@ function linksForDriver(
   providers: readonly SubscriptionProviderSnapshot[],
 ): readonly SubscriptionAccountLink[] {
   if (driver === "mistral") {
-    return providers.map((provider) =>
-      link({
-        key: `mistral:api-key:${provider.environmentId}:${provider.instanceId}`,
-        driver,
-        kind: "api-key",
-        account: accountIdentity(provider),
-        restriction: "mistral-api-key",
-        hosts: [
-          hostRef(provider, provider.auth.status === "authenticated" ? "signed-in" : "missing"),
-        ],
-      }),
-    );
+    const subscription = providers.filter((provider) => provider.auth.type === "vibe_subscription");
+    const apiKeys = providers.filter((provider) => provider.auth.type !== "vibe_subscription");
+    return [
+      ...accountLinks(driver, subscription, "mistral-vibe"),
+      ...apiKeys.map((provider) =>
+        link({
+          key: `mistral:api-key:${provider.environmentId}:${provider.instanceId}`,
+          driver,
+          kind: "api-key",
+          account: accountIdentity(provider),
+          restriction: "mistral-api-key",
+          hosts: [
+            hostRef(provider, provider.auth.status === "authenticated" ? "signed-in" : "missing"),
+          ],
+        }),
+      ),
+    ];
   }
+  return accountLinks(driver, providers, restrictionFor(driver));
+}
+
+function accountLinks(
+  driver: SubscriptionDriver,
+  providers: readonly SubscriptionProviderSnapshot[],
+  subscriptionRestriction: SubscriptionRestriction,
+): readonly SubscriptionAccountLink[] {
   const accounts = new Map<string, SubscriptionProviderSnapshot[]>();
   const missing: SubscriptionProviderSnapshot[] = [];
   for (const provider of providers) {
@@ -174,7 +196,7 @@ function linksForDriver(
       driver,
       kind: apiKey ? "api-key" : "account",
       account: identity,
-      restriction: apiKey ? "api-key-fallback" : restrictionFor(driver),
+      restriction: apiKey ? "api-key-fallback" : subscriptionRestriction,
       hosts: group.map((provider) => hostRef(provider, "signed-in")),
     });
   });
@@ -200,7 +222,7 @@ function linksForDriver(
         driver,
         kind: "account",
         account: null,
-        restriction: restrictionFor(driver),
+        restriction: subscriptionRestriction,
         hosts: missing.map((provider) => hostRef(provider, "missing")),
       }),
     );
@@ -213,7 +235,7 @@ function linksForDriver(
         driver,
         kind: "account",
         account: null,
-        restriction: restrictionFor(driver),
+        restriction: subscriptionRestriction,
         hosts: [hostRef(provider, "missing")],
       }),
     );
@@ -222,7 +244,9 @@ function linksForDriver(
 }
 
 function restrictionFor(driver: SubscriptionDriver): SubscriptionRestriction {
-  return driver === "claudeAgent" ? "claude-host-login" : "codex-host-session";
+  if (driver === "claudeAgent") return "claude-host-login";
+  if (driver === "mistral") return "mistral-vibe";
+  return "codex-host-session";
 }
 
 function accountIdentity(provider: SubscriptionProviderSnapshot): string | null {
@@ -336,6 +360,7 @@ export function subscriptionSignInStep(input: {
 }): SubscriptionSignInStep {
   if (input.phase === "cancelled") return { step: "cancelled" };
   if (input.phase === "failed") {
+    if (input.message === "Sign-in cancelled.") return { step: "cancelled" };
     return /expired/i.test(input.message ?? "") ? { step: "expired" } : { step: "failed" };
   }
   if (input.phase === "verifying") return { step: "verifying" };
@@ -373,7 +398,7 @@ export function subscriptionSignInStep(input: {
 
 function restrictionForDriver(driver: string): SubscriptionRestriction {
   if (driver === "claudeAgent") return "claude-host-login";
-  if (driver === "mistral") return "mistral-api-key";
+  if (driver === "mistral") return "mistral-vibe";
   return "codex-host-session";
 }
 

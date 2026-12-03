@@ -5,6 +5,8 @@ import {
   claudeSignInMethodId,
   codexSignInMethodId,
   isApiKeyAuth,
+  isLoopbackProviderAuthorization,
+  mistralSignInMethodId,
   providerSignInNavigation,
   providerSignInUrl,
   subscriptionAccountLinks,
@@ -204,12 +206,168 @@ describe("subscription account links", () => {
       false,
     );
   });
+
+  it("keeps a Vibe subscription on the account row and an API key off it", () => {
+    const links = subscriptionAccountLinks([
+      provider({
+        environmentId: "host-a",
+        environmentLabel: "Host A",
+        driver: "mistral",
+        instanceId: "mistral",
+        auth: {
+          status: "authenticated",
+          type: "vibe_subscription",
+          email: "ada@example.com",
+          label: "Mistral Vibe account",
+        },
+      }),
+      provider({
+        environmentId: "host-b",
+        environmentLabel: "Host B",
+        driver: "mistral",
+        instanceId: "mistral",
+        auth: { status: "unauthenticated", type: "vibe_subscription" },
+      }),
+      provider({
+        environmentId: "host-a",
+        environmentLabel: "Host A",
+        driver: "mistral",
+        instanceId: "mistral-api",
+        auth: { status: "authenticated", type: "api_key", email: "ada@example.com", label: "Team" },
+      }),
+      provider({
+        environmentId: "host-c",
+        environmentLabel: "Host C",
+        driver: "mistral",
+        instanceId: "mistral",
+        auth: { status: "unknown" },
+      }),
+    ]);
+    expect(
+      links.find((link) => link.kind === "account" && link.driver === "mistral"),
+    ).toMatchObject({
+      account: "ada@example.com",
+      restriction: "mistral-vibe",
+      custody: "host-local",
+      hosts: [
+        expect.objectContaining({ environmentId: "host-a", status: "signed-in" }),
+        expect.objectContaining({ environmentId: "host-b", status: "missing" }),
+      ],
+    });
+    const apiKeys = links.filter((link) => link.driver === "mistral" && link.kind === "api-key");
+    expect(apiKeys).toHaveLength(2);
+    expect(apiKeys.every((link) => link.restriction === "mistral-api-key")).toBe(true);
+    expect(apiKeys.some((link) => link.hosts.some((host) => host.environmentId === "host-b"))).toBe(
+      false,
+    );
+    expect(subscriptionHostReady(links, { driver: "mistral", environmentId: "host-a" })).toBe(true);
+    expect(subscriptionHostReady(links, { driver: "mistral", environmentId: "host-b" })).toBe(
+      false,
+    );
+    expect(subscriptionHostReady(links, { driver: "mistral", environmentId: "host-c" })).toBe(
+      false,
+    );
+    const unsigned = subscriptionAccountLinks([
+      provider({
+        environmentId: "host-b",
+        driver: "mistral",
+        auth: { status: "unauthenticated", type: "vibe_subscription" },
+      }),
+    ]);
+    expect(unsigned).toHaveLength(1);
+    expect(unsigned[0]).toMatchObject({
+      kind: "account",
+      restriction: "mistral-vibe",
+      account: null,
+      hosts: [expect.objectContaining({ status: "missing" })],
+    });
+  });
 });
 
 describe("Codex remote sign-in method", () => {
   it("starts device code only when the selected host advertises it", () => {
     expect(codexSignInMethodId(["chatgpt", "chatgpt-device-code"])).toBe("chatgpt-device-code");
     expect(codexSignInMethodId(["chatgpt"])).toBeUndefined();
+  });
+});
+
+describe("Mistral Vibe sign-in", () => {
+  it("starts Mistral AI Studio only when the selected host advertises it", () => {
+    expect(mistralSignInMethodId(["browser-auth-delegated", "other"])).toBe(
+      "browser-auth-delegated",
+    );
+    expect(mistralSignInMethodId(["chatgpt", "claude-host-login"])).toBeUndefined();
+  });
+
+  it("opens the Studio page outside the app and classifies the host result", () => {
+    const studio = "https://studio.mistral.ai/account";
+    expect(isLoopbackProviderAuthorization(studio)).toBe(false);
+    expect(
+      subscriptionSignInStep({
+        driver: "mistral",
+        phase: "waiting",
+        message: "Complete sign-in to continue.",
+        authorizationUrl: null,
+        interaction: { type: "browser", url: studio },
+      }),
+    ).toEqual({ step: "browser", url: studio, capture: "external" });
+    expect(providerSignInNavigation(studio, "http://127.0.0.1:9/callback")).toEqual({
+      action: "block",
+    });
+    expect(
+      subscriptionSignInStep({
+        driver: "mistral",
+        phase: "succeeded",
+        message: "Sign-in complete.",
+        authorizationUrl: null,
+        interaction: null,
+      }).step,
+    ).toBe("succeeded");
+    expect(
+      subscriptionSignInStep({
+        driver: "mistral",
+        phase: "failed",
+        message: "Sign-in expired. Start again.",
+        authorizationUrl: null,
+        interaction: null,
+      }).step,
+    ).toBe("expired");
+    expect(
+      subscriptionSignInStep({
+        driver: "mistral",
+        phase: "failed",
+        message: "Sign-in cancelled.",
+        authorizationUrl: null,
+        interaction: null,
+      }).step,
+    ).toBe("cancelled");
+    expect(
+      subscriptionSignInStep({
+        driver: "mistral",
+        phase: "cancelled",
+        message: "Sign-in cancelled.",
+        authorizationUrl: null,
+        interaction: null,
+      }).step,
+    ).toBe("cancelled");
+    expect(
+      subscriptionSignInStep({
+        driver: "mistral",
+        phase: "failed",
+        message: "Mistral Vibe could not finish sign-in.",
+        authorizationUrl: null,
+        interaction: null,
+      }).step,
+    ).toBe("failed");
+    expect(
+      subscriptionSignInStep({
+        driver: "mistral",
+        phase: "waiting",
+        message: null,
+        authorizationUrl: null,
+        interaction: { type: "credentials" },
+      }).step,
+    ).toBe("api-key");
   });
 });
 

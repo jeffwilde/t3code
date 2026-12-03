@@ -47,6 +47,8 @@ import {
   CODEX_DEVICE_CODE_METHOD_ID,
   codexSignInMethodId,
   isSubscriptionDriver,
+  MISTRAL_VIBE_METHOD_ID,
+  mistralSignInMethodId,
   subscriptionAccountLinks,
   subscriptionSignInStep,
   type SubscriptionRestriction,
@@ -219,6 +221,8 @@ function subscriptionRestrictionCopy(
       return gt`ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.`;
     case "claude-host-login":
       return gt`Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.`;
+    case "mistral-vibe":
+      return gt`The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.`;
     case "mistral-api-key":
       return gt`This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.`;
     case "api-key-fallback":
@@ -493,25 +497,40 @@ function ProviderAccount({
   const name = provider.displayName ?? provider.driver;
   const email = signedIn && !active && provider.enabled ? provider.auth.email?.trim() : undefined;
   const methods = state?.methods ?? [];
+  const mistralVibe = provider.driver === "mistral" && provider.auth.type === "vibe_subscription";
+  const mistralApiKey = provider.driver === "mistral" && !mistralVibe;
   const visibleMethods =
     provider.driver === "codex"
       ? methods.filter((method) => method.id === CODEX_DEVICE_CODE_METHOD_ID)
-      : methods;
+      : mistralVibe
+        ? methods.filter((method) => method.id === MISTRAL_VIBE_METHOD_ID)
+        : mistralApiKey
+          ? []
+          : methods;
   const codexDeviceMethod =
     provider.driver === "codex" && state?.methods !== undefined
       ? codexSignInMethodId(visibleMethods.map((method) => method.id))
       : undefined;
   const codexDeviceUnavailable =
     provider.driver === "codex" && state?.methods !== undefined && codexDeviceMethod === undefined;
+  const mistralVibeMethod =
+    mistralVibe && state?.methods !== undefined
+      ? mistralSignInMethodId(visibleMethods.map((method) => method.id))
+      : undefined;
+  const mistralVibeUnavailable =
+    mistralVibe && state?.methods !== undefined && mistralVibeMethod === undefined;
   // The status line says why a provider that is missing or turned off can't sign in.
   const canSignIn =
     !active &&
     !needsExternalSetup &&
     !codexDeviceUnavailable &&
+    !mistralVibeUnavailable &&
+    !mistralApiKey &&
     provider.setup?.canAuthenticate !== false &&
     provider.enabled &&
     provider.installed &&
-    (provider.driver !== "codex" || codexDeviceMethod !== undefined);
+    (provider.driver !== "codex" || codexDeviceMethod !== undefined) &&
+    (!mistralVibe || mistralVibeMethod !== undefined);
   const signInDisabled = disabled || state === null;
   const canSignOut =
     !active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate);
@@ -531,11 +550,15 @@ function ProviderAccount({
           ? gt`Signed in`
           : isDiscovering
             ? gt`Discovering sign-in methods…`
-            : provider.driver === "codex" && state?.methods === undefined && !signedIn
+            : (provider.driver === "codex" || mistralVibe) &&
+                state?.methods === undefined &&
+                !signedIn
               ? gt`Checking this host's sign-in.`
               : codexDeviceUnavailable && !signedIn
                 ? gt`This host does not offer device-code sign-in from the phone.`
-                : needsExternalSetup
+                : mistralVibeUnavailable && !signedIn
+                  ? gt`This host does not offer Mistral AI Studio sign-in from the phone.`
+                  : needsExternalSetup
                   ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
                   : !provider.installed
                     ? gt`Not installed`
@@ -570,8 +593,14 @@ function ProviderAccount({
         ? codexDeviceMethod
         : provider.driver === CLAUDE_DRIVER
           ? claudeSignInMethodId(methods.map((method) => method.id))
-          : undefined);
+          : mistralVibe
+            ? mistralVibeMethod
+            : undefined);
     if (provider.driver === "codex" && advertised !== CODEX_DEVICE_CODE_METHOD_ID) return;
+    // Vibe starts only the Studio method the host advertised. An API key is a
+    // different connection and must not fall through to another method.
+    if (provider.driver === "mistral" && (!mistralVibe || advertised !== MISTRAL_VIBE_METHOD_ID))
+      return;
     void run(() =>
       start(advertised ? { environmentId, input: { instanceId, methodId: advertised } } : target),
     );

@@ -201,4 +201,50 @@ describe("Mistral provider status", () => {
       );
     }),
   );
+
+  it.effect("offers Studio sign-in for an unsigned Vibe host and does not use the API key", () =>
+    Effect.gen(function* () {
+      const launches: string[] = [];
+      const unsigned = [
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            protocolVersion: 1,
+            agentCapabilities: { loadSession: true },
+            authMethods: [
+              { id: "browser-auth-delegated", name: "Sign in through Mistral AI Studio" },
+            ],
+          },
+        }),
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          result: {
+            authenticated: false,
+            authState: "signed_out",
+            signOutAvailable: false,
+          },
+        }),
+      ].join("\n");
+      const snapshot = yield* checkMistralProviderStatus(
+        decodeSettings({ enabled: true, allowance: "vibe" }),
+        { MISTRAL_API_KEY: "test-key" },
+      ).pipe(
+        Effect.provideService(HttpClient.HttpClient, accountClient()),
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          versionSpawner(launches, `${unsigned}\n`),
+        ),
+        Effect.provide(NodeCrypto.layer),
+      );
+      assert.deepEqual(launches, ["vibe-acp", "vibe-acp"]);
+      assert.equal(snapshot.auth.status, "unauthenticated");
+      assert.equal(snapshot.auth.type, "vibe_subscription");
+      assert.equal(snapshot.setup?.canAuthenticate, true);
+      assert.equal(snapshot.message?.includes("Sign in through Mistral AI Studio."), true);
+      assert.equal(snapshot.message?.includes("did not advertise"), false);
+      assert.equal(snapshot.message?.includes("not passed to vibe-acp"), true);
+    }),
+  );
 });
