@@ -40,7 +40,8 @@ export const mintSuccessorCursorApiKey = Effect.fn("mintSuccessorCursorApiKey")(
   readonly backendUrl: string;
   readonly apiKey: string;
   readonly name: string;
-  readonly expiresAtMs: number;
+  /** Omitted: a key with no expiry, which the fleet never needs to renew. */
+  readonly expiresAtMs?: number;
 }) {
   const client = yield* HttpClient.HttpClient;
   const base = input.backendUrl.replace(/\/+$/, "");
@@ -78,7 +79,9 @@ export const mintSuccessorCursorApiKey = Effect.fn("mintSuccessorCursorApiKey")(
       // Proto3 JSON carries int64 as a string.
       HttpClientRequest.bodyJsonUnsafe({
         name: input.name,
-        expiresAt: String(Math.floor(input.expiresAtMs)),
+        ...(input.expiresAtMs === undefined
+          ? {}
+          : { expiresAt: String(Math.floor(input.expiresAtMs)) }),
       }),
     ),
     CreatedApiKey,

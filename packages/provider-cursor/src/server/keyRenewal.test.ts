@@ -76,3 +76,14 @@ it.effect.each([
     }
   }),
 );
+
+it.effect("omits expiresAt when the key should not expire", () =>
+  Effect.gen(function* () {
+    const requests: HttpClientRequest.HttpClientRequest[] = [];
+    const { expiresAtMs: _expiry, ...withoutExpiry } = input;
+    yield* mintSuccessorCursorApiKey(withoutExpiry).pipe(
+      Effect.provideService(HttpClient.HttpClient, backend(requests)),
+    );
+    expect(bodyOf(requests[1]!)).toEqual({ name: input.name });
+  }),
+);
