@@ -110,7 +110,7 @@ function windowFromBudget(
     ...(initial !== undefined ? { allowanceAmount: initial } : {}),
     ...(remaining !== undefined ? { remainingAmount: remaining } : {}),
     ...(currency.length > 0 ? { currency } : {}),
-    ...(options?.spendPool ? { spendPool: options.spendPool } : {}),
+    ...(options?.spendPool ? { spendPool: options.spendPool, routeId: options.spendPool } : {}),
   };
 }
 

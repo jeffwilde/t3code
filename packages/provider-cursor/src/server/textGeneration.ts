@@ -17,6 +17,7 @@ import type { CursorAuth } from "./auth.ts";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import * as CursorSdk from "./CursorSdk.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { fleetCopy } from "./fleetCopy.ts";
 
 const CURSOR_TIMEOUT_MS = 180_000;
 
@@ -220,7 +221,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
     if (!apiKey) {
       return yield* new TextGenerationError({
         operation,
-        detail: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
+        detail: fleetCopy("Sign in with Grok Build or add CURSOR_API_KEY in provider settings."),
       });
     }
 

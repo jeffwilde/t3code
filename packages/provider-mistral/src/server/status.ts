@@ -34,12 +34,12 @@ import { ChildProcess, type ChildProcessSpawner } from "effect/process";
 
 import { readMistralAccount } from "./account.ts";
 import {
-  MISTRAL_API_KEY_ENV,
   mistralBudgetsToWindows,
   mistralModelsFromCatalog,
   mistralSubscriptionSummary,
 } from "./billing.ts";
 import { mistralHarnessBinding } from "./harness.ts";
+import { withMistralRoutes } from "./routes.ts";
 import { classifyVibeCredential } from "./vibeAuthContract.ts";
 import { probeVibeAuthStatus, type VibeAuthProbeResult } from "./vibeAuthProbe.ts";
 
@@ -57,11 +57,13 @@ const VIBE_BUILT_IN_MODELS: ReadonlyArray<ServerProviderModel> = [
 ];
 
 export const VIBE_SPEND_STATUS =
-  "This connection runs vibe-acp and spends the Vibe & Studio subscription. A direct API key is not passed to vibe-acp.";
+  "This connection runs Mistral Vibe. Threads on the Vibe route spend the Vibe & Studio subscription; threads on the API route spend the API allowance.";
 export const API_SPEND_STATUS =
   "This connection spends the API allowance. A third-party harness spends this pool. It does not start vibe-acp.";
 export const VIBE_API_KEY_READ =
-  "MISTRAL_API_KEY read the allowance rows and is not passed to vibe-acp.";
+  "The Mistral AI Studio API key read the allowance rows. Vibe receives it only on the API route.";
+export const NO_STUDIO_KEY =
+  "No Mistral AI Studio API key is set up for this connection, so the API allowance is not shown.";
 
 const presentation = {
   displayName: "Mistral",
@@ -83,7 +85,8 @@ function snapshot(
     models: providerModelsFromSettings(models, settings.customModels, EMPTY_CAPABILITIES),
     probe,
   });
-  return settings.allowance === "vibe" && settings.enabled
+  // Both connections sign in here: Vibe through Studio, and the Studio key for the API route.
+  return settings.enabled
     ? { ...draft, setup: { canAuthenticate: true, canInstall: false } }
     : draft;
 }
@@ -107,11 +110,6 @@ export const buildInitialMistralProviderSnapshot = Effect.fn(
     settings.allowance === "api" ? [] : VIBE_BUILT_IN_MODELS,
   );
 });
-
-function apiKey(environment: NodeJS.ProcessEnv): string | undefined {
-  const key = environment[MISTRAL_API_KEY_ENV]?.trim();
-  return key ? key : undefined;
-}
 
 function harnessModelIds(models: ReadonlyArray<ServerProviderModel>): ReadonlyArray<string> {
   return mistralHarnessBinding(
@@ -169,6 +167,23 @@ const runVersion = Effect.fn("MistralProvider.runVersion")(function* (
 export const checkMistralProviderStatus = Effect.fn("checkMistralProviderStatus")(function* (
   settings: MistralSettings,
   environment: NodeJS.ProcessEnv,
+  /** The Mistral AI Studio API key: the instance environment's, else the one signed in here. */
+  studioKey?: string,
+) {
+  const draft = yield* checkStatus(settings, environment, studioKey);
+  const usageLimits = withMistralRoutes(draft.usageLimits, {
+    allowance: settings.allowance,
+    vibeSignedIn: settings.allowance === "vibe" && draft.auth.status === "authenticated",
+    studioKey: Boolean(studioKey?.trim()),
+  });
+  return usageLimits === undefined ? draft : { ...draft, usageLimits };
+});
+
+const checkStatus = Effect.fn("MistralProvider.checkStatus")(function* (
+  settings: MistralSettings,
+  environment: NodeJS.ProcessEnv,
+  /** The Mistral AI Studio API key: the instance environment's, else the one signed in here. */
+  studioKey?: string,
 ): Effect.fn.Return<
   ServerProviderDraft,
   never,
@@ -190,7 +205,7 @@ export const checkMistralProviderStatus = Effect.fn("checkMistralProviderStatus"
     );
   }
 
-  const key = apiKey(environment);
+  const key = studioKey?.trim() || undefined;
   if (settings.allowance === "api") {
     return yield* apiSnapshot(settings, checkedAt, key);
   }
@@ -211,7 +226,7 @@ const apiSnapshot = Effect.fn("MistralProvider.apiSnapshot")(function* (
         version: null,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: `${API_SPEND_STATUS} Set MISTRAL_API_KEY to publish the API allowance.`,
+        message: `${API_SPEND_STATUS} ${NO_STUDIO_KEY}`,
       },
       [],
     );
@@ -241,8 +256,8 @@ const vibeSnapshot = Effect.fn("MistralProvider.vibeSnapshot")(function* (
         status: "error",
         auth: { status: "unknown" },
         message: missing
-          ? "Mistral's harness (`vibe-acp`) is not installed or not on PATH."
-          : "Failed to run `vibe-acp --version`.",
+          ? "Mistral Vibe (`vibe-acp`) is not installed on this host."
+          : "Mistral Vibe did not report its version on this host.",
       },
       VIBE_BUILT_IN_MODELS,
     );
@@ -258,15 +273,14 @@ const vibeSnapshot = Effect.fn("MistralProvider.vibeSnapshot")(function* (
         version,
         status: "error",
         auth: { status: "unknown" },
-        message: "vibe-acp is installed but failed to run.",
+        message: "Mistral Vibe is installed on this host but did not start.",
       },
       VIBE_BUILT_IN_MODELS,
     );
   }
   const authProbe = yield* probeVibeAuthStatus(settings.binaryPath || "vibe-acp", probeEnvironment);
   const subscription = vibeAuthFromProbe(authProbe);
-  const allowanceNote =
-    "Vibe's auth/status does not include the monthly dollar windows. An API-allowance connection reads them with MISTRAL_API_KEY.";
+  const allowanceNote = NO_STUDIO_KEY;
   if (!key) {
     return snapshot(
       settings,

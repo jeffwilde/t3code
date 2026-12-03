@@ -4,6 +4,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -108,4 +109,25 @@ export const readStoredCursorApiKey = Effect.fn("readStoredCursorApiKey")(functi
   return apiKeyExpiresAtMs === undefined || apiKeyExpiresAtMs > (yield* Clock.currentTimeMillis)
     ? apiKey
     : undefined;
+});
+
+/**
+ * This instance's Grok Build sign-in as the fleet propagates it: the stored JSON, so every host
+ * learns the key's expiry. Recipients pass it to `installStaticCredential("browser", secret)`.
+ */
+export const readCursorSharedCredential = Effect.fn("readCursorSharedCredential")(function* (
+  instanceId: ProviderInstanceId,
+) {
+  const stored = yield* (yield* (yield* ProviderHost.ProviderHost).credentials(
+    "cursor",
+    instanceId,
+  )).get;
+  if (Option.isNone(stored)) return undefined;
+  const text = new TextDecoder().decode(stored.value);
+  const credentials = yield* decodeCredentials(text).pipe(Effect.option);
+  if (Option.isNone(credentials)) return undefined;
+  const { apiKeyExpiresAtMs } = credentials.value;
+  if (apiKeyExpiresAtMs !== undefined && apiKeyExpiresAtMs <= (yield* Clock.currentTimeMillis))
+    return undefined;
+  return Redacted.make(text);
 });

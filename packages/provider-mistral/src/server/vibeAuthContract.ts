@@ -174,7 +174,8 @@ export function parseVibeAuthStatus(payload: unknown): VibeAuthStatusReport | un
   const body = record(payload);
   const report = record(body?.result) ?? body;
   if (!report || typeof report.authenticated !== "boolean") return undefined;
-  if (typeof report.authState !== "string" || report.authState.trim().length === 0) return undefined;
+  if (typeof report.authState !== "string" || report.authState.trim().length === 0)
+    return undefined;
   return {
     authenticated: report.authenticated,
     authState: report.authState,
@@ -225,6 +226,8 @@ export function vibeAuthMethodsAdvertised(payload: unknown): boolean {
   if (!Array.isArray(methods)) return false;
   return methods.some((method) => {
     const entry = record(method);
-    return entry?.id === VIBE_DELEGATED_AUTH_METHOD || entry?.methodId === VIBE_DELEGATED_AUTH_METHOD;
+    return (
+      entry?.id === VIBE_DELEGATED_AUTH_METHOD || entry?.methodId === VIBE_DELEGATED_AUTH_METHOD
+    );
   });
 }

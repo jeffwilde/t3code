@@ -3,6 +3,8 @@ import { MistralSettings } from "../settings.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -28,6 +30,7 @@ import {
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { type MistralAdapterV2DriverEnv, makeMistralAdapterV2Driver } from "./adapter.ts";
 import { buildInitialMistralProviderSnapshot, checkMistralProviderStatus } from "./status.ts";
+import { makeStudioKeyStore } from "./studioKey.ts";
 import { makeVibeSubscriptionAuth } from "./vibeSignIn.ts";
 
 const DRIVER_KIND = ProviderDriverKind.make("mistral");
@@ -61,6 +64,8 @@ export type MistralDriverEnv =
   | SecureRandom.SecureRandom
   | HttpClient.HttpClient
   | ProviderHost.ProviderHost
+  | FileSystem.FileSystem
+  | Path.Path
   | Scope.Scope;
 
 export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = {
@@ -78,6 +83,7 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
     environment,
     enabled,
     config,
+    defaultRouteId,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const crypto = yield* SecureRandom.SecureRandom;
@@ -85,6 +91,12 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
     const processEnv = yield* mergeProviderInstanceEnvironment(
       environment,
       yield* HostProcess.Environment,
+    );
+    const homeDirectory = yield* HostProcess.HomeDirectory;
+    // Only the instance's own environment overrides the Studio key, never the server's.
+    const studio = yield* makeStudioKeyStore(
+      instanceId,
+      yield* mergeProviderInstanceEnvironment(environment, {}),
     );
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
@@ -100,7 +112,7 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
     const effectiveConfig = {
       ...config,
       enabled,
-      binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
+      binaryPath: expandHomePath(config.binaryPath, homeDirectory),
     } satisfies MistralSettings;
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<MistralSettings>>({
@@ -110,7 +122,10 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
       initialSnapshot: (settings) =>
         buildInitialMistralProviderSnapshot(settings.provider).pipe(Effect.map(stampIdentity)),
-      checkProvider: checkMistralProviderStatus(effectiveConfig, processEnv).pipe(
+      checkProvider: studio.read.pipe(
+        Effect.flatMap((studioKey) =>
+          checkMistralProviderStatus(effectiveConfig, processEnv, studioKey),
+        ),
         Effect.map(stampIdentity),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Effect.provideService(SecureRandom.SecureRandom, crypto),
@@ -128,27 +143,26 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       ),
     );
 
-    const auth =
-      effectiveConfig.allowance === "vibe"
-        ? yield* makeVibeSubscriptionAuth({
+    const auth = yield* makeVibeSubscriptionAuth({
+      instanceId,
+      command: effectiveConfig.binaryPath || "vibe-acp",
+      environment: processEnv,
+      onChanged: snapshot.refresh.pipe(Effect.asVoid),
+      studio,
+      vibeHome: { environment: processEnv, homeDirectory },
+    }).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ProviderDriverError({
+            driver: DRIVER_KIND,
             instanceId,
-            command: effectiveConfig.binaryPath || "vibe-acp",
-            environment: processEnv,
-            onChanged: snapshot.refresh.pipe(Effect.asVoid),
-          }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProviderDriverError({
-                  driver: DRIVER_KIND,
-                  instanceId,
-                  detail: "Failed to prepare Mistral Vibe sign-in.",
-                  cause,
-                }),
-            ),
-          )
-        : undefined;
+            detail: "Failed to prepare Mistral sign-in.",
+            cause,
+          }),
+      ),
+    );
 
-    const orchestrationAdapter = yield* makeMistralAdapterV2Driver()
+    const orchestrationAdapter = yield* makeMistralAdapterV2Driver(studio.read)
       .create({
         instanceId,
         displayName,
@@ -156,6 +170,7 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
         environment,
         enabled,
         config: effectiveConfig,
+        ...(defaultRouteId === undefined ? {} : { defaultRouteId }),
       })
       .pipe(
         Effect.mapError(
@@ -179,7 +194,7 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       snapshot,
       orchestrationAdapter,
       textGeneration: unsupportedTextGeneration,
-      ...(auth === undefined ? {} : { auth }),
+      auth,
     } satisfies ProviderInstance;
   }),
 };
