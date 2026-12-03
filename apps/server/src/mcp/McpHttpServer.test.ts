@@ -53,6 +53,7 @@ import * as DeviceService from "../device/DeviceService.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as PullRequestReviewGuideService from "../pullRequest/PullRequestReviewGuideService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
+import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerHttp from "../http.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -106,11 +107,20 @@ const client = McpSchema.McpServerClient.of({
   },
   getClient: Effect.die("unused"),
 });
+const blindSecret = {
+  consume: (_input: { readonly ref: string; readonly projectId: string }): Effect.Effect<string> =>
+    Effect.die("secret consume was not stubbed"),
+};
 const layerTest = McpHttpServer.layerPreviewToolkit.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provideMerge(McpToolAccessTestkit.liveThreadsLayer),
   Layer.provideMerge(PreviewAutomationBroker.layer),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-http-server-test-" })),
+  Layer.provideMerge(
+    Layer.mock(SecretRequests.SecretRequests)({
+      consume: (input) => blindSecret.consume(input),
+    }),
+  ),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 const layerPullRequestsTest = McpHttpServer.layerPullRequestsToolkit.pipe(
@@ -673,6 +683,72 @@ it.effect("checks each preview_act action against that action's own input", () =
 
       yield* callTool("preview_act", { action: "type", selector: "#name", text: "Ada" });
       expect(inputs.at(-2)).toEqual({ selector: "#name", text: "Ada" });
+    }),
+  ).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("types a secret ref without returning the value", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const inputs = yield* serveSnapshots("mcp-blind-type", {});
+      const refSecret = "BLIND-REF-9f3a";
+      const traced = recordSpans();
+      let consumed = 0;
+      blindSecret.consume = () => {
+        consumed += 1;
+        return Effect.succeed(refSecret);
+      };
+
+      const refResult = yield* callTool("preview_act", {
+        action: "type",
+        selector: "#password",
+        secretRef: `secret-ref:${"cd".repeat(16)}`,
+      }).pipe(Effect.withTracer(traced.tracer));
+      expect(refResult.isError).toBe(false);
+      expect(JSON.stringify(refResult)).not.toContain(refSecret);
+      expect(inputs[0]).toEqual({ selector: "#password", text: refSecret });
+      expect(
+        JSON.stringify(traced.spans.map((span) => Object.fromEntries(span.attributes))),
+      ).not.toContain(refSecret);
+
+      const both = yield* callTool("preview_act", {
+        action: "type",
+        selector: "#password",
+        text: "visible",
+        secretRef: `secret-ref:${"cd".repeat(16)}`,
+      });
+      expect(both.isError).toBe(true);
+      expect(consumed).toBe(1);
+      expect(inputs).toHaveLength(2);
+
+      blindSecret.consume = () => Effect.succeed("");
+      const empty = yield* callTool("preview_act", {
+        action: "type",
+        selector: "#password",
+        secretRef: `secret-ref:${"ef".repeat(16)}`,
+      });
+      expect(empty.isError).toBe(true);
+      expect(JSON.stringify(empty)).toContain("empty");
+      expect(JSON.stringify(empty)).not.toContain(refSecret);
+      expect(inputs).toHaveLength(2);
+
+      const file = yield* Effect.flip(
+        callTool("preview_act", {
+          action: "type",
+          selector: "#password",
+          textFile: "/tmp/t3-blind-type-removed",
+        }),
+      );
+      const env = yield* Effect.flip(
+        callTool("preview_act", {
+          action: "type",
+          selector: "#password",
+          textEnv: "T3_BLIND_TYPE_TEST",
+        }),
+      );
+      expect(file.message).toContain('Unknown argument "textFile"');
+      expect(env.message).toContain('Unknown argument "textEnv"');
+      expect(inputs).toHaveLength(2);
     }),
   ).pipe(Effect.provide(layerTest)),
 );

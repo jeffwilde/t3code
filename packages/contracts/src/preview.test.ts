@@ -8,6 +8,7 @@ import {
   PreviewAutomationInvalidSelectorError,
   PreviewAutomationPressInput,
   PreviewAutomationStatus,
+  PreviewAutomationTypeInput,
   PreviewAutomationUploadInput,
   PreviewAutomationWaitForInput,
 } from "./previewAutomation.ts";
@@ -132,5 +133,19 @@ describe("truncatePreviewTitle", () => {
   it("does not leave the first half of a flag", () => {
     expect(truncatePreviewTitle(`${"a".repeat(510)}${flag}END`)).toBe("a".repeat(510));
     expect(truncatePreviewTitle(`${"a".repeat(508)}${flag}END`)).toBe(`${"a".repeat(508)}${flag}`);
+  });
+});
+
+const decodeType = Schema.decodeUnknownSync(PreviewAutomationTypeInput);
+const secretRef = `secret-ref:${"ab".repeat(16)}`;
+
+describe("PreviewAutomationTypeInput", () => {
+  it("accepts exactly one of literal text or a secret ref", () => {
+    expect(decodeType({ text: "hello" })).toMatchObject({ text: "hello" });
+    expect(decodeType({ text: "" })).toMatchObject({ text: "" });
+    expect(decodeType({ secretRef })).toMatchObject({ secretRef });
+    for (const input of [{}, { text: "hello", secretRef }, { secretRef: "secret-ref:nope" }]) {
+      expect(() => decodeType(input)).toThrow();
+    }
   });
 });

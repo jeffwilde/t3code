@@ -34,6 +34,7 @@ import * as ServerConfig from "../../../config.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
+import { resolvePreviewTypeInput } from "./blindType.ts";
 import { PreviewSnapshotToolkit, PreviewStandardToolkit, PreviewToolkit } from "./tools.ts";
 
 /** Whether a preview the agent
@@ -233,11 +234,24 @@ const handlers = {
       },
     );
   }),
-  preview_act: McpToolAccess.actsAsCaller(({ action, ...input }) =>
-    decodeActInput[action](input).pipe(
-      Effect.mapError(
-        (cause) => new OrchestratorMcpFailure({ code: "invalid_request", message: cause.message }),
-      ),
+  preview_act: McpToolAccess.actsAsCaller(({ action, ...input }) => {
+    const invalid = (cause: { readonly message: string }) =>
+      new OrchestratorMcpFailure({ code: "invalid_request", message: cause.message });
+    if (action === "type") {
+      return decodeActInput.type(input).pipe(
+        Effect.mapError(invalid),
+        Effect.flatMap(resolvePreviewTypeInput),
+        Effect.flatMap((operationInput) =>
+          invokeTargeted<object>(
+            "type",
+            operationInput,
+            "timeoutMs" in operationInput ? operationInput.timeoutMs : undefined,
+          ),
+        ),
+      );
+    }
+    return decodeActInput[action](input).pipe(
+      Effect.mapError(invalid),
       Effect.flatMap((decoded) =>
         invokeTargeted<object>(
           action,
@@ -245,8 +259,8 @@ const handlers = {
           "timeoutMs" in decoded ? decoded.timeoutMs : undefined,
         ),
       ),
-    ),
-  ),
+    );
+  }),
   preview_evaluate: McpToolAccess.actsAsCaller(({ tabId, ...input }) =>
     invoke<unknown>("evaluate", input, undefined, tabId).pipe(
       Effect.map(({ result, toolIcon }) => ({

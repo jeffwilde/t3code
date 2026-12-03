@@ -19,9 +19,40 @@ import {
 } from "vite-plus/test";
 
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
+import { ServerBrowserOperationError } from "./ServerBrowserPage.ts";
 import { SessionControl } from "./SessionControl.ts";
 
 const decodeEvaluateInput = Schema.decodeUnknownSync(PreviewAutomationEvaluateInput);
+
+describe("scrubTypedSecret", () => {
+  it("removes the typed secret from an error and leaves unrelated errors alone", () => {
+    const secret = "BLIND-VALUE-9f3a";
+    const scrubbed = ServerBrowserPage.scrubTypedSecret(
+      new ServerBrowserOperationError({
+        tag: "PreviewAutomationExecutionError",
+        message: `fill failed for ${secret}`,
+        detail: { reason: `held ${secret}` },
+      }),
+      secret,
+    );
+    expect(scrubbed).toMatchObject({
+      message: "fill failed for [redacted]",
+      detail: { redacted: true },
+    });
+    expect(JSON.stringify(scrubbed)).not.toContain(secret);
+
+    const plain = new Error(`still has ${secret}`);
+    plain.name = "TimeoutError";
+    const scrubbedPlain = ServerBrowserPage.scrubTypedSecret(plain, secret);
+    expect(scrubbedPlain).toMatchObject({ name: "TimeoutError", message: "still has [redacted]" });
+
+    const unrelated = new Error("element is not visible");
+    expect(ServerBrowserPage.scrubTypedSecret(unrelated, secret)).toBe(unrelated);
+    expect(ServerBrowserPage.scrubTypedSecret(new Error(`has ${secret}`), "ab")).toMatchObject({
+      message: `has ${secret}`,
+    });
+  });
+});
 
 describe("JPEG screenshot dimensions", () => {
   const encode = (bytes: number[]) => Buffer.from(bytes).toString("base64");

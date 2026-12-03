@@ -1000,7 +1000,58 @@ const typeKeys = async (page: Page, text: string, timeoutMs: number, deadline: n
   }
 };
 
+const scrubString = (value: string, secret: string) => value.split(secret).join("[redacted]");
+
+const detailMentionsSecret = (detail: unknown, secret: string): boolean => {
+  if (typeof detail === "string") return detail.includes(secret);
+  if (detail !== null && typeof detail === "object") {
+    return Object.values(detail).some(
+      (entry) => typeof entry === "string" && entry.includes(secret),
+    );
+  }
+  return false;
+};
+
+/** Keeps a typed secret out of the error the agent and the action timeline see. */
+export const scrubTypedSecret = (cause: unknown, secret: string): unknown => {
+  if (secret.length < 4) return cause;
+  if (isServerBrowserOperationError(cause)) {
+    const message = scrubString(cause.message, secret);
+    const detail = detailMentionsSecret(cause.detail, secret) ? { redacted: true } : cause.detail;
+    if (message === cause.message && detail === cause.detail) return cause;
+    return new ServerBrowserOperationError({
+      tag: cause.tag,
+      message,
+      ...(detail === undefined ? {} : { detail }),
+    });
+  }
+  if (cause instanceof Error && cause.message.includes(secret)) {
+    const error = new Error(scrubString(cause.message, secret));
+    error.name = cause.name;
+    return error;
+  }
+  if (typeof cause === "string" && cause.includes(secret)) return scrubString(cause, secret);
+  return cause;
+};
+
 export const type = async (page: Page, input: PreviewAutomationTypeInput) => {
+  if (input.text === undefined) {
+    throw new ServerBrowserOperationError({
+      tag: "PreviewAutomationExecutionError",
+      message: "Type needs resolved text. Nothing was typed.",
+    });
+  }
+  try {
+    await typeResolved(page, { ...input, text: input.text });
+  } catch (cause) {
+    throw scrubTypedSecret(cause, input.text);
+  }
+};
+
+const typeResolved = async (
+  page: Page,
+  input: PreviewAutomationTypeInput & { readonly text: string },
+) => {
   // One deadline across steps keeps the reply inside the broker's grace; Playwright reads 0 as none.
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const deadline = Date.now() + timeoutMs;

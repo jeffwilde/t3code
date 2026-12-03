@@ -384,9 +384,23 @@ export const PreviewAutomationUploadInput = Schema.Struct({
 );
 export type PreviewAutomationUploadInput = typeof PreviewAutomationUploadInput.Type;
 
+const TypeSecretRef = TrimmedNonEmptyString.check(
+  Schema.makeFilter(
+    (value) =>
+      /^secret-ref:[0-9a-f]{32}$/u.test(value) ||
+      "secretRef must be the one-use ref from request_secret.",
+  ),
+);
+
+const typeSourceCount = (input: {
+  readonly text?: string | undefined;
+  readonly secretRef?: string | undefined;
+}) => Number(input.text !== undefined) + Number(input.secretRef !== undefined);
+
 export const PreviewAutomationTypeInput = Schema.Struct({
   ...PreviewAutomationTabTargetFields,
-  text: Schema.String,
+  text: Schema.optional(Schema.String),
+  secretRef: Schema.optional(TypeSecretRef),
   selector: Schema.optional(LegacySelector),
   locator: Schema.optional(Locator),
   clear: Schema.optional(
@@ -396,11 +410,12 @@ export const PreviewAutomationTypeInput = Schema.Struct({
   ),
   timeoutMs: OptionalTimeoutMs,
 }).check(
-  Schema.makeFilter(
-    (input) =>
-      !(input.selector !== undefined && input.locator !== undefined) ||
-      "Provide at most one of selector or locator.",
-  ),
+  Schema.makeFilter((input) => {
+    if (input.selector !== undefined && input.locator !== undefined) {
+      return "Provide at most one of selector or locator.";
+    }
+    return typeSourceCount(input) === 1 || "Provide exactly one of text or secretRef.";
+  }),
 );
 export type PreviewAutomationTypeInput = typeof PreviewAutomationTypeInput.Type;
 
@@ -462,7 +477,17 @@ export const PreviewAutomationActInput = Schema.Struct({
   y: Schema.optional(Schema.Finite),
   button: Schema.optional(Schema.Literals(["left", "right", "middle"])),
   clickCount: Schema.optional(Schema.Int),
-  text: Schema.optional(Schema.String),
+  text: Schema.optional(
+    Schema.String.annotate({
+      description: "Literal text. It stays in the tool call. For a secret, use secretRef.",
+    }),
+  ),
+  secretRef: Schema.optional(
+    Schema.String.annotate({
+      description:
+        "type only. One-use secret-ref from request_secret. The server types the value and leaves it out of the tool call and result.",
+    }),
+  ),
   clear: Schema.optional(Schema.Boolean),
   values: Schema.optional(Schema.Array(Schema.String)),
   source: Schema.optional(Locator),
