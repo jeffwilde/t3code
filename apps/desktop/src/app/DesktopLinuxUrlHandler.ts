@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { bakedLinkRouterConfig } from "@t3tools/shared/linkRouter";
 import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
@@ -148,10 +149,15 @@ export class DesktopLinuxUrlHandler extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopLinuxUrlHandler") {}
 
-/** Fleet OS links use the baked scheme. The Electron window origin stays t3code://app. */
+/**
+ * Fleet OS links use the baked link router's scheme, so the scheme the OS opens is the one the
+ * route table shows. A build without a table keeps the launch scheme. The Electron window origin
+ * stays t3code://app.
+ */
 export function publicAppLinkScheme(isDevelopment: boolean): string {
   if (!fleetPrivateBuild) return ElectronProtocol.getDesktopScheme(isDevelopment);
-  const scheme = process.env.T3CODE_LINK_ROUTER_SCHEME?.trim() ?? "";
+  const scheme =
+    bakedLinkRouterConfig()?.scheme ?? process.env.T3CODE_LINK_ROUTER_SCHEME?.trim() ?? "";
   return scheme.length > 0 ? scheme : "robocode";
 }
 
