@@ -4,7 +4,11 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import type { ServerInstallation } from "@t3tools/contracts";
+import type { InstallationEvidence, ServerInstallation } from "@t3tools/contracts";
+import {
+  homebrewOwnershipFromCommandPath,
+  isNixStoreCommandPath,
+} from "@t3tools/provider-core/server/maintenanceResolver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 
@@ -126,6 +130,71 @@ export const resolveServerInstallation = Effect.gen(function* () {
   if (globalBin !== bin || bin !== entry) return null;
   return { kind: "npm-global", prefix } satisfies ServerInstallation;
 }).pipe(Effect.orElseSucceed(() => null));
+
+const SERVER_PACKAGE_MANAGERS = {
+  npx: "npx",
+  "pnpm-dlx": "pnpm-dlx",
+  bunx: "bunx",
+  "npm-global": "npm",
+  "t3-launcher": "t3-launcher",
+} as const satisfies Record<ServerInstallation["kind"], string>;
+
+/** A systemd user manager runs units under `user@<uid>.service`; a terminal's shell runs in a scope. */
+const SYSTEMD_USER_SERVICE_CGROUP = /\/user@\d+\.service\/(?:[^/\n]+\/)*[^/\n]+\.service$/m;
+
+/** launchd names a job's service; a Terminal shell has "0" and a Finder-opened app `application.…`. */
+const isLaunchdJob = (name: string | undefined) =>
+  name !== undefined && name !== "" && name !== "0" && !name.startsWith("application.");
+
+const detectServiceManager = Effect.fn("invocation.detectServiceManager")(function* () {
+  const platform = yield* HostProcess.Platform;
+  if (platform === "darwin") {
+    const name = (yield* HostProcess.Environment).XPC_SERVICE_NAME?.trim();
+    return isLaunchdJob(name) ? ("launchd" as const) : undefined;
+  }
+  if (platform !== "linux") return undefined;
+  const fs = yield* FileSystem.FileSystem;
+  const cgroup = yield* fs.readFileString("/proc/self/cgroup").pipe(Effect.orElseSucceed(() => ""));
+  return SYSTEMD_USER_SERVICE_CGROUP.test(cgroup) ? ("systemd-user" as const) : undefined;
+});
+
+/**
+ * Facts about how this server was installed and is run; installation skills, not product code,
+ * decide what they mean. The caller says whether the desktop app or the boot service started it.
+ */
+export const resolveServerInstallationEvidence = Effect.fn(
+  "invocation.resolveServerInstallationEvidence",
+)(function* (input: { readonly managedBy?: "desktop" | "t3-boot" | undefined }) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const entry = yield* resolveEntryPath;
+  const executableRealPath = yield* fs.realPath(entry).pipe(Effect.orElseSucceed(() => entry));
+  const inStore = isNixStoreCommandPath(executableRealPath);
+  const installation = yield* resolveServerInstallation;
+  const packageManager =
+    installation !== null
+      ? SERVER_PACKAGE_MANAGERS[installation.kind]
+      : !inStore && homebrewOwnershipFromCommandPath(executableRealPath)
+        ? "homebrew"
+        : undefined;
+  const serviceManager = input.managedBy ?? (yield* detectServiceManager());
+  const writable = (target: string) =>
+    fs.access(target, { writable: true }).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+  const readOnly =
+    inStore ||
+    !(yield* writable(executableRealPath)) ||
+    !(yield* writable(path.dirname(executableRealPath)));
+  return {
+    executableRealPath: executableRealPath === "" ? "/" : executableRealPath,
+    ...(inStore ? { storePrefix: "/nix/store" } : {}),
+    ...(serviceManager === undefined ? {} : { serviceManager }),
+    ...(packageManager === undefined ? {} : { packageManager }),
+    readOnly,
+  } satisfies InstallationEvidence;
+});
 
 /** The original package spec is unavailable at startup; infer its channel from the version. */
 function suggestedPackageSpec(version: string): string {

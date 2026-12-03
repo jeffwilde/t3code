@@ -12,6 +12,7 @@ import {
   resolveHostCliCommand,
   resolveRootCliCommand,
   resolveServerInstallation,
+  resolveServerInstallationEvidence,
 } from "./invocation.ts";
 
 it.layer(NodeServices.layer)("root CLI commands", (it) => {
@@ -422,6 +423,93 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
           ),
         ).toBeNull();
       }
+    }),
+  );
+});
+
+it.layer(NodeServices.layer)("server installation evidence", (it) => {
+  const evidenceFor = (input: {
+    readonly entry: string;
+    readonly platform?: NodeJS.Platform;
+    readonly env?: Record<string, string>;
+    readonly managedBy?: "desktop" | "t3-boot";
+  }) =>
+    resolveServerInstallationEvidence({ managedBy: input.managedBy }).pipe(
+      Effect.provideService(HostProcess.ExecutablePath, input.entry),
+      Effect.provideService(HostProcess.Arguments, [input.entry, input.entry]),
+      Effect.provideService(HostProcess.IsExecutable, true),
+      Effect.provideService(HostProcess.Platform, input.platform ?? "linux"),
+      Effect.provideService(HostProcess.Environment, input.env ?? {}),
+    );
+
+  it.effect("records store, npm, Homebrew and unknown installs as facts", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const write = Effect.fnUntraced(function* (relative: string) {
+        const target = path.join(root, relative);
+        yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+        yield* fs.writeFileString(target, "");
+        return target;
+      });
+
+      // A store path need not exist here: the prefix alone says nothing can update it in place.
+      expect(yield* evidenceFor({ entry: "/nix/store/abc-t3-server/lib/t3/t3" })).toEqual({
+        executableRealPath: "/nix/store/abc-t3-server/lib/t3/t3",
+        storePrefix: "/nix/store",
+        readOnly: true,
+      });
+
+      const prefix = path.join(root, "npm-global");
+      const npmEntry = yield* write("npm-global/lib/node_modules/t3/dist/bin.mjs");
+      yield* fs.writeFileString(
+        path.join(prefix, "lib/node_modules/t3/package.json"),
+        `{"name":"t3","version":"${packageJson.version}","bin":{"t3":"./dist/bin.mjs"}}`,
+      );
+      yield* fs.makeDirectory(path.join(prefix, "bin"));
+      yield* fs.symlink(npmEntry, path.join(prefix, "bin/t3"));
+      expect(
+        yield* resolveServerInstallationEvidence({ managedBy: "t3-boot" }).pipe(
+          Effect.provideService(HostProcess.Arguments, ["node", npmEntry]),
+          Effect.provideService(HostProcess.IsExecutable, false),
+          Effect.provideService(HostProcess.Platform, "linux"),
+          Effect.provideService(HostProcess.Environment, {}),
+        ),
+      ).toEqual({
+        executableRealPath: npmEntry,
+        serviceManager: "t3-boot",
+        packageManager: "npm",
+        readOnly: false,
+      });
+
+      const keg = yield* write("homebrew/Cellar/t3/1.0.0/bin/t3");
+      expect(yield* evidenceFor({ entry: keg })).toMatchObject({ packageManager: "homebrew" });
+
+      const unknown = yield* write("opt/t3/t3");
+      expect(yield* evidenceFor({ entry: unknown })).toEqual({
+        executableRealPath: unknown,
+        readOnly: false,
+      });
+      yield* fs.chmod(path.dirname(unknown), 0o555);
+      expect((yield* evidenceFor({ entry: unknown })).readOnly).toBe(true);
+      yield* fs.chmod(path.dirname(unknown), 0o755);
+    }),
+  );
+
+  it.effect("names the service manager running a launchd job, never a Terminal shell", () =>
+    Effect.gen(function* () {
+      const entry = "/nix/store/abc-t3-server/lib/t3/t3";
+      const managerFor = (XPC_SERVICE_NAME: string) =>
+        evidenceFor({ entry, platform: "darwin", env: { XPC_SERVICE_NAME } }).pipe(
+          Effect.map((evidence) => evidence.serviceManager),
+        );
+      expect(yield* managerFor("org.example.t3-server")).toBe("launchd");
+      expect(yield* managerFor("0")).toBeUndefined();
+      expect(yield* managerFor("application.com.apple.Terminal.123.456")).toBeUndefined();
+      expect(
+        (yield* evidenceFor({ entry, platform: "darwin", managedBy: "desktop" })).serviceManager,
+      ).toBe("desktop");
     }),
   );
 });
