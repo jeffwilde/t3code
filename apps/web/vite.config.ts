@@ -374,6 +374,7 @@ export default defineConfig(({ command, mode }) => {
     define: {
       __T3CODE_FLEET_TARGETS__: JSON.stringify(fleetTargets),
       __T3CODE_FLEET_PRIVATE__: JSON.stringify(fleetNoCloud),
+      __T3CODE_LINK_ROUTER_JSON__: JSON.stringify(process.env.T3CODE_LINK_ROUTER_JSON ?? ""),
       "import.meta.env.VITE_WS_URL": JSON.stringify(configuredWsUrl ?? ""),
       // Override .env URLs with empty values in single-origin dev so clients use window.location.origin.
       "import.meta.env.VITE_HTTP_URL": JSON.stringify(configuredHttpUrl ?? ""),

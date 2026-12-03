@@ -5,6 +5,7 @@ import type { M } from "gt-i18n";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
+import type { LinkRouterConfig } from "./linkRouter.ts";
 import {
   formatHostedThreadLink,
   formatThreadLink,
@@ -758,5 +759,49 @@ describe("hosted thread links", () => {
     const v1Relabeled = relabelThreadLinks("[old](t3-thread://v1/work%20item)", local, titles);
     expect(linkUrl(v1Relabeled)).toBe("t3-thread://v1/work%20item");
     expect(formatThreadLink(v1("work item"))).toBe("<t3-thread://v1/work%20item>");
+  });
+});
+
+describe("thread links under a link router", () => {
+  const router: LinkRouterConfig = {
+    scheme: "robocode",
+    routes: [{ match: "t3-thread", target: "self" }],
+  };
+
+  it("reads a routed link as the stored link it wraps", () => {
+    expect(parseThreadLinkHref("robocode://t3-thread/v2/env-1/thread:a/b%3A1")).toEqual(
+      ref("env-1", "thread:a/b%3A1"),
+    );
+    expect(parseThreadLinkHref("robocode://t3-thread/v1/mcp:1234")).toEqual(v1("mcp:1234"));
+    expect(parseThreadLinkHref("robocode://threads/env-1/thread-1")).toBeNull();
+    expect(parseThreadLinkHref("robocode://t3-thread/v3/env-1/thread-1")).toBeNull();
+  });
+
+  it("writes the stored form without a router and the routed form with one", () => {
+    expect(formatThreadLink(ref("local", "t1"), "Title")).toBe("[Title](t3-thread://v2/local/t1)");
+    expect(formatThreadLink(ref("local", "t1"), "Title", router)).toBe(
+      "[Title](robocode://t3-thread/v2/local/t1)",
+    );
+    expect(formatThreadLink(ref("local", "t1"), undefined, router)).toBe(
+      "<robocode://t3-thread/v2/local/t1>",
+    );
+    // An id a v2 link cannot hold is written as a hosted link, which no router wraps.
+    expect(formatThreadLink(ref("local", "a b"), "Title", router)).toBe(
+      formatThreadLink(ref("local", "a b"), "Title"),
+    );
+  });
+
+  it("shows a stored link routed, and relabels the shown link to itself", () => {
+    const stored = "See [Old](t3-thread://v2/local/t1) and <t3-thread://v2/local/t1>.";
+    const titles = titlesIn({ local: { t1: "New" } });
+    const shown = relabelThreadLinks(stored, local, titles, mFallback, router);
+    expect(shown).toBe(
+      "See [New](robocode://t3-thread/v2/local/t1) and [New](robocode://t3-thread/v2/local/t1).",
+    );
+    expect(relabelThreadLinks(shown, local, titles, mFallback, router)).toBe(shown);
+    expect(relabelThreadLinks(stored, local, titles)).toBe(
+      "See [New](t3-thread://v2/local/t1) and [New](t3-thread://v2/local/t1).",
+    );
+    expect(threadLinkRefs(shown, local)).toEqual([ref("local", "t1")]);
   });
 });

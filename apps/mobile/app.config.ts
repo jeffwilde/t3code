@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
+import { parseLinkRouterConfig } from "../../packages/shared/src/linkRouter.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 type AppVariant = "development" | "preview" | "production";
@@ -139,6 +140,17 @@ function readFleetScheme(): string {
 }
 
 const fleetScheme = readFleetScheme();
+// The route table the app reads when it shows, copies or opens a link. A build without one leaves links as written.
+const fleetLinkRouterJson = fleetBuild ? (process.env.T3CODE_LINK_ROUTER_JSON?.trim() ?? "") : "";
+const fleetLinkRouter = fleetLinkRouterJson ? parseLinkRouterConfig(fleetLinkRouterJson) : null;
+if (fleetLinkRouterJson && fleetLinkRouter === null) {
+  throw new Error("T3CODE_LINK_ROUTER_JSON must describe the link router for a fleet build.");
+}
+if (fleetLinkRouter && fleetLinkRouter.scheme !== fleetScheme) {
+  throw new Error(
+    "T3CODE_LINK_ROUTER_JSON and T3CODE_LINK_ROUTER_SCHEME must name the same scheme.",
+  );
+}
 // Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
 const HOSTED_APP_HOST = "app.t3.codes";
 const iosBundleIdentifier = isIosPersonalTeamBuild
@@ -303,8 +315,7 @@ const config: ExpoConfig = {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: true,
       },
-      NSLocalNetworkUsageDescription:
-        `Allow ${visibleProduct} to connect to ${visibleProduct} servers on your local network or tailnet.`,
+      NSLocalNetworkUsageDescription: `Allow ${visibleProduct} to connect to ${visibleProduct} servers on your local network or tailnet.`,
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
       NSPhotoLibraryAddUsageDescription: `Allow ${visibleProduct} to save images to your photo library.`,
@@ -546,6 +557,7 @@ const config: ExpoConfig = {
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
+    linkRouter: fleetLinkRouter ? fleetLinkRouterJson : null,
     relay: {
       url: repoEnv.T3CODE_RELAY_URL ?? null,
     },

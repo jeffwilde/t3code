@@ -8,6 +8,7 @@ import {
   normalizeMarkdownLinkDestination,
   parseMarkdownSandboxFileLink,
 } from "./markdownLinks.ts";
+import { bakedLinkRouterConfig } from "./linkRouter.ts";
 import { THREAD_LINK_PROTOCOL } from "./threadLinks.ts";
 
 type MarkdownImageHastNode = {
@@ -201,6 +202,9 @@ export function rehypeNormalizeLocalFileLinks() {
   };
 }
 
+// A routed link is shown under this build's router scheme, so that scheme must survive sanitizing.
+const linkRouterScheme = bakedLinkRouterConfig()?.scheme;
+
 export const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
   ...defaultSchema,
   attributes: {
@@ -235,6 +239,7 @@ export const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
       "t3-citation",
       "t3-context",
       THREAD_LINK_PROTOCOL,
+      ...(linkRouterScheme ? [linkRouterScheme] : []),
       // Scheme only: the renderer's URL transform checks the rest of the link shape.
       ...LOCAL_FILE_LINK_SCHEMES,
     ],

@@ -335,6 +335,10 @@
       "types": "./src/threadLinks.ts",
       "import": "./src/threadLinks.ts"
     },
+    "./linkRouter": {
+      "types": "./src/linkRouter.ts",
+      "import": "./src/linkRouter.ts"
+    },
     "./composerContextReferences": {
       "types": "./src/composerContextReferences.ts",
       "import": "./src/composerContextReferences.ts"

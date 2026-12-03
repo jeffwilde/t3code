@@ -113,3 +113,30 @@ describe("resolveThreadReferenceCopyTarget", () => {
     ).toBe("https://preview.t3.codes/threads/env-1/thread-1");
   });
 });
+
+describe("thread reference under a link router", () => {
+  const router = {
+    scheme: "robocode",
+    routes: [{ match: "t3-thread", target: "self" }],
+  };
+
+  it("copies the thread's app link under the router's scheme", () => {
+    expect(resolveThreadReferenceCopyTarget({ ...thread, router })).toMatchObject({
+      kind: "thread",
+      value: "robocode://t3-thread/v2/env-1/thread-1",
+    });
+  });
+
+  it("copies the hosted link without a router and the PR link when there is one", () => {
+    expect(resolveThreadReferenceCopyTarget({ ...thread, router: null })?.value).toBe(
+      resolveThreadReferenceCopyTarget(thread)?.value,
+    );
+    expect(
+      resolveThreadReferenceCopyTarget({
+        ...thread,
+        router,
+        linkedPullRequestUrl: "https://github.com/t3/pr/12",
+      }),
+    ).toMatchObject({ kind: "pull-request", value: "https://github.com/t3/pr/12" });
+  });
+});

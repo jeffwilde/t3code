@@ -94,6 +94,7 @@ import React, {
 } from "react";
 import { parseAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import { parseComposerContextHref } from "@t3tools/shared/composerContextReferences";
+import { bakedLinkRouterConfig, displayAppLink } from "@t3tools/shared/linkRouter";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink } from "./chat/MarkdownThreadLink";
@@ -452,9 +453,12 @@ function safeUrl(value: string): string {
 }
 
 function markdownUrlTransform(href: string) {
-  if (parseAssistantCitationHref(href)) return href;
-  if (parseComposerContextHref(href)) return href;
-  if (parseThreadLinkHref(href)) return href;
+  // The stored link is shown under this build's link router. Unrouted links stay as written.
+  const displayed = displayAppLink(href, bakedLinkRouterConfig());
+  if (parseAssistantCitationHref(displayed)) return displayed;
+  if (parseComposerContextHref(displayed)) return displayed;
+  if (parseThreadLinkHref(displayed)) return displayed;
+  if (displayed !== href) return displayed;
   if (isWindowsDrivePathHref(href)) return href;
   if (isLocalEditorFileHref(href)) return href;
   if (parseMarkdownSandboxFileLink(href)) return href;
