@@ -43,6 +43,7 @@ const publicConfigDefine = {
   __T3CODE_FLEET_ROBO__: JSON.stringify(fleetRobo),
   __T3CODE_FLEET_LIVEPLANE__: JSON.stringify(fleetLiveplane),
   __T3CODE_FLEET_PRIVATE__: JSON.stringify(process.env.T3CODE_FLEET_NO_CLOUD === "1"),
+  __T3CODE_LINK_ROUTER_JSON__: JSON.stringify(process.env.T3CODE_LINK_ROUTER_JSON ?? ""),
   __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(
     repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() ?? "",
   ),
