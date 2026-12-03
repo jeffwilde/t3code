@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { ExecutionEnvironmentCapabilities } from "./environment.ts";
 import {
+  FLEET_OPERATION_REQUIRED_SCOPES,
   FleetHostRecord,
   FleetOperation,
   FleetOperationStartInput,
@@ -173,6 +174,39 @@ describe("fleet contracts", () => {
         ],
       }).credentials?.[0]?.custodian,
     ).toBe("host-a");
+
+    const deploying = decode(FleetHostRecord)({
+      ...record,
+      change: {
+        policy: { push: "merge", deploy: "automatic" },
+        lastDeploy: { phase: "waiting-for-idle", finishedAt: "2026-12-03T12:00:00.000Z" },
+      },
+    });
+    expect(deploying.change.lastDeploy?.phase).toBe("waiting-for-idle");
+    expect(deploying.change.lastDeploy?.revision).toBeUndefined();
+    const newerDeployService = decode(FleetHostRecord)({
+      ...record,
+      change: {
+        policy: { push: "merge", deploy: "automatic" },
+        deployedRevision: "0123456789abcdef",
+        lastDeploy: {
+          revision: "0123456789abcdef",
+          phase: "rolling-back",
+          finishedAt: "2026-12-03T12:00:00.000Z",
+        },
+      },
+    });
+    expect(newerDeployService.change.lastDeploy).toBeUndefined();
+    expect(newerDeployService.change.deployedRevision).toBe("0123456789abcdef");
+
+    const policyChange = decode(FleetOperationStartInput)({
+      request: { kind: "policy.change", policy: { push: "merge", deploy: "ask" } },
+      proof: { approval: "fake-approval" },
+    });
+    expect(policyChange.request.kind).toBe("policy.change");
+    expect(FLEET_OPERATION_REQUIRED_SCOPES["policy.change"]).toEqual(
+      FLEET_OPERATION_REQUIRED_SCOPES["host.add"],
+    );
 
     const start = decode(FleetOperationStartInput)({
       request: { kind: "settings.change", patch: { linkedEnvironmentsEnabled: true } },
