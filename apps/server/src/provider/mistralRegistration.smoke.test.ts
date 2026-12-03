@@ -18,7 +18,6 @@ describe("Mistral driver registration", () => {
     assert.equal(
       resolveProviderInstanceEnabled({
         driver: mistral,
-        enabled: undefined,
         config: {},
       }),
       false,
