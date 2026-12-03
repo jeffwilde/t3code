@@ -39,6 +39,7 @@ import * as FleetLedger from "./FleetLedger.ts";
 import * as FleetMembership from "./FleetMembership.ts";
 import * as FleetOperations from "./FleetOperations.ts";
 import * as FleetStore from "./FleetStore.ts";
+import * as FleetHttp from "./http.ts";
 import * as FleetTransport from "./FleetTransport.ts";
 
 /**
@@ -76,32 +77,6 @@ export class FleetService extends Context.Service<
     ) => Effect.Effect<FleetApprovalKeyRegisterResult, FleetError>;
   }
 >()("t3/fleet/FleetService") {}
-
-const noFleet = new FleetError({ reason: "unavailable", detail: "This host is not in a fleet." });
-
-/** Until the fleet core lands, a host answers every fleet call with "not in a fleet". */
-export const layer = Layer.succeed(
-  FleetService,
-  FleetService.of({
-    members: Effect.fail(noFleet),
-    hostRecord: Effect.fn("FleetService.hostRecord")(function* () {
-      return yield* noFleet;
-    }),
-    startOperation: Effect.fn("FleetService.startOperation")(function* () {
-      return yield* noFleet;
-    }),
-    subscribeOperation: () => Stream.fail(noFleet),
-    respondOperation: Effect.fn("FleetService.respondOperation")(function* () {
-      return yield* noFleet;
-    }),
-    cancelOperation: Effect.fn("FleetService.cancelOperation")(function* () {
-      return yield* noFleet;
-    }),
-    registerApprovalKey: Effect.fn("FleetService.registerApprovalKey")(function* () {
-      return yield* noFleet;
-    }),
-  }),
-);
 
 /** The fleet core over one transport: in-process for tests, the fleet API once links exist. */
 export const makeLayerCore = <E, R, E2, R2>(
@@ -168,13 +143,15 @@ const makeLive = Effect.gen(function* () {
 });
 
 /**
- * The real fleet service. Until fleet links exist (after the trust design's review) a host
- * reaches no other member, so operations apply on this host and report the others unreachable.
- * `server.ts` switches to it once its dependencies are wired (change request w1-003).
+ * The fleet service and its API over fleet links: members reach each other at the origins and
+ * keys this host pinned. With no members yet, every operation applies on this host alone.
  */
-export const layerLive = Layer.effect(FleetService, makeLive).pipe(
-  Layer.provide(makeLayerCore(FleetTransport.layerUnlinked, FleetHostKeys.layer)),
+export const layer = Layer.merge(Layer.effect(FleetService, makeLive), FleetHttp.layerPeerApi).pipe(
+  Layer.provide(makeLayerCore(FleetTransport.layerHttp, FleetHostKeys.layer)),
 );
+
+/** The service over a core built elsewhere, as fleet test hosts build theirs. */
+export const layerOverCore = Layer.effect(FleetService, makeLive);
 
 const notFound = (detail: string) => new FleetError({ reason: "not-found", detail });
 

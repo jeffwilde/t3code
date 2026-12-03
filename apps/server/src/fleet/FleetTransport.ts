@@ -204,21 +204,20 @@ export const layerHttp = Layer.effect(
         target: EnvironmentId,
         message: FleetDeliveryMessage,
       ) {
-        if (message._tag !== "approval") {
-          return yield* new FleetError({
-            reason: "invalid",
-            detail: "Proposals reach other members once the fleet API carries them.",
-          });
-        }
-        const host = yield* call(
-          target,
-          FLEET_PATHS.deliver,
-          {
-            approval: message.approval,
-            ...(message.envelope === undefined ? {} : { envelope: message.envelope }),
-          },
-          FleetOperationHost,
-        );
+        const request =
+          message._tag === "approval"
+            ? {
+                approval: message.approval,
+                ...(message.envelope === undefined ? {} : { envelope: message.envelope }),
+              }
+            : {
+                proposal: {
+                  ...message.payload,
+                  body: { ...message.payload.body, kind: message.payload.kind },
+                  proposedBy: { environmentId: yield* environment.getEnvironmentId },
+                },
+              };
+        const host = yield* call(target, FLEET_PATHS.deliver, request, FleetOperationHost);
         return {
           phase: host.phase,
           ...(host.reason === undefined ? {} : { reason: host.reason }),

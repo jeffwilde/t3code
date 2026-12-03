@@ -112,7 +112,8 @@ export const serveFleetApi = Effect.fn("fleetTestHosts.serveFleetApi")(function*
   // The handler runs outside the test's fiber; it keeps the test's clock so proofs are fresh.
   const clock = yield* Clock.Clock;
   const routes = HttpApiBuilder.layer(FleetTestApi).pipe(
-    Layer.provide(FleetHttp.layerLive),
+    Layer.provide(FleetHttp.layer),
+    Layer.provide(FleetHttp.layerPeerApi),
     Layer.provide(Layer.succeedContext(host.context)),
     Layer.provide(Layer.succeed(Clock.Clock, clock)),
     Layer.provideMerge(HttpPlatform.layer.pipe(Layer.provideMerge(Etag.layerWeak))),

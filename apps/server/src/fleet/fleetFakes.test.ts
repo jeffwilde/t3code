@@ -11,14 +11,15 @@ import * as Stream from "effect/Stream";
 
 import * as InstallationService from "../installation/InstallationService.ts";
 import * as RepairService from "../repair/RepairService.ts";
+import { makeTestHost, onHost } from "./fleet.testkit.ts";
 import * as FleetService from "./FleetService.ts";
+import { InProcessFleetNetwork } from "./FleetTransport.ts";
 
 const fakes = Layer.mergeAll(
   FleetService.layerFake,
   InstallationService.layerFake,
   RepairService.layerFake,
 );
-const defaults = Layer.mergeAll(FleetService.layer, InstallationService.layer, RepairService.layer);
 
 const proof = { approval: "fake-approval" };
 
@@ -118,15 +119,20 @@ describe("fleet fakes (T3CODE_FLEET_FAKES=1)", () => {
     }).pipe(Effect.provide(fakes)),
   );
 
-  it.effect("without fakes, a host answers that it is not in a fleet", () =>
+  it.effect("without fakes, a host that joined no fleet lists no members", () =>
     Effect.gen(function* () {
-      const fleet = yield* FleetService.FleetService;
-      const error = yield* Effect.flip(fleet.members);
-      assert.strictEqual(error.reason, "unavailable");
+      const host = yield* makeTestHost(new InProcessFleetNetwork(), { name: "solo" });
+      const members = yield* onHost(
+        host,
+        Effect.flatMap(FleetService.FleetService, (fleet) => fleet.members).pipe(
+          Effect.provide(FleetService.layerOverCore),
+        ),
+      );
+      assert.deepStrictEqual(members.members, []);
       const installation = yield* Effect.flip(
         (yield* InstallationService.InstallationService).read,
       );
       assert.strictEqual(installation.reason, "unavailable");
-    }).pipe(Effect.provide(defaults)),
+    }).pipe(Effect.provide(InstallationService.layer), Effect.scoped),
   );
 });

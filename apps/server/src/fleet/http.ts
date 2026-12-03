@@ -9,14 +9,18 @@ import {
 } from "@t3tools/contracts";
 import { computeDpopJwkThumbprint } from "@t3tools/shared/dpop";
 import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import { HttpServerRequest } from "effect/http";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { requestUrl } from "../requestUrl.ts";
+import { FleetApprovalPayload } from "./fleetApproval.ts";
 import { verifyFleetRequest } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetDelivery from "./FleetDelivery.ts";
@@ -25,22 +29,30 @@ import * as FleetMembership from "./FleetMembership.ts";
 
 export const FLEET_PROOF_HEADER = "t3-fleet-proof";
 
-const refuse = () =>
-  Effect.fail(
-    new EnvironmentHttpForbiddenError({ message: "This host does not accept fleet links yet." }),
-  );
+/** The fleet core as its API serves it; absent when the host runs the scripted fake fleet. */
+export class FleetPeerApi extends Context.Service<
+  FleetPeerApi,
+  {
+    readonly environment: ServerEnvironment.ServerEnvironment["Service"];
+    readonly membership: FleetMembership.FleetMembership["Service"];
+    readonly delivery: FleetDelivery.FleetDelivery["Service"];
+    readonly credentials: FleetCredentials.FleetCredentials["Service"];
+    readonly records: FleetHostRecords.FleetHostRecords["Service"];
+  }
+>()("t3/fleet/http/FleetPeerApi") {}
 
-/**
- * Host-to-host fleet API. Every host refuses it, before reading any credential, until the server
- * provides the fleet core; `layerLive` is the fleet core's handler.
- */
-export const layer = HttpApiBuilder.group(EnvironmentHttpApi, "fleet", (handlers) =>
-  handlers
-    .handle("hostRecordRead", refuse)
-    .handle("operationDeliver", refuse)
-    .handle("credentialOffer", refuse)
-    .handle("credentialBroker", refuse),
+export const layerPeerApi = Layer.effect(
+  FleetPeerApi,
+  Effect.all({
+    environment: ServerEnvironment.ServerEnvironment,
+    membership: FleetMembership.FleetMembership,
+    delivery: FleetDelivery.FleetDelivery,
+    credentials: FleetCredentials.FleetCredentials,
+    records: FleetHostRecords.FleetHostRecords,
+  }).pipe(Effect.map((api) => FleetPeerApi.of(api))),
 );
+
+const decodeProposal = Schema.decodeUnknownOption(FleetApprovalPayload);
 
 /** Per minute. Pinned members never share a budget with callers anyone can be (trust design 3.2). */
 export const FLEET_BUDGETS = { pinned: 600, unpinned: 30 } as const;
@@ -67,15 +79,26 @@ const makeBudget = (limit: number) =>
     }),
   );
 
-export const layerLive = HttpApiBuilder.group(
+const refuse = () =>
+  Effect.fail(forbidden("This host does not accept fleet links."));
+
+/**
+ * Host-to-host fleet API. A host without the fleet core refuses every call before reading any
+ * credential; with it, a caller is known only by its request proof (trust design 3.1-3.2).
+ */
+export const layer = HttpApiBuilder.group(
   EnvironmentHttpApi,
   "fleet",
   Effect.fnUntraced(function* (handlers) {
-    const environment = yield* ServerEnvironment.ServerEnvironment;
-    const membership = yield* FleetMembership.FleetMembership;
-    const delivery = yield* FleetDelivery.FleetDelivery;
-    const credentials = yield* FleetCredentials.FleetCredentials;
-    const records = yield* FleetHostRecords.FleetHostRecords;
+    const api = yield* Effect.serviceOption(FleetPeerApi);
+    if (Option.isNone(api)) {
+      return handlers
+        .handle("hostRecordRead", refuse)
+        .handle("operationDeliver", refuse)
+        .handle("credentialOffer", refuse)
+        .handle("credentialBroker", refuse);
+    }
+    const { environment, membership, delivery, credentials, records } = api.value;
     const pinnedBudget = yield* makeBudget(FLEET_BUDGETS.pinned);
     const unpinnedBudget = yield* makeBudget(FLEET_BUDGETS.unpinned);
 
@@ -136,16 +159,24 @@ export const layerLive = HttpApiBuilder.group(
       .handle(
         "operationDeliver",
         Effect.fn("environment.fleet.operationDeliver")(function* (args) {
-          // An owner's statement is checked on its own, whoever carries it (5.3).
+          // An owner's statement is checked on its own, whoever carries it (5.3); a member's
+          // proposal only from that member, under its own proof (5.4).
           const caller = yield* admit(false);
-          const answer = yield* delivery
-            .deliver({
-              _tag: "approval",
-              approval: args.payload.approval,
-              envelope: args.payload.envelope,
-              from: caller._tag === "pinned" ? caller.id : undefined,
-            })
-            .pipe(Effect.mapError(internal));
+          const from = caller._tag === "pinned" ? caller.id : undefined;
+          const message = args.payload;
+          let input: FleetDelivery.FleetDeliveryInput;
+          if ("approval" in message) {
+            input = { _tag: "approval", approval: message.approval, envelope: message.envelope, from };
+          } else {
+            const { proposedBy, ...statement } = message.proposal;
+            const payload = decodeProposal(statement);
+            if (from === undefined || proposedBy.environmentId !== from) {
+              return yield* unauthorized("Only the proposing member may deliver its proposal.");
+            }
+            if (Option.isNone(payload)) return yield* forbidden("The proposal is not valid.");
+            input = { _tag: "proposal", payload: payload.value, from };
+          }
+          const answer = yield* delivery.deliver(input).pipe(Effect.mapError(internal));
           return {
             phase: answer.phase,
             ...(answer.reason === undefined ? {} : { reason: answer.reason }),
