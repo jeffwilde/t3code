@@ -181,4 +181,33 @@ describe("repair descriptors", () => {
     assert.strictEqual(presentProviderForFleet(disabled).message, disabled.message);
     assert.deepStrictEqual(presentProviderForFleet(signedOut), signedOut);
   });
+  it("describes a missing CLI and an incompatible version on the provider", () => {
+    const missing = presentProviderForFleet(snapshot({ installed: false, status: "error" }));
+    assert.deepStrictEqual(
+      missing.repair?.map((repair) => repair.kind),
+      ["provider.missing"],
+    );
+    const broken = presentProviderForFleet(
+      snapshot({
+        compatibilityAdvisory: {
+          status: "broken",
+          message: "This provider version is known to be incompatible with this T3 Code release.",
+          recommendedVersion: "1.0.100",
+          recommendedRange: null,
+        },
+      }),
+    );
+    assert.deepStrictEqual(broken.repair?.[0]?.facts, {
+      installed: "1.0.92",
+      compatibility: "broken",
+      recommendedVersion: "1.0.100",
+    });
+    assert.deepStrictEqual(presentProviderForFleet(broken), broken);
+    const { compatibilityAdvisory: _fixed, ...withoutAdvisory } = broken;
+    const fixed = presentProviderForFleet(withoutAdvisory);
+    assert.isUndefined(fixed.repair);
+    assert.isUndefined(
+      presentProviderForFleet(snapshot({ enabled: false, installed: false })).repair,
+    );
+  });
 });

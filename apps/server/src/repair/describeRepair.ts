@@ -81,6 +81,40 @@ const describeAuthRepair = (provider: ServerProvider): RepairDescriptor | undefi
   });
 };
 
+/** Problems with no slot of their own: a missing CLI, or a version the policy will not run. */
+const describeProviderRepairs = (provider: ServerProvider): ReadonlyArray<RepairDescriptor> => {
+  if (!provider.enabled) return [];
+  const subject = { instanceId: provider.instanceId, driver: provider.driver };
+  const repairs: RepairDescriptor[] = [];
+  if (!provider.installed) {
+    repairs.push(
+      describe({
+        kind: "provider.missing",
+        subject,
+        facts: { installed: "false" },
+        actions: ["fix-with-agent", "retry"],
+      }),
+    );
+  }
+  const compatibility = provider.compatibilityAdvisory;
+  if (compatibility?.status === "broken" || compatibility?.status === "unsupported") {
+    repairs.push(
+      describe({
+        kind: "provider.compat",
+        subject,
+        facts: {
+          installed: provider.installedVersion ?? provider.version,
+          compatibility: compatibility.status,
+          recommendedVersion: compatibility.recommendedVersion,
+          recommendedRange: compatibility.recommendedRange,
+        },
+        actions: ["fix-with-agent", "retry"],
+      }),
+    );
+  }
+  return repairs;
+};
+
 const withInstance = (repair: RepairDescriptor, provider: ServerProvider): RepairDescriptor =>
   repair.subject.instanceId === provider.instanceId
     ? repair
@@ -161,6 +195,13 @@ export const presentProviderForFleet = (provider: ServerProvider): ServerProvide
   } else if (authRepair === undefined && next.auth.repair !== undefined) {
     const { repair: _stale, ...auth } = next.auth;
     next = { ...next, auth };
+  }
+  const repairs = describeProviderRepairs(next);
+  if (repairs.length > 0) {
+    next = { ...next, repair: repairs };
+  } else if (next.repair !== undefined) {
+    const { repair: _stale, ...rest } = next;
+    next = rest;
   }
   return next;
 };
