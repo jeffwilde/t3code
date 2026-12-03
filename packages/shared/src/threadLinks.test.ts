@@ -75,6 +75,9 @@ describe("thread links", () => {
     expect(parseThreadLinkHref("t3-thread://v2/env-1/thread:a/b%3A1")).toEqual(
       ref("env-1", "thread:a/b%3A1"),
     );
+    expect(parseThreadLinkHref("robocode://t3-thread/v2/env-1/thread:a/b%3A1")).toEqual(
+      ref("env-1", "thread:a/b%3A1"),
+    );
   });
 
   it("rejects other links and an empty id", () => {

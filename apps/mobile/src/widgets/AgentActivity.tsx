@@ -20,6 +20,8 @@ import {
   type LiveActivityLayout,
 } from "expo-widgets";
 
+declare const __T3CODE_APP_LINK_SCHEME__: string | undefined;
+
 type LiveActivityEnvironment = Parameters<LiveActivityComponent<AgentActivityProps>>[1];
 
 export type AgentActivityPhase =
@@ -66,6 +68,8 @@ export interface AgentActivityText {
 export interface AgentActivityProps {
   readonly text?: AgentActivityText;
   readonly title: string;
+  readonly productName?: string;
+  readonly linkScheme?: string;
   readonly subtitle: string;
   readonly activeCount: number;
   readonly updatedAt: string;
@@ -174,11 +178,17 @@ function AgentActivity(
   const showCompactGlyph = !attentionRow && !failedRow && !allDone && !environment.isStale;
   const summary = attentionSuffix || activeLabel;
 
-  // Widget taps target the containing app, so its production scheme is safe in every build.
+  // Push updates replace the content state and omit the scheme. The fleet
+  // build inlines its own scheme so a tap does not open the T3 app.
+  const linkScheme =
+    props.linkScheme ??
+    (typeof __T3CODE_APP_LINK_SCHEME__ === "string" && __T3CODE_APP_LINK_SCHEME__.length > 0
+      ? __T3CODE_APP_LINK_SCHEME__
+      : "t3code");
   const deepLinkRow = attentionRow ?? row0;
   const deepLink =
     deepLinkRow && deepLinkRow.deepLink.startsWith("/") && !deepLinkRow.deepLink.startsWith("//")
-      ? `t3code://${deepLinkRow.deepLink.slice(1)}`
+      ? `${linkScheme}://${deepLinkRow.deepLink.slice(1)}`
       : null;
   const linkModifiers = deepLink ? [widgetURL(deepLink)] : [];
 

@@ -308,8 +308,15 @@ function bootstrapTitlePlugin(): Plugin {
         hostedAppChannel: configuredHostedAppChannel,
         development,
       });
-      const title = formatAppDisplayName({ baseName: "T3 Code", stageLabel });
-      return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+      const title = fleetNoCloud
+        ? "RoboCode"
+        : formatAppDisplayName({ baseName: "T3 Code", stageLabel });
+      const branded = html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+      if (!fleetNoCloud) return branded;
+      return branded
+        .replace('aria-label="T3 Code splash screen"', 'aria-label="RoboCode splash screen"')
+        .replace('src="/apple-touch-icon.png"', 'src="/robocode-apple-touch.png"')
+        .replace('alt="T3 Code"', 'alt="RoboCode"');
     },
   };
 }
@@ -376,6 +383,8 @@ export default defineConfig(({ command }) => {
     },
     define: {
       __T3CODE_FLEET_TARGETS__: JSON.stringify(fleetTargets),
+      __T3CODE_FLEET_PRIVATE__: JSON.stringify(fleetNoCloud),
+      __T3CODE_LINK_ROUTER_JSON__: JSON.stringify(process.env.T3CODE_LINK_ROUTER_JSON ?? ""),
       "import.meta.env.VITE_WS_URL": JSON.stringify(configuredWsUrl ?? ""),
       // Override .env URLs with empty values in single-origin dev so clients use window.location.origin.
       "import.meta.env.VITE_HTTP_URL": JSON.stringify(configuredHttpUrl ?? ""),

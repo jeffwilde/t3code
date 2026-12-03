@@ -58,7 +58,7 @@ describe("electron development launcher", () => {
     assert.notInclude(script, "--use-mock-keychain");
   });
 
-  it("keeps the mock keychain off a real fleet launch and ahead of the entry for a synthetic one", () => {
+  it("puts the mock keychain on a fleet launch and ahead of the entry", () => {
     const script = makeDevelopmentLauncherScript({
       electronBinaryPath: "/repo/node_modules/electron/Electron",
       mainEntryPath: "/repo/apps/desktop/dist-electron/main.cjs",
@@ -71,24 +71,16 @@ describe("electron development launcher", () => {
       script,
       "exec '/repo/node_modules/electron/Electron' --use-mock-keychain --t3code-dev-root='/repo/apps/desktop' '/repo/apps/desktop/dist-electron/main.cjs' \"$@\"",
     );
-    assert.deepEqual(fleetKeychainLaunchArgs({ T3CODE_FLEET_NO_CLOUD: "1" }, "darwin"), []);
-    assert.deepEqual(
-      fleetKeychainLaunchArgs(
-        { T3CODE_FLEET_NO_CLOUD: "1", T3CODE_FLEET_SYNTHETIC_KEYCHAIN: "1" },
-        "darwin",
-      ),
-      ["--use-mock-keychain"],
-    );
-    assert.deepEqual(
-      fleetKeychainLaunchArgs({ T3CODE_FLEET_SYNTHETIC_KEYCHAIN: "1" }, "linux"),
-      [],
-    );
+    assert.deepEqual(fleetKeychainLaunchArgs({ T3CODE_FLEET_NO_CLOUD: "1" }, "darwin"), [
+      "--use-mock-keychain",
+    ]);
+    assert.deepEqual(fleetKeychainLaunchArgs({ T3CODE_FLEET_NO_CLOUD: "1" }, "linux"), []);
     assert.deepEqual(fleetKeychainLaunchArgs({}, "darwin"), []);
   });
 
   it("gives the fleet app its own bundle and refuses an ad-hoc signature", () => {
     assert.deepEqual(resolveLauncherIdentity({ T3CODE_FLEET_NO_CLOUD: "1" }, "repo"), {
-      displayName: "T3 Code Fleet",
+      displayName: "RoboCode",
       bundleId: "ai.robo.t3code.fleet",
       protocolSchemes: ["t3code-fleet"],
     });
@@ -96,6 +88,13 @@ describe("electron development launcher", () => {
     assert.equal(
       resolveLauncherIdentity({ VITE_DEV_SERVER_URL: "http://127.0.0.1:1" }, "repo").bundleId,
       "com.t3tools.t3code.dev.repo",
+    );
+    assert.equal(
+      resolveLauncherIdentity(
+        { T3CODE_FLEET_NO_CLOUD: "1", VITE_DEV_SERVER_URL: "http://127.0.0.1:1" },
+        "repo",
+      ).bundleId,
+      "ai.robo.t3code.fleet",
     );
     assert.throws(
       () => resolveMacCodeSignArguments("/tmp/T3 Code Fleet.app", { T3CODE_FLEET_NO_CLOUD: "1" }),

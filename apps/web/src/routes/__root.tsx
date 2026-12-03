@@ -10,7 +10,7 @@ import {
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
-import { msg, T, useGT, Var } from "gt-react";
+import { msg, T, useGT, Var } from "../i18n/productCopy";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -25,6 +25,7 @@ import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
 import { DevReplayHost } from "../components/DevReplayHost";
 import { FirstRunGate } from "../components/onboarding/FirstRunGate";
+import { fleetPrivateWeb } from "../fleetPrivate";
 import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDialog";
 import { RelayClientInstallDialog } from "../components/cloud/RelayClientInstallDialog";
 import { SshPasswordPromptDialog } from "../components/desktop/SshPasswordPromptDialog";
@@ -57,6 +58,7 @@ import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedProm
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { useAtomValue } from "@effect/atom-react";
 import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../state/server";
+import { useEnvironments } from "../state/environments";
 import { readProject } from "../state/entities";
 
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
@@ -161,6 +163,14 @@ function RootRouteBranch() {
   const hostedPromptLinkLanding = useHostedPromptLinkLanding(
     authGateState.status === "hosted-static",
   );
+  const { environments, isReady: environmentsReady } = useEnvironments();
+  const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
+  // The sign-in offer fills the window until they leave it. After that, the shell stays usable.
+  const fleetSignInScreen =
+    fleetPrivateWeb &&
+    authGateState.status === "hosted-static" &&
+    onboardingCompletedAt === null &&
+    (!environmentsReady || environments.length === 0);
 
   if (pathname === GUEST_PAGE_PATH) return <Outlet />;
 
@@ -213,7 +223,7 @@ function RootRouteBranch() {
   const appShell = (
     <CommandPalette>
       {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
+      <AppSidebarLayout showSidebar={!isWelcome && !fleetSignInScreen}>
         <Outlet />
       </AppSidebarLayout>
     </CommandPalette>

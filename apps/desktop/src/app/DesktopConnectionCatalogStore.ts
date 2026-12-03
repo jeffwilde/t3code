@@ -526,7 +526,20 @@ export const make = Effect.gen(function* () {
       if (!(yield* encryptionAvailable)) {
         return Option.none<string>();
       }
-      return Option.some(yield* decryptDocument(document.value));
+      // A different keychain cannot open this file. Report no catalog so the
+      // window can still pair. The file stays until a later save copies it aside.
+      return yield* decryptDocument(document.value).pipe(
+        Effect.map(Option.some),
+        Effect.catchIf(
+          (error) =>
+            error._tag === "DesktopConnectionCatalogStoreProtectionError" &&
+            error.operation === "decrypt-catalog",
+          () =>
+            Effect.logWarning(
+              "Connection catalog cannot be decrypted with this app keychain. The file stays until a later save copies it aside.",
+            ).pipe(Effect.as(Option.none<string>())),
+        ),
+      );
     }).pipe(Effect.withSpan("desktop.connectionCatalogStore.get")),
     set: Effect.fn("desktop.connectionCatalogStore.set")(function* (catalog) {
       if (!(yield* encryptionAvailable)) {

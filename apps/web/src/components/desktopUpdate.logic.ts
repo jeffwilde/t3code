@@ -5,7 +5,7 @@ import type {
   DesktopUpdateState,
 } from "@t3tools/contracts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { msg } from "gt-react";
+import { msg } from "../i18n/productCopy";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
@@ -123,6 +123,13 @@ export function getDesktopUpdateButtonTooltip(
     return resolve(
       msg("Update {version} did not apply. Click to retry.", { version: state.notAppliedVersion }),
     );
+  }
+  if (
+    state.message &&
+    (state.status === "downloaded" || state.status === "available") &&
+    state.errorContext === null
+  ) {
+    return state.message;
   }
   if (
     (state.status === "available" || state.status === "error") &&

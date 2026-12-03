@@ -8,15 +8,20 @@ import type { DesktopUpdateChannel } from "@t3tools/contracts";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import {
-  electronFleetSecretStore,
+  fileFleetSecretStore,
   fleetRoboConfigFromBuild,
+  refreshFleetRoboAccess,
   restoreFleetIdentity,
-  startFleetRoboSignIn,
 } from "../app/fleetRoboSignIn.ts";
+import { attachMissingFleetHosts } from "../app/fleetAutoAttach.ts";
+import { openFleetAuthBrowser, signInAndAttachFleet } from "../app/fleetSignInFlow.ts";
+import { submitFleetPairings } from "../app/fleetPairingSubmit.ts";
+import { currentFleetIdentity } from "../app/fleetRoboSession.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
@@ -218,15 +223,53 @@ export const make = Effect.gen(function* () {
 
   const configure = Effect.gen(function* () {
     const fleetConfig = fleetRoboConfigFromBuild();
+    const fleetSignInClick = () => {
+      void signInAndAttachFleet({
+        stateDir: environment.stateDir,
+        homeDirectory: environment.homeDirectory,
+        platform: environment.platform,
+        userId: process.getuid?.(),
+        openBrowser: openFleetAuthBrowser,
+      })
+        .then((ok) => {
+          if (!ok) Electron.dialog.showErrorBox(environment.displayName, "Could not sign into Robo. Try again.");
+        })
+        .catch(() => {
+          Electron.dialog.showErrorBox(environment.displayName, "Could not sign into Robo. Try again.");
+        });
+    };
     if (fleetPrivateBuild && fleetConfig !== null) {
       const audience = fleetConfig.audience;
       yield* Effect.tryPromise({
-        try: () =>
-          electronFleetSecretStore(environment.stateDir).then((store) =>
-            restoreFleetIdentity({ store, nowMs: Date.now(), audience }),
-          ),
+        try: async () => {
+          const store = await fileFleetSecretStore(environment.stateDir);
+          const restored = await restoreFleetIdentity({ store, nowMs: Date.now(), audience });
+          const identity = restored ?? (await refreshFleetRoboAccess({ store, config: fleetConfig }));
+          if (identity !== null) {
+            void attachMissingFleetHosts({
+              store,
+              stateDir: environment.stateDir,
+              homeDirectory: environment.homeDirectory,
+              platform: environment.platform,
+              userId: process.getuid?.(),
+            }).catch(() => undefined);
+          }
+          return identity;
+        },
         catch: (cause) => cause,
       }).pipe(Effect.ignore);
+      // The first screen offers sign-in. The browser opens only from that button
+      // unless a launch explicitly asks for the old automatic browser.
+      const autoSignIn = (yield* HostProcess.Environment).T3CODE_FLEET_AUTO_SIGN_IN === "1";
+      if (autoSignIn && currentFleetIdentity(Date.now()) === null) fleetSignInClick();
+      const userId = yield* HostProcess.UserId;
+      void submitFleetPairings({
+        stateDir: environment.stateDir,
+        platform: environment.platform,
+        userId,
+        pairingsPath: `${environment.homeDirectory}/.local/share/t3code-fleet/fleet-pairings.json`,
+        identityReady: () => currentFleetIdentity(Date.now()) !== null,
+      });
     }
     const checkForUpdatesClick = () => {
       runMenuEffect("check-for-updates", handleCheckForUpdatesMenuClick);
@@ -234,24 +277,9 @@ export const make = Effect.gen(function* () {
     const settingsClick = () => {
       runMenuEffect("open-settings", dispatchMenuAction("open-settings"));
     };
-    const fleetSignInClick = () => {
-      void electronFleetSecretStore(environment.stateDir)
-        .then((store) =>
-          startFleetRoboSignIn({
-            openBrowser: async (url) => {
-              await Electron.shell.openExternal(url);
-              return true;
-            },
-            store,
-          }),
-        )
-        .catch(() => {
-          Electron.dialog.showErrorBox("T3 Code", "Fleet sign-in failed. Try again.");
-        });
-    };
     const fleetSignInItem = (): Electron.MenuItemConstructorOptions[] =>
       fleetPrivateBuild && fleetRoboConfigFromBuild() !== null
-        ? [{ label: m(msg("Sign In to Fleet...")), click: fleetSignInClick }]
+        ? [{ label: m(msg("Sign into Robo")), click: fleetSignInClick }]
         : [];
     const pasteAsTextClick = (
       _item: Electron.MenuItem,

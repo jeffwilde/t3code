@@ -8,8 +8,10 @@ import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
+import { isFleetPrivateBuild } from "../connection/FleetSignInOffer";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { T3ConnectProfilePage } from "../cloud/T3ConnectProfilePage";
+import { FleetRoboAccountScreen } from "./FleetRoboAccountScreen";
 
 const USER_PROFILE_CUSTOM_PAGES = [
   {
@@ -22,6 +24,7 @@ const USER_PROFILE_CUSTOM_PAGES = [
 
 // Without cloud config the app has no entry point here and appLinking drops the deep link.
 export function SettingsAuthRouteScreen() {
+  if (isFleetPrivateBuild()) return <FleetRoboAccountScreen />;
   return hasCloudPublicConfig() ? <ConfiguredSettingsAuthRouteScreen /> : null;
 }
 

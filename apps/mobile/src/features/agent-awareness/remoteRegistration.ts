@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { AppState, Platform } from "react-native";
-import { msg } from "gt-react-native";
+import { msg } from "../../i18n/productCopy";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   type RelayDeviceRegistrationRequest,
@@ -49,8 +49,15 @@ import {
 import { resolveCloudPublicConfig } from "../cloud/publicConfig";
 import { supportsAgentAwarenessPush } from "./capabilities";
 import { makeRelayDeviceRegistrationRequest, resolveApsEnvironment } from "./registrationPayload";
+import { brand } from "../../i18n/brandCopy";
 
 const REMOTE_ACTIVITY_REGISTRATION_RETRY_MS = 15_000;
+
+function configuredLinkScheme(): string {
+  const scheme = Constants.expoConfig?.scheme;
+  const value = Array.isArray(scheme) ? scheme[0] : scheme;
+  return typeof value === "string" && value.length > 0 ? value : "t3code";
+}
 
 const AgentAwarenessOperation = Schema.Literals([
   "read-notification-permissions",
@@ -528,7 +535,9 @@ function armAgentAwarenessLiveActivityForLocalWorkNow(input: {
     const activity = startAgentLiveActivity(
       {
         text: agentActivityText(1, m),
-        title: "T3 Code",
+        title: brand("T3 Code"),
+        productName: Constants.expoConfig?.name ?? brand("T3 Code"),
+        linkScheme: configuredLinkScheme(),
         subtitle: m(msg("Agent work in progress")),
         activeCount: 1,
         updatedAt: nowIso,
@@ -1131,6 +1140,8 @@ export const refreshActiveLiveActivityRemoteRegistration = Effect.fn(
                   m,
                 ),
                 title: aggregate.title,
+                productName: Constants.expoConfig?.name ?? brand("T3 Code"),
+                linkScheme: configuredLinkScheme(),
                 subtitle: aggregate.subtitle,
                 activeCount: aggregate.activeCount,
                 updatedAt: aggregate.updatedAt,

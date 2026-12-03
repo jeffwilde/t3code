@@ -1,4 +1,6 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
+import { dispatchAppLink, type LinkRouterConfig } from "@t3tools/shared/linkRouter";
+import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 
 /**
  * The Expo dev client launches the app via
@@ -12,7 +14,7 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
   return (
     !route.includes("expo-development-client") &&
     !route.includes("://expo-sharing") &&
-    !/^t3code(-dev|-preview)?:\/*$/.test(url) &&
+    !/^[a-z][a-z0-9+.-]*:\/*$/.test(url) &&
     (cloudConfigured || !CLOUD_ONLY_LINK_PATH.test(route))
   );
 }
@@ -25,6 +27,19 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
  */
 const CLOUD_ONLY_LINK_PATH =
   /^[a-z][\w+.-]*:\/*(?:[^/]*\/--\/)?(?:connect-onboarding|settings\/(?:auth|waitlist))\/*$/i;
+
+/** A thread this app's route table claims becomes an in-app thread URL. Other links stay as written. */
+export function presentIncomingThreadUrl(
+  url: string,
+  config: LinkRouterConfig | null,
+  appScheme: string,
+): string {
+  const decision = dispatchAppLink(url, config);
+  if (decision?.action !== "open-here") return url;
+  const thread = parseThreadLinkHref(decision.url);
+  if (!thread?.environmentId) return url;
+  return `${appScheme}://threads/${encodeURIComponent(thread.environmentId)}/${encodeURIComponent(thread.threadId)}`;
+}
 
 /** Keep the published draft URLs while using the root thread screen. */
 export function restoreDraftLinkState(

@@ -20,18 +20,18 @@ export function resolveLauncherIdentity(
   const development = Boolean(env.VITE_DEV_SERVER_URL);
   const fleet = env.T3CODE_FLEET_NO_CLOUD === "1";
   const devBundleIdSuffix = repoBaseName.toLowerCase().replaceAll(/[^a-z0-9]+/g, "");
+  if (fleet) {
+    return {
+      displayName: "RoboCode",
+      bundleId: "ai.robo.t3code.fleet",
+      protocolSchemes: ["t3code-fleet"],
+    };
+  }
   if (development) {
     return {
       displayName: "T3 Code (Dev)",
       bundleId: `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`,
       protocolSchemes: ["t3code-dev"],
-    };
-  }
-  if (fleet) {
-    return {
-      displayName: "T3 Code Fleet",
-      bundleId: "ai.robo.t3code.fleet",
-      protocolSchemes: ["t3code-fleet"],
     };
   }
   return {
@@ -269,11 +269,12 @@ export function makeDevelopmentEnvironmentScript(environment) {
 }
 
 /**
- * Mock keychain is a synthetic test switch only. A real fleet launch uses OS safeStorage
- * and must not pass this flag merely because cloud traffic is disabled.
+ * The fleet app never touches the macOS login keychain. Chromium's mock keychain
+ * keeps safeStorage and cookie encryption off Chrome Safe Storage, so launch
+ * does not raise a keychain prompt.
  */
 export function fleetKeychainLaunchArgs(env = process.env, platform = hostPlatform) {
-  return env.T3CODE_FLEET_SYNTHETIC_KEYCHAIN === "1" && platform === "darwin"
+  return env.T3CODE_FLEET_NO_CLOUD === "1" && platform === "darwin"
     ? ["--use-mock-keychain"]
     : [];
 }

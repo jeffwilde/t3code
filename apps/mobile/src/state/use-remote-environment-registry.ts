@@ -5,7 +5,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Discovery } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import { msg } from "gt-react-native";
+import { msg } from "../i18n/productCopy";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 
@@ -91,6 +91,16 @@ const remoteEnvironmentProjections = createRemoteEnvironmentProjectionAtoms({
   preparedConnectionAtom: environmentSession.preparedConnectionValueAtom,
   serverConfigAtom: serverEnvironment.configValueAtom,
 });
+
+/** Presentation phase, or null before this environment has a connection runtime. */
+export function environmentConnectionPhaseNow(
+  environmentId: EnvironmentId,
+): EnvironmentRuntimeState["connectionState"] | null {
+  return (
+    appAtomRegistry.get(remoteEnvironmentProjections.runtimeStateAtom(environmentId))
+      ?.connectionState ?? null
+  );
+}
 
 export const environmentConnectedAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(

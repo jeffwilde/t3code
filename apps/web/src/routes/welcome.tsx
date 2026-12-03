@@ -1,11 +1,13 @@
 import { createFileRoute, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
+import { FleetWelcome } from "../components/onboarding/FleetWelcome";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
+import { fleetPrivateWeb } from "../fleetPrivate";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 
@@ -41,22 +43,21 @@ function WelcomeRouteView() {
   const isWelcomeRoute = useLocation({ select: (location) => location.pathname === "/welcome" });
   const [dismissed, setDismissed] = useState(false);
   const openNewThread = useNewThreadHandler();
+  const finish = async (projectRef?: ScopedProjectRef) => {
+    setDismissed(true);
+    if (projectRef !== undefined) {
+      await openNewThread(projectRef, { replace: true }).catch(() =>
+        navigate({ to: "/", replace: true }),
+      );
+      return;
+    }
+    await navigate({ to: "/", replace: true });
+  };
+  // Fleet sign-in does not need a local computer. The catalog can stay empty until Robo connects one.
+  if (fleetPrivateWeb && isWelcomeRoute && !dismissed) {
+    return <FleetWelcome onDone={finish} />;
+  }
   if (waitingForCatalog) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
-  return (
-    <WelcomePage
-      key={environmentId}
-      environmentId={environmentId}
-      onDone={async (projectRef) => {
-        setDismissed(true);
-        if (projectRef !== undefined) {
-          await openNewThread(projectRef, { replace: true }).catch(() =>
-            navigate({ to: "/", replace: true }),
-          );
-          return;
-        }
-        await navigate({ to: "/", replace: true });
-      }}
-    />
-  );
+  return <WelcomePage key={environmentId} environmentId={environmentId} onDone={finish} />;
 }

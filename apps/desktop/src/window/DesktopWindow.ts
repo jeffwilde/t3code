@@ -37,6 +37,7 @@ import {
   TRACKPAD_SCROLL_END_CHANNEL,
   WINDOW_FULLSCREEN_STATE_CHANNEL,
 } from "../ipc/channels.ts";
+import { noteClientInteraction } from "../updates/clientUpgradeActivity.ts";
 import {
   PASSKEY_BRIDGE_ARGUMENT,
   PRIMARY_PASTE_DISABLED_ARGUMENT,
@@ -837,6 +838,7 @@ export const make = Effect.gen(function* () {
       },
     });
     window.webContents.on("before-input-event", (event, input) => {
+      noteClientInteraction();
       quitShortcutHandler(event, input);
       if (window.isDestroyed()) return;
       // Cmd/Ctrl+W reaches the renderer; DevTools uses the native menu shortcut.
@@ -854,6 +856,7 @@ export const make = Effect.gen(function* () {
       }
     });
     window.webContents.on("input-event", (_event, input) => {
+      noteClientInteraction();
       if (window.isDestroyed()) return;
       if (input.type === "gestureScrollBegin") {
         window.webContents.send(TRACKPAD_SCROLL_BEGIN_CHANNEL);
@@ -869,6 +872,9 @@ export const make = Effect.gen(function* () {
 
     // The renderer titles the window after the open thread; only a blank title
     // falls back to the app name.
+    window.on("focus", () => {
+      noteClientInteraction();
+    });
     window.on("page-title-updated", (event, title) => {
       if (title.trim() !== "") return;
       event.preventDefault();

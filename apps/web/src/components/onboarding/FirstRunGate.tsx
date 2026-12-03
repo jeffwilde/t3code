@@ -2,7 +2,7 @@ import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
-import { useGT } from "gt-react";
+import { useGT } from "../../i18n/productCopy";
 import { useEffect, useState } from "react";
 
 import {
@@ -10,11 +10,13 @@ import {
   useClientSettings,
   useClientSettingsHydrationStatus,
 } from "../../hooks/useSettings";
+import { fleetPrivateWeb } from "../../fleetPrivate";
 import { completeOnboarding } from "../../onboarding/firstRun";
 import {
   isFirstRunWorkspaceProvenanceAuthoritative,
   isFreshFirstRunWorkspace,
   resolveFirstRunDecision,
+  resolveFleetFirstRunDecision,
   resolveHostedFirstRunDecision,
   transitionFirstRunGateState,
   type FirstRunGateState,
@@ -113,25 +115,31 @@ export function FirstRunGate({
       threads: soleThread === null ? [] : [soleThread],
     });
 
-  const { decision: nextDecision, persistCompletion } = hostedStatic
-    ? resolveHostedFirstRunDecision(hydrated)
-    : resolveFirstRunDecision({
-        enabled,
-        hydrated,
-        completed: onboardingCompletedAt !== null,
-        bootstrapped,
-        authoritative: primaryShellLive,
-        workspaceAuthoritative: workspaceEvidenceLive,
-        workspaceProvenanceAuthoritative: isFirstRunWorkspaceProvenanceAuthoritative({
-          welcomeReceived: serverWelcome !== null,
-          bootstrapStatus: serverWelcome?.bootstrapStatus ?? null,
-        }),
-        catalogReady: environmentCatalogReady,
-        serverConfigAvailable: serverConfig !== null,
-        workspaceFresh,
-        projectCount: projects.length,
-        threadCount,
-      });
+  const { decision: nextDecision, persistCompletion } =
+    fleetPrivateWeb && hostedStatic
+      ? resolveFleetFirstRunDecision({
+          hydrated,
+          completed: onboardingCompletedAt !== null,
+        })
+      : hostedStatic
+        ? resolveHostedFirstRunDecision(hydrated)
+        : resolveFirstRunDecision({
+            enabled,
+            hydrated,
+            completed: onboardingCompletedAt !== null,
+            bootstrapped,
+            authoritative: primaryShellLive,
+            workspaceAuthoritative: workspaceEvidenceLive,
+            workspaceProvenanceAuthoritative: isFirstRunWorkspaceProvenanceAuthoritative({
+              welcomeReceived: serverWelcome !== null,
+              bootstrapStatus: serverWelcome?.bootstrapStatus ?? null,
+            }),
+            catalogReady: environmentCatalogReady,
+            serverConfigAvailable: serverConfig !== null,
+            workspaceFresh,
+            projectCount: projects.length,
+            threadCount,
+          });
 
   if (hydrated) {
     const transitioned = transitionFirstRunGateState(gateState, {
@@ -173,6 +181,10 @@ export function FirstRunGate({
     return <FirstRunRecovery reason="settings" retrying={hydrationStatus === "retrying"} />;
   }
   if (decision === "wizard" && !wizardOwnsRoute) {
+    return children;
+  }
+  // Show Robo sign-in immediately. The vendor wizard stays blank until /welcome opens.
+  if (decision === "wizard" && wizardOwnsRoute && fleetPrivateWeb && hostedStatic) {
     return children;
   }
   if (decision !== "app") {

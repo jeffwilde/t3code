@@ -4,6 +4,7 @@ import {
   isFirstRunWorkspaceProvenanceAuthoritative,
   isFreshFirstRunWorkspace,
   resolveFirstRunDecision,
+  resolveFleetFirstRunDecision,
   transitionFirstRunGateState,
 } from "./firstRun.logic";
 
@@ -91,6 +92,23 @@ describe("resolveFirstRunDecision", () => {
         serverConfigAvailable: false,
       }),
     ).toEqual({
+      decision: "app",
+      persistCompletion: false,
+    });
+  });
+});
+
+describe("resolveFleetFirstRunDecision", () => {
+  it("waits for settings, then opens sign-in until onboarding is finished", () => {
+    expect(resolveFleetFirstRunDecision({ hydrated: false, completed: false })).toEqual({
+      decision: "pending",
+      persistCompletion: false,
+    });
+    expect(resolveFleetFirstRunDecision({ hydrated: true, completed: false })).toEqual({
+      decision: "wizard",
+      persistCompletion: false,
+    });
+    expect(resolveFleetFirstRunDecision({ hydrated: true, completed: true })).toEqual({
       decision: "app",
       persistCompletion: false,
     });

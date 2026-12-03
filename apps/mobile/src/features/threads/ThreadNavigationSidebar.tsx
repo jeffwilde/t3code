@@ -1,4 +1,4 @@
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "../../i18n/productCopy";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -23,6 +23,7 @@ import { FLOATING_TABS } from "../layout/workspace/floating-workspace-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { isFleetPrivateBuild } from "../connection/FleetSignInOffer";
 import { Button } from "../../components/ui/Button";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects } from "../../state/entities";
@@ -536,7 +537,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   };
   const header = (
     <WorkspaceListHeader
-      accessibilityLabel={gt("{appName}, Threads", { appName: "T3 Code" })}
+      accessibilityLabel={gt("{appName}, Threads", {
+        appName: isFleetPrivateBuild() ? "RoboCode" : "T3 Code",
+      })}
       onOpenEnvironments={props.onOpenEnvironmentSettings}
       onOpenSettings={props.onOpenSettings}
       search={{
@@ -570,6 +573,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     !catalogState.isLoadingConnections &&
     !catalogState.hasReadyEnvironment &&
     !catalogState.hasConnectingEnvironment;
+  const fleetSignInLeads = isFleetPrivateBuild() && showAddEnvironment;
   const listEmpty = (
     <View>
       <Text
@@ -581,9 +585,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       >
         {catalogState.isLoadingConnections
           ? gt("Loading threads…")
-          : showAddEnvironment
-            ? gt("No environments connected")
-            : props.searchQuery.trim().length > 0
+          : fleetSignInLeads
+            ? gt("Sign in to connect your computers.")
+            : showAddEnvironment
+              ? gt("No environments connected")
+              : props.searchQuery.trim().length > 0
               ? threadSearch.isPending
                 ? gt("Searching thread messages…")
                 : threadSearch.failed
@@ -593,7 +599,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 ? gt("No threads in {project}", { project: selectedProjectScope.title })
                 : gt("No threads yet")}
       </Text>
-      {showAddEnvironment ? (
+      {showAddEnvironment && !fleetSignInLeads ? (
         <View className={Platform.OS === "android" ? "self-center" : "px-2"}>
           <Button
             tone="primary"

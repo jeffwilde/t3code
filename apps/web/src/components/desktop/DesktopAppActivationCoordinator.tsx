@@ -8,8 +8,11 @@ import { connectPairing } from "../../connection/onboarding";
 import { planFleetConnection } from "../../fleetConnection";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { permitsFleetTarget } from "@t3tools/shared/fleetTopology";
-import { msg } from "gt-react";
+import {
+  applyDiscoveredFleetTargetDocument,
+  permitsFleetTarget,
+} from "@t3tools/shared/fleetTopology";
+import { msg } from "../../i18n/productCopy";
 import { m } from "../../i18n/messages";
 
 export function DesktopAppActivationCoordinator() {
@@ -22,6 +25,8 @@ export function DesktopAppActivationCoordinator() {
   const ready = activation !== undefined && catalog.isReady;
 
   const processRequest = useEffectEvent(async (request: DesktopAppActivationRequest) => {
+    const fleetTargets = window.desktopBridge?.fleetTargets;
+    if (fleetTargets !== undefined) applyDiscoveredFleetTargetDocument(fleetTargets());
     if (request.type === "open-workspace") return openLocalWorkspace.open(request);
     if (!permitsFleetTarget(request.environmentId, request.origin))
       return {

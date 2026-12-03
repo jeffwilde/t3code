@@ -42,6 +42,7 @@ import {
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
   resolveMacPasskeySigningConfiguration,
+  resolveDesktopBuildIconAssets,
   resolvePackagedDesktopIdentity,
   resolveMergedStageDependencies,
   resolveBuildOptions,
@@ -1564,11 +1565,27 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       productName: undefined,
       protocolSchemes: ["t3code", "t3code-dev"],
     });
-    assert.deepStrictEqual(resolvePackagedDesktopIdentity({ T3CODE_FLEET_NO_CLOUD: "1" }), {
-      appId: "ai.robo.t3code.fleet",
-      productName: "T3 Code Fleet",
-      protocolSchemes: ["t3code-fleet"],
+    assert.throws(() => resolvePackagedDesktopIdentity({ T3CODE_FLEET_NO_CLOUD: "1" }));
+    assert.deepStrictEqual(
+      resolvePackagedDesktopIdentity({
+        T3CODE_FLEET_NO_CLOUD: "1",
+        T3CODE_LINK_ROUTER_SCHEME: "robocode",
+      }),
+      {
+        appId: "ai.robo.t3code.fleet",
+        productName: "RoboCode",
+        protocolSchemes: ["robocode"],
+      },
+    );
+    assert.deepStrictEqual(resolveDesktopBuildIconAssets("0.1.11", { T3CODE_FLEET_NO_CLOUD: "1" }), {
+      macIconPng: "assets/fleet/robocode-icon-1024.png",
+      linuxIconPng: "assets/fleet/robocode-icon-1024.png",
+      windowsIconIco: "assets/fleet/robocode-windows.ico",
     });
+    assert.equal(
+      resolveDesktopBuildIconAssets("0.1.11", {}).macIconPng,
+      "assets/prod/black-macos-1024.png",
+    );
   });
 
   it("derives macOS passkey signing configuration from the Clerk publishable key", () => {

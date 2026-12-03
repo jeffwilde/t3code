@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { NavigationState } from "@react-navigation/native";
+import { parseLinkRouterConfig } from "@t3tools/shared/linkRouter";
+
 import {
   findLinkedRoute,
   findStackRoute,
+  presentIncomingThreadUrl,
   restoreDraftLinkState,
   shouldHandleAppLink,
   updateLinkedRoute,
 } from "./appLinking";
 
 describe("shouldHandleAppLink", () => {
-  it.each(["t3code://", "t3code:///", "t3code-dev://", "t3code-preview://"])(
+  it.each(["t3code://", "t3code:///", "t3code-dev://", "t3code-preview://", "robocode://"])(
     "ignores scheme-only URL %s",
     (url) => {
       expect(shouldHandleAppLink(url, true)).toBe(false);
@@ -32,6 +35,32 @@ describe("shouldHandleAppLink", () => {
       expect(shouldHandleAppLink(url, true)).toBe(false);
     },
   );
+});
+
+describe("presentIncomingThreadUrl", () => {
+  const router = parseLinkRouterConfig({
+    scheme: "robocode",
+    routes: [
+      { match: "t3-thread", target: "self" },
+      { match: "codex", target: "codex" },
+    ],
+  });
+
+  it("opens a thread this app's table claims", () => {
+    expect(
+      presentIncomingThreadUrl("robocode://t3-thread/v2/env-1/thread-1", router, "robocode"),
+    ).toBe("robocode://threads/env-1/thread-1");
+    expect(
+      presentIncomingThreadUrl("t3-thread://v2/env-1/thread-1", router, "robocode"),
+    ).toBe("robocode://threads/env-1/thread-1");
+  });
+
+  it("leaves an unconfigured or forwarded link unchanged", () => {
+    expect(presentIncomingThreadUrl("t3-thread://v2/env-1/thread-1", null, "robocode")).toBe(
+      "t3-thread://v2/env-1/thread-1",
+    );
+    expect(presentIncomingThreadUrl("codex://c/abc", router, "robocode")).toBe("codex://c/abc");
+  });
 });
 
 describe("cloud-only deep links", () => {

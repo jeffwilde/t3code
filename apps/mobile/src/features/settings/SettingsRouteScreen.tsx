@@ -22,6 +22,8 @@ import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { isFleetPrivateBuild } from "../connection/FleetSignInOffer";
+import { useRoboAccountStatus } from "./FleetRoboAccountScreen";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -33,7 +35,7 @@ import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilt
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "../../i18n/productCopy";
 
 export function SettingsRouteScreen() {
   const list = useSettingsListPlacement();
@@ -146,10 +148,25 @@ function ConfiguredSettingsRouteScreen() {
 
 function LocalSettingsRouteScreen() {
   const gt = useGT();
+  const navigation = useNavigation();
   const { savedConnectionsById } = useSavedRemoteConnections();
+  const robo = useRoboAccountStatus(isFleetPrivateBuild());
+  const roboRow: SettingsListRow | null = isFleetPrivateBuild()
+    ? {
+        id: "account",
+        icon: "person.crop.circle",
+        label: gt("Robo account"),
+        value: robo.label,
+        disabled: !robo.ready,
+        onPress: () => navigation.navigate("SettingsAuth"),
+      }
+    : null;
   return (
     <SettingsList
-      connections={[environmentsRow(gt("Environments"), Object.keys(savedConnectionsById).length)]}
+      connections={[
+        ...(roboRow ? [roboRow] : []),
+        environmentsRow(gt("Environments"), Object.keys(savedConnectionsById).length),
+      ]}
     />
   );
 }

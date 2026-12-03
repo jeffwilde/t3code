@@ -5,10 +5,35 @@ import * as NodePath from "node:path";
 import { assert, it } from "@effect/vitest";
 
 import {
+  ensureFleetMockKeychainArgument,
   FLEET_STORAGE_CANARY_PLAINTEXT,
   mockStorageArgument,
   runFleetStorageCanary,
 } from "./fleetStorageCanary.ts";
+
+it("selects the mock keychain for a fleet Mac launch and leaves other launches alone", () => {
+  const packaged = ["RoboCode"];
+  assert.isTrue(
+    ensureFleetMockKeychainArgument({ fleet: true, platform: "darwin", argv: packaged }),
+  );
+  assert.deepEqual(packaged, ["RoboCode", "--use-mock-keychain"]);
+
+  const already = ["RoboCode", "--use-mock-keychain"];
+  assert.isTrue(
+    ensureFleetMockKeychainArgument({ fleet: true, platform: "darwin", argv: already }),
+  );
+  assert.deepEqual(already, ["RoboCode", "--use-mock-keychain"]);
+
+  const vendor = ["T3 Code"];
+  assert.isFalse(
+    ensureFleetMockKeychainArgument({ fleet: false, platform: "darwin", argv: vendor }),
+  );
+  assert.deepEqual(vendor, ["T3 Code"]);
+
+  const linux = ["RoboCode"];
+  assert.isFalse(ensureFleetMockKeychainArgument({ fleet: true, platform: "linux", argv: linux }));
+  assert.deepEqual(linux, ["RoboCode"]);
+});
 
 it("recognizes mock keychain and plaintext password-store flags", () => {
   assert.equal(mockStorageArgument(["electron", "main.cjs"]), null);

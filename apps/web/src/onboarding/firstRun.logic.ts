@@ -151,3 +151,20 @@ export function resolveHostedFirstRunDecision(hydrated: boolean): {
 } {
   return { decision: hydrated ? "app" : "pending", persistCompletion: false };
 }
+
+/** Fleet sign-in is the first screen. The vendor hosted app skips its wizard. */
+export function resolveFleetFirstRunDecision(input: {
+  readonly hydrated: boolean;
+  readonly completed: boolean;
+}): {
+  readonly decision: FirstRunDecision;
+  readonly persistCompletion: boolean;
+} {
+  if (!input.hydrated) {
+    return { decision: "pending", persistCompletion: false };
+  }
+  if (input.completed) {
+    return { decision: "app", persistCompletion: false };
+  }
+  return { decision: "wizard", persistCompletion: false };
+}

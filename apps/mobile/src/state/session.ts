@@ -18,6 +18,15 @@ import { appAtomRegistry } from "./atom-registry";
 
 export const environmentSession = createEnvironmentSessionAtoms(connectionAtomRuntime);
 
+/** The host's session id, or null until that host has answered. */
+export function environmentSessionIdNow(environmentId: EnvironmentId): string | null {
+  const session = AsyncResult.getOrElse(
+    appAtomRegistry.get(environmentSession.sessionStateAtom(environmentId)),
+    () => null,
+  );
+  return session?.sessionId ?? null;
+}
+
 const EMPTY_SESSION_STATE_ATOM = Atom.make(AsyncResult.initial<AuthSessionState>());
 
 /** This client's own session on the environment, or null until the host has said. */

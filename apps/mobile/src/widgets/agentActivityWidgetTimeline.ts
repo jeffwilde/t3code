@@ -1,5 +1,5 @@
 import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay";
-import { msg } from "gt-react-native";
+import { msg } from "../i18n/productCopy";
 
 import { m, type MessageResolver } from "../i18n/messages";
 
@@ -68,12 +68,16 @@ export function agentActivityWidgetTimeline(
   source: AgentActivityWidgetSource,
   now: number,
   resolve: MessageResolver = m,
+  productName = "T3 Code",
+  linkScheme = "t3code",
 ) {
   const updatedAt = new Date(now).toISOString();
   if (source.kind !== "snapshot" || !source.aggregate) {
     const props: AgentActivityProps = {
       text: agentActivityText(0, resolve),
-      title: "T3 Code",
+      title: productName,
+      productName,
+      linkScheme,
       subtitle:
         source.kind === "signed-out"
           ? resolve(msg("Sign in to {product} to see agents", { product: "T3 Connect" }))
@@ -93,6 +97,8 @@ export function agentActivityWidgetTimeline(
   const props: AgentActivityProps = {
     text: agentActivityText(Math.max(aggregate.activeCount, aggregate.activities.length), resolve),
     title: aggregate.title,
+    productName,
+    linkScheme,
     subtitle: aggregate.subtitle,
     activeCount: aggregate.activeCount,
     updatedAt: aggregate.updatedAt,

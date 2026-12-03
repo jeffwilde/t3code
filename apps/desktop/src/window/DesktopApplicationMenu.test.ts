@@ -90,6 +90,8 @@ const layerDesktopUpdates = ({ checkResult }: MenuServices) =>
     download: Effect.die("unexpected download"),
     install: Effect.die("unexpected install"),
     installPrepared: () => Effect.die("unexpected installPrepared"),
+    noteClientUpdateBehavior: () => Effect.die("unexpected client update behavior"),
+    reportRunningBackends: () => Effect.die("unexpected running backends"),
   } satisfies DesktopUpdates.DesktopUpdates["Service"]);
 
 const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>

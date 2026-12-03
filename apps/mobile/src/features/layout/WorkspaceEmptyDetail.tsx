@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react-native";
+import { T, useGT } from "../../i18n/productCopy";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Platform, Pressable, View } from "react-native";
 
@@ -7,6 +7,7 @@ import { NewThreadButton } from "../../components/NewThreadButton";
 import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { FleetSignInOffer, isFleetPrivateBuild } from "../connection/FleetSignInOffer";
 import { workspaceUsesColumns, type WorkspaceTab } from "./workspace/workspace-tabs-state";
 
 export function WorkspaceEmptyDetail(props: {
@@ -31,20 +32,24 @@ export function WorkspaceEmptyDetail(props: {
       >
         {props.onAddConnection ? (
           <View className="w-full max-w-[430px]">
-            <EmptyState
-              title={gt("No environments connected")}
-              detail={gt("Add an environment to load projects and start coding sessions.")}
-              variant="plain"
-              action={
-                <FloatingActionButton
-                  label={gt("Add environment")}
-                  icon="plus"
-                  variant="extended"
-                  tone="primary"
-                  onPress={props.onAddConnection}
-                />
-              }
-            />
+            {isFleetPrivateBuild() ? (
+              <FleetSignInOffer onConnectComputer={props.onAddConnection} />
+            ) : (
+              <EmptyState
+                title={gt("No environments connected")}
+                detail={gt("Add an environment to load projects and start coding sessions.")}
+                variant="plain"
+                action={
+                  <FloatingActionButton
+                    label={gt("Add environment")}
+                    icon="plus"
+                    variant="extended"
+                    tone="primary"
+                    onPress={props.onAddConnection}
+                  />
+                }
+              />
+            )}
           </View>
         ) : (
           <View className="max-w-[360px] items-center gap-3">

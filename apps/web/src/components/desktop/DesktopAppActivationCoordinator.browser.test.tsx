@@ -18,7 +18,10 @@ vi.mock("../../connection/catalog", () => ({ environmentCatalog: { catalogValueA
 vi.mock("../../connection/onboarding", () => ({ connectPairing: {} }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => state.pair }));
 vi.mock("../../rpc/atomRegistry", () => ({ appAtomRegistry: { get: () => state.catalog } }));
-vi.mock("@t3tools/shared/fleetTopology", () => ({ permitsFleetTarget: () => true }));
+vi.mock("@t3tools/shared/fleetTopology", () => ({
+  permitsFleetTarget: () => true,
+  applyDiscoveredFleetTargetDocument: () => {},
+}));
 
 import { DesktopAppActivationCoordinator } from "./DesktopAppActivationCoordinator";
 

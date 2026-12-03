@@ -17,6 +17,9 @@ import type {
   AgentActivityRowProps,
 } from "./AgentActivity";
 
+declare const __T3CODE_FLEET_PRIVATE__: boolean | undefined;
+declare const __T3CODE_APP_LINK_SCHEME__: string | undefined;
+
 // Home-screen and Lock Screen counterpart of the AgentActivity Live Activity.
 // It shares the Live Activity's name, but expo-widgets stores widget and Live
 // Activity layouts under different keys, so each needs its own registration.
@@ -93,16 +96,27 @@ export function AgentActivityWidget(
               ? (text?.done ?? "Done")
               : "";
   const summaryTint = rows[0] ? phaseTint(rows[0].phase) : secondaryForeground;
+  const productName =
+    props.productName ??
+    props.title ??
+    (typeof __T3CODE_FLEET_PRIVATE__ !== "undefined" && __T3CODE_FLEET_PRIVATE__ === true
+      ? "RoboCode"
+      : "T3 Code");
+  const linkScheme =
+    props.linkScheme ??
+    (typeof __T3CODE_APP_LINK_SCHEME__ === "string" && __T3CODE_APP_LINK_SCHEME__.length > 0
+      ? __T3CODE_APP_LINK_SCHEME__
+      : "t3code");
   const emptyMessage = loaded
     ? (props.subtitle ?? text?.noActiveAgents ?? "No active agents")
-    : "Open T3 Code to load agent activity";
+    : `Open ${productName} to load agent activity`;
 
   // Widget taps open the containing app, and every build accepts the prod
   // scheme as a link prefix, so dev and preview builds route this too.
   const linkRow = rows[0];
   const deepLink =
     linkRow && linkRow.deepLink.startsWith("/") && !linkRow.deepLink.startsWith("//")
-      ? `t3code://${linkRow.deepLink.slice(1)}`
+      ? `${linkScheme}://${linkRow.deepLink.slice(1)}`
       : null;
 
   const background = accessory ? "clear" : isLightScheme ? "#ffffff" : "#1c1c1e";
@@ -181,7 +195,7 @@ export function AgentActivityWidget(
             lineLimit(1),
           ]}
         >
-          {summary || (accessory ? "T3 Code" : "")}
+          {summary || (accessory ? productName : "")}
         </Text>
         <Spacer minLength={0} />
       </HStack>

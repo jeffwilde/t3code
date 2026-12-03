@@ -336,6 +336,10 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getUpdateState: () => ipcRenderer.invoke(IpcChannels.UPDATE_GET_STATE_CHANNEL),
   setUpdateChannel: (channel, minimumVersion) =>
     ipcRenderer.invoke(IpcChannels.UPDATE_SET_CHANNEL_CHANNEL, { channel, minimumVersion }),
+  setClientUpdateBehavior: (behavior) =>
+    ipcRenderer.invoke(IpcChannels.UPDATE_SET_CLIENT_BEHAVIOR_CHANNEL, { behavior }),
+  reportRunningBackends: (servers) =>
+    ipcRenderer.invoke(IpcChannels.UPDATE_REPORT_BACKENDS_CHANNEL, servers),
   checkForUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL),
   downloadUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL),
   installUpdate: (expectedVersion) =>
@@ -369,6 +373,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       };
     },
   },
+  fleetTargets: () => {
+    const result: unknown = ipcRenderer.sendSync(IpcChannels.GET_FLEET_TARGETS_CHANNEL);
+    return typeof result === "string" ? result : null;
+  },
+  fleetSession: () => ipcRenderer.invoke(IpcChannels.GET_FLEET_SESSION_CHANNEL),
+  startFleetSignIn: () => ipcRenderer.invoke(IpcChannels.START_FLEET_SIGN_IN_CHANNEL),
   appActivation: {
     setReady: (ready) =>
       ipcRenderer.invoke(IpcChannels.DESKTOP_APP_ACTIVATION_READY_CHANNEL, ready),

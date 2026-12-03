@@ -7,6 +7,9 @@ import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { bakedLinkRouterConfig } from "@t3tools/shared/linkRouter";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
+
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -73,6 +76,16 @@ const escapeUrlHandlerExecTarget = (value: string): string =>
   /[ \t\n"'\\><~|&;$*?#()`]/.test(value)
     ? escapeDesktopEntryExecArgument(value)
     : escapeDesktopEntryString(value.replaceAll("%", "%%"));
+
+/**
+ * Scheme the OS should open. Vendor builds use the Electron origin scheme.
+ * Fleet builds use the baked link-router scheme and do not claim `t3code`.
+ * An empty string means a fleet build has no router and must not register one.
+ */
+export function publicAppLinkScheme(isDevelopment: boolean): string {
+  if (fleetPrivateBuild) return bakedLinkRouterConfig()?.scheme ?? "";
+  return ElectronProtocol.getDesktopScheme(isDevelopment);
+}
 
 // The AppImage integration entry owns the window identity. This
 // hidden URL-only entry must not compete with it for StartupWMClass matching.
@@ -153,7 +166,7 @@ export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const assets = yield* DesktopAssets.DesktopAssets;
 
-  const scheme = ElectronProtocol.getDesktopScheme(environment.isDevelopment);
+  const scheme = publicAppLinkScheme(environment.isDevelopment);
   const desktopEntryPath = environment.path.join(
     environment.linuxApplicationsDir,
     environment.linuxDesktopEntryName,
@@ -319,7 +332,7 @@ export const make = Effect.gen(function* () {
   );
 
   const register = Effect.gen(function* () {
-    if (environment.platform !== "linux") {
+    if (environment.platform !== "linux" || scheme.length === 0) {
       return;
     }
     yield* writeDesktopEntry;

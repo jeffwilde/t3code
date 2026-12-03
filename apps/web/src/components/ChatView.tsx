@@ -1,6 +1,6 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "../i18n/productCopy";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import { draftSupportedRuntimeModes } from "./chat/runtimeModeConfig";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
@@ -10,6 +10,7 @@ import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-e
 import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
+import { bakedLinkRouterConfig } from "@t3tools/shared/linkRouter";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import {
   announcedRun,
@@ -2516,6 +2517,7 @@ export default function ChatView(props: ChatViewProps) {
             pullRequests: activeThread?.pullRequests,
             linkedPullRequestUrl: linkedThreadPullRequest?.url ?? null,
             hostedAppUrl: configuredHostedAppUrl(),
+            router: bakedLinkRouterConfig(),
           },
           messages,
         );

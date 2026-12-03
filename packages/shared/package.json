@@ -127,6 +127,10 @@
       "types": "./src/semver.ts",
       "import": "./src/semver.ts"
     },
+    "./clientUpgrade": {
+      "types": "./src/clientUpgrade.ts",
+      "import": "./src/clientUpgrade.ts"
+    },
     "./Net": {
       "types": "./src/Net.ts",
       "import": "./src/Net.ts"
@@ -327,6 +331,10 @@
       "types": "./src/threadLinks.ts",
       "import": "./src/threadLinks.ts"
     },
+    "./linkRouter": {
+      "types": "./src/linkRouter.ts",
+      "import": "./src/linkRouter.ts"
+    },
     "./composerContextReferences": {
       "types": "./src/composerContextReferences.ts",
       "import": "./src/composerContextReferences.ts"
@@ -454,6 +462,10 @@
     "./fleetLiveplaneFeed": {
       "types": "./src/fleetLiveplaneFeed.ts",
       "import": "./src/fleetLiveplaneFeed.ts"
+    },
+    "./fleetAttach": {
+      "types": "./src/fleetAttach.ts",
+      "import": "./src/fleetAttach.ts"
     },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
