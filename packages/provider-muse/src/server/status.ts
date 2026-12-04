@@ -26,6 +26,7 @@ import {
   spawnAndCollect,
   type ProviderProbeResult,
 } from "@t3tools/provider-core/server/snapshotProbe";
+import { productName } from "@t3tools/shared/otelEnvironment";
 
 const MUSE_PRESENTATION = {
   displayName: "Muse Code",
@@ -53,7 +54,7 @@ export const makePendingMuseProvider = Effect.fn("makePendingMuseProvider")(func
       auth: { status: "unknown" },
       message: settings.enabled
         ? "Checking Muse Code CLI availability..."
-        : "Muse Code is disabled in T3 Code settings.",
+        : `Muse Code is disabled in ${productName} settings.`,
     },
   });
 });

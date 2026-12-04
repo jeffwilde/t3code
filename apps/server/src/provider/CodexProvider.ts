@@ -64,6 +64,7 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import packageJson from "../../package.json" with { type: "json" };
+import { productName } from "@t3tools/shared/otelEnvironment";
 const isCodexAppServerSpawnError = Schema.is(CodexErrors.CodexAppServerSpawnError);
 
 type CodexRateLimitsProbe =
@@ -1117,7 +1118,7 @@ const makePendingCodexProvider = Effect.fn("CodexProvider.makePendingCodexProvid
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Codex is disabled in T3 Code settings.",
+        message: `Codex is disabled in ${productName} settings.`,
       },
     });
   }
@@ -1233,7 +1234,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Codex is disabled in T3 Code settings.",
+        message: `Codex is disabled in ${productName} settings.`,
       },
     });
   }

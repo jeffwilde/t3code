@@ -581,14 +581,18 @@ describe("ProviderAuthService", () => {
       assert.instanceOf(error, ProviderSetupError);
       assert.strictEqual(error.instanceId, instanceId);
       assert.strictEqual(error.operation, "subscribe");
-      assert.include(error.detail, "no longer available");
+      assert.include(error.detail, "any more");
       assert.strictEqual(yield* Queue.take(controller.closedSubscriptions), owner);
     }),
   );
 
   it.effect.each([
-    { id: ProviderInstanceId.make("missing"), detail: "no longer available" },
-    { id: unsupportedInstanceId, detail: "does not support sign-in" },
+    { id: ProviderInstanceId.make("missing"), detail: 'There is no agent "missing" on this host' },
+    // Names the driver and the instance id asked about, so a wrong id is visible in the trace.
+    {
+      id: unsupportedInstanceId,
+      detail: 'The antigravity agent "codex" on this host has no sign-in',
+    },
   ])("rejects setup for unavailable or unsupported instance $id", ({ id, detail }) =>
     Effect.gen(function* () {
       const { service, actions } = yield* makeHarness();
@@ -663,7 +667,9 @@ describe("ProviderAuthService", () => {
       const { service, actions, released } = yield* makeHarness({
         installs: true,
         threads: [makeThread("running")],
-        sessions: new Map([[ThreadId.make("running"), [makeSession("running-session", "running")]]]),
+        sessions: new Map([
+          [ThreadId.make("running"), [makeSession("running-session", "running")]],
+        ]),
       });
       yield* service.installStaticCredential({
         instanceId,
@@ -686,7 +692,9 @@ describe("ProviderAuthService", () => {
     Effect.gen(function* () {
       const { service, actions, released } = yield* makeHarness({
         threads: [makeThread("running")],
-        sessions: new Map([[ThreadId.make("running"), [makeSession("running-session", "running")]]]),
+        sessions: new Map([
+          [ThreadId.make("running"), [makeSession("running-session", "running")]],
+        ]),
       });
       const error = yield* Effect.flip(
         service.installStaticCredential({

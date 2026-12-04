@@ -42,6 +42,7 @@ import { mistralHarnessBinding } from "./harness.ts";
 import { withMistralRoutes } from "./routes.ts";
 import { classifyVibeCredential } from "./vibeAuthContract.ts";
 import { probeVibeAuthStatus, type VibeAuthProbeResult } from "./vibeAuthProbe.ts";
+import { productName } from "@t3tools/shared/otelEnvironment";
 
 const MISTRAL_DRIVER_KIND = ProviderDriverKind.make("mistral");
 const MISTRAL_DEFAULT_MODEL_SLUG = "default";
@@ -105,7 +106,7 @@ export const buildInitialMistralProviderSnapshot = Effect.fn(
       auth: { status: "unknown" },
       message: settings.enabled
         ? "Checking Mistral..."
-        : "Mistral is disabled in T3 Code settings.",
+        : `Mistral is disabled in ${productName} settings.`,
     },
     settings.allowance === "api" ? [] : VIBE_BUILT_IN_MODELS,
   );
@@ -199,7 +200,7 @@ const checkStatus = Effect.fn("MistralProvider.checkStatus")(function* (
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Mistral is disabled in T3 Code settings.",
+        message: `Mistral is disabled in ${productName} settings.`,
       },
       settings.allowance === "api" ? [] : VIBE_BUILT_IN_MODELS,
     );

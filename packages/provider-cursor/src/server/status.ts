@@ -24,6 +24,7 @@ import {
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
 import * as CursorSdkCatalog from "./CursorSdkCatalog.ts";
+import { productName } from "@t3tools/shared/otelEnvironment";
 
 const CURSOR_PRESENTATION = {
   displayName: "Grok Build",
@@ -53,7 +54,7 @@ export const buildInitialCursorProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Grok Build is disabled in T3 Code settings.",
+        message: `Grok Build is disabled in ${productName} settings.`,
       },
     });
   }
@@ -269,7 +270,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Grok Build is disabled in T3 Code settings.",
+        message: `Grok Build is disabled in ${productName} settings.`,
       },
     });
   }

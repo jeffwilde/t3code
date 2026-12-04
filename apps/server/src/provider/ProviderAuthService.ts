@@ -20,6 +20,7 @@ import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionMana
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
+import { productName } from "@t3tools/shared/otelEnvironment";
 
 export type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
 
@@ -95,9 +96,10 @@ export const makeProviderAuthService = Effect.gen(function* () {
       return yield* new ProviderSetupError({
         instanceId,
         operation,
+        // Names what was asked for, so a client's wrong instance id shows in the error itself.
         detail: instance
-          ? "This provider does not support sign-in in T3 Code."
-          : "This provider instance is no longer available.",
+          ? `The ${instance.driverKind} agent "${instanceId}" on this host has no sign-in ${productName} can run.`
+          : `There is no agent "${instanceId}" on this host any more.`,
       });
     }
     return instance.auth;

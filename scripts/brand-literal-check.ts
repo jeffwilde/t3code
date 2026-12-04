@@ -52,12 +52,49 @@ for (const dir of ROOTS) {
   }
 }
 
+// Server text people read says the product through `productName` from
+// @t3tools/shared/otelEnvironment, which is RoboCode in fleet builds.
+const SERVER_ROOTS = [
+  "apps/server/src",
+  ...NodeFS.readdirSync(NodePath.join(root, "packages"))
+    .filter((name) => name.startsWith("provider-"))
+    .map((name) => `packages/${name}/src/server`)
+    .filter((dir) => NodeFS.existsSync(NodePath.join(root, dir))),
+];
+const SERVER_PHRASE = /\bin T3 Code\b/g;
+// Text a model or an agent reads, and upstream text the fleet already rewrites (fleetCopy).
+const SERVER_ALLOWED: Record<string, number> = {
+  "apps/server/src/mcp/toolkits/device/handlers.ts": 2,
+  "packages/provider-core/src/server/runtimeInstructions.ts": 2,
+  "packages/provider-cursor/src/server/fleetCopy.ts": 2,
+  "packages/provider-cursor/src/server/status.ts": 2,
+  "packages/provider-muse/src/server/adapter.ts": 2,
+  "packages/provider-pi/src/server/mcpExtensionSource.ts": 2,
+};
+for (const dir of SERVER_ROOTS) {
+  for (const entry of NodeFS.readdirSync(NodePath.join(root, dir), { recursive: true })) {
+    const file = NodePath.posix.join(dir, String(entry).replaceAll("\\", "/"));
+    if (!/\.ts$/.test(file) || /\.(test|spec)\.ts$/.test(file) || file.includes("/testkit/")) {
+      continue;
+    }
+    const lines = NodeFS.readFileSync(NodePath.join(root, file), "utf8").split("\n");
+    const hits = lines.flatMap((line, index) => {
+      if (/^\s*(\/\/|\/\*|\*)/.test(line)) return [];
+      const count = (line.match(SERVER_PHRASE) ?? []).length;
+      return Array.from({ length: count }, () => `${file}:${index + 1}: ${line.trim()}`);
+    });
+    if (hits.length > (SERVER_ALLOWED[file] ?? 0)) failures.push(...hits);
+  }
+}
+
 if (failures.length > 0) {
   console.error(
-    `Bare "T3 Code" strings in client source (fleet builds would show them):\n${failures.join("\n")}\n\n` +
-      'Wrap the name with brand("T3 Code") from the app\'s i18n/brandCopy, or use a gt/msg string.',
+    `The vendor name where fleet builds would show it:\n${failures.join("\n")}\n\n` +
+      'In clients, wrap it with brand("T3 Code") or use a gt/msg string; in server text, use productName from @t3tools/shared/otelEnvironment.',
   );
   process.exitCode = 1;
 } else {
-  console.log(`No new bare "T3 Code" strings in ${ROOTS.join(", ")}.`);
+  console.log(
+    `No new bare "T3 Code" strings in ${ROOTS.join(", ")}, and no "in T3 Code" in server text.`,
+  );
 }

@@ -55,6 +55,7 @@ import {
   withPiBuiltinSlashCommands,
   type PiDiscoveredCommands,
 } from "./commands.ts";
+import { productName } from "@t3tools/shared/otelEnvironment";
 
 const PI_PRESENTATION = {
   displayName: "Pi",
@@ -413,7 +414,7 @@ export const buildInitialPiProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Pi is disabled in T3 Code settings.",
+        message: `Pi is disabled in ${productName} settings.`,
       },
     });
   }
@@ -452,7 +453,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Pi is disabled in T3 Code settings.",
+        message: `Pi is disabled in ${productName} settings.`,
       },
     });
   }

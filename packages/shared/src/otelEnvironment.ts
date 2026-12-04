@@ -14,6 +14,9 @@ declare const __T3CODE_FLEET_PRIVATE__: boolean | undefined;
 export const fleetPrivateBuild =
   typeof __T3CODE_FLEET_PRIVATE__ !== "undefined" && __T3CODE_FLEET_PRIVATE__;
 
+/** The product name in text the server shows to people: RoboCode in fleet builds. */
+export const productName = fleetPrivateBuild ? "RoboCode" : "T3 Code";
+
 type OtlpSignalName = "TRACES" | "METRICS" | "LOGS";
 
 export type OtelSignal = Data.TaggedEnum<{
