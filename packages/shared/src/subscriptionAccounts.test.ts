@@ -252,10 +252,12 @@ describe("subscription account links", () => {
       hosts: [
         expect.objectContaining({ environmentId: "host-a", status: "signed-in" }),
         expect.objectContaining({ environmentId: "host-b", status: "missing" }),
+        expect.objectContaining({ environmentId: "host-c", status: "missing" }),
       ],
     });
+    // An instance with no key, such as one turned off, is never called an API key.
     const apiKeys = links.filter((link) => link.driver === "mistral" && link.kind === "api-key");
-    expect(apiKeys).toHaveLength(2);
+    expect(apiKeys).toHaveLength(1);
     expect(apiKeys.every((link) => link.restriction === "mistral-api-key")).toBe(true);
     expect(apiKeys.some((link) => link.hosts.some((host) => host.environmentId === "host-b"))).toBe(
       false,

@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { T, useGT, Var } from "gt-react-native";
+import { part, plural, T, useGT, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   isAtomCommandInterrupted,
@@ -37,7 +37,11 @@ import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilt
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
-import { CLAUDE_DRIVER } from "./claude-accounts";
+import { CLAUDE_DRIVER, DEFAULT_CLAUDE_INSTANCE_ID } from "./claude-accounts";
+import { FleetAttentionSection } from "./FleetAttentionSection";
+import { FleetOperationCard, useFleetOperationStarter } from "./FleetOperations";
+import { useAgentFleetSignIn } from "./useAgentFleetSignIn";
+import { useFleet } from "../connection/useFleetView";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
 import { UsageAccessSection } from "./UsageAccessSection";
@@ -54,6 +58,7 @@ import {
   claudeSignInMethodId,
   CODEX_DEVICE_CODE_METHOD_ID,
   codexSignInMethodId,
+  isApiKeyAuth,
   isSubscriptionDriver,
   MISTRAL_VIBE_METHOD_ID,
   mistralSignInMethodId,
@@ -69,6 +74,8 @@ export function SettingsProviderAccountsRouteScreen() {
   const permittedEnvironments = useEnvironmentsWithScope(selectedTargets, AuthProvidersManageScope);
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const insets = useSafeAreaInsets();
+  const fleet = useFleet();
+  const operations = useFleetOperationStarter(fleet.coordinator);
   return (
     <SettingsScreen title={gt`Providers`} menus={[environmentMenu]}>
       <ScreenScrollView
@@ -83,11 +90,24 @@ export function SettingsProviderAccountsRouteScreen() {
           </Text>
         ) : (
           <>
+            <FleetAttentionSection fleet={fleet} operations={operations} />
+            {fleet.coordinator !== null
+              ? operations.operationIds.map((operationId) => (
+                  <FleetOperationCard
+                    key={operationId}
+                    coordinator={fleet.coordinator!}
+                    operationId={operationId}
+                    members={fleet.view?.model.hosts.map((host) => host.member) ?? []}
+                  />
+                ))
+              : null}
             <SubscriptionAccountList
               targets={selectedTargets.filter((environment) =>
                 permittedEnvironments.has(environment.environmentId),
               )}
               providersByEnvironment={providersByEnvironment}
+              fleet={fleet}
+              operations={operations}
             />
             {selectedTargets.map((environment) => (
               <SettingsSection key={environment.environmentId} title={environment.label}>
@@ -116,12 +136,18 @@ export function SettingsProviderAccountsRouteScreen() {
   );
 }
 
+type SubscriptionLink = ReturnType<typeof subscriptionAccountLinks>[number];
+
 function SubscriptionAccountList({
   targets,
   providersByEnvironment,
+  fleet,
+  operations,
 }: {
   readonly targets: readonly SettingsTarget[];
   readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
+  readonly fleet: ReturnType<typeof useFleet>;
+  readonly operations: ReturnType<typeof useFleetOperationStarter>;
 }) {
   const gt = useGT();
   const snapshots = targets.flatMap((environment) =>
@@ -149,65 +175,17 @@ function SubscriptionAccountList({
   const apiKeys = links.filter((entry) => entry.kind === "api-key");
   if (accounts.length === 0 && apiKeys.length === 0) return null;
   const cards = (entries: typeof links) =>
-    entries.map((entry) => (
-      <View key={entry.key} className="border-t border-border-subtle">
-        <View className="gap-1 px-4 pt-3">
-          <Text className="text-base text-foreground">
-            {entry.account
-              ? gt`${{ provider: entry.label }} · ${{ account: entry.account }}`
-              : entry.label}
-          </Text>
-          <Text className="text-sm text-foreground-muted">
-            {subscriptionRestrictionCopy(entry.restriction, gt)}
-          </Text>
-        </View>
-        {entry.hosts.map((host) => {
-          const environment = targets.find(
-            (candidate) => candidate.environmentId === host.environmentId,
-          );
-          const provider = providersByEnvironment
-            .get(host.environmentId)
-            ?.find((candidate) => candidate.instanceId === host.instanceId);
-          if (!environment || !provider) return null;
-          if (provider.driver === CLAUDE_DRIVER) {
-            return (
-              <View key={`${host.environmentId}:${host.instanceId}`}>
-                <ClaudeAccount environment={environment} provider={provider} />
-                {entry.kind === "account" &&
-                provider.setup?.canAuthenticate &&
-                provider.auth.status !== "authenticated" ? (
-                  <ProviderAccount
-                    environment={environment}
-                    provider={provider}
-                    divider={false}
-                    hostLabel={host.environmentLabel}
-                  />
-                ) : null}
-              </View>
-            );
-          }
-          return (
-            <ProviderAccount
-              key={`${host.environmentId}:${host.instanceId}`}
-              environment={environment}
-              provider={provider}
-              divider={false}
-              hostLabel={host.environmentLabel}
-            />
-          );
-        })}
-        {entry.kind === "account" && entry.driver === "claudeAgent"
-          ? targets
-              .filter(
-                (environment) =>
-                  entry.hosts.some((host) => host.environmentId === environment.environmentId) &&
-                  isManagedDriverAllowed(environment.serverConfig.managedPolicy, CLAUDE_DRIVER),
-              )
-              .map((environment) => (
-                <AddClaudeAccount key={environment.environmentId} environment={environment} />
-              ))
-          : null}
-      </View>
+    entries.map((entry, index) => (
+      <SubscriptionCard
+        key={entry.key}
+        entry={entry}
+        targets={targets}
+        providersByEnvironment={providersByEnvironment}
+        fleet={fleet}
+        operations={operations}
+        // Several cards of one agent share its extra accounts; the first one offers them.
+        moreAccounts={entries.findIndex((other) => other.driver === entry.driver) === index}
+      />
     ));
   return (
     <>
@@ -218,6 +196,140 @@ function SubscriptionAccountList({
         <SettingsSection title={gt`API keys`}>{cards(apiKeys)}</SettingsSection>
       ) : null}
     </>
+  );
+}
+
+function SubscriptionCard({
+  entry,
+  targets,
+  providersByEnvironment,
+  fleet,
+  operations,
+  moreAccounts,
+}: {
+  readonly entry: SubscriptionLink;
+  readonly targets: readonly SettingsTarget[];
+  readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
+  readonly fleet: ReturnType<typeof useFleet>;
+  readonly operations: ReturnType<typeof useFleetOperationStarter>;
+  readonly moreAccounts: boolean;
+}) {
+  const gt = useGT();
+  const fleetSignIn = useAgentFleetSignIn({
+    fleet,
+    operations,
+    driver: entry.driver as ServerProvider["driver"],
+    instanceId: entry.hosts[0]?.instanceId as ServerProvider["instanceId"] | undefined,
+  });
+  // A subscription the fleet shares is signed in once, on the coordinator; the other hosts wait
+  // for it and keep their own sign-in only as the fallback once the coordinator has it.
+  const plan = entry.kind === "account" ? fleetSignIn?.plan : undefined;
+  const shared = plan?.kind === "shared" ? plan : undefined;
+  const coordinatorSignedIn = shared !== undefined && fleetSignIn!.signedIn > 0;
+  const remaining = shared === undefined ? 0 : fleetSignIn!.hosts - fleetSignIn!.signedIn;
+  const count = fleetSignIn?.hosts ?? 0;
+  const description =
+    shared !== undefined
+      ? fleetSignIn!.signedIn === 0
+        ? gt`Sign in once. RoboCode shares it with ${plural(
+            { count },
+            { "=1": "your host", other: part`all ${{ count }} hosts` },
+          )}.`
+        : remaining > 0
+          ? gt`Shared with ${{ signedIn: fleetSignIn!.signedIn }} of ${{ count }} hosts.`
+          : gt`Shared with ${plural({ count }, { "=1": "your host", other: part`${{ count }} hosts` })}.`
+      : plan?.kind === "per-host"
+        ? gt`This agent keeps its sign-in on each host. Sign in on each host below.`
+        : subscriptionRestrictionCopy(entry.restriction, gt);
+  const claudeHosts =
+    moreAccounts && entry.driver === "claudeAgent"
+      ? targets.filter(
+          (environment) =>
+            entry.hosts.some((host) => host.environmentId === environment.environmentId) &&
+            isManagedDriverAllowed(environment.serverConfig.managedPolicy, CLAUDE_DRIVER),
+        )
+      : [];
+  return (
+    <View className="border-t border-border-subtle">
+      <View className="gap-1 px-4 pt-3">
+        <Text className="text-base text-foreground">
+          {entry.account
+            ? gt`${{ provider: entry.label }} · ${{ account: entry.account }}`
+            : entry.label}
+        </Text>
+        <Text className="text-sm text-foreground-muted">{description}</Text>
+      </View>
+      {shared !== undefined && coordinatorSignedIn && remaining > 0 ? (
+        <SettingsActionRow
+          icon="person.2"
+          label={gt`Share with the other ${plural(
+            { remaining },
+            { "=1": "host", other: part`${{ remaining }} hosts` },
+          )}`}
+          onPress={fleetSignIn!.shareNow}
+        />
+      ) : null}
+      {entry.hosts.map((host) => {
+        const environment = targets.find(
+          (candidate) => candidate.environmentId === host.environmentId,
+        );
+        const provider = providersByEnvironment
+          .get(host.environmentId)
+          ?.find((candidate) => candidate.instanceId === host.instanceId);
+        if (!environment || !provider) return null;
+        const onCoordinator = shared?.signInHost === host.environmentId;
+        const account = (
+          <ProviderAccount
+            key={`${host.environmentId}:${host.instanceId}`}
+            environment={environment}
+            provider={provider}
+            divider={false}
+            hostLabel={host.environmentLabel}
+            {...(onCoordinator
+              ? { sharedMethodId: shared.method.id, onSignInStarted: fleetSignIn!.shareWhenDone }
+              : {})}
+            hideSignIn={shared !== undefined && !onCoordinator && !coordinatorSignedIn}
+          />
+        );
+        // The default Claude instance is the agent itself; only an extra account has its own row.
+        if (provider.driver === CLAUDE_DRIVER && provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID) {
+          return (
+            <View key={`${host.environmentId}:${host.instanceId}`}>
+              <ClaudeAccount environment={environment} provider={provider} />
+              {entry.kind === "account" &&
+              provider.setup?.canAuthenticate &&
+              provider.auth.status !== "authenticated"
+                ? account
+                : null}
+            </View>
+          );
+        }
+        return account;
+      })}
+      {claudeHosts.length > 0 ? <MoreClaudeAccounts environments={claudeHosts} /> : null}
+    </View>
+  );
+}
+
+/** Extra Claude accounts are an advanced choice: one collapsed row, then the host to add it on. */
+function MoreClaudeAccounts({ environments }: { readonly environments: readonly SettingsTarget[] }) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  return open ? (
+    <>
+      <Text className="px-4 pt-3 text-sm text-foreground-muted">
+        {gt`Use a second ${{ provider: "Claude" }} account alongside the first. Pick the host it lives on.`}
+      </Text>
+      {environments.map((environment) => (
+        <AddClaudeAccount key={environment.environmentId} environment={environment} />
+      ))}
+    </>
+  ) : (
+    <SettingsActionRow
+      icon="chevron.down"
+      label={gt`More accounts`}
+      onPress={() => setOpen(true)}
+    />
   );
 }
 
@@ -274,13 +386,28 @@ function EnvironmentProviders({
   );
 }
 
-/** Providers the environment's managed policy allows; the rest cannot run or sign in. */
+/**
+ * Providers the environment's managed policy allows; the rest cannot run or sign in. Mistral is
+ * one agent, the dedicated driver, so the registry's Mistral Vibe instance is not a second one.
+ */
 function managedProviders(
   environment: SettingsTarget,
   providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>,
 ) {
-  return (providersByEnvironment.get(environment.environmentId) ?? []).filter((provider) =>
-    isManagedDriverAllowed(environment.serverConfig.managedPolicy, provider.driver),
+  return (providersByEnvironment.get(environment.environmentId) ?? []).filter(
+    (provider) =>
+      isManagedDriverAllowed(environment.serverConfig.managedPolicy, provider.driver) &&
+      !isRegistryMistralVibe(environment, provider),
+  );
+}
+
+function isRegistryMistralVibe(environment: SettingsTarget, provider: ServerProvider) {
+  if (provider.driver !== "acpRegistry") return false;
+  const config = environment.serverConfig.settings?.providerInstances[provider.instanceId]?.config;
+  return (
+    typeof config === "object" &&
+    config !== null &&
+    (config as { agentId?: unknown }).agentId === "mistral-vibe"
   );
 }
 
@@ -339,11 +466,20 @@ function ProviderAccount({
   provider,
   divider,
   hostLabel,
+  sharedMethodId,
+  onSignInStarted,
+  hideSignIn = false,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
   readonly divider: boolean;
   readonly hostLabel?: string;
+  /** The fleet shares this method's sign-in from this host: a plain "Sign in" starts it. */
+  readonly sharedMethodId?: string;
+  /** Called once a sign-in with `sharedMethodId` has started here. */
+  readonly onSignInStarted?: () => void;
+  /** Another host's sign-in will be shared here, so this row offers none of its own. */
+  readonly hideSignIn?: boolean;
 }) {
   const gt = useGT();
   const environmentId = environment.environmentId;
@@ -516,7 +652,8 @@ function ProviderAccount({
   const name = provider.displayName ?? provider.driver;
   const email = signedIn && !active && provider.enabled ? provider.auth.email?.trim() : undefined;
   const methods = state?.methods ?? [];
-  const mistralVibe = provider.driver === "mistral" && provider.auth.type === "vibe_subscription";
+  // Only a key sign-in makes Mistral an API key; an off or unknown instance is the Vibe agent.
+  const mistralVibe = provider.driver === "mistral" && !isApiKeyAuth(provider.auth.type);
   // A host that describes its methods decides what the phone offers; older hosts keep the
   // per-provider choices below.
   const hinted = state?.methods !== undefined && methodsCarryHints(methods);
@@ -549,6 +686,7 @@ function ProviderAccount({
   const authRepair = provider.auth.repair;
   // The status line says why a provider that is missing or turned off can't sign in.
   const canSignIn =
+    !hideSignIn &&
     !active &&
     !needsExternalSetup &&
     !codexDeviceUnavailable &&
@@ -623,6 +761,7 @@ function ProviderAccount({
   function startSignIn(methodId?: string) {
     const advertised =
       methodId ??
+      sharedMethodId ??
       (hinted
         ? visibleMethods[0]?.id
         : provider.driver === "codex"
@@ -632,7 +771,7 @@ function ProviderAccount({
             : mistralVibe
               ? mistralVibeMethod
               : undefined);
-    if (hinted) {
+    if (hinted || (sharedMethodId !== undefined && advertised === sharedMethodId)) {
       void run(() =>
         start({
           environmentId,
@@ -642,7 +781,11 @@ function ProviderAccount({
             interactionKinds: PHONE_INTERACTION_KINDS,
           },
         }),
-      );
+      ).then((started) => {
+        if (started && advertised !== undefined && advertised === sharedMethodId) {
+          onSignInStarted?.();
+        }
+      });
       return;
     }
     if (provider.driver === "codex" && advertised !== CODEX_DEVICE_CODE_METHOD_ID) return;
@@ -797,7 +940,7 @@ function ProviderAccount({
       </View>
       {interaction?.type === "deviceCode" ||
       interaction?.type === "code" ||
-      (authRepair && !signedIn && !active) ||
+      (authRepair && !signedIn && !active && !canSignIn && !hideSignIn) ||
       interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||
       showCallback ||
@@ -842,13 +985,8 @@ function ProviderAccount({
               />
             </>
           ) : null}
-          {authRepair && !signedIn && !active ? (
-            <RepairActions
-              environmentId={environmentId}
-              descriptor={authRepair}
-              disabled={disabled}
-              {...(canSignIn ? { onSignIn: () => startSignIn() } : {})}
-            />
+          {authRepair && !signedIn && !active && !canSignIn && !hideSignIn ? (
+            <RepairActions environmentId={environmentId} descriptor={authRepair} disabled={disabled} />
           ) : null}
           {interaction?.type === "terminal" ? (
             signIn.step === "browser" && signIn.capture === "external" ? (

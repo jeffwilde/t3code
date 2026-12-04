@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
     remove: vi.fn(async () => ({ _tag: "Success" as const })),
   },
   targets: [] as unknown[],
+  fleetSignIn: null as unknown,
 }));
 
 function renderValue(value: unknown): string {
@@ -75,6 +76,8 @@ function format(strings: unknown, ...values: unknown[]) {
 
 vi.mock("gt-react-native", () => ({
   useGT: () => format,
+  plural: (_values: unknown, branches: Record<string, unknown>) => branches.other,
+  part: format,
   T: ({ children }: { children?: ReactNode }) => children,
   Var: ({ children }: { children?: ReactNode }) => children,
 }));
@@ -212,6 +215,16 @@ vi.mock("./ClaudeAccounts", () => ({
   ClaudeAccount: () => null,
 }));
 vi.mock("./SubscriptionSignInSheet", () => ({ SubscriptionSignInSheet: () => null }));
+vi.mock("./UsageAccessSection", () => ({ UsageAccessSection: () => null }));
+vi.mock("./FleetAttentionSection", () => ({ FleetAttentionSection: () => null }));
+vi.mock("./FleetOperations", () => ({
+  FleetOperationCard: () => null,
+  useFleetOperationStarter: () => ({ operationIds: [], startOperation: vi.fn() }),
+}));
+vi.mock("../connection/useFleetView", () => ({
+  useFleet: () => ({ coordinator: null, view: null, error: null, loading: false }),
+}));
+vi.mock("./useAgentFleetSignIn", () => ({ useAgentFleetSignIn: () => mocks.fleetSignIn }));
 vi.mock("../terminal/nativeTerminalModule", () => ({
   hasNativeTerminalSurface: () => mocks.nativeTerminal,
 }));
@@ -317,6 +330,7 @@ describe("Android host sign-in", () => {
     mocks.providers = new Map();
     mocks.auth = new Map();
     mocks.targets = [];
+    mocks.fleetSignIn = null;
     mocks.commands.start.mockClear();
     mocks.commands.respond.mockClear();
     mocks.commands.cancel.mockClear();
@@ -586,6 +600,104 @@ describe("Android host sign-in", () => {
     });
     button(screen.container, "Open sign-in page");
     await screen.unmount();
+  });
+
+  describe("one sign-in for every host", () => {
+    const SHARED = {
+      id: "claude-setup-token",
+      name: "Sign in with Claude for every host",
+      description: null,
+      type: "agent" as const,
+      remoteCapable: true,
+      preferred: true,
+      credentialScope: "fleet-replicable" as const,
+    };
+    function fleetOfTwo(signedIn: number) {
+      mocks.targets = [target("nix-host", "apex"), target("managed-host", "p1")];
+      mocks.providers = new Map([
+        ["nix-host", [provider({ instanceId: "claudeAgent", driver: "claudeAgent" })]],
+        ["managed-host", [provider({ instanceId: "claudeAgent", driver: "claudeAgent" })]],
+      ]);
+      mocks.auth.set("claudeAgent", auth({ instanceId: "claudeAgent", methods: [SHARED] }));
+      const fleetSignIn = {
+        plan: {
+          kind: "shared",
+          signInHost: EnvironmentId.make("nix-host"),
+          method: SHARED,
+          request: {
+            kind: "credential.propagate",
+            instanceId: ProviderInstanceId.make("claudeAgent"),
+            methodId: SHARED.id,
+            mode: "fleet-replicable",
+          },
+          targets: [EnvironmentId.make("nix-host"), EnvironmentId.make("managed-host")],
+        },
+        hosts: 2,
+        signedIn,
+        signIn: vi.fn(),
+        shareWhenDone: vi.fn(),
+        shareNow: vi.fn(),
+      };
+      mocks.fleetSignIn = fleetSignIn;
+      return fleetSignIn;
+    }
+
+    it("signs in on the coordinator only, then shares that sign-in with the other hosts", async () => {
+      const fleetSignIn = fleetOfTwo(0);
+      const screen = await renderScreen();
+      expect(screen.container.textContent).toContain("Sign in once. RoboCode shares it with");
+      expect(screen.container.textContent).not.toContain("Another host needs its own sign-in");
+      // One Sign in for the agent: the coordinator's. p1 waits for the shared sign-in.
+      const signIns = [...screen.container.querySelectorAll("button")].filter((entry) =>
+        (entry.getAttribute("aria-label") ?? "").startsWith("Sign in to Claude"),
+      );
+      expect(signIns).toHaveLength(1);
+      await act(async () => {
+        signIns[0]!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await Promise.resolve();
+      });
+      expect(mocks.commands.start).toHaveBeenCalledWith({
+        environmentId: EnvironmentId.make("nix-host"),
+        input: {
+          instanceId: ProviderInstanceId.make("claudeAgent"),
+          methodId: SHARED.id,
+          interactionKinds: ["browser", "deviceCode", "credentials", "code", "terminal"],
+        },
+      });
+      expect(fleetSignIn.shareWhenDone).toHaveBeenCalledOnce();
+      await screen.unmount();
+    });
+
+    it("offers to share an existing sign-in, and keeps each host's own sign-in as the fallback", async () => {
+      const fleetSignIn = fleetOfTwo(1);
+      const screen = await renderScreen();
+      expect(screen.container.textContent).toContain("Shared with 1 of 2 hosts.");
+      await act(async () => {
+        button(screen.container, "Share with the other").dispatchEvent(
+          new MouseEvent("click", { bubbles: true }),
+        );
+      });
+      expect(fleetSignIn.shareNow).toHaveBeenCalledOnce();
+      const signIns = [...screen.container.querySelectorAll("button")].filter((entry) =>
+        (entry.getAttribute("aria-label") ?? "").startsWith("Sign in to Claude"),
+      );
+      expect(signIns).toHaveLength(2);
+      await screen.unmount();
+    });
+
+    it("signs in host by host when the agent cannot share", async () => {
+      fleetOfTwo(0);
+      mocks.fleetSignIn = { ...(mocks.fleetSignIn as object), plan: { kind: "per-host" } };
+      const screen = await renderScreen();
+      expect(screen.container.textContent).toContain(
+        "This agent keeps its sign-in on each host. Sign in on each host below.",
+      );
+      const signIns = [...screen.container.querySelectorAll("button")].filter((entry) =>
+        (entry.getAttribute("aria-label") ?? "").startsWith("Sign in to Claude"),
+      );
+      expect(signIns).toHaveLength(2);
+      await screen.unmount();
+    });
   });
 
   describe("text that sends the user out of the app", () => {

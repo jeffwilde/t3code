@@ -146,8 +146,9 @@ function linksForDriver(
   providers: readonly SubscriptionProviderSnapshot[],
 ): readonly SubscriptionAccountLink[] {
   if (driver === "mistral") {
-    const subscription = providers.filter((provider) => provider.auth.type === "vibe_subscription");
-    const apiKeys = providers.filter((provider) => provider.auth.type !== "vibe_subscription");
+    // Only an instance signed in with a key holds one; an off or unknown instance is the Vibe agent.
+    const apiKeys = providers.filter((provider) => isApiKeyAuth(provider.auth.type));
+    const subscription = providers.filter((provider) => !isApiKeyAuth(provider.auth.type));
     return [
       ...accountLinks(driver, subscription, "mistral-vibe"),
       ...apiKeys.map((provider) =>
