@@ -72,7 +72,7 @@ describe("subscription widget snapshots", () => {
       },
     });
     const snapshot = buildSubscriptionUsageSnapshot(presentations([provider(), mistral]), deepLink);
-    expect(snapshot.providers.map((entry) => entry.name)).toEqual(["Codex", "Mistral"]);
+    expect(snapshot.providers.map((entry) => entry.name)).toEqual(["Codex", "Mistral Vibe"]);
     expect(snapshot.providers[1]?.windows[0]).toMatchObject({
       label: "API allowance",
       remaining: 90,
