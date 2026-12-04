@@ -2784,12 +2784,18 @@
   "7ce5c72d71db3d27": "Fel",
   "66185fb44d236449": "Spårnings-ID",
   "1a0b465bc6ae14a6": [["host"], " svarade inte på någon sparad rutt."],
-  "f5ab5f07f6647836": ["Anslutningsprofilen ", ["connectionId"], " är inte tillgänglig."],
-  "1b71a62f4551088c": [
-    "Autentiseringsuppgiften för anslutningen ",
-    ["connectionId"],
-    " är inte tillgänglig."
+  "c4ff8cc1ce751b22": [
+    "Den sparade anslutningen till ",
+    ["host"],
+    " är ofullständig. Lägg till värden igen."
   ],
+  "008479ee9fcdf9a8": "En sparad anslutning är ofullständig. Lägg till värden igen.",
+  "16a6108f2dcb725f": [
+    "Den sparade inloggningen för ",
+    ["host"],
+    " saknas. Lägg till värden igen."
+  ],
+  "0083b59ad8c5c87b": "En sparad inloggning saknas. Lägg till värden igen.",
   "14c3786a3f156c23": [
     "Den här adressen kör nu en annan T3 Code-installation (",
     ["actual"],
@@ -2856,8 +2862,11 @@
   ],
   "dbd54874f8c4c135": "Ruttordningen måste ta med varje sparad rutt en gång.",
   "29c315e16c5b92cc": "T3 Connect-miljöer kan inte byta namn här.",
-  "35ae3cbd471897be": ["Anslutningsprofilen ", ["connectionId"], " är ingen bearer-anslutning."],
-  "da5aa1c1c5cb3638": ["Anslutningsprofilen ", ["connectionId"], " är ingen SSH-anslutning."],
+  "3e76b690459e7f85": [
+    "Den sparade anslutningen till ",
+    ["host"],
+    " är av fel typ. Lägg till värden igen."
+  ],
   "05d5d32d5a866e9e": "Tailscale HTTPS",
   "ef14eca641b5417e": "Fjärrlänk",
   "8e52844c1ee827e5": ["Anslutningen till ", ["host"], " misslyckades oväntat."],

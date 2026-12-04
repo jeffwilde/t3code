@@ -2802,8 +2802,18 @@
   "7ce5c72d71db3d27": "Fehler",
   "66185fb44d236449": "Trace-ID",
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
-  "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
-  "1b71a62f4551088c": ["Zugangsdaten der Verbindung ", ["connectionId"], " sind nicht verfügbar."],
+  "c4ff8cc1ce751b22": [
+    "Die gespeicherte Verbindung zu ",
+    ["host"],
+    " ist unvollständig. Füge den Host erneut hinzu."
+  ],
+  "008479ee9fcdf9a8": "Eine gespeicherte Verbindung ist unvollständig. Füge den Host erneut hinzu.",
+  "16a6108f2dcb725f": [
+    "Die gespeicherte Anmeldung für ",
+    ["host"],
+    " fehlt. Füge den Host erneut hinzu."
+  ],
+  "0083b59ad8c5c87b": "Eine gespeicherte Anmeldung fehlt. Füge den Host erneut hinzu.",
   "14c3786a3f156c23": [
     "Unter dieser Adresse läuft jetzt eine andere T3 Code-Installation (",
     ["actual"],
@@ -2873,8 +2883,11 @@
   ],
   "dbd54874f8c4c135": "Die Routenreihenfolge muss jede gespeicherte Route genau einmal enthalten.",
   "29c315e16c5b92cc": "T3 Connect-Umgebungen können hier nicht umbenannt werden.",
-  "35ae3cbd471897be": ["Verbindungsprofil ", ["connectionId"], " ist keine Bearer-Verbindung."],
-  "da5aa1c1c5cb3638": ["Verbindungsprofil ", ["connectionId"], " ist keine SSH-Verbindung."],
+  "3e76b690459e7f85": [
+    "Die gespeicherte Verbindung zu ",
+    ["host"],
+    " hat den falschen Typ. Füge den Host erneut hinzu."
+  ],
   "05d5d32d5a866e9e": "Tailscale HTTPS",
   "ef14eca641b5417e": "Remote-Verbindung",
   "8e52844c1ee827e5": ["Die Verbindung zu ", ["host"], " ist unerwartet fehlgeschlagen."],

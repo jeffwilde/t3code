@@ -2777,8 +2777,14 @@
   "7ce5c72d71db3d27": "Erro",
   "66185fb44d236449": "ID de rastreamento",
   "1a0b465bc6ae14a6": [["host"], " não respondeu em nenhuma rota salva."],
-  "f5ab5f07f6647836": ["O perfil de conexão ", ["connectionId"], " não está disponível."],
-  "1b71a62f4551088c": ["A credencial de conexão ", ["connectionId"], " não está disponível."],
+  "c4ff8cc1ce751b22": [
+    "A conexão salva com ",
+    ["host"],
+    " está incompleta. Adicione o host de novo."
+  ],
+  "008479ee9fcdf9a8": "Uma conexão salva está incompleta. Adicione o host de novo.",
+  "16a6108f2dcb725f": ["Falta o login salvo de ", ["host"], ". Adicione o host de novo."],
+  "0083b59ad8c5c87b": "Falta um login salvo. Adicione o host de novo.",
   "14c3786a3f156c23": [
     "Este endereço agora executa outra instalação do T3 Code (",
     ["actual"],
@@ -2845,8 +2851,11 @@
   ],
   "dbd54874f8c4c135": "A ordem das rotas precisa listar cada rota salva uma vez.",
   "29c315e16c5b92cc": "Ambientes do T3 Connect não podem ser renomeados aqui.",
-  "35ae3cbd471897be": ["O perfil de conexão ", ["connectionId"], " não é uma conexão bearer."],
-  "da5aa1c1c5cb3638": ["O perfil de conexão ", ["connectionId"], " não é uma conexão SSH."],
+  "3e76b690459e7f85": [
+    "A conexão salva com ",
+    ["host"],
+    " é do tipo errado. Adicione o host de novo."
+  ],
   "05d5d32d5a866e9e": "Tailscale HTTPS",
   "ef14eca641b5417e": "Link remoto",
   "8e52844c1ee827e5": ["A conexão com ", ["host"], " falhou inesperadamente."],

@@ -2741,8 +2741,10 @@
   "7ce5c72d71db3d27": "Error",
   "66185fb44d236449": "Trace ID",
   "1a0b465bc6ae14a6": [["host"], " did not answer on any saved route."],
-  "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
-  "1b71a62f4551088c": ["Connection credential ", ["connectionId"], " is unavailable."],
+  "c4ff8cc1ce751b22": ["The saved connection to ", ["host"], " is incomplete. Add the host again."],
+  "008479ee9fcdf9a8": "A saved connection is incomplete. Add the host again.",
+  "16a6108f2dcb725f": ["The saved sign-in for ", ["host"], " is missing. Add the host again."],
+  "0083b59ad8c5c87b": "A saved sign-in is missing. Add the host again.",
   "14c3786a3f156c23": [
     "This address now runs a different T3 Code install (",
     ["actual"],
@@ -2805,8 +2807,11 @@
   ],
   "dbd54874f8c4c135": "The route order must list every saved route once.",
   "29c315e16c5b92cc": "T3 Connect environments cannot be renamed here.",
-  "35ae3cbd471897be": ["Connection profile ", ["connectionId"], " is not a bearer connection."],
-  "da5aa1c1c5cb3638": ["Connection profile ", ["connectionId"], " is not an SSH connection."],
+  "3e76b690459e7f85": [
+    "The saved connection to ",
+    ["host"],
+    " is the wrong kind. Add the host again."
+  ],
   "05d5d32d5a866e9e": "Tailscale HTTPS",
   "ef14eca641b5417e": "Remote link",
   "8e52844c1ee827e5": [["host"], " connection failed unexpectedly."],

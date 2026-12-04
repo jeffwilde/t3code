@@ -3417,8 +3417,14 @@
   "7ce5c72d71db3d27": "Błąd",
   "66185fb44d236449": "Trace ID",
   "1a0b465bc6ae14a6": [["host"], " nie odpowiedział na żadnej zapisanej trasie."],
-  "f5ab5f07f6647836": ["Profil połączenia ", ["connectionId"], " jest niedostępny."],
-  "1b71a62f4551088c": ["Poświadczenie połączenia ", ["connectionId"], " jest niedostępne."],
+  "c4ff8cc1ce751b22": [
+    "Zapisane połączenie z ",
+    ["host"],
+    " jest niekompletne. Dodaj hosta ponownie."
+  ],
+  "008479ee9fcdf9a8": "Zapisane połączenie jest niekompletne. Dodaj hosta ponownie.",
+  "16a6108f2dcb725f": ["Brakuje zapisanego logowania do ", ["host"], ". Dodaj hosta ponownie."],
+  "0083b59ad8c5c87b": "Brakuje zapisanego logowania. Dodaj hosta ponownie.",
   "14c3786a3f156c23": [
     "Ten adres prowadzi teraz do innej instalacji T3 Code (",
     ["actual"],
@@ -3487,8 +3493,7 @@
   ],
   "dbd54874f8c4c135": "Kolejność tras musi zawierać każdą zapisaną trasę dokładnie raz.",
   "29c315e16c5b92cc": "Środowisk T3 Connect nie można tutaj zmienić nazwy.",
-  "35ae3cbd471897be": ["Profil połączenia ", ["connectionId"], " nie jest połączeniem bearer."],
-  "da5aa1c1c5cb3638": ["Profil połączenia ", ["connectionId"], " nie jest połączeniem SSH."],
+  "3e76b690459e7f85": ["Zapisane połączenie z ", ["host"], " ma zły typ. Dodaj hosta ponownie."],
   "05d5d32d5a866e9e": "Tailscale HTTPS",
   "ef14eca641b5417e": "Zdalny link",
   "8e52844c1ee827e5": ["Połączenie z ", ["host"], " nieoczekiwanie się nie powiodło."],
