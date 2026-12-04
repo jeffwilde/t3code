@@ -18,7 +18,7 @@ import {
   makeOwnerApprove,
   type FleetDeviceKey,
 } from "./ownerApproval.ts";
-import { joinAttachedHosts } from "./joinAttachedHosts.ts";
+import { joinAttachedHosts, joinRetryDelayMs } from "./joinAttachedHosts.ts";
 
 const ALPHA = EnvironmentId.make("alpha");
 const BETA = EnvironmentId.make("beta");
@@ -257,4 +257,34 @@ describe("owner approvals", () => {
       ]);
     }),
   );
+
+  it.effect("fails, rather than joining nothing, when the attached hosts do not answer", () =>
+    Effect.gen(function* () {
+      const key = yield* Effect.promise(webCryptoKey);
+      const unreachable = () =>
+        Effect.fail(new FleetError({ reason: "unavailable", detail: "down" }));
+      const result = yield* joinAttachedHosts({
+        approver: makeFleetApprover(key),
+        hosts: [
+          { environmentId: ALPHA, origin: "https://alpha.example:8445" },
+          { environmentId: BETA, origin: "https://beta.example:8445" },
+        ],
+        rpc: {
+          registerApprovalKey: unreachable,
+          members: unreachable,
+          hostRecord: unreachable,
+          startOperation: unreachable,
+        },
+      }).pipe(Effect.flip);
+      expect(result.reason).toBe("unavailable");
+    }),
+  );
+});
+
+describe("join retry", () => {
+  it("backs off from 30 seconds, doubling, up to 5 minutes", () => {
+    expect([1, 2, 3, 4, 5, 20].map(joinRetryDelayMs)).toEqual([
+      30_000, 60_000, 120_000, 240_000, 300_000, 300_000,
+    ]);
+  });
 });

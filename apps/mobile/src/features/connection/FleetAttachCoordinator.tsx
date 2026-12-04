@@ -1,3 +1,4 @@
+import { joinRetryDelayMs } from "@t3tools/client-runtime/fleet";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   configureFleetAttachService,
@@ -152,8 +153,13 @@ export function FleetAttachCoordinator() {
               publishFleetAttach(result.report);
               if (result.done) {
                 // Every host is connected with a session: vouch them to each other at their
-                // fleet origins, so the hosts pin each other and connect over the same route.
-                await joinPhoneAttachedHosts(attachedHostsToJoin(result.report.hosts));
+                // fleet origins, so the hosts pin each other and connect over the same route. A
+                // failed join is retried with backoff while this run stands.
+                const joining = attachedHostsToJoin(result.report.hosts);
+                for (let failures = 1; active(); failures += 1) {
+                  if (await joinPhoneAttachedHosts(joining)) return;
+                  await sleep(joinRetryDelayMs(failures));
+                }
                 return;
               }
             } catch {

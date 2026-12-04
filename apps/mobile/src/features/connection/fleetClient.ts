@@ -123,13 +123,17 @@ export function attachedHostsToJoin(
 /**
  * Vouches the hosts this phone attached to each other, at their fleet origins, so they pin each
  * other and reach each other the same way. Registers this phone's key with each on the way.
+ * True once the join started or the hosts already pin each other (or there is nothing to join).
  */
-export async function joinPhoneAttachedHosts(hosts: ReadonlyArray<AttachedHost>): Promise<void> {
+export async function joinPhoneAttachedHosts(hosts: ReadonlyArray<AttachedHost>): Promise<boolean> {
   const native = nativeKey();
-  if (native === null || hosts.length === 0) return;
-  await Effect.runPromise(
+  if (native === null || hosts.length === 0) return true;
+  return Effect.runPromise(
     Effect.flatMap(approver(native), (signer) =>
       joinAttachedHosts({ rpc: phoneFleetRpc(), hosts, approver: signer }),
-    ).pipe(Effect.ignore),
+    ).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    ),
   );
 }

@@ -4,17 +4,17 @@
  * all (trust design 4.2), so every host pins every other and they reach each other over fleet
  * links. Hosts that do not answer are left for the next attach; a host they already pin stays.
  */
-import type {
-  EnvironmentId,
-  FleetApprovalKeyRegisterInput,
-  FleetApprovalKeyRegisterResult,
+import {
   FleetError,
-  FleetHostIdentity,
-  FleetHostRecord,
-  FleetHostRecordInput,
-  FleetMembersResult,
-  FleetOperation,
-  FleetOperationStartInput,
+  type EnvironmentId,
+  type FleetApprovalKeyRegisterInput,
+  type FleetApprovalKeyRegisterResult,
+  type FleetHostIdentity,
+  type FleetHostRecord,
+  type FleetHostRecordInput,
+  type FleetMembersResult,
+  type FleetOperation,
+  type FleetOperationStartInput,
 } from "@t3tools/contracts";
 import { computeDpopJwkThumbprint, type DpopPublicJwk } from "@t3tools/shared/dpop";
 import * as Clock from "effect/Clock";
@@ -67,6 +67,14 @@ export interface AttachedHost {
 
 const APPROVAL_LIFETIME_SECONDS = 10 * 60;
 
+const JOIN_RETRY_FIRST_MS = 30_000;
+const JOIN_RETRY_MAX_MS = 5 * 60_000;
+
+/** How long to wait before the join's next try after `failures` failed ones: 30s, 1m, 2m, 4m, then 5m. */
+export function joinRetryDelayMs(failures: number): number {
+  return Math.min(JOIN_RETRY_FIRST_MS * 2 ** Math.max(0, failures - 1), JOIN_RETRY_MAX_MS);
+}
+
 function operationId(): string {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
   return `fleet-join-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
@@ -74,7 +82,9 @@ function operationId(): string {
 
 /**
  * Vouches every attached host to every other. Returns the started `host.add` operation, or
- * `undefined` when fewer than two hosts answered or they already pin one another.
+ * `undefined` when there is nothing to join (fewer than two hosts) or they already pin one another.
+ * Fails when two or more hosts are attached but fewer than two of them answered, so the caller
+ * tries again rather than taking the set as joined.
  */
 export const joinAttachedHosts = Effect.fn("FleetMembership.joinAttachedHosts")(function* (input: {
   readonly rpc: FleetJoinRpc;
@@ -106,7 +116,13 @@ export const joinAttachedHosts = Effect.fn("FleetMembership.joinAttachedHosts")(
     { concurrency: "unbounded" },
   );
   const ready = read.flatMap((entry) => Option.toArray(entry));
-  if (ready.length < 2) return undefined;
+  if (unique.length < 2) return undefined;
+  if (ready.length < 2) {
+    return yield* new FleetError({
+      reason: "unavailable",
+      detail: `Only ${ready.length} of ${unique.length} attached hosts answered.`,
+    });
+  }
 
   const identities = ready.map((entry) => entry.identity);
   const fingerprints = new Map(
