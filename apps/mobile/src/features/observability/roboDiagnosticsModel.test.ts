@@ -267,6 +267,23 @@ describe("failures", () => {
     });
   });
 
+  it("files host pairing failures under the host session", () => {
+    const event = commandFailureEvent({
+      label: "mobile:connection:connect-pairing-url",
+      failure: Object.assign(new Error("GET http://10.0.0.2:3773 failed"), {
+        _tag: "HttpClientError",
+      }),
+      outcomeUnknown: false,
+    });
+    expect(event.data).toEqual({
+      operation: "session",
+      outcome: "failed",
+      errorType: "HttpClientError",
+    });
+    expect(JSON.stringify(event)).not.toContain("10.0.0.2");
+    expectSchemaValid(event);
+  });
+
   it("keeps function, file and line of JS frames", () => {
     const error = new TypeError("cannot read token abc");
     error.stack = [

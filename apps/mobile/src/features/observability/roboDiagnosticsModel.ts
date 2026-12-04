@@ -422,6 +422,7 @@ export function commandArea(label: string | undefined): DiagnosticLabel {
   if (!label) return "unknown";
   if (label.includes(":fleet:")) return "control";
   if (label.includes(":provider:auth")) return "authorization";
+  if (label.includes(":connection:")) return "session";
   return "unknown";
 }
 
