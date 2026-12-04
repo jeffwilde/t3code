@@ -63,14 +63,26 @@ export function RepairActions({
           onPress={() => void startRepair(environmentId, descriptor, scope)}
         />
       ) : null}
-      <RepairDetails facts={repairFacts(descriptor)} />
+      <RepairDetails
+        showLabel={gt`Show what the host reported`}
+        hideLabel={gt`Hide what the host reported`}
+        facts={repairFacts(descriptor)}
+      />
     </View>
   );
 }
 
 /** The host's technical facts, collapsed until asked for. */
-export function RepairDetails({ facts }: { readonly facts: ReadonlyArray<string> }) {
-  const gt = useGT();
+/** A disclosure for raw facts; its labels name what it opens ("Host versions"), never "Details". */
+export function RepairDetails({
+  facts,
+  showLabel,
+  hideLabel,
+}: {
+  readonly facts: ReadonlyArray<string>;
+  readonly showLabel: string;
+  readonly hideLabel: string;
+}) {
   const [open, setOpen] = useState(false);
   if (facts.length === 0) return null;
   return (
@@ -80,9 +92,7 @@ export function RepairDetails({ facts }: { readonly facts: ReadonlyArray<string>
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((value) => !value)}
       >
-        <Text className="text-sm text-foreground-muted">
-          {open ? gt`Hide details` : gt`Details`}
-        </Text>
+        <Text className="text-sm text-foreground-muted">{open ? hideLabel : showLabel}</Text>
       </Pressable>
       {open ? (
         <Text selectable className="text-sm text-foreground-muted">

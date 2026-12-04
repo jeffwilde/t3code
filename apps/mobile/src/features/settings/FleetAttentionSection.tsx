@@ -137,6 +137,8 @@ function AttentionRow({
         }
       />
       <RepairDetails
+        showLabel={gt`Show each host's version`}
+        hideLabel={gt`Hide each host's version`}
         facts={[
           ...item.hosts.map((host) =>
             [host.name, host.version, host.descriptor.facts.manager].filter(Boolean).join("  "),

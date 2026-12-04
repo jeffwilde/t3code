@@ -273,7 +273,11 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       </T>
                     </Text>
                     {version && readableVersion(version, locale) !== version ? (
-                      <RepairDetails facts={[version]} />
+                      <RepairDetails
+                        showLabel={gt`Show full version`}
+                        hideLabel={gt`Hide full version`}
+                        facts={[version]}
+                      />
                     ) : null}
                     {managedPolicy ? (
                       <Text className="text-sm text-foreground-muted">

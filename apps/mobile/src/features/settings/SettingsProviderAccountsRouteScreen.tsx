@@ -95,18 +95,31 @@ export function SettingsProviderAccountsRouteScreen() {
     );
     setRefreshing(false);
   };
+  // Hosts this phone does not follow still count, from their records, so this list, its badge and
+  // Needs attention count the same hosts.
+  const elsewhere = (agent: Agent) => {
+    const connected = new Set(agent.hosts.map((host) => host.environment.environmentId as string));
+    return (
+      fleet.view?.model.agents
+        .find((entry) => entry.key === agent.key)
+        ?.hosts.flatMap((cell) =>
+          cell.provider !== undefined && !connected.has(cell.environmentId) ? [cell.provider] : [],
+        ) ?? []
+    );
+  };
   const { setUp, notSetUp } = splitAgents(
     fleetAgents(
       selectedTargets.filter((environment) => permittedEnvironments.has(environment.environmentId)),
       providersByEnvironment,
     ),
+    elsewhere,
   );
   const row = (agent: Agent) => (
     <SettingsActionRow
       key={agent.key}
       leading={<ProviderIcon provider={agent.driver} iconUrl={agent.iconUrl} size={20} />}
       label={agent.label}
-      description={agentStatusLabel(agentStatus(agent), gt)}
+      description={agentStatusLabel(agentStatus(agent, elsewhere(agent)), gt)}
       onPress={() => navigation.navigate("SettingsAgentDetail", { agentKey: agent.key })}
     />
   );
