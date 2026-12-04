@@ -17,12 +17,8 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 
 /**
- * Grok Build's xAI sign-in, brokered across a fleet. The host that signed in (the custodian) keeps
- * the only refresh token, inside its own `grok` login. Every other host borrows short-lived access
- * tokens from it: its `grok` runs with `GROK_AUTH_PROVIDER_COMMAND`, a script that prints the
- * token this host last received, so Grok asks for a new one exactly the way an enterprise auth
- * provider is asked. Only access tokens leave the custodian, so one refresh lineage serves the
- * whole fleet and no host can rotate another host's refresh token away.
+ * xAI rotates refresh tokens, so the host that signed in (the custodian) keeps the only one and
+ * lends access tokens. A member's grok reads its borrowed token through GROK_AUTH_PROVIDER_COMMAND.
  */
 
 export const GROK_DEVICE_METHOD_ID = "xai-device-code";

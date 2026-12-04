@@ -239,7 +239,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Grok Build sign-
         const store = memoryBindingStore();
         const files = grokBorrowedTokenFiles(path.join(root, "state"), INSTANCE, path);
         const fetched: Array<GrokBrokerReason> = [];
-        const now = yield* Clock.currentTimeMillis;
         const borrowed = yield* makeGrokBorrowedAccess({
           instanceId: INSTANCE,
           command,
