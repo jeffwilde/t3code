@@ -211,12 +211,19 @@ const grantUsageAccess = (
     ? settings
     : {
         ...settings,
-        providerInstances: Object.fromEntries(
-          Object.entries(settings.providerInstances).map(([id, instance]) => [
-            id,
-            { enabled: true, usageAccess: "allowed", ...instance },
-          ]),
-        ),
+        providerInstances: {
+          // Grok Build's default instance is on by default; it would read this machine's ~/.grok.
+          [ProviderInstanceId.make("grok")]: {
+            driver: ProviderDriverKind.make("grok"),
+            enabled: false,
+          },
+          ...Object.fromEntries(
+            Object.entries(settings.providerInstances).map(([id, instance]) => [
+              id,
+              { enabled: true, usageAccess: "allowed", ...instance },
+            ]),
+          ),
+        },
       };
 
 // Usage never reads an unconfigured default instance, so cases that read one add it explicitly.

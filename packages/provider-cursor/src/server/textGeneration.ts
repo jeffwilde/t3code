@@ -44,7 +44,7 @@ function cursorSdkResultDetail(result: RunResult): string {
       return "Cursor SDK request was cancelled.";
     case "error":
       return CursorAgentSdk.isCursorUsageLimitError(result.error)
-        ? "Grok Build usage limit reached. Try again later or choose another text-generation provider."
+        ? "Cursor usage limit reached. Try again later or choose another text-generation provider."
         : "Cursor SDK request finished with an error.";
     case "finished":
       return "Cursor SDK returned empty output.";
@@ -212,7 +212,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
     if (!cursorSettings.enabled) {
       return yield* new TextGenerationError({
         operation,
-        detail: `Grok Build is disabled in ${productName} settings.`,
+        detail: `Cursor is disabled in ${productName} settings.`,
       });
     }
 
@@ -222,7 +222,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
     if (!apiKey) {
       return yield* new TextGenerationError({
         operation,
-        detail: fleetCopy("Sign in with Grok Build or add CURSOR_API_KEY in provider settings."),
+        detail: fleetCopy("Sign in with Cursor or add CURSOR_API_KEY in provider settings."),
       });
     }
 
@@ -243,7 +243,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
         return yield* new TextGenerationError({
           operation,
           detail:
-            "Grok Build text generation cannot enforce workspace isolation with a custom ~/.cursor/sandbox.json. Use another text-generation provider.",
+            "Cursor text generation cannot enforce workspace isolation with a custom ~/.cursor/sandbox.json. Use another text-generation provider.",
         });
       }
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cursor-text-" });

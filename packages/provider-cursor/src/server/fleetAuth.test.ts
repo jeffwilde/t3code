@@ -241,7 +241,7 @@ it.layer(
         Effect.void,
       );
       const state = yield* harness.auth.controller.logout(Effect.void);
-      expect(state.message).toBe("Signed out of Grok Build.");
+      expect(state.message).toBe("Signed out of Cursor.");
       expect(yield* stored(harness)).toBeUndefined();
       expect(harness.changes).toEqual([true, false]);
     }),

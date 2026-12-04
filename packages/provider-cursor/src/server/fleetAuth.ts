@@ -35,7 +35,7 @@ const AUTH_TIMEOUT_MS = 300_000;
 const FLEET_METHODS: ReadonlyArray<ProviderAuthMethod> = [
   {
     id: CURSOR_BROWSER_METHOD_ID,
-    name: "Sign in with Grok Build",
+    name: "Sign in with Cursor",
     description: "The key this sign-in creates is shared with every host.",
     type: "agent",
     credentialScope: "fleet-replicable",
@@ -44,8 +44,8 @@ const FLEET_METHODS: ReadonlyArray<ProviderAuthMethod> = [
   },
   {
     id: CURSOR_API_KEY_METHOD_ID,
-    name: "Grok Build API key",
-    description: "A key from the Grok Build dashboard, shared with every host.",
+    name: "Cursor API key",
+    description: "A key from the Cursor dashboard, shared with every host.",
     type: "credentials",
     credentialScope: "fleet-replicable",
     remoteCapable: true,
@@ -71,16 +71,16 @@ export interface CursorFleetAuth extends CursorAuth {
 const loginFailureDetail = (cause: unknown) => {
   if (isCursorSdkError(cause, "CursorSdkError")) {
     if (cause.message.startsWith("Login succeeded, but creating an SDK API key failed")) {
-      return "Grok Build signed you in, but this account's team does not allow it to create an API key.";
+      return "Cursor signed you in, but this account's team does not allow it to create an API key.";
     }
     if (cause.message.startsWith("Login failed or timed out")) {
-      return "Grok Build sign-in did not finish in time.";
+      return "Cursor sign-in did not finish in time.";
     }
   }
-  return "Grok Build sign-in failed.";
+  return "Cursor sign-in failed.";
 };
 
-const CONFIGURED_KEY_DETAIL = "This connection uses the Grok Build API key in its settings.";
+const CONFIGURED_KEY_DETAIL = "This connection uses the Cursor API key in its settings.";
 
 export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
   options: CursorAuthOptions,
@@ -93,16 +93,16 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
     new ProviderSetupError({ instanceId: options.instanceId, operation, detail, cause });
   const load = Effect.tryPromise({
     try: (): Promise<CursorStoredCredentials | undefined> => options.store.load(),
-    catch: (cause) => failure("credentials", "Could not read the Grok Build sign-in.", cause),
+    catch: (cause) => failure("credentials", "Could not read the Cursor sign-in.", cause),
   });
   const save = (credentials: StoredSdkCredentials & { readonly follower?: boolean }) =>
     Effect.tryPromise({
       try: () => options.store.save(credentials),
-      catch: (cause) => failure("credentials", "Could not save the Grok Build sign-in.", cause),
+      catch: (cause) => failure("credentials", "Could not save the Cursor sign-in.", cause),
     });
   const clear = Effect.tryPromise({
     try: () => options.store.clear(),
-    catch: (cause) => failure("credentials", "Could not clear the Grok Build sign-in.", cause),
+    catch: (cause) => failure("credentials", "Could not clear the Cursor sign-in.", cause),
   });
 
   // Every store write holds storeLock, so a renewal cannot bring a key back after sign-out.
@@ -122,7 +122,7 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
   ) {
     const { Cursor, InMemoryCredentialStore } = yield* Effect.try({
       try: loadCursorSdk,
-      catch: (cause) => failure("start", "Grok Build sign-in could not start on this host.", cause),
+      catch: (cause) => failure("start", "Cursor sign-in could not start on this host.", cause),
     });
     // The SDK writes into memory first, so a cancelled sign-in never saves a late result.
     const pending = new InMemoryCredentialStore();
@@ -155,9 +155,9 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
     yield* context.verifying;
     const credentials = yield* Effect.tryPromise({
       try: () => pending.load(),
-      catch: (cause) => failure("start", "Grok Build sign-in failed.", cause),
+      catch: (cause) => failure("start", "Cursor sign-in failed.", cause),
     });
-    if (!credentials) return yield* failure("start", "Grok Build sign-in failed.");
+    if (!credentials) return yield* failure("start", "Cursor sign-in failed.");
     yield* commit(yield* withoutExpiry(credentials));
   });
 
@@ -173,7 +173,7 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
       name: `T3 Code - ${options.displayName}`,
     }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient.value), Effect.option);
     if (minted._tag === "None") {
-      yield* Effect.logInfo("Grok Build did not mint a key without expiry; keeping the SDK's key", {
+      yield* Effect.logInfo("Cursor did not mint a key without expiry; keeping the SDK's key", {
         instanceId: options.instanceId,
       });
       return credentials;
@@ -190,14 +190,14 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
       {
         type: "credentials",
         id: CURSOR_API_KEY_METHOD_ID,
-        fields: [{ name: API_KEY_FIELD, label: "Grok Build API key", secret: true }],
+        fields: [{ name: API_KEY_FIELD, label: "Cursor API key", secret: true }],
       },
       (response) => {
         const value =
           response.type === "credentials" ? response.values[API_KEY_FIELD]?.trim() : undefined;
         return value
           ? Deferred.succeed(entered, value).pipe(Effect.asVoid)
-          : Effect.fail(failure("respond", "Enter a Grok Build API key."));
+          : Effect.fail(failure("respond", "Enter a Cursor API key."));
       },
     );
     const apiKey = yield* Deferred.await(entered);
@@ -222,17 +222,17 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
     defaultMethodId: CURSOR_BROWSER_METHOD_ID,
     timeoutMs: AUTH_TIMEOUT_MS,
     authenticate: (methodId, context) => {
-      if (!options.enabled) return Effect.fail(failure("start", "Grok Build is turned off."));
+      if (!options.enabled) return Effect.fail(failure("start", "Cursor is turned off."));
       if (configuredKey) return Effect.fail(failure("start", CONFIGURED_KEY_DETAIL));
       if (methodId === CURSOR_BROWSER_METHOD_ID) return browserSignIn(context);
       if (methodId === CURSOR_API_KEY_METHOD_ID) return pastedKey(context);
-      return Effect.fail(failure("start", "Grok Build does not offer this sign-in method."));
+      return Effect.fail(failure("start", "Cursor does not offer this sign-in method."));
     },
     logout: Effect.gen(function* () {
       if (configuredKey) return yield* failure("logout", CONFIGURED_KEY_DETAIL);
       yield* storeLock.withPermit(clear);
       yield* options.onChanged(false);
-      return "Signed out of Grok Build.";
+      return "Signed out of Cursor.";
     }),
   });
 
@@ -240,20 +240,20 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
     Effect.fn("CursorFleetAuth.installStaticCredential")(
       function* (methodId, secret, stopSessions) {
         if (methodId !== CURSOR_BROWSER_METHOD_ID && methodId !== CURSOR_API_KEY_METHOD_ID)
-          return yield* failure("install", "Grok Build does not offer this sign-in method.");
+          return yield* failure("install", "Cursor does not offer this sign-in method.");
         if (configuredKey) return yield* failure("install", CONFIGURED_KEY_DETAIL);
         const value = Redacted.value(secret).trim();
         const shared = value.startsWith("{")
           ? yield* decodeShared(value).pipe(
               Effect.mapError(() =>
-                failure("install", "The shared Grok Build sign-in could not be read."),
+                failure("install", "The shared Cursor sign-in could not be read."),
               ),
             )
           : { apiKey: value };
-        if (!shared.apiKey) return yield* failure("install", "The shared Grok Build key is empty.");
+        if (!shared.apiKey) return yield* failure("install", "The shared Cursor key is empty.");
         const now = yield* Clock.currentTimeMillis;
         if (shared.apiKeyExpiresAtMs !== undefined && shared.apiKeyExpiresAtMs <= now)
-          return yield* failure("install", "The shared Grok Build key has expired.");
+          return yield* failure("install", "The shared Cursor key has expired.");
         return yield* flow.adoptCredentials!(
           commit({
             version: 1,
@@ -290,9 +290,9 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
 
   const requireApiKey = Effect.gen(function* () {
     if (yield* flow.isChangingCredentials ?? Effect.succeed(false))
-      return yield* failure("credentials", "Grok Build sign-in is changing on this host.");
+      return yield* failure("credentials", "Cursor sign-in is changing on this host.");
     const apiKey = yield* readApiKey;
-    if (!apiKey) return yield* failure("credentials", "Grok Build is signed out on this host.");
+    if (!apiKey) return yield* failure("credentials", "Cursor is signed out on this host.");
     return apiKey;
   });
 
@@ -326,7 +326,7 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
     );
     nextRenewalAt = 0;
     if (!replaced) return;
-    yield* Effect.logInfo("Renewed the Grok Build key before it expired", {
+    yield* Effect.logInfo("Renewed the Cursor key before it expired", {
       instanceId: options.instanceId,
       expiresAt: DateTime.formatIso(DateTime.makeUnsafe(apiKeyExpiresAtMs)),
     });
@@ -339,7 +339,7 @@ export const makeCursorFleetAuth = Effect.fn("makeCursorFleetAuth")(function* (
       });
   }).pipe(
     Effect.catch((error) =>
-      Effect.logWarning("Could not renew the Grok Build key", {
+      Effect.logWarning("Could not renew the Cursor key", {
         instanceId: options.instanceId,
         reason: error.message,
       }),

@@ -12,7 +12,7 @@ describe("Mistral driver registration", () => {
     const kinds = BUILT_IN_DRIVERS.map((driver) => driver.driverKind);
     assert.equal(kinds.includes(ProviderDriverKind.make("mistral")), true);
     assert.equal(kinds.includes(ProviderDriverKind.make("cursor")), true);
-    assert.equal(kinds.includes(ProviderDriverKind.make("grok")), false);
+    assert.equal(kinds.includes(ProviderDriverKind.make("grok")), true);
     const mistral = ProviderDriverKind.make("mistral");
     assert.equal(defaultInstanceIdForDriver(mistral), "mistral");
     assert.equal(

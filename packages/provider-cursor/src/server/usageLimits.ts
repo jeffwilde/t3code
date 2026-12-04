@@ -80,7 +80,7 @@ export const readCursorUsageLimits = Effect.fn("readCursorUsageLimits")(function
         return makeUnavailableUsageLimits({
           checkedAt,
           reason: "unsupported",
-          message: "Grok Build usage for an API key requires the default Cursor endpoint.",
+          message: "Cursor usage for an API key requires the default Cursor endpoint.",
         });
       }
       token = yield* exchangeCursorApiKey(apiKey);
@@ -107,7 +107,7 @@ export const readCursorUsageLimits = Effect.fn("readCursorUsageLimits")(function
       makeUnavailableUsageLimits({
         checkedAt,
         reason: "probeFailed",
-        message: "Grok Build could not read usage limits.",
+        message: "Cursor could not read usage limits.",
       }),
     ),
   );

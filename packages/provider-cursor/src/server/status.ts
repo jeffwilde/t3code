@@ -27,7 +27,7 @@ import * as CursorSdkCatalog from "./CursorSdkCatalog.ts";
 import { productName } from "@t3tools/shared/otelEnvironment";
 
 const CURSOR_PRESENTATION = {
-  displayName: "Grok Build",
+  displayName: "Cursor",
   supportsConversationRollback: true,
   showInteractionModeToggle: true,
 } as const;
@@ -54,7 +54,7 @@ export const buildInitialCursorProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: `Grok Build is disabled in ${productName} settings.`,
+        message: `Cursor is disabled in ${productName} settings.`,
       },
     });
   }
@@ -196,10 +196,10 @@ function cursorSdkAuth(user: SDKUser | undefined, type: "api-key" | "browser"): 
     type,
     label:
       type === "browser"
-        ? "Grok Build account"
+        ? "Cursor account"
         : apiKeyName
-          ? `Grok Build API key (${apiKeyName})`
-          : "Grok Build API key",
+          ? `Cursor API key (${apiKeyName})`
+          : "Cursor API key",
     ...(email ? { email } : {}),
   };
 }
@@ -270,7 +270,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: `Grok Build is disabled in ${productName} settings.`,
+        message: `Cursor is disabled in ${productName} settings.`,
       },
     });
   }
@@ -287,7 +287,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         version: null,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
+        message: "Sign in with Cursor or add CURSOR_API_KEY in provider settings.",
       },
     });
   }
@@ -316,13 +316,13 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
     if (failure.authenticationFailure) {
       message =
         authenticationType === "browser"
-          ? "Grok Build sign-in expired or was rejected. Sign in again in provider settings."
+          ? "Cursor sign-in expired or was rejected. Sign in again in provider settings."
           : "Cursor SDK authentication failed. Check CURSOR_API_KEY.";
     } else if (failure.planRequired) {
       message =
         authenticationType === "browser"
-          ? "Grok Build needs a paid plan to run in T3 Code. Upgrade this account or sign in with a different one."
-          : "Grok Build needs a paid plan to run in T3 Code. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.";
+          ? "Cursor needs a paid plan to run in T3 Code. Upgrade this account or sign in with a different one."
+          : "Cursor needs a paid plan to run in T3 Code. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.";
     }
     return buildServerProvider({
       presentation: CURSOR_PRESENTATION,

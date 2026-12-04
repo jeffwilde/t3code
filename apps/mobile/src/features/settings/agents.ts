@@ -53,9 +53,6 @@ function isRegistryMistralVibe(environment: SettingsTarget, provider: ServerProv
   );
 }
 
-/** Retired drivers only label old threads; they are no agent to set up. */
-const RETIRED_DRIVERS: ReadonlySet<string> = new Set(["grok"]);
-
 export function fleetAgents(
   targets: ReadonlyArray<SettingsTarget>,
   providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>,
@@ -64,7 +61,6 @@ export function fleetAgents(
   for (const environment of targets) {
     const byKey = new Map<string, ServerProvider[]>();
     for (const provider of providersByEnvironment.get(environment.environmentId) ?? []) {
-      if (RETIRED_DRIVERS.has(provider.driver)) continue;
       if (!isManagedDriverAllowed(environment.serverConfig.managedPolicy, provider.driver))
         continue;
       if (isRegistryMistralVibe(environment, provider)) continue;

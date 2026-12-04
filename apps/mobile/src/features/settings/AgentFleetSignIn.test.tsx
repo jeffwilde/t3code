@@ -362,13 +362,14 @@ const AGENTS: ReadonlyArray<Agent> = [
     scope: "fleet-replicable",
   },
   { name: "Codex", driver: "codex", methodId: "chatgpt-device-code", scope: "fleet-brokered" },
-  { name: "Grok Build", driver: "cursor", methodId: "browser", scope: "fleet-replicable" },
+  { name: "Grok Build", driver: "grok", methodId: "xai-device-code", scope: "fleet-brokered" },
   {
     name: "Mistral Vibe",
     driver: "mistral",
     methodId: "browser-auth-delegated",
     scope: "fleet-replicable",
   },
+  { name: "Cursor", driver: "cursor", methodId: "browser", scope: "fleet-replicable" },
 ];
 
 const snapshot = (driver: string, signedIn: boolean, canAuthenticate = true) =>

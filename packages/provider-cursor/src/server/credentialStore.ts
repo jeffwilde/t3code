@@ -100,7 +100,7 @@ export const makeCursorCredentialStore = Effect.fn("makeCursorCredentialStore")(
               new ProviderSetupError({
                 instanceId,
                 operation: "credentials",
-                detail: "Grok Build returned an unsupported credential format.",
+                detail: "Cursor returned an unsupported credential format.",
               }),
           ),
           Effect.flatMap((encoded) => credentials.set(new TextEncoder().encode(encoded))),
@@ -132,7 +132,7 @@ export const readStoredCursorApiKey = Effect.fn("readStoredCursorApiKey")(functi
 });
 
 /**
- * This instance's Grok Build sign-in as the fleet propagates it, with the key's expiry. Canonical
+ * This instance's Cursor sign-in as the fleet propagates it, with the key's expiry. Canonical
  * (fixed fields and order, no per-host `createdAtMs`), so every holder of one key exports the same
  * text and fingerprint. Recipients pass it to `installStaticCredential("browser", secret)`.
  */

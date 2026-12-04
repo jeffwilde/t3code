@@ -105,7 +105,7 @@ describe("subscription widget snapshots", () => {
       presentations([grok, silent, unsupported, missing, provider()]),
       deepLink,
     );
-    expect(snapshot.providers.map((entry) => entry.name)).toEqual(["Grok Build", "Codex"]);
+    expect(snapshot.providers.map((entry) => entry.name)).toEqual(["Cursor", "Codex"]);
     expect(snapshot.providers[0]?.colors).toEqual({ light: "#123456", dark: "#123456" });
     expect(snapshot.providers[1]?.colors).toEqual({ light: "#3c3c43", dark: "#e6e6e6" });
   });
