@@ -44,7 +44,9 @@ export function claudePlanApiCredit(label: string | undefined): PlanApiCredit {
 }
 
 export function monthBounds(now: Date): { readonly start: Date; readonly end: Date } {
+  // @effect-diagnostics-next-line globalDate:off - UTC calendar-month bounds of a given instant.
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  // @effect-diagnostics-next-line globalDate:off - UTC calendar-month bounds of a given instant.
   const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   return { start, end };
 }

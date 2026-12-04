@@ -28,6 +28,7 @@ export function readableVersion(version: string, locale: string): string {
   const match = /^(\d+\.\d+\.\d+)-([a-z]+)\.(\d{4})(\d{2})(\d{2})\b/.exec(version);
   if (match === null) return version.split("+")[0]!;
   const [, base, channel, year, month, day] = match;
+  // @effect-diagnostics-next-line globalDate:off - A build date formatted for display, outside any Effect.
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
   const when = new Intl.DateTimeFormat(locale, {
     month: "short",

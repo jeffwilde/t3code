@@ -62,6 +62,7 @@ export const makeIncludedApiRoute = Effect.fn("makeIncludedApiRoute")(function* 
     const now = yield* Clock.currentTimeMillis;
     const cached = yield* Ref.get(spend);
     if (cached && cached.adminKey === adminKey && now - cached.at < SPEND_TTL_MS) return cached.usd;
+    // @effect-diagnostics-next-line globalDateInEffect:off - The cost report takes a calendar instant from the Effect clock.
     const usd = yield* readSpend(adminKey, new Date(now)).pipe(
       Effect.provideService(HttpClient.HttpClient, httpClient),
       // A refused or unreachable report leaves the line without a figure, never fails the probe.
@@ -84,6 +85,7 @@ export const makeIncludedApiRoute = Effect.fn("makeIncludedApiRoute")(function* 
         : includedApiWindow({
             monthlyUsd: credit.monthlyUsd,
             spentUsd: keys?.adminKey ? yield* spentUsd(keys.adminKey) : undefined,
+            // @effect-diagnostics-next-line globalDateInEffect:off - The window is a calendar month read from the Effect clock.
             now: new Date(yield* Clock.currentTimeMillis),
           });
     return withIncludedApiRoute(limits, { state, window });
