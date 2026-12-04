@@ -20,6 +20,7 @@ import { useRef, useState } from "react";
 import { View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { brand } from "../../i18n/brandCopy";
 import { m } from "../../i18n/messages";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -248,7 +249,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
             {notice ? <Text className="px-2 text-sm text-foreground-muted">{notice}</Text> : null}
             {config && !outdated ? (
               <>
-                <SettingsSection title="T3 Code">
+                <SettingsSection title={brand("T3 Code")}>
                   <View className="gap-1 p-4">
                     <Text className="text-base text-foreground">
                       <T>

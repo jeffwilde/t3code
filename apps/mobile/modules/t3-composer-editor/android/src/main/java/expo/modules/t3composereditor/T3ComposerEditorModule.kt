@@ -74,20 +74,24 @@ internal object T3ComposerClipboard {
       }
     }
 
+  // The clip label names the app: T3 Code or RoboCode, depending on the build.
+  private fun appLabel(context: Context): String =
+    context.applicationInfo.loadLabel(context.packageManager).toString()
+
   @Synchronized
   fun write(context: Context, text: String, fragment: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val filtered = filterFragment(text, fragment)
     if (filtered == null) {
       copiedContext = null
-      clipboard.setPrimaryClip(ClipData.newPlainText("T3 Code", text))
+      clipboard.setPrimaryClip(ClipData.newPlainText(appLabel(context), text))
       return
     }
     val (serialized, encoded) = filtered
     copiedContext = text to serialized
     clipboard.setPrimaryClip(
       ClipData.newHtmlText(
-        "T3 Code",
+        appLabel(context),
         text,
         htmlWithFragment(null, text, encoded)
       )
@@ -105,7 +109,7 @@ internal object T3ComposerClipboard {
     copiedContext = text to serialized
     clipboard.setPrimaryClip(
       ClipData.newHtmlText(
-        "T3 Code",
+        appLabel(context),
         text,
         htmlWithFragment(item.htmlText, text, encoded)
       )

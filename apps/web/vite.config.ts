@@ -1,3 +1,5 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
 import { vite as gtCompiler } from "@generaltranslation/compiler";
@@ -277,13 +279,36 @@ function bundledDevStableNamesPlugin(): Plugin {
 // Stamps index.html's title with the name branding.ts resolves once the app
 // loads, so a tab opens on the right channel instead of flashing another's.
 // Desktop swaps in its injected branding from an inline script in index.html.
+// Fleet builds also rename the installed web app in manifest.webmanifest.
 function bootstrapTitlePlugin(): Plugin {
   let development = false;
+  let publicDir = "";
   return {
     name: "t3code:bootstrap-title",
     configResolved(config) {
       // The same flag Vite exposes to the app as import.meta.env.DEV.
       development = !config.isProduction;
+      publicDir = config.publicDir;
+    },
+    generateBundle() {
+      if (!fleetNoCloud || !publicDir) return;
+      const source = NodePath.join(publicDir, "manifest.webmanifest");
+      const manifest = JSON.parse(NodeFS.readFileSync(source, "utf8")) as {
+        name: string;
+        short_name: string;
+        icons: Array<{ src: string }>;
+      };
+      manifest.name = "RoboCode";
+      manifest.short_name = "RoboCode";
+      for (const icon of manifest.icons) {
+        if (icon.src === "/apple-touch-icon.png") icon.src = "/robocode-apple-touch.png";
+      }
+      // Overwrites the public copy, which Vite writes before the bundle.
+      this.emitFile({
+        type: "asset",
+        fileName: "manifest.webmanifest",
+        source: `${JSON.stringify(manifest, null, 2)}\n`,
+      });
     },
     transformIndexHtml(html) {
       const stageLabel = resolveWebAppStageLabel({

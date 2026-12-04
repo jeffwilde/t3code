@@ -5,6 +5,10 @@ import Security
 import UIKit
 import UniformTypeIdentifiers
 
+/// The app's home-screen name: T3 Code, or RoboCode in a fleet build.
+let appDisplayName =
+  Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "T3 Code"
+
 @ExpoModule("T3NativeControls")
 public final class T3NativeControlsModule: Module {
   private let presentationSources = T3PresentationSources()
@@ -348,7 +352,7 @@ public final class T3NativeControlsModule: Module {
         promise.reject(NSError(
           domain: "T3NativePhotos",
           code: 1,
-          userInfo: [NSLocalizedDescriptionKey: "Allow T3 Code to add photos in Settings."]
+          userInfo: [NSLocalizedDescriptionKey: "Allow \(appDisplayName) to add photos in Settings."]
         ))
         return
       }
