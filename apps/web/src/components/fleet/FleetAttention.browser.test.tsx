@@ -36,7 +36,7 @@ it("says what is wrong in plain sentences, one button each, with the facts behin
 
   // One host is named, not counted.
   await expect.element(screen.getByText("Claude is not installed on gamma")).toBeVisible();
-  await expect.element(screen.getByText("Grok Build update available")).toBeVisible();
+  await expect.element(screen.getByText("Cursor update available")).toBeVisible();
   // No contract keys or raw facts on screen until Details opens them.
   expect(screen.container.textContent).not.toMatch(/provider\.|installed:|nix-store/);
   const update = screen.getByRole("button", { name: "Ask an agent to update" });

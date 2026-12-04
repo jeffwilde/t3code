@@ -76,11 +76,7 @@ import {
   acpProviderOptionDescriptors,
 } from "@t3tools/provider-acp/server/sessionConfig";
 import {
-  extractXAiAcpSubagentUpdate,
   makeGrokAcpAdapterFlavor,
-  makeGrokAdapterV2,
-  makeXAiPromptCompletionRuntime,
-  normalizeXAiAcpToolCallState,
   registerXAiBackgroundTaskTracking,
   registerXAiSubagentFinished,
 } from "@t3tools/provider-grok/testing";
