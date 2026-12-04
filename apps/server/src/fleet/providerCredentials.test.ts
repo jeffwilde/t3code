@@ -5,8 +5,10 @@ import {
   ProviderInstanceId,
   type FleetOperation,
   type ProviderAuthState,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -125,10 +127,27 @@ const twoHosts = (options: { alpha?: Partial<TestHostOptions>; beta?: Partial<Te
 /** The provider stores' seam over a host's settings, with the sign-in service recording installs. */
 const methodsRecording = (
   installs: Array<{ instanceId: string; methodId: string; secret: string }>,
+  // What the agent reports when it is checked again after the install (verify after apply).
+  afterInstall: {
+    readonly status: "authenticated" | "unauthenticated";
+    readonly message?: string;
+  } = {
+    status: "authenticated",
+  },
 ) =>
   ProviderCredentials.layerMethods.pipe(
     Layer.provide(
       Layer.mergeAll(
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          refreshInstance: (instanceId) =>
+            Effect.succeed([
+              {
+                instanceId,
+                auth: { status: afterInstall.status },
+                ...(afterInstall.message ? { message: afterInstall.message } : {}),
+              } as unknown as ServerProvider,
+            ]),
+        }),
         Layer.mock(ProviderAuthService.ProviderAuthService)({
           installStaticCredential: (input) =>
             Effect.sync(() => {
@@ -238,6 +257,47 @@ it.effect(
         { instanceId: CLAUDE, methodId: CLAUDE_SETUP_TOKEN_METHOD_ID, secret: SETUP_TOKEN },
       ]);
     }).pipe(Effect.scoped),
+);
+
+it.effect("a share is not done on a host whose agent still is not signed in after it", () =>
+  Effect.gen(function* () {
+    // rc11: p1 took the Codex binding and recorded "succeeded", yet its Codex was signed out.
+    const custodianContext = yield* Layer.build(CodexBroker.layerCustodian);
+    const custodian = Context.get(custodianContext, CodexBroker.CodexChatGptCustodian);
+    yield* custodian.register(CODEX, () => Effect.succeed(TOKENS));
+    const betaInstalls: Array<{ instanceId: string; methodId: string; secret: string }> = [];
+    const { owner, alpha, all } = yield* twoHosts({
+      alpha: {
+        providerLayer: ProviderCredentials.layerCustodian.pipe(
+          Layer.provide(Layer.merge(Layer.succeedContext(custodianContext), layerGrokCustodian)),
+        ),
+      },
+      beta: {
+        providerLayer: methodsRecording(betaInstalls, {
+          status: "unauthenticated",
+          message: "Codex CLI is not authenticated.",
+        }),
+      },
+    });
+    const granted = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-codex-unverified", kind: "credential.propagate", targets: all },
+      {
+        credentialId: "codex-chatgpt",
+        instanceId: CODEX,
+        methodId: "chatgpt-device-code",
+        mode: "fleet-brokered",
+        custodian: alpha.environmentId,
+        chatgptAccountId: "account-1",
+      },
+    );
+    assert.deepStrictEqual(phases(granted, all), ["succeeded", "needs-user"]);
+    assert.include(
+      Object.values(granted.hosts)[1]?.detail ?? "",
+      "the agent here is not signed in: Codex CLI is not authenticated.",
+    );
+  }).pipe(Effect.scoped),
 );
 
 it.effect("the Codex driver's broker client reaches the custodian's own login over the fleet", () =>

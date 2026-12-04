@@ -153,6 +153,16 @@ export class FleetCredentialMethods extends Context.Service<
     readonly bindBrokered: (
       grant: CredentialGrant,
     ) => Effect.Effect<"installed" | "locked", FleetError>;
+    /**
+     * After a credential is installed or bound: checks the agent again on this host. A step is
+     * recorded as succeeded only when the agent then reports itself signed in.
+     */
+    readonly verify?: (
+      grant: CredentialGrant,
+    ) => Effect.Effect<
+      { readonly signedIn: true } | { readonly signedIn: false; readonly reason: string },
+      FleetError
+    >;
   }
 >()("t3/fleet/FleetCredentials/FleetCredentialMethods") {}
 
@@ -391,7 +401,32 @@ export const make = Effect.gen(function* () {
       : Option.none<string>();
   });
 
+  /** A step that reports success only once the agent here says it is signed in (re-probed). */
+  const verifyAfterApply = Effect.fn("FleetCredentials.verifyAfterApply")(function* (
+    grant: CredentialGrant,
+    applied: StepResult,
+  ) {
+    if (applied.phase !== "succeeded") return applied;
+    const methods = yield* currentMethods;
+    const verify = Option.isSome(methods) ? methods.value.verify : undefined;
+    if (verify === undefined) return applied;
+    const checked = yield* verify(grant);
+    return checked.signedIn
+      ? applied
+      : step(
+          "needs-user",
+          `The sign-in was installed, but the agent here is not signed in: ${checked.reason}`,
+        );
+  });
+
   const install = Effect.fn("FleetCredentials.install")(function* (
+    grant: CredentialGrant,
+    secret: string,
+  ) {
+    return yield* verifyAfterApply(grant, yield* installUnverified(grant, secret));
+  });
+
+  const installUnverified = Effect.fn("FleetCredentials.installUnverified")(function* (
     grant: CredentialGrant,
     secret: string,
   ) {
@@ -573,9 +608,13 @@ export const make = Effect.gen(function* () {
       yield* write(entry);
       const self = yield* environment.getEnvironmentId;
       const methods = yield* currentMethods;
-      if (grant.custodian === self || Option.isNone(methods)) return step("succeeded");
+      if (grant.custodian === self) return step("succeeded");
+      // Never report a share applied before this host's agents can take it.
+      if (Option.isNone(methods)) {
+        return step("failed", "This host's agents were still starting. Share the sign-in again.");
+      }
       const bound = yield* methods.value.bindBrokered(grant);
-      return bound === "locked" ? LOCKED : step("succeeded");
+      return bound === "locked" ? LOCKED : yield* verifyAfterApply(grant, step("succeeded"));
     }
     if (grant.mode !== "fleet-replicable") {
       yield* write(entry);

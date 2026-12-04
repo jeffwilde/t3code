@@ -49,6 +49,7 @@ import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
   layerCustodian as CodexChatGptCustodianLayer,
   CODEX_BROKERED_METHOD_ID,
@@ -143,6 +144,7 @@ export const layerMethods = Layer.effect(
   Effect.gen(function* () {
     const settings = yield* ServerSettings.ServerSettingsService;
     const auth = yield* ProviderAuthService.ProviderAuthService;
+    const registry = yield* ProviderRegistry.ProviderRegistry;
     // The readers need the host's provider services; they run with the context this layer had.
     const context = yield* Effect.context<
       | ProviderHost.ProviderHost
@@ -242,6 +244,19 @@ export const layerMethods = Layer.effect(
       }),
       install: Effect.fn("FleetProviderCredentials.install")(function* (grant, secret) {
         return yield* install(grant.instanceId, grant.methodId, secret);
+      }),
+      // A provider's own probe, run again now, is the only proof the agent here is signed in.
+      verify: Effect.fn("FleetProviderCredentials.verify")(function* (grant) {
+        const providers = yield* registry.refreshInstance(grant.instanceId);
+        const provider = providers.find((entry) => entry.instanceId === grant.instanceId);
+        if (provider?.auth.status === "authenticated") return { signedIn: true as const };
+        return {
+          signedIn: false as const,
+          reason:
+            provider === undefined
+              ? "the agent is not set up on this host."
+              : (provider.message ?? `the agent reports "${provider.auth.status}".`),
+        };
       }),
       bindBrokered: Effect.fn("FleetProviderCredentials.bindBrokered")(function* (grant) {
         if (grant.custodian === undefined)
