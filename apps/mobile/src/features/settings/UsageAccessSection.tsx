@@ -1,6 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -17,20 +15,18 @@ import {
 import { msg, useGT } from "gt-react-native";
 import { useState } from "react";
 
-import { ProviderIcon } from "../../components/ProviderIcon";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isFleetBuild } from "../connection/fleetBuild";
 import { usageProviderKind } from "../usage/usageProviders";
 import { SettingsSection } from "./components/SettingsSection";
-import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
+import type { Agent } from "./agents";
 
 export interface UsageAccessTarget {
   readonly environmentId: EnvironmentId;
@@ -83,84 +79,62 @@ export function useSaveUsageAccess() {
   };
 }
 
-/** One usage switch per agent, saved to every host that has it. */
-export function UsageAccessSection() {
+/** The agent's one usage switch, saved to every host that has it. Absent for agents with no usage. */
+export function AgentUsageSection({ agent }: { readonly agent: Agent }) {
   const gt = useGT();
-  const { availableTargets } = useSettingsEnvironmentFilter();
-  const permitted = useEnvironmentsWithScope(availableTargets, AuthProvidersManageScope);
-  const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const save = useSaveUsageAccess();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const agents = new Map<
-    ProviderInstanceId,
-    {
-      label: string;
-      driver: ProviderDriverKind;
-      iconUrl: string | undefined;
-      hosts: UsageAccessTarget[];
-      on: boolean;
-    }
-  >();
-  for (const environment of availableTargets) {
-    if (!permitted.has(environment.environmentId)) continue;
-    for (const provider of providersByEnvironment.get(environment.environmentId) ?? []) {
-      if (!provider.enabled || usageProviderKind(provider.driver) === null) continue;
-      const on = isUsageAccessOn(
-        environment.serverConfig.settings.providerInstances[provider.instanceId]?.usageAccess,
-        isFleetBuild(),
-      );
-      const target = {
-        environmentId: environment.environmentId,
-        instanceId: provider.instanceId,
-        driver: provider.driver,
-      };
-      const agent = agents.get(provider.instanceId);
-      if (agent) {
-        agent.hosts.push(target);
-        agent.on = agent.on && on;
-      } else {
-        agents.set(provider.instanceId, {
-          label: resolveProviderInstanceDisplayName(provider),
-          driver: provider.driver,
-          iconUrl: provider.iconUrl,
-          hosts: [target],
-          on,
-        });
-      }
-    }
-  }
-  if (agents.size === 0) return null;
-
-  const toggle = async (hosts: readonly UsageAccessTarget[], on: boolean) => {
+  const permitted = useEnvironmentsWithScope(
+    agent.hosts.map((host) => host.environment),
+    AuthProvidersManageScope,
+  );
+  const hosts = agent.hosts.filter(
+    (host) =>
+      host.provider.enabled &&
+      usageProviderKind(host.provider.driver) !== null &&
+      permitted.has(host.environment.environmentId),
+  );
+  if (hosts.length === 0) return null;
+  const on = hosts.every((host) =>
+    isUsageAccessOn(
+      host.environment.serverConfig.settings.providerInstances[host.provider.instanceId]
+        ?.usageAccess,
+      isFleetBuild(),
+    ),
+  );
+  const toggle = async (value: boolean) => {
     setSaving(true);
     setError(null);
-    setError(await save(hosts, on ? "allowed" : "denied"));
+    setError(
+      await save(
+        hosts.map((host) => ({
+          environmentId: host.environment.environmentId,
+          instanceId: host.provider.instanceId,
+          driver: host.provider.driver,
+        })),
+        value ? "allowed" : "denied",
+      ),
+    );
     setSaving(false);
   };
-
   return (
     <>
       <SettingsSection title={gt({ context: "settings section title" })`Usage`}>
-        {[...agents].map(([instanceId, agent]) => (
-          <ListRowLayout
-            key={instanceId}
-            leading={<ProviderIcon provider={agent.driver} iconUrl={agent.iconUrl} size={20} />}
-            label={agent.label}
-            description={gt`T3 Code reads this agent's session history on your hosts to chart tokens and cost.`}
-            disabled={saving}
-            accessory={
-              <ThemedSwitch
-                accessibilityLabel={gt`Show usage for ${{ agent: agent.label }}`}
-                disabled={saving}
-                style={{ alignSelf: "center" }}
-                value={agent.on}
-                onValueChange={(value) => void toggle(agent.hosts, value)}
-              />
-            }
-          />
-        ))}
+        <ListRowLayout
+          label={gt`Show usage for this agent`}
+          description={gt`T3 Code reads this agent's session history on your hosts to chart tokens and cost.`}
+          disabled={saving}
+          accessory={
+            <ThemedSwitch
+              accessibilityLabel={gt`Show usage for ${{ agent: agent.label }}`}
+              disabled={saving}
+              style={{ alignSelf: "center" }}
+              value={on}
+              onValueChange={(value) => void toggle(value)}
+            />
+          }
+        />
       </SettingsSection>
       {error ? <ErrorBanner message={error} /> : null}
     </>

@@ -23,9 +23,11 @@ const mocks = vi.hoisted(() => ({
     cancel: vi.fn(async () => ({ _tag: "Success" as const })),
     logout: vi.fn(async () => ({ _tag: "Success" as const })),
     remove: vi.fn(async () => ({ _tag: "Success" as const })),
+    mutate: vi.fn(async () => ({ _tag: "Success" as const })),
   },
   targets: [] as unknown[],
   fleetSignIn: null as unknown,
+  navigate: vi.fn(),
 }));
 
 function renderValue(value: unknown): string {
@@ -57,7 +59,17 @@ function renderTree(tree: unknown, vars: unknown): string {
 }
 
 /** Tagged templates, lowered calls, and `{ $_hash, $_tree }` messages. */
-function format(strings: unknown, ...values: unknown[]) {
+function format(strings: unknown, ...values: unknown[]): unknown {
+  // `gt({ context })` returns the tag itself.
+  if (
+    strings !== null &&
+    typeof strings === "object" &&
+    !Array.isArray(strings) &&
+    !("$_tree" in strings) &&
+    "context" in strings
+  ) {
+    return format;
+  }
   if (strings !== null && typeof strings === "object" && "$_tree" in strings) {
     return renderTree(strings.$_tree, values[0]);
   }
@@ -136,6 +148,7 @@ vi.mock("../../state/server", () => ({
     completeProviderAuth: { name: "complete" },
     cancelProviderAuth: { name: "cancel" },
     logoutProviderAuth: { name: "logout" },
+    mutateProviderInstance: { name: "mutate" },
     removeProviderAuthMethod: {
       name: "remove",
       permissionAtom: () => ({ kind: "permission" }),
@@ -176,15 +189,18 @@ vi.mock("../../components/ui/ControlPill", () => ({
 vi.mock("../../components/ui/ListActionRow", () => ({
   ListActionRow: ({
     label,
+    description,
     disabled,
     onPress,
   }: {
     label: string;
+    description?: string;
     disabled?: boolean;
     onPress?: () => void;
   }) => (
     <button aria-label={label} disabled={disabled} onClick={onPress}>
       {label}
+      {description ? <span>{description}</span> : null}
     </button>
   ),
 }));
@@ -208,14 +224,21 @@ vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
   }),
 }));
 vi.mock("./settings-environment-filter", () => ({
-  useSettingsEnvironmentFilter: () => ({ selectedTargets: mocks.targets }),
+  useSettingsEnvironmentFilter: () => ({
+    selectedTargets: mocks.targets,
+    availableTargets: mocks.targets,
+  }),
 }));
 vi.mock("./ClaudeAccounts", () => ({
   AddClaudeAccount: () => null,
   ClaudeAccount: () => null,
 }));
 vi.mock("./SubscriptionSignInSheet", () => ({ SubscriptionSignInSheet: () => null }));
-vi.mock("./UsageAccessSection", () => ({ UsageAccessSection: () => null }));
+vi.mock("./UsageAccessSection", () => ({ AgentUsageSection: () => null }));
+vi.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({ navigate: mocks.navigate }),
+}));
+vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
 vi.mock("./FleetAttentionSection", () => ({ FleetAttentionSection: () => null }));
 vi.mock("./FleetOperations", () => ({
   FleetOperationCard: () => null,
@@ -235,6 +258,7 @@ vi.mock("../terminal/NativeTerminalSurface", () => ({
   },
 }));
 
+import { SettingsAgentDetailRouteScreen } from "./SettingsAgentDetailRouteScreen.tsx";
 import { SettingsProviderAccountsRouteScreen } from "./SettingsProviderAccountsRouteScreen.tsx";
 
 const USER_CODE = "TEST-CODE";
@@ -286,19 +310,26 @@ function target(environmentId: string, label: string) {
   };
 }
 
-async function renderScreen() {
+/** An agent's screen, or the Agents list without one. */
+async function renderScreen(agentKey?: string) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
+  const screen = () =>
+    agentKey === undefined ? (
+      <SettingsProviderAccountsRouteScreen />
+    ) : (
+      <SettingsAgentDetailRouteScreen route={{ params: { agentKey } } as never} />
+    );
   await act(async () => {
-    root.render(<SettingsProviderAccountsRouteScreen />);
+    root.render(screen());
   });
   return {
     container,
     async rerender() {
       await act(async () => {
-        root.render(<SettingsProviderAccountsRouteScreen />);
+        root.render(screen());
       });
     },
     async unmount() {
@@ -365,7 +396,7 @@ describe("Android host sign-in", () => {
         },
       }),
     );
-    const screen = await renderScreen();
+    const screen = await renderScreen("codex");
     expect(screen.container.textContent).toContain("Nix host");
     expect(screen.container.textContent).toContain(USER_CODE);
     await act(async () => {
@@ -397,7 +428,7 @@ describe("Android host sign-in", () => {
     );
     await screen.rerender();
     expect(screen.container.textContent).toContain("Signed in");
-    const accountRow = button(screen.container, "Codex, Nix host · Signed in");
+    const accountRow = button(screen.container, "Nix host, Signed in");
     expect(accountRow.textContent).toContain("••••••@••••••");
     expect(accountRow.textContent).not.toContain("fixture-codex@example.com");
     await act(async () => {
@@ -421,7 +452,7 @@ describe("Android host sign-in", () => {
         ],
       }),
     );
-    const screen = await renderScreen();
+    const screen = await renderScreen("codex");
     expect(screen.container.textContent).toContain("Managed host");
     expect(screen.container.textContent).toContain(
       "This host does not offer device-code sign-in from the phone.",
@@ -461,7 +492,7 @@ describe("Android host sign-in", () => {
         interaction: { type: "terminal", id: "interaction-claude", output: PROMPT },
       }),
     );
-    const screen = await renderScreen();
+    const screen = await renderScreen("claudeAgent");
     expect(
       screen.container
         .querySelector("[data-sign-in-terminal]")
@@ -510,7 +541,7 @@ describe("Android host sign-in", () => {
         interaction: { type: "terminal", id: "interaction-claude", output: PROMPT },
       }),
     );
-    const screen = await renderScreen();
+    const screen = await renderScreen("claudeAgent");
     expect(screen.container.querySelector("[data-sign-in-terminal]")).toBeNull();
     expect(screen.container.textContent).toContain("cannot attach to the host prompt");
     expect(screen.container.textContent).not.toContain("Return to sign-in");
@@ -542,7 +573,7 @@ describe("Android host sign-in", () => {
       },
     ];
     mocks.auth.set("claude-fleet", auth({ instanceId: "claude-fleet", methods }));
-    const screen = await renderScreen();
+    const screen = await renderScreen("claudeAgent");
     await act(async () => {
       button(screen.container, "Sign in to Claude").dispatchEvent(
         new MouseEvent("click", { bubbles: true }),
@@ -644,7 +675,7 @@ describe("Android host sign-in", () => {
 
     it("signs in on the coordinator only, then shares that sign-in with the other hosts", async () => {
       const fleetSignIn = fleetOfTwo(0);
-      const screen = await renderScreen();
+      const screen = await renderScreen("claudeAgent");
       expect(screen.container.textContent).toContain("Sign in once. RoboCode shares it with");
       expect(screen.container.textContent).not.toContain("Another host needs its own sign-in");
       // One Sign in for the agent: the coordinator's. p1 waits for the shared sign-in.
@@ -670,7 +701,7 @@ describe("Android host sign-in", () => {
 
     it("offers to share an existing sign-in, and keeps each host's own sign-in as the fallback", async () => {
       const fleetSignIn = fleetOfTwo(1);
-      const screen = await renderScreen();
+      const screen = await renderScreen("claudeAgent");
       expect(screen.container.textContent).toContain("Shared with 1 of 2 hosts.");
       await act(async () => {
         button(screen.container, "Share with the other").dispatchEvent(
@@ -688,7 +719,7 @@ describe("Android host sign-in", () => {
     it("signs in host by host when the agent cannot share", async () => {
       fleetOfTwo(0);
       mocks.fleetSignIn = { ...(mocks.fleetSignIn as object), plan: { kind: "per-host" } };
-      const screen = await renderScreen();
+      const screen = await renderScreen("claudeAgent");
       expect(screen.container.textContent).toContain(
         "This agent keeps its sign-in on each host. Sign in on each host below.",
       );
@@ -702,7 +733,6 @@ describe("Android host sign-in", () => {
 
   describe("text that sends the user out of the app", () => {
     const DOCS = "No in-app sign-in advertised. Follow the provider's docs to finish setup.";
-    const ELSEWHERE = "Configure a provider with in-app sign-in in web or desktop Settings.";
     function externalSetupHost() {
       const registry = provider({ instanceId: "registry", driver: "acpRegistry" });
       registry.setup = {
@@ -710,21 +740,15 @@ describe("Android host sign-in", () => {
         canInstall: false,
         documentationUrl: "https://docs.example.invalid/setup",
       };
-      const cursor = provider({ instanceId: "cursor", driver: "cursor" });
-      cursor.setup = { canAuthenticate: false, canInstall: false };
-      mocks.targets = [target("nix-host", "Nix host"), target("managed-host", "Other host")];
-      mocks.providers = new Map([
-        ["nix-host", [registry]],
-        ["managed-host", [cursor]],
-      ]);
+      mocks.targets = [target("nix-host", "Nix host")];
+      mocks.providers = new Map([["nix-host", [registry]]]);
       mocks.auth.set("registry", auth({ instanceId: "registry", methods: [] }));
     }
 
     it("stays as upstream wrote it outside a fleet build", async () => {
       externalSetupHost();
-      const screen = await renderScreen();
+      const screen = await renderScreen("acpRegistry:registry");
       expect(screen.container.textContent).toContain(DOCS);
-      expect(screen.container.textContent).toContain(ELSEWHERE);
       button(screen.container, "Docs");
       await screen.unmount();
     });
@@ -732,13 +756,96 @@ describe("Android host sign-in", () => {
     it("is not reachable in a fleet build", async () => {
       mocks.fleet = true;
       externalSetupHost();
-      const screen = await renderScreen();
+      const screen = await renderScreen("acpRegistry:registry");
       const text = screen.container.textContent ?? "";
       expect(text).not.toContain(DOCS);
-      expect(text).not.toContain(ELSEWHERE);
       expect(text).toContain("This host has no sign-in the app can run yet.");
-      expect(text).toContain("No agent on this host offers a sign-in.");
       expect(() => button(screen.container, "Docs")).toThrow();
+      await screen.unmount();
+    });
+  });
+
+  describe("an agent's screen", () => {
+    it("turns Mistral on for every host, including the switch inside its config", async () => {
+      mocks.targets = [
+        {
+          ...target("nix-host", "apex"),
+          serverConfig: {
+            managedPolicy: undefined,
+            settings: {
+              providerInstances: {
+                mistral: { driver: "mistral", config: { enabled: false, allowance: "vibe" } },
+              },
+            },
+          },
+        },
+      ];
+      mocks.providers = new Map([
+        [
+          "nix-host",
+          [{ ...provider({ instanceId: "mistral", driver: "mistral" }), enabled: false }],
+        ],
+      ]);
+      const screen = await renderScreen("mistral");
+      await act(async () => {
+        button(screen.container, "Turn on").dispatchEvent(
+          new MouseEvent("click", { bubbles: true }),
+        );
+        await Promise.resolve();
+      });
+      expect(mocks.commands.mutate).toHaveBeenCalledWith({
+        environmentId: EnvironmentId.make("nix-host"),
+        input: {
+          patch: {},
+          providerInstanceMutation: {
+            operation: "upsert",
+            instanceId: ProviderInstanceId.make("mistral"),
+            instance: {
+              driver: "mistral",
+              enabled: true,
+              config: { enabled: true, allowance: "vibe" },
+            },
+          },
+        },
+      });
+      await screen.unmount();
+    });
+  });
+
+  describe("the Agents list", () => {
+    it("shows one row per agent with its status, and keeps agents off everywhere apart", async () => {
+      mocks.targets = [target("nix-host", "apex"), target("managed-host", "p1")];
+      mocks.providers = new Map([
+        [
+          "nix-host",
+          [
+            provider({ instanceId: "codex", driver: "codex", auth: { status: "authenticated" } }),
+            { ...provider({ instanceId: "mistral", driver: "mistral" }), enabled: false },
+          ],
+        ],
+        [
+          "managed-host",
+          [
+            provider({ instanceId: "codex", driver: "codex" }),
+            { ...provider({ instanceId: "mistral", driver: "mistral" }), enabled: false },
+          ],
+        ],
+      ]);
+      const screen = await renderScreen();
+      const text = screen.container.textContent ?? "";
+      expect(text).toContain("Signed in on 1 of 2 hosts");
+      expect(text).toContain("Show agents that are not set up");
+      // Off everywhere: collapsed until asked for, and never a sign-in.
+      expect(text).not.toContain("Turned off");
+      await act(async () => {
+        button(screen.container, "Show").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(screen.container.textContent).toContain("Turned off");
+      expect(() => button(screen.container, "Sign in")).toThrow();
+      await act(async () => {
+        button(screen.container, "Codex").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(mocks.navigate).toHaveBeenCalledWith("SettingsAgentDetail", { agentKey: "codex" });
       await screen.unmount();
     });
   });

@@ -3,6 +3,7 @@ import {
   fleetAttentionCopy,
   type FleetAttentionItem,
 } from "@t3tools/client-runtime/fleet";
+import { useNavigation } from "@react-navigation/native";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
@@ -54,7 +55,10 @@ function AttentionRow({
   const gt = useGT();
   const messages = useMessages();
   const locale = useLocale();
+  const navigation = useNavigation();
   const startRepair = useStartRepair();
+  // A sign-in's steps show on the host's row inside the agent's screen.
+  const openAgent = () => navigation.navigate("SettingsAgentDetail", { agentKey: item.driver });
   const startSignIn = useAtomCommand(serverEnvironment.startProviderAuth, {
     reportFailure: false,
   });
@@ -74,17 +78,18 @@ function AttentionRow({
     switch (copy.action) {
       case "sign-in":
         void fleetSignIn?.signIn();
+        openAgent();
         return;
       case "share-sign-in":
         fleetSignIn?.shareNow();
         return;
       case "sign-in-on-host":
-        // The host's own row below shows the steps of the sign-in this starts.
         if (item.instanceId === undefined) return;
         void startSignIn({
           environmentId: first.environmentId,
           input: { instanceId: item.instanceId, interactionKinds: PHONE_INTERACTION_KINDS },
         });
+        openAgent();
         return;
       case "install":
       case "update":
