@@ -68,9 +68,7 @@ const FLEET_DESKTOP_APP_ID = "ai.robo.t3code.fleet";
 const FLEET_DESKTOP_PRODUCT_NAME = "RoboCode";
 
 /** A fleet package must not reuse the vendor app id or claim the vendor URL scheme. */
-export function resolvePackagedDesktopIdentity(
-  env: Readonly<Record<string, string | undefined>>,
-): {
+export function resolvePackagedDesktopIdentity(env: Readonly<Record<string, string | undefined>>): {
   readonly appId: string;
   readonly productName: string | undefined;
   readonly protocolSchemes: readonly string[];

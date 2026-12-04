@@ -147,9 +147,7 @@ export function sessionGrantsScope(
 export function sessionHasLegacyPermissions(session: SessionGrantInput): boolean {
   const permissions = session.permissions;
   return (
-    session.authenticated &&
-    permissions !== undefined &&
-    permissions.includes(AuthReviewWriteScope)
+    session.authenticated && permissions !== undefined && permissions.includes(AuthReviewWriteScope)
   );
 }
 

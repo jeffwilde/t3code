@@ -149,6 +149,8 @@ export const DEFAULT_MODEL_BY_PROVIDER: Partial<Record<ProviderDriverKind, strin
   [CODEX_DRIVER_KIND]: DEFAULT_MODEL,
   [CLAUDE_DRIVER_KIND]: "claude-opus-5-5",
   [CURSOR_DRIVER_KIND]: "auto",
+  // Product slug meaning the current session model, never an ACP model id.
+  [GROK_DRIVER_KIND]: "grok-build",
   [FX_DRIVER_KIND]: "default",
   // Keeps the Kiro session's current model; real models come from its `model` config option.
   [KIRO_DRIVER_KIND]: "default",
@@ -202,9 +204,9 @@ export const PROVIDER_DISPLAY_NAMES: Partial<Record<ProviderDriverKind, string>>
   [ProviderDriverKind.make("antigravity")]: "Antigravity",
   [CODEX_DRIVER_KIND]: "Codex",
   [CLAUDE_DRIVER_KIND]: "Claude",
-  [CURSOR_DRIVER_KIND]: "Grok Build",
-  // Retired; the name only labels old threads.
-  [GROK_DRIVER_KIND]: "Grok Build (retired)",
+  // Cursor's own backend; it needs a Cursor plan. Grok Build is xAI's own CLI below.
+  [CURSOR_DRIVER_KIND]: "Cursor",
+  [GROK_DRIVER_KIND]: "Grok Build",
   [FX_DRIVER_KIND]: "fx",
   [KIRO_DRIVER_KIND]: "Kiro",
   [ProviderDriverKind.make("mistral")]: "Mistral Vibe",

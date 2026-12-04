@@ -25,7 +25,12 @@ const FLEET_SUBJECT = /^(?:google:[a-f0-9]{64}|robo:[A-Za-z0-9_-]{16,64})$/;
 function httpsOrigin(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.origin === value && url.username === "" && url.password === "";
+    return (
+      url.protocol === "https:" &&
+      url.origin === value &&
+      url.username === "" &&
+      url.password === ""
+    );
   } catch {
     return false;
   }
@@ -46,7 +51,12 @@ export function decodeFleetIdentity(
   nowMs: number,
   audience: string,
 ): VerifiedFleetIdentity | null {
-  if (raw.length === 0 || raw.length > 1024 || !Number.isSafeInteger(nowMs) || !httpsOrigin(audience)) {
+  if (
+    raw.length === 0 ||
+    raw.length > 1024 ||
+    !Number.isSafeInteger(nowMs) ||
+    !httpsOrigin(audience)
+  ) {
     return null;
   }
   let parsed: unknown;

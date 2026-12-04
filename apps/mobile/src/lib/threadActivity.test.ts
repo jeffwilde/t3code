@@ -1606,11 +1606,9 @@ describe("buildThreadFeed", () => {
     ).toBe(true);
     const zen = deriveThreadFeedPresentation(
       buildThreadFeed(
-        [
-          userMessage(startedAt),
-          runningThought,
-          assistantMessage("2026-06-20T00:00:03.000Z"),
-        ].map((item, index) => projected(item, index)),
+        [userMessage(startedAt), runningThought, assistantMessage("2026-06-20T00:00:03.000Z")].map(
+          (item, index) => projected(item, index),
+        ),
       ),
       run,
       new Set(),

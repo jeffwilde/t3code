@@ -33,11 +33,14 @@ it("redeems one verified code and keeps only its hash", async () => {
     audience,
     nowMs,
     minter,
-    fetchJwks: async () => new Response(JSON.stringify({ keys: [publicJwk(key)] }), { status: 200 }),
+    fetchJwks: async () =>
+      new Response(JSON.stringify({ keys: [publicJwk(key)] }), { status: 200 }),
   });
   expect(issued?.subject).toBe(subject);
   expect(issued?.code).toBe("a".repeat(32));
-  const digest = NodeCrypto.createHash("sha256").update(issued?.code ?? "").digest("hex");
+  const digest = NodeCrypto.createHash("sha256")
+    .update(issued?.code ?? "")
+    .digest("hex");
   expect(JSON.stringify(minter)).not.toContain(issued?.code);
   expect(digest).not.toBe(issued?.code);
   expect(minter.redeem({ code: issued?.code ?? "", subject, nowMs: nowMs + 1_000 })).toBe(true);

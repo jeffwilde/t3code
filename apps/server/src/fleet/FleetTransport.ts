@@ -263,7 +263,12 @@ export const layerHttp = Layer.effect(
         custodian: EnvironmentId,
         request: FleetCredentialBrokerRequest,
       ) {
-        return yield* call(custodian, FLEET_PATHS.broker, request, FleetCredentialBrokerResultSchema);
+        return yield* call(
+          custodian,
+          FLEET_PATHS.broker,
+          request,
+          FleetCredentialBrokerResultSchema,
+        );
       }),
     });
   }),

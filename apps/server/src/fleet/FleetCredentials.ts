@@ -82,7 +82,10 @@ type StepResult = FleetLedger.FleetStepResult;
 export interface CredentialSummary {
   readonly credential: FleetHostCredential;
   /** Removed hosts that keep this credential or tokens from it, until it is rotated (7.9). */
-  readonly exposedTo: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly since: string }>;
+  readonly exposedTo: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly since: string;
+  }>;
 }
 
 const ENV_METHOD = /^env:([A-Za-z_][A-Za-z0-9_]{0,127})$/;
@@ -138,7 +141,9 @@ export class FleetCredentialMethods extends Context.Service<
       secret: Redacted.Redacted<string>,
     ) => Effect.Effect<"installed" | "locked", FleetError>;
     /** A member of a brokered grant starts asking the custodian the grant names. */
-    readonly bindBrokered: (grant: CredentialGrant) => Effect.Effect<"installed" | "locked", FleetError>;
+    readonly bindBrokered: (
+      grant: CredentialGrant,
+    ) => Effect.Effect<"installed" | "locked", FleetError>;
   }
 >()("t3/fleet/FleetCredentials/FleetCredentialMethods") {}
 
@@ -339,7 +344,8 @@ export const make = Effect.gen(function* () {
       if (!entry.holders.includes(environmentId)) continue;
       // A removed host keeps what it held: a key, or brokered tokens until they expire (7.9).
       const exposed =
-        environmentId === self || (entry.exposedTo ?? []).some((e) => e.environmentId === environmentId)
+        environmentId === self ||
+        (entry.exposedTo ?? []).some((e) => e.environmentId === environmentId)
           ? entry.exposedTo
           : [...(entry.exposedTo ?? []), { environmentId, since }];
       yield* write({
@@ -398,7 +404,8 @@ export const make = Effect.gen(function* () {
           const installed = yield* provider.value.install(grant, Redacted.make(secret));
           return installed === "locked" ? LOCKED : step("succeeded");
         }
-        if (name === undefined) return step("skipped", "This host cannot install that kind of credential yet.");
+        if (name === undefined)
+          return step("skipped", "This host cannot install that kind of credential yet.");
         const instance = yield* instanceOf(grant.instanceId);
         const base: ProviderInstanceConfig = instance ?? {
           driver: grant.instanceId as unknown as ProviderInstanceConfig["driver"],
@@ -704,7 +711,9 @@ export const make = Effect.gen(function* () {
       // The fingerprint this host holds, so holders see who still needs the credential (7.3).
       const held =
         grant.mode === "fleet-replicable"
-          ? Option.map(yield* localValue(grant), (value) => credentialFingerprint(grant.methodId, value))
+          ? Option.map(yield* localValue(grant), (value) =>
+              credentialFingerprint(grant.methodId, value),
+            )
           : Option.none<string>();
       out.push({
         credential: {
@@ -720,7 +729,9 @@ export const make = Effect.gen(function* () {
       });
     }
     // Stable order for records: the store lists documents by hashed name.
-    return out.toSorted((a, b) => a.credential.credentialId.localeCompare(b.credential.credentialId));
+    return out.toSorted((a, b) =>
+      a.credential.credentialId.localeCompare(b.credential.credentialId),
+    );
   }).pipe(Effect.withSpan("FleetCredentials.summaries"));
 
   const refuseBroker = (detail: string) => Effect.fail(new BrokerRefused({ detail }));

@@ -1,6 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { CatalogReencryptError, reencryptCatalog, type CatalogCipherIdentity } from "./catalogReencrypt.ts";
+import {
+  CatalogReencryptError,
+  reencryptCatalog,
+  type CatalogCipherIdentity,
+} from "./catalogReencrypt.ts";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -54,7 +58,10 @@ describe("catalog re-encryption", () => {
       caught = error;
     }
     assert.instanceOf(caught, CatalogReencryptError);
-    assert.equal(caught instanceof CatalogReencryptError && caught.reason, "destination-unreadable");
+    assert.equal(
+      caught instanceof CatalogReencryptError && caught.reason,
+      "destination-unreadable",
+    );
     assert.equal(source.decrypt(sourceCiphertext), plaintext);
   });
 
@@ -74,7 +81,10 @@ describe("catalog re-encryption", () => {
       caught = error;
     }
     assert.instanceOf(caught, CatalogReencryptError);
-    assert.equal(caught instanceof CatalogReencryptError && caught.reason, "destination-unreadable");
+    assert.equal(
+      caught instanceof CatalogReencryptError && caught.reason,
+      "destination-unreadable",
+    );
     assert.equal(source.decrypt(sourceCiphertext), plaintext);
   });
 

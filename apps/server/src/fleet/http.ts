@@ -58,7 +58,9 @@ const decodeProposal = Schema.decodeUnknownOption(FleetApprovalPayload);
 export const FLEET_BUDGETS = { pinned: 600, unpinned: 30 } as const;
 const WINDOW_MS = 60_000;
 
-type Caller = { readonly _tag: "pinned"; readonly id: EnvironmentId } | { readonly _tag: "unpinned" };
+type Caller =
+  | { readonly _tag: "pinned"; readonly id: EnvironmentId }
+  | { readonly _tag: "unpinned" };
 
 const forbidden = (message: string) => new EnvironmentHttpForbiddenError({ message });
 const unauthorized = (message: string) => new EnvironmentHttpUnauthorizedError({ message });
@@ -79,8 +81,7 @@ const makeBudget = (limit: number) =>
     }),
   );
 
-const refuse = () =>
-  Effect.fail(forbidden("This host does not accept fleet links."));
+const refuse = () => Effect.fail(forbidden("This host does not accept fleet links."));
 
 /**
  * Host-to-host fleet API. A host without the fleet core refuses every call before reading any
@@ -166,7 +167,12 @@ export const layer = HttpApiBuilder.group(
           const message = args.payload;
           let input: FleetDelivery.FleetDeliveryInput;
           if ("approval" in message) {
-            input = { _tag: "approval", approval: message.approval, envelope: message.envelope, from };
+            input = {
+              _tag: "approval",
+              approval: message.approval,
+              envelope: message.envelope,
+              from,
+            };
           } else {
             const { proposedBy, ...statement } = message.proposal;
             const payload = decodeProposal(statement);

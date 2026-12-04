@@ -47,7 +47,10 @@ import {
   encodeCodexBrokerBinding,
   encodeCodexBrokeredTokens,
 } from "../provider/CodexChatGptBroker.ts";
-import { CLAUDE_SETUP_TOKEN_METHOD_ID, readClaudeOAuthToken } from "../provider/ClaudeSetupToken.ts";
+import {
+  CLAUDE_SETUP_TOKEN_METHOD_ID,
+  readClaudeOAuthToken,
+} from "../provider/ClaudeSetupToken.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { credentialFingerprint } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
@@ -189,7 +192,8 @@ export const layerMethods = Layer.effect(
         return yield* install(grant.instanceId, grant.methodId, secret);
       }),
       bindBrokered: Effect.fn("FleetProviderCredentials.bindBrokered")(function* (grant) {
-        if (grant.custodian === undefined) return yield* failed("A brokered grant names its custodian.");
+        if (grant.custodian === undefined)
+          return yield* failed("A brokered grant names its custodian.");
         const binding = encodeCodexBrokerBinding({
           custodian: grant.custodian,
           credentialId: grant.credentialId,
@@ -208,7 +212,11 @@ export const layerCustodian = Layer.effect(
     return FleetCredentials.FleetBrokerCustodian.of({
       issue: Effect.fn("FleetBrokerCustodian.issue")(function* (input) {
         const tokens = yield* custodian
-          .issue({ instanceId: input.grant.instanceId, requester: input.requester, reason: input.reason })
+          .issue({
+            instanceId: input.grant.instanceId,
+            requester: input.requester,
+            reason: input.reason,
+          })
           .pipe(Effect.mapError(asFleetError));
         return { token: Redacted.make(encodeCodexBrokeredTokens(tokens)) };
       }),
@@ -257,13 +265,11 @@ const layerBrokerClientOverRelay = Layer.effect(
         }
         const answer = yield* credentials.value
           .fetchBrokered(request.credentialId, request.reason)
-          .pipe(
-            Effect.mapError((error) =>
-              notLinked(request.instanceId, error.detail),
-            ),
-          );
+          .pipe(Effect.mapError((error) => notLinked(request.instanceId, error.detail)));
         return yield* decodeCodexBrokeredTokens(Redacted.value(answer.token)).pipe(
-          Effect.mapError(() => notLinked(request.instanceId, "The custodian's answer was not valid.")),
+          Effect.mapError(() =>
+            notLinked(request.instanceId, "The custodian's answer was not valid."),
+          ),
         );
       }),
     });

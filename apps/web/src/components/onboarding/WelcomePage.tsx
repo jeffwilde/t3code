@@ -284,78 +284,78 @@ export function WelcomePage({
 
   const setup = (
     <>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              <T>Welcome to T3 Code</T>
-            </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              <T>
-                Setting up{" "}
-                <span className="text-foreground">
-                  <Var>{label}</Var>
-                </span>
-                .
-              </T>
-            </p>
-            <div className="mt-10 border-t border-border/60">
-              <AgentsSection
-                environmentId={environmentId}
-                label={label}
-                isPrimary={isPrimary}
-                onImportSourceEnabled={() => scans[0]?.refresh()}
-              />
-              <div id={`projects:${environmentId}`}>
-                {scanRequested ? (
-                  <ProjectsSection
-                    environmentId={environmentId}
-                    scan={scans[0]}
-                    projectImport={projectImport}
-                    isImporting={isImporting}
-                    initiallyReviewing={reviewProjects}
-                  />
-                ) : (
-                  <FindProjectsSection
-                    environmentId={environmentId}
-                    disabled={isImporting}
-                    onFind={() => setScanRequested(true)}
-                  />
-                )}
-              </div>
-              {showPhone ? <PhoneSection environmentId={environmentId} /> : null}
-            </div>
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              {agentReady ? (
-                <span />
-              ) : (
-                <Button variant="ghost-muted" disabled={isImporting} onClick={start}>
-                  <T>Start without an agent</T>
-                </Button>
-              )}
-              <div className="flex items-center gap-3">
-                {agentReady ? null : (
-                  <span className="text-xs text-muted-foreground">
-                    <T>Set up one agent to start.</T>
-                  </span>
-                )}
-                <Button disabled={!agentReady || isImporting} onClick={start}>
-                  {isImporting
-                    ? selected.length > 0
-                      ? gt`Importing…`
-                      : gt`Starting…`
-                    : newCount > 0
-                      ? gt`${plural(
-                          { count: newCount },
-                          {
-                            one: part`Import ${{ count: newCount }} project and start`,
-                            other: part`Import ${{ count: newCount }} projects and start`,
-                          },
-                        )}`
-                      : selected.length > 0
-                        ? gt`Import threads and start`
-                        : gt({ context: "verb, finishes setup" })`Start`}
-                </Button>
-              </div>
-            </div>
-            <TelemetryNotice environmentId={environmentId} />
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+        <T>Welcome to T3 Code</T>
+      </h1>
+      <p className="mt-1.5 text-sm text-muted-foreground">
+        <T>
+          Setting up{" "}
+          <span className="text-foreground">
+            <Var>{label}</Var>
+          </span>
+          .
+        </T>
+      </p>
+      <div className="mt-10 border-t border-border/60">
+        <AgentsSection
+          environmentId={environmentId}
+          label={label}
+          isPrimary={isPrimary}
+          onImportSourceEnabled={() => scans[0]?.refresh()}
+        />
+        <div id={`projects:${environmentId}`}>
+          {scanRequested ? (
+            <ProjectsSection
+              environmentId={environmentId}
+              scan={scans[0]}
+              projectImport={projectImport}
+              isImporting={isImporting}
+              initiallyReviewing={reviewProjects}
+            />
+          ) : (
+            <FindProjectsSection
+              environmentId={environmentId}
+              disabled={isImporting}
+              onFind={() => setScanRequested(true)}
+            />
+          )}
+        </div>
+        {showPhone ? <PhoneSection environmentId={environmentId} /> : null}
+      </div>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        {agentReady ? (
+          <span />
+        ) : (
+          <Button variant="ghost-muted" disabled={isImporting} onClick={start}>
+            <T>Start without an agent</T>
+          </Button>
+        )}
+        <div className="flex items-center gap-3">
+          {agentReady ? null : (
+            <span className="text-xs text-muted-foreground">
+              <T>Set up one agent to start.</T>
+            </span>
+          )}
+          <Button disabled={!agentReady || isImporting} onClick={start}>
+            {isImporting
+              ? selected.length > 0
+                ? gt`Importing…`
+                : gt`Starting…`
+              : newCount > 0
+                ? gt`${plural(
+                    { count: newCount },
+                    {
+                      one: part`Import ${{ count: newCount }} project and start`,
+                      other: part`Import ${{ count: newCount }} projects and start`,
+                    },
+                  )}`
+                : selected.length > 0
+                  ? gt`Import threads and start`
+                  : gt({ context: "verb, finishes setup" })`Start`}
+          </Button>
+        </div>
+      </div>
+      <TelemetryNotice environmentId={environmentId} />
     </>
   );
   if (embedded) {
@@ -379,7 +379,6 @@ export function WelcomePage({
     </SidebarInset>
   );
 }
-
 
 function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const messages = useMessages();

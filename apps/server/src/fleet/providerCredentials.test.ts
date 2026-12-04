@@ -17,7 +17,10 @@ import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
-import { CLAUDE_OAUTH_TOKEN_ENV, CLAUDE_SETUP_TOKEN_METHOD_ID } from "../provider/ClaudeSetupToken.ts";
+import {
+  CLAUDE_OAUTH_TOKEN_ENV,
+  CLAUDE_SETUP_TOKEN_METHOD_ID,
+} from "../provider/ClaudeSetupToken.ts";
 import * as CodexBroker from "../provider/CodexChatGptBroker.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -93,7 +96,11 @@ const phases = (operation: FleetOperation, hosts: ReadonlyArray<TestHost>) =>
 const twoHosts = (options: { alpha?: Partial<TestHostOptions>; beta?: Partial<TestHostOptions> }) =>
   Effect.gen(function* () {
     const network = new InProcessFleetNetwork();
-    const alpha = yield* makeTestHost(network, { name: "alpha", transport: "http", ...options.alpha });
+    const alpha = yield* makeTestHost(network, {
+      name: "alpha",
+      transport: "http",
+      ...options.alpha,
+    });
     const beta = yield* makeTestHost(network, { name: "beta", transport: "http", ...options.beta });
     const all = [alpha, beta];
     const owner = makeTestOwner();
@@ -108,7 +115,9 @@ const twoHosts = (options: { alpha?: Partial<TestHostOptions>; beta?: Partial<Te
   });
 
 /** The provider stores' seam over a host's settings, with the sign-in service recording installs. */
-const methodsRecording = (installs: Array<{ instanceId: string; methodId: string; secret: string }>) =>
+const methodsRecording = (
+  installs: Array<{ instanceId: string; methodId: string; secret: string }>,
+) =>
   ProviderCredentials.layerMethods.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -135,12 +144,24 @@ const methodsRecording = (installs: Array<{ instanceId: string; methodId: string
   );
 
 it("routes each shared method to its provider's store by driver, never by method id alone", () => {
-  const grant = (methodId: string, mode: FleetCredentials.CredentialGrant["mode"] = "fleet-replicable") =>
+  const grant = (
+    methodId: string,
+    mode: FleetCredentials.CredentialGrant["mode"] = "fleet-replicable",
+  ) =>
     ({ credentialId: "c", instanceId: CLAUDE, methodId, mode }) as FleetCredentials.CredentialGrant;
-  assert.strictEqual(ProviderCredentials.providerMethodOf("claudeAgent", grant("claude-setup-token")), "claude");
+  assert.strictEqual(
+    ProviderCredentials.providerMethodOf("claudeAgent", grant("claude-setup-token")),
+    "claude",
+  );
   assert.strictEqual(ProviderCredentials.providerMethodOf("cursor", grant("browser")), "cursor");
-  assert.strictEqual(ProviderCredentials.providerMethodOf("claudeAgent", grant("browser")), undefined);
-  assert.strictEqual(ProviderCredentials.providerMethodOf("mistral", grant("studio-api-key")), "mistral-studio");
+  assert.strictEqual(
+    ProviderCredentials.providerMethodOf("claudeAgent", grant("browser")),
+    undefined,
+  );
+  assert.strictEqual(
+    ProviderCredentials.providerMethodOf("mistral", grant("studio-api-key")),
+    "mistral-studio",
+  );
   assert.strictEqual(
     ProviderCredentials.providerMethodOf("mistral", grant("browser-auth-delegated")),
     "mistral-vibe",
@@ -149,48 +170,53 @@ it("routes each shared method to its provider's store by driver, never by method
     ProviderCredentials.providerMethodOf("codex", grant("chatgpt-device-code", "fleet-brokered")),
     "codex-brokered",
   );
-  assert.strictEqual(ProviderCredentials.providerMethodOf("codex", grant("env:OPENAI_API_KEY")), undefined);
+  assert.strictEqual(
+    ProviderCredentials.providerMethodOf("codex", grant("env:OPENAI_API_KEY")),
+    undefined,
+  );
 });
 
-it.effect("a Claude setup token saved on one host is installed through the sign-in service elsewhere", () =>
-  Effect.gen(function* () {
-    const alphaInstalls: Array<{ instanceId: string; methodId: string; secret: string }> = [];
-    const betaInstalls: Array<{ instanceId: string; methodId: string; secret: string }> = [];
-    const { owner, alpha, beta, all } = yield* twoHosts({
-      alpha: { providerLayer: methodsRecording(alphaInstalls) },
-      beta: { providerLayer: methodsRecording(betaInstalls) },
-    });
-    yield* onHost(
-      alpha,
-      Effect.flatMap(ServerSettings.ServerSettingsService, (settings) =>
-        settings.updateProviderInstance({
-          operation: "upsert",
+it.effect(
+  "a Claude setup token saved on one host is installed through the sign-in service elsewhere",
+  () =>
+    Effect.gen(function* () {
+      const alphaInstalls: Array<{ instanceId: string; methodId: string; secret: string }> = [];
+      const betaInstalls: Array<{ instanceId: string; methodId: string; secret: string }> = [];
+      const { owner, alpha, beta, all } = yield* twoHosts({
+        alpha: { providerLayer: methodsRecording(alphaInstalls) },
+        beta: { providerLayer: methodsRecording(betaInstalls) },
+      });
+      yield* onHost(
+        alpha,
+        Effect.flatMap(ServerSettings.ServerSettingsService, (settings) =>
+          settings.updateProviderInstance({
+            operation: "upsert",
+            instanceId: CLAUDE,
+            instance: {
+              driver: "claudeAgent" as never,
+              environment: [{ name: CLAUDE_OAUTH_TOKEN_ENV, value: SETUP_TOKEN, sensitive: true }],
+            },
+          }),
+        ),
+      );
+      const operation = yield* signAndRun(
+        owner,
+        alpha,
+        { id: "op-claude", kind: "credential.propagate", targets: all },
+        {
+          credentialId: "claude-subscription",
           instanceId: CLAUDE,
-          instance: {
-            driver: "claudeAgent" as never,
-            environment: [{ name: CLAUDE_OAUTH_TOKEN_ENV, value: SETUP_TOKEN, sensitive: true }],
-          },
-        }),
-      ),
-    );
-    const operation = yield* signAndRun(
-      owner,
-      alpha,
-      { id: "op-claude", kind: "credential.propagate", targets: all },
-      {
-        credentialId: "claude-subscription",
-        instanceId: CLAUDE,
-        methodId: CLAUDE_SETUP_TOKEN_METHOD_ID,
-        mode: "fleet-replicable",
-        fingerprint: credentialFingerprint(CLAUDE_SETUP_TOKEN_METHOD_ID, SETUP_TOKEN),
-      },
-    );
-    assert.deepStrictEqual(phases(operation, [alpha, beta]), ["succeeded", "succeeded"]);
-    assert.deepStrictEqual(alphaInstalls, []);
-    assert.deepStrictEqual(betaInstalls, [
-      { instanceId: CLAUDE, methodId: CLAUDE_SETUP_TOKEN_METHOD_ID, secret: SETUP_TOKEN },
-    ]);
-  }).pipe(Effect.scoped),
+          methodId: CLAUDE_SETUP_TOKEN_METHOD_ID,
+          mode: "fleet-replicable",
+          fingerprint: credentialFingerprint(CLAUDE_SETUP_TOKEN_METHOD_ID, SETUP_TOKEN),
+        },
+      );
+      assert.deepStrictEqual(phases(operation, [alpha, beta]), ["succeeded", "succeeded"]);
+      assert.deepStrictEqual(alphaInstalls, []);
+      assert.deepStrictEqual(betaInstalls, [
+        { instanceId: CLAUDE, methodId: CLAUDE_SETUP_TOKEN_METHOD_ID, secret: SETUP_TOKEN },
+      ]);
+    }).pipe(Effect.scoped),
 );
 
 it.effect("the Codex driver's broker client reaches the custodian's own login over the fleet", () =>
@@ -226,7 +252,12 @@ it.effect("the Codex driver's broker client reaches the custodian's own login ov
     // The member's Codex instance was bound to the custodian through the sign-in service.
     assert.deepStrictEqual(
       betaInstalls.map((entry) => [entry.methodId, JSON.parse(entry.secret)]),
-      [[CodexBroker.CODEX_BROKERED_METHOD_ID, { custodian: alpha.environmentId, credentialId: "codex-chatgpt" }]],
+      [
+        [
+          CodexBroker.CODEX_BROKERED_METHOD_ID,
+          { custodian: alpha.environmentId, credentialId: "codex-chatgpt" },
+        ],
+      ],
     );
 
     // Beta's driver asks through the relay its fleet core filled.
@@ -245,7 +276,9 @@ it.effect("the Codex driver's broker client reaches the custodian's own login ov
     assert.deepStrictEqual(yield* client.fetch(request), TOKENS);
     assert.deepStrictEqual(reasons, ["unauthorized"]);
     // A binding naming any other custodian is not asked at all.
-    const other = yield* Effect.flip(client.fetch({ ...request, custodian: EnvironmentId.make("host-elsewhere") }));
+    const other = yield* Effect.flip(
+      client.fetch({ ...request, custodian: EnvironmentId.make("host-elsewhere") }),
+    );
     assert.strictEqual(other._tag, "ProviderSetupError");
     assert.deepStrictEqual(reasons, ["unauthorized"]);
 
@@ -307,7 +340,10 @@ it.effect("seams filled after the fleet core starts are used from then on", () =
       },
     );
     assert.deepStrictEqual(phases(operation, all), ["succeeded", "succeeded"]);
-    assert.deepStrictEqual(betaInstalls.map((entry) => entry.secret), [SETUP_TOKEN]);
+    assert.deepStrictEqual(
+      betaInstalls.map((entry) => entry.secret),
+      [SETUP_TOKEN],
+    );
   }).pipe(Effect.scoped),
 );
 
@@ -324,7 +360,7 @@ it.effect("W5's Grok renewal hook tells the fleet core which approved key was re
     yield* hook.renewed({
       instanceId: ProviderInstanceId.make("cursor"),
       methodId: "browser",
-      predecessor: Redacted.make("{\"apiKey\":\"grok-0\"}"),
+      predecessor: Redacted.make('{"apiKey":"grok-0"}'),
     });
     const renewed: FleetCredentials.FleetCredentials["Service"]["renewed"] = (input) =>
       Deferred.succeed(told, input).pipe(Effect.asVoid);
@@ -336,12 +372,12 @@ it.effect("W5's Grok renewal hook tells the fleet core which approved key was re
     yield* hook.renewed({
       instanceId: ProviderInstanceId.make("cursor"),
       methodId: "browser",
-      predecessor: Redacted.make("{\"apiKey\":\"grok-1\"}"),
+      predecessor: Redacted.make('{"apiKey":"grok-1"}'),
     });
     assert.deepStrictEqual(yield* Deferred.await(told), {
       instanceId: "cursor",
       methodId: "browser",
-      predecessorFingerprint: credentialFingerprint("browser", "{\"apiKey\":\"grok-1\"}"),
+      predecessorFingerprint: credentialFingerprint("browser", '{"apiKey":"grok-1"}'),
     });
   }).pipe(Effect.scoped),
 );
