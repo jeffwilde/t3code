@@ -141,7 +141,7 @@ export const startGrokDeviceLogin = Effect.fn("startGrokDeviceLogin")(function* 
   ).pipe(
     Effect.timeoutOrElse({
       duration: Duration.seconds(60),
-      orElse: () => Effect.fail(failure("Grok Build did not show a sign-in code. Start again.")),
+      orElse: () => Effect.fail(failure("No sign-in code arrived. Try again.")),
     }),
     Effect.mapError((cause) =>
       isSetupError(cause) ? cause : failure("Grok Build could not start its sign-in on this host."),
@@ -310,8 +310,8 @@ export const makeGrokAuth = Effect.fn("makeGrokAuth")(function* (options: GrokAu
     id: GROK_DEVICE_METHOD_ID,
     name: "Sign in with xAI",
     description: options.borrowed
-      ? "Open the xAI page on any device and confirm the code. This host keeps the sign-in and lends short-lived tokens to your other hosts."
-      : "Open the xAI page on any device and confirm the code. This host keeps the sign-in.",
+      ? "One sign-in covers all your hosts. This host keeps it; the others borrow it."
+      : "Signs in this host only.",
     type: "agent",
     credentialScope: scope,
     remoteCapable: true,
@@ -359,7 +359,7 @@ export const makeGrokAuth = Effect.fn("makeGrokAuth")(function* (options: GrokAu
       if (options.borrowed && (yield* options.borrowed.bound)) {
         yield* options.borrowed.unbind;
         yield* options.onChanged;
-        return "This host no longer uses the shared Grok Build sign-in.";
+        return "This host stopped borrowing the Grok Build sign-in. Your other hosts are still signed in.";
       }
       const code = yield* runGrokCommand(
         options.command,
@@ -382,8 +382,7 @@ export const makeGrokAuth = Effect.fn("makeGrokAuth")(function* (options: GrokAu
             ? decodeGrokBrokerBinding(Redacted.value(secret))
             : Option.none(),
           {
-            onNone: () =>
-              Effect.fail(failure("install", "This host does not accept that shared sign-in.")),
+            onNone: () => Effect.fail(failure("install", "This host can't borrow that sign-in.")),
             onSome: (binding) =>
               flow.adoptCredentials!(
                 Effect.gen(function* () {
