@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Expo evaluates this config in Node at prebuild, where it reads the bootstrap file the build names.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as Schema from "effect/Schema";
 import type { ExpoConfig } from "expo/config";
@@ -196,6 +197,24 @@ const fleetBootstrapPlugin: NonNullable<ExpoConfig["plugins"]>[number] | null = 
           OWNER_IDENTITY_AUTHENTICATORS[fleetBootstrap.bootstrap.ownerIdentity?.kind ?? ""] ?? [],
       },
     ]
+  : null;
+
+/** The commit a fleet build comes from, for Robo Shared Diagnostics; null outside a checkout. */
+function readSourceCommit(): string | null {
+  try {
+    const commit = NodeChildProcess.execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return /^[a-f0-9]{40}$/.test(commit) ? commit : null;
+  } catch {
+    return null;
+  }
+}
+
+const sourceCommit = fleetBuild ? readSourceCommit() : null;
+const roboDiagnosticsPlugin: NonNullable<ExpoConfig["plugins"]>[number] | null = sourceCommit
+  ? ["./plugins/withRoboDiagnosticsSourceCommit.cjs", { commit: sourceCommit }]
   : null;
 
 // Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
@@ -601,6 +620,7 @@ const config: ExpoConfig = {
     "./plugins/withAndroidTabletOrientation.cjs",
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
     ...(fleetBootstrapPlugin ? [fleetBootstrapPlugin] : []),
+    ...(roboDiagnosticsPlugin ? [roboDiagnosticsPlugin] : []),
   ],
   extra: {
     appVariant: APP_VARIANT,

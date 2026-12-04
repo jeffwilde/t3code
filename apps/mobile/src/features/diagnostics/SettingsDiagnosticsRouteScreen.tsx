@@ -8,8 +8,9 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react-native";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -22,7 +23,14 @@ import {
   connectionTracesAvailable,
 } from "../observability/ConnectionTracesSwitch";
 import { crashReportingAvailable, setCrashReportsEnabled } from "../observability/observe";
+import {
+  openRoboSupport,
+  roboDiagnosticsAvailable,
+  roboDiagnosticsStatus,
+  type RoboDiagnosticsStatus,
+} from "../observability/roboDiagnostics";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
@@ -109,6 +117,7 @@ export function SettingsDiagnosticsRouteScreen() {
       >
         {crashReportingAvailable ? <CrashReportsSetting /> : null}
         {connectionTracesAvailable ? <ConnectionTracesSetting /> : null}
+        {roboDiagnosticsAvailable ? <RoboDiagnosticsSetting /> : null}
 
         <SettingsSection title={gt`Startup crashes`}>
           {state.status === "loading" ? (
@@ -219,6 +228,65 @@ function ConnectionTracesSetting() {
       </SettingsSection>
       <Text className="px-2 text-sm leading-normal text-foreground-muted">
         {gt`When the app connects to a computer through ${{ product: "T3 Connect" }}, it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}
+      </Text>
+    </View>
+  );
+}
+
+function roboStatusText(
+  status: RoboDiagnosticsStatus | null,
+  gt: ReturnType<typeof useGT>,
+): string {
+  if (status === null || !status.brokerInstalled) {
+    return gt`Not sending. Install Robo Apps on this phone.`;
+  }
+  if (status.lastDeliveryStatus === 200) return gt`Sending`;
+  // Robo Apps knows RoboCode's signer only from the catalog it receives once signed in.
+  if (status.lastDeliveryStatus === 403) {
+    return gt`Not sending. Sign in to Robo Apps, or it does not trust this build.`;
+  }
+  if (status.lastDeliveryStatus === 0) return gt`Nothing sent yet`;
+  return gt`Last send failed. Retrying.`;
+}
+
+function RoboDiagnosticsSetting() {
+  const gt = useGT();
+  const [status, setStatus] = useState(roboDiagnosticsStatus);
+  // Re-read on return from Robo Apps, where reporting may have started.
+  useFocusEffect(
+    useCallback(() => {
+      setStatus(roboDiagnosticsStatus());
+    }, []),
+  );
+  return (
+    <View className="gap-3">
+      <SettingsSection title={gt`Robo diagnostics`}>
+        <View className="bg-grouped-card">
+          <ListRowLayout
+            icon="tray.and.arrow.up"
+            label={gt`Debug reports`}
+            description={roboStatusText(status, gt)}
+          />
+        </View>
+        {status?.brokerInstalled ? (
+          <SettingsActionRow
+            icon="questionmark.bubble"
+            label={gt`Start a support session`}
+            description={gt`Opens Robo Apps`}
+            onPress={() => {
+              openRoboSupport();
+            }}
+          />
+        ) : null}
+      </SettingsSection>
+      <Text className="px-2 text-sm leading-normal text-foreground-muted">
+        <T>
+          RoboCode always sends debug info through Robo Apps to the agents that maintain your fleet:
+          the app version, whether each host is connected, each step of host changes and agent
+          sign-ins, and the type and code location of errors. In a support session you can let them
+          see more, such as your screen, for up to 20 minutes. Reports never include host names,
+          threads, prompts, code, or passwords.
+        </T>
       </Text>
     </View>
   );
