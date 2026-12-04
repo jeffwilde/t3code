@@ -1,3 +1,7 @@
+import {
+  fleetHostReasonLabel,
+  fleetOperationKindLabel,
+} from "@t3tools/client-runtime/contract-labels";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -11,7 +15,7 @@ import {
   type FleetOperationRequest,
 } from "@t3tools/contracts";
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -88,6 +92,7 @@ export function FleetOperationCard({
   readonly members: ReadonlyArray<FleetMember>;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
   const operation = useEnvironmentQuery(
     serverEnvironment.fleetOperationState({ environmentId: coordinator, input: { operationId } }),
@@ -137,17 +142,21 @@ export function FleetOperationCard({
   }
 
   return (
-    <SettingsSection title={operation.kind}>
+    <SettingsSection title={fleetOperationKindLabel(operation.kind, messages)}>
       {hosts.map(([environmentId, host]) => {
         const interaction = host.interaction;
+        // A host the shared sign-in could not reach signs in on its own.
+        const signInHere =
+          operation.kind === "credential.propagate" &&
+          interaction === undefined &&
+          (host.phase === "failed" || host.phase === "needs-user" || host.phase === "skipped");
+        const detail = host.reason ? fleetHostReasonLabel(host.reason, messages) : host.detail;
         return (
           <View key={environmentId} className="gap-1 px-4 py-3">
             <Text className="text-base text-foreground">
               {`${name(environmentId)} · ${hostPhaseLabel(host, gt)}`}
             </Text>
-            {host.detail ? (
-              <Text className="text-sm text-foreground-muted">{host.detail}</Text>
-            ) : null}
+            {detail ? <Text className="text-sm text-foreground-muted">{detail}</Text> : null}
             {interaction?.type === "approval" ? (
               <>
                 <Text selectable className="text-sm text-foreground">
@@ -177,7 +186,7 @@ export function FleetOperationCard({
                   onPress={() => void answer(environmentId, interaction.id, false)}
                 />
               </>
-            ) : interaction?.type === "sign-in" || interaction?.type === "provider-auth" ? (
+            ) : signInHere || interaction?.type === "sign-in" || interaction?.type === "provider-auth" ? (
               <ListActionRow
                 icon="person.crop.circle"
                 label={gt`Sign in on ${{ host: name(environmentId) }}`}

@@ -81,7 +81,7 @@ function text(strings: unknown, ...values: unknown[]) {
   return text;
 }
 
-vi.mock("gt-react-native", () => ({ useGT: () => text }));
+vi.mock("gt-react-native", () => ({ useGT: () => text, useMessages: () => text }));
 vi.mock("react-native", () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
