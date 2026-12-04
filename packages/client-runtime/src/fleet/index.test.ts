@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  ProviderDriverKind,
   ProviderInstanceId,
   type FleetOperationInteraction,
   type FleetOperationResponse,
@@ -7,7 +8,11 @@ import {
   type ProviderAuthResponse,
   type ProviderAuthStartInput,
 } from "@t3tools/contracts";
-import { FAKE_FLEET_ALPHA } from "@t3tools/shared/fleetFixtures";
+import {
+  FAKE_FLEET_ALPHA,
+  FAKE_FLEET_HOST_RECORDS,
+  FAKE_FLEET_MEMBERS,
+} from "@t3tools/shared/fleetFixtures";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -256,4 +261,28 @@ describe("fleetViewModel", () => {
       expect(packet.projectRef).toEqual({ kind: "scratch", environmentId: FAKE_FLEET_ALPHA });
     }),
   );
+
+  it("leaves out an agent no host runs, such as the retired Grok driver", () => {
+    const retired = {
+      instanceId: ProviderInstanceId.make("grok"),
+      driver: ProviderDriverKind.make("grok"),
+      enabled: false,
+      installed: false,
+      auth: { status: "unknown" as const },
+    };
+    const notInstalled = {
+      ...retired,
+      instanceId: ProviderInstanceId.make("muse"),
+      driver: ProviderDriverKind.make("muse"),
+      enabled: true,
+    };
+    const records = FAKE_FLEET_HOST_RECORDS.map((record) => ({
+      ...record,
+      providers: [...record.providers, retired, notInstalled],
+    }));
+    const drivers = fleetViewModel(FAKE_FLEET_MEMBERS, records).agents.map(({ driver }) => driver);
+    expect(drivers).not.toContain("grok");
+    expect(drivers).not.toContain("muse");
+    expect(drivers).toContain("codex");
+  });
 });

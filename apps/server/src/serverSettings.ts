@@ -100,9 +100,7 @@ const normalizeProviderInstances = (settings: ServerSettings): ServerSettings =>
   let changed = false;
   const providerInstances: Record<string, ProviderInstanceConfig> = {};
   for (const [instanceId, stored] of Object.entries(settings.providerInstances)) {
-    const hasOldDefaultName =
-      (stored.driver === "cursor" && stored.displayName === "Cursor") ||
-      (stored.driver === "grok" && stored.displayName === "Grok");
+    const hasOldDefaultName = stored.driver === "cursor" && stored.displayName === "Cursor";
     const instance = hasOldDefaultName
       ? { ...stored, displayName: PROVIDER_DISPLAY_NAMES[stored.driver] ?? stored.displayName }
       : stored;

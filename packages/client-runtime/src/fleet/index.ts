@@ -300,7 +300,10 @@ export interface FleetViewModel {
   readonly repairs: ReadonlyArray<RepairDescriptor>;
 }
 
-/** Agents come in the order their driver is first seen, with one cell per member. */
+/**
+ * Agents come in the order their driver is first seen, with one cell per member. An agent no host
+ * runs (installed and turned on), such as a retired driver, is left out.
+ */
 export function fleetViewModel(
   members: ReadonlyArray<FleetMember>,
   records: ReadonlyArray<FleetHostRecord>,
@@ -308,9 +311,10 @@ export function fleetViewModel(
   const recordById = new Map(records.map((record) => [record.environmentId, record]));
   const hosts = members.map((member) => ({ member, record: recordById.get(member.environmentId) }));
   const providers = hosts.flatMap(({ record }) => record?.providers ?? []);
+  const running = providers.filter((provider) => provider.installed && provider.enabled);
   return {
     hosts,
-    agents: Array.from(new Set(providers.map((provider) => provider.driver)), (driver) => ({
+    agents: Array.from(new Set(running.map((provider) => provider.driver)), (driver) => ({
       driver,
       hosts: hosts.map(({ member, record }) => ({
         environmentId: member.environmentId,

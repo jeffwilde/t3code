@@ -203,7 +203,8 @@ export const PROVIDER_DISPLAY_NAMES: Partial<Record<ProviderDriverKind, string>>
   [CODEX_DRIVER_KIND]: "Codex",
   [CLAUDE_DRIVER_KIND]: "Claude",
   [CURSOR_DRIVER_KIND]: "Grok Build",
-  [GROK_DRIVER_KIND]: "Grok Build (legacy ACP)",
+  // Retired; the name only labels old threads.
+  [GROK_DRIVER_KIND]: "Grok Build (retired)",
   [FX_DRIVER_KIND]: "fx",
   [KIRO_DRIVER_KIND]: "Kiro",
   [ProviderDriverKind.make("mistral")]: "Mistral",
