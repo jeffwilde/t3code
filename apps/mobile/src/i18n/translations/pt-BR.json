@@ -5889,7 +5889,7 @@
   "24c9086f53cbbcf3": "Rastreador de issues",
   "643ce90b70e3e880": "Worktrees",
   "65be55ab7a5695a0": "Labs",
-  "c77fb2068a5a56ec": "Provedores",
+  "ee4d104c54e60bd3": "Agentes",
   "bc8eac5a8919c85d": "Manutenção",
   "09c824c2dfe2fb8c": "Notificações",
   "b9048fe222bb7936": "Sobre",
@@ -9653,6 +9653,63 @@
   "e0f68c2e11d6a0a1": "Reiniciando…",
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Versão",
+  "3768526a35f10d32": "Nenhum host conectado tem este agente.",
+  "4e63c966644749b4": [
+    "Entre uma vez. O RoboCode compartilha o login com ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "seu host",
+        "other": ["todos os ", ["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
+  "0e81d63da3b2f3fa": ["Compartilhado com ", ["signedIn"], " de ", ["count"], " hosts."],
+  "b91a302de743939b": [
+    "Compartilhado com ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "seu host",
+        "other": [["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
+  "058d0a123c0b1da8": "Este agente mantém um login próprio em cada host. Entre em cada host abaixo.",
+  "ce99757e34a5c625": "Assinatura",
+  "9aabce176577c41e": [
+    "Compartilhar com ",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "o outro host",
+        "other": ["os outros ", ["remaining"], " hosts"]
+      }
+    ]
+  ],
+  "e9e160f51c99f025": "Mais contas",
+  "c4656fded679d0ac": [
+    "Use uma segunda conta do ",
+    ["provider"],
+    " junto com a primeira. Escolha o host em que ela ficará."
+  ],
+  "a8e2d23c74583c33": ["Adicionar outra conta do ", ["provider"]],
+  "1c91c20dd24869e1": ["Não foi possível ativar o ", ["agent"]],
+  "68e7a910cab8558f": ["Não foi possível desativar o ", ["agent"]],
+  "4f3f9eb47f6db3a0": ["Desativar ", ["agent"]],
+  "b651df47085d6e9d": ["Desativar ", ["agent"], "?"],
+  "ac974a6ee236c004": [
+    "Os threads do ",
+    ["agent"],
+    " em execução param em todos os hosts. O histórico é mantido."
+  ],
+  "688280f8a1e75025": "Desativar",
+  "649baa54e0408cb8": ["Ativar ", ["agent"]],
   "89607fc089432360": ["Limpar o cache de ", ["environment"], "?"],
   "439396cf73bd66d6": "Isso remove as threads offline, os metadados do servidor e os branches em cache deste ambiente. A conexão salva e as credenciais permanecem intactas.",
   "8c213eeb0e2cd68e": "Limpar cache",
@@ -9693,6 +9750,7 @@
   "cc6d88f9820517a8": "Atualize o app desktop nesta máquina.",
   "41b67c1c5549c994": ["Atualize e reinicie o ", ["product"], " nesta máquina."],
   "513d89bb3dc1272b": ["Obter ajuda de ", ["organization"]],
+  "c77fb2068a5a56ec": "Provedores",
   "034a77be6f19e5b8": "Atualizar provedores",
   "3ca016f9b59fd6a9": "Status dos provedores atualizado.",
   "bae722e02c33e562": [["version"], " · Mais recente ", ["latest"]],
@@ -9894,57 +9952,12 @@
   "fa38c677c3af4f00": "Este projeto não tem checkout nos ambientes conectados selecionados. Altere o filtro acima.",
   "4614a422f1430cd7": "Nome",
   "89c5ab924f851b78": "Remover checkout",
-  "edfb4e1dda239c75": [
-    "Esta sessão pode ver os provedores de ",
-    ["environment"],
-    ", mas não pode alterar as configurações deles."
-  ],
-  "7b09352f3267f212": "Subscriptions",
-  "0a9da88de55937b9": "API keys",
-  "4e63c966644749b4": [
-    "Entre uma vez. O RoboCode compartilha o login com ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "seu host",
-        "other": ["todos os ", ["count"], " hosts"]
-      }
-    ],
-    "."
-  ],
-  "0e81d63da3b2f3fa": ["Compartilhado com ", ["signedIn"], " de ", ["count"], " hosts."],
-  "b91a302de743939b": [
-    "Compartilhado com ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "seu host",
-        "other": [["count"], " hosts"]
-      }
-    ],
-    "."
-  ],
-  "058d0a123c0b1da8": "Este agente mantém um login próprio em cada host. Entre em cada host abaixo.",
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
-  "9aabce176577c41e": [
-    "Compartilhar com ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "o outro host",
-        "other": ["os outros ", ["remaining"], " hosts"]
-      }
-    ]
-  ],
-  "c4656fded679d0ac": [
-    "Use uma segunda conta do ",
-    ["provider"],
-    " junto com a primeira. Escolha o host em que ela ficará."
-  ],
-  "e9e160f51c99f025": "Mais contas",
+  "509600b08f02b792": "Nenhum host conectado",
+  "af1699bdaeb752c6": "Os agentes rodam nos seus hosts. Conecte um host para configurá-los.",
+  "71b40b0f90b9c9b5": "Abrir hosts",
+  "8eacea665a81477b": "Não configurado",
+  "4ccf81be12905ab8": "Mostrar agentes não configurados",
+  "ee222ed0d0912241": "Alguns hosts não estão listados: esta sessão pode ver os agentes deles, mas não alterá-los.",
   "caa7d94f4b91f896": "Não foi possível atualizar o login do provedor.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Descobrindo métodos de login…",
@@ -9979,15 +9992,35 @@
   "5124470f73c12ee5": "URL final em localhost",
   "f40cc9d7837350f8": "Oculta o e-mail da conta",
   "0adc7b8dee7ac46e": "Mostra o e-mail da conta",
+  "f16e4e833e0de39c": [
+    "Conectado · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 host",
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "09ef0d6113d6ca7c": ["Conectado em ", ["signedIn"], " de ", ["count"], " hosts"],
+  "0037c0ac99d6e19b": [
+    "Usando uma chave de API · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 host",
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "6b67ce92c6785bcf": "Não instalado em nenhum host",
   "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
   "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
   "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
   "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
-  "16bc6f6dc21e6167": "Selecione um ambiente conectado.",
-  "229961ee1c32a532": "Permissões limitadas",
-  "bcc045f7e14646c1": "No agent on this host offers a sign-in.",
-  "7cc151a4ae532ee7": "Configure um provedor com login no app nas Configurações da web ou do desktop.",
   "4072ed310308636f": [
     "Digite o código ",
     {
@@ -10003,7 +10036,6 @@
   "b35682794f0edef1": "Conexões",
   "a2e7c3bdcb180f43": ["Nenhuma configuração encontrada para “", ["query"], "”."],
   "3a062e698b951ddc": "Projeto indisponível",
-  "ee4d104c54e60bd3": "Agentes",
   "6eefc4a4a2fea182": "Código",
   "3da73251e71a30f9": "Arquivar",
   "e0aa6fd386bfdbbc": "Nova thread a cada execução",
@@ -10356,6 +10388,7 @@
   "3a260203f2c67208": "Os relatórios vão para a equipe do T3. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "1f8486f9b5a75976": "Não foi possível salvar o acesso ao uso",
   "1840a3aa1d438dd9": "Uso",
+  "94649200cf2de9d2": "Mostrar uso deste agente",
   "ed92c4fcb515e71f": "O T3 Code lê o histórico de sessões deste agente nos seus hosts para mostrar gráficos de tokens e custo.",
   "a7f5f2ee808668f3": ["Mostrar uso do ", ["agent"]],
   "dd96626316161779": ["Baixar ", ["model"], "?"],

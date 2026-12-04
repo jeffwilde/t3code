@@ -5320,7 +5320,7 @@
   "24c9086f53cbbcf3": "issue 跟踪器",
   "643ce90b70e3e880": "工作树",
   "65be55ab7a5695a0": "实验功能",
-  "c77fb2068a5a56ec": "智能体提供方",
+  "ee4d104c54e60bd3": "智能体",
   "bc8eac5a8919c85d": "维护",
   "09c824c2dfe2fb8c": "通知",
   "b9048fe222bb7936": "关于",
@@ -8763,6 +8763,55 @@
   "e0f68c2e11d6a0a1": "正在重启…",
   "2db0c95613f59c24": "应用",
   "18040c4f55f3b533": "版本",
+  "3768526a35f10d32": "没有已连接的主机安装了此智能体。",
+  "4e63c966644749b4": [
+    "只需登录一次。RoboCode 会将其共享给",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "你的主机",
+        "other": ["全部 ", ["count"], " 台主机"]
+      }
+    ],
+    "。"
+  ],
+  "0e81d63da3b2f3fa": ["已共享给 ", ["count"], " 台主机中的 ", ["signedIn"], " 台。"],
+  "b91a302de743939b": [
+    "已共享给",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "你的主机",
+        "other": [["count"], " 台主机"]
+      }
+    ],
+    "。"
+  ],
+  "058d0a123c0b1da8": "此智能体在每台主机上分别保存登录状态。请在下方逐台主机登录。",
+  "ce99757e34a5c625": "订阅",
+  "9aabce176577c41e": [
+    "共享给",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "另一台主机",
+        "other": ["其余 ", ["remaining"], " 台主机"]
+      }
+    ]
+  ],
+  "e9e160f51c99f025": "更多账户",
+  "c4656fded679d0ac": ["在第一个账户之外再使用一个 ", ["provider"], " 账户。选择它所在的主机。"],
+  "a8e2d23c74583c33": ["添加另一个 ", ["provider"], " 账户"],
+  "1c91c20dd24869e1": ["无法开启 ", ["agent"]],
+  "68e7a910cab8558f": ["无法关闭 ", ["agent"]],
+  "4f3f9eb47f6db3a0": ["关闭 ", ["agent"]],
+  "b651df47085d6e9d": ["关闭 ", ["agent"], "？"],
+  "ac974a6ee236c004": ["所有主机上正在运行的 ", ["agent"], " 线程都会停止。历史记录会保留。"],
+  "688280f8a1e75025": "关闭",
+  "649baa54e0408cb8": ["开启 ", ["agent"]],
   "89607fc089432360": ["清除 ", ["environment"], " 的缓存？"],
   "439396cf73bd66d6": "这会移除此环境的离线会话、服务器元数据和缓存的分支。已保存的连接和凭据保持不变。",
   "8c213eeb0e2cd68e": "清除缓存",
@@ -8803,6 +8852,7 @@
   "cc6d88f9820517a8": "更新此机器上的桌面应用。",
   "41b67c1c5549c994": ["更新并重启此机器上的 ", ["product"], "。"],
   "513d89bb3dc1272b": ["从 ", ["organization"], " 获取帮助"],
+  "c77fb2068a5a56ec": "智能体提供方",
   "034a77be6f19e5b8": "刷新提供方",
   "3ca016f9b59fd6a9": "提供方状态已刷新。",
   "bae722e02c33e562": [["version"], " · 最新 ", ["latest"]],
@@ -8977,49 +9027,12 @@
   "fa38c677c3af4f00": "此项目在所选的已连接环境上没有工作副本。请更改上方的筛选。",
   "4614a422f1430cd7": "名称",
   "89c5ab924f851b78": "移除工作副本",
-  "edfb4e1dda239c75": ["此连接可以查看 ", ["environment"], " 的提供方，但无法更改其设置。"],
-  "7b09352f3267f212": "Subscriptions",
-  "0a9da88de55937b9": "API keys",
-  "4e63c966644749b4": [
-    "只需登录一次。RoboCode 会将其共享给",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "你的主机",
-        "other": ["全部 ", ["count"], " 台主机"]
-      }
-    ],
-    "。"
-  ],
-  "0e81d63da3b2f3fa": ["已共享给 ", ["count"], " 台主机中的 ", ["signedIn"], " 台。"],
-  "b91a302de743939b": [
-    "已共享给",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "你的主机",
-        "other": [["count"], " 台主机"]
-      }
-    ],
-    "。"
-  ],
-  "058d0a123c0b1da8": "此智能体在每台主机上分别保存登录状态。请在下方逐台主机登录。",
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
-  "9aabce176577c41e": [
-    "共享给",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "另一台主机",
-        "other": ["其余 ", ["remaining"], " 台主机"]
-      }
-    ]
-  ],
-  "c4656fded679d0ac": ["在第一个账户之外再使用一个 ", ["provider"], " 账户。选择它所在的主机。"],
-  "e9e160f51c99f025": "更多账户",
+  "509600b08f02b792": "没有已连接的主机",
+  "af1699bdaeb752c6": "智能体运行在你的主机上。连接一台主机即可进行设置。",
+  "71b40b0f90b9c9b5": "打开主机",
+  "8eacea665a81477b": "未设置",
+  "4ccf81be12905ab8": "显示未设置的智能体",
+  "ee222ed0d0912241": "部分主机未列出：此会话可以查看其智能体，但无法更改。",
   "caa7d94f4b91f896": "无法更新提供方登录。",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "正在查找登录方式…",
@@ -9050,15 +9063,35 @@
   "5124470f73c12ee5": "最终的 localhost URL",
   "f40cc9d7837350f8": "隐藏账户邮箱",
   "0adc7b8dee7ac46e": "显示账户邮箱",
+  "f16e4e833e0de39c": [
+    "已登录 · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 台主机",
+        "other": [["count"], " 台主机"]
+      }
+    ]
+  ],
+  "09ef0d6113d6ca7c": ["已在 ", ["count"], " 台主机中的 ", ["signedIn"], " 台上登录"],
+  "0037c0ac99d6e19b": [
+    "正在使用 API 密钥 · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 台主机",
+        "other": [["count"], " 台主机"]
+      }
+    ]
+  ],
+  "6b67ce92c6785bcf": "未安装在任何主机上",
   "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
   "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
   "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
   "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
-  "16bc6f6dc21e6167": "请选择一个已连接的环境。",
-  "229961ee1c32a532": "权限受限",
-  "bcc045f7e14646c1": "No agent on this host offers a sign-in.",
-  "7cc151a4ae532ee7": "在网页端或桌面端的设置中配置支持应用内登录的提供方。",
   "4072ed310308636f": [
     "在登录页面输入代码 ",
     {
@@ -9074,7 +9107,6 @@
   "b35682794f0edef1": "连接",
   "a2e7c3bdcb180f43": ["没有与“", ["query"], "”匹配的设置。"],
   "3a062e698b951ddc": "不可用的项目",
-  "ee4d104c54e60bd3": "智能体",
   "6eefc4a4a2fea182": "代码",
   "3da73251e71a30f9": "归档",
   "e0aa6fd386bfdbbc": "每次运行新建会话",
@@ -9417,6 +9449,7 @@
   "3a260203f2c67208": "报告会发送给 T3 团队。你要求的报告会先以卡片形式展示给你，并附上最近几轮的概要。在卡片中打开“包含对话”即可加入报告所涉及轮次的消息正文。",
   "1f8486f9b5a75976": "无法保存用量访问设置",
   "1840a3aa1d438dd9": "用量",
+  "94649200cf2de9d2": "显示此智能体的用量",
   "ed92c4fcb515e71f": "T3 Code 会读取此智能体在你主机上的会话历史，用于绘制 token 和费用图表。",
   "a7f5f2ee808668f3": ["显示 ", ["agent"], " 的用量"],
   "dd96626316161779": ["下载 ", ["model"], "？"],

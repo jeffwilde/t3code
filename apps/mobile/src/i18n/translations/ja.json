@@ -5570,7 +5570,7 @@
   "24c9086f53cbbcf3": "Issue トラッカー",
   "643ce90b70e3e880": "ワークツリー",
   "65be55ab7a5695a0": "試験的機能",
-  "c77fb2068a5a56ec": "プロバイダー",
+  "ee4d104c54e60bd3": "エージェント",
   "bc8eac5a8919c85d": "メンテナンス",
   "09c824c2dfe2fb8c": "通知",
   "b9048fe222bb7936": "情報",
@@ -9053,6 +9053,62 @@
   "e0f68c2e11d6a0a1": "再起動しています…",
   "2db0c95613f59c24": "アプリ",
   "18040c4f55f3b533": "バージョン",
+  "3768526a35f10d32": "接続中のホストにこのエージェントはありません。",
+  "4e63c966644749b4": [
+    "一度サインインするだけで、RoboCode が",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "お使いのホスト",
+        "other": ["全 ", ["count"], " 台のホスト"]
+      }
+    ],
+    "と共有します。"
+  ],
+  "0e81d63da3b2f3fa": [["count"], " 台中 ", ["signedIn"], " 台のホストと共有済みです。"],
+  "b91a302de743939b": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "お使いのホスト",
+        "other": [["count"], " 台のホスト"]
+      }
+    ],
+    "と共有済みです。"
+  ],
+  "058d0a123c0b1da8": "このエージェントはホストごとにサインイン情報を保持します。以下で各ホストにサインインしてください。",
+  "ce99757e34a5c625": "サブスクリプション",
+  "9aabce176577c41e": [
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "もう 1 台のホスト",
+        "other": ["ほかの ", ["remaining"], " 台のホスト"]
+      }
+    ],
+    "と共有"
+  ],
+  "e9e160f51c99f025": "その他のアカウント",
+  "c4656fded679d0ac": [
+    "1 つ目に加えて 2 つ目の ",
+    ["provider"],
+    " アカウントを使います。アカウントを置くホストを選んでください。"
+  ],
+  "a8e2d23c74583c33": ["別の ", ["provider"], " アカウントを追加"],
+  "1c91c20dd24869e1": [["agent"], " をオンにできませんでした"],
+  "68e7a910cab8558f": [["agent"], " をオフにできませんでした"],
+  "4f3f9eb47f6db3a0": [["agent"], " をオフにする"],
+  "b651df47085d6e9d": [["agent"], " をオフにしますか？"],
+  "ac974a6ee236c004": [
+    "実行中の ",
+    ["agent"],
+    " のスレッドはすべてのホストで停止します。履歴は保持されます。"
+  ],
+  "688280f8a1e75025": "オフにする",
+  "649baa54e0408cb8": [["agent"], " をオンにする"],
   "89607fc089432360": [["environment"], " のキャッシュを消去しますか？"],
   "439396cf73bd66d6": "この環境のオフラインのスレッド、サーバーのメタデータ、キャッシュされたブランチを削除します。保存された接続と認証情報はそのまま残ります。",
   "8c213eeb0e2cd68e": "キャッシュを消去",
@@ -9091,6 +9147,7 @@
   "cc6d88f9820517a8": "このマシンのデスクトップアプリを更新してください。",
   "41b67c1c5549c994": ["このマシンの ", ["product"], " を更新して再起動してください。"],
   "513d89bb3dc1272b": [["organization"], " にサポートを依頼"],
+  "c77fb2068a5a56ec": "プロバイダー",
   "034a77be6f19e5b8": "プロバイダーを更新",
   "3ca016f9b59fd6a9": "プロバイダーのステータスを更新しました。",
   "bae722e02c33e562": [["version"], " · 最新 ", ["latest"]],
@@ -9281,56 +9338,12 @@
   "fa38c677c3af4f00": "このプロジェクトには、選択した接続済みの環境のチェックアウトがありません。上のフィルターを変更してください。",
   "4614a422f1430cd7": "名前",
   "89c5ab924f851b78": "チェックアウトを削除",
-  "edfb4e1dda239c75": [
-    "このセッションでは ",
-    ["environment"],
-    " のプロバイダーを表示できますが、設定は変更できません。"
-  ],
-  "7b09352f3267f212": "Subscriptions",
-  "0a9da88de55937b9": "API keys",
-  "4e63c966644749b4": [
-    "一度サインインするだけで、RoboCode が",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "お使いのホスト",
-        "other": ["全 ", ["count"], " 台のホスト"]
-      }
-    ],
-    "と共有します。"
-  ],
-  "0e81d63da3b2f3fa": [["count"], " 台中 ", ["signedIn"], " 台のホストと共有済みです。"],
-  "b91a302de743939b": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "お使いのホスト",
-        "other": [["count"], " 台のホスト"]
-      }
-    ],
-    "と共有済みです。"
-  ],
-  "058d0a123c0b1da8": "このエージェントはホストごとにサインイン情報を保持します。以下で各ホストにサインインしてください。",
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
-  "9aabce176577c41e": [
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "もう 1 台のホスト",
-        "other": ["ほかの ", ["remaining"], " 台のホスト"]
-      }
-    ],
-    "と共有"
-  ],
-  "c4656fded679d0ac": [
-    "1 つ目に加えて 2 つ目の ",
-    ["provider"],
-    " アカウントを使います。アカウントを置くホストを選んでください。"
-  ],
-  "e9e160f51c99f025": "その他のアカウント",
+  "509600b08f02b792": "接続されたホストがありません",
+  "af1699bdaeb752c6": "エージェントはホスト上で動作します。設定するにはホストを接続してください。",
+  "71b40b0f90b9c9b5": "ホストを開く",
+  "8eacea665a81477b": "未設定",
+  "4ccf81be12905ab8": "未設定のエージェントを表示",
+  "ee222ed0d0912241": "一部のホストは表示されていません。このセッションではそれらのエージェントを閲覧できますが、変更はできません。",
   "caa7d94f4b91f896": "プロバイダーのサインインを更新できませんでした。",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "サインイン方法を検出しています…",
@@ -9364,15 +9377,35 @@
   "5124470f73c12ee5": "最後の localhost の URL",
   "f40cc9d7837350f8": "アカウントのメールアドレスを非表示にします",
   "0adc7b8dee7ac46e": "アカウントのメールアドレスを表示します",
+  "f16e4e833e0de39c": [
+    "サインイン済み · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 台のホスト",
+        "other": [["count"], " 台のホスト"]
+      }
+    ]
+  ],
+  "09ef0d6113d6ca7c": [["count"], " 台中 ", ["signedIn"], " 台のホストでサインイン済み"],
+  "0037c0ac99d6e19b": [
+    "API キーを使用中 · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 台のホスト",
+        "other": [["count"], " 台のホスト"]
+      }
+    ]
+  ],
+  "6b67ce92c6785bcf": "どのホストにもインストールされていません",
   "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
   "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
   "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
   "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
-  "16bc6f6dc21e6167": "接続済みの環境を選択してください。",
-  "229961ee1c32a532": "制限された権限",
-  "bcc045f7e14646c1": "No agent on this host offers a sign-in.",
-  "7cc151a4ae532ee7": "Web またはデスクトップの設定で、アプリ内サインインに対応したプロバイダーを設定してください。",
   "4072ed310308636f": [
     "サインインページでコード ",
     {
@@ -9388,7 +9421,6 @@
   "b35682794f0edef1": "接続",
   "a2e7c3bdcb180f43": ["「", ["query"], "」に一致する設定はありません。"],
   "3a062e698b951ddc": "利用できないプロジェクト",
-  "ee4d104c54e60bd3": "エージェント",
   "6eefc4a4a2fea182": "コード",
   "3da73251e71a30f9": "アーカイブ",
   "e0aa6fd386bfdbbc": "実行ごとに新しいスレッド",
@@ -9747,6 +9779,7 @@
   "3a260203f2c67208": "レポートは T3 チームに送信されます。依頼したレポートは、最近のターンの概要とともに、まずカードで表示されます。レポートの対象となるターンのメッセージ本文を加えるには、そこで「会話を含める」をオンにします。",
   "1f8486f9b5a75976": "使用状況へのアクセスを保存できませんでした",
   "1840a3aa1d438dd9": "使用量",
+  "94649200cf2de9d2": "このエージェントの使用量を表示",
   "ed92c4fcb515e71f": "T3 Code は、トークンとコストをグラフ化するために、ホスト上のこのエージェントのセッション履歴を読み取ります。",
   "a7f5f2ee808668f3": [["agent"], " の使用量を表示"],
   "dd96626316161779": [["model"], " をダウンロードしますか？"],

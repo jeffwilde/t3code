@@ -5462,7 +5462,7 @@
   "24c9086f53cbbcf3": "이슈 트래커",
   "643ce90b70e3e880": "워크트리",
   "65be55ab7a5695a0": "실험 기능",
-  "c77fb2068a5a56ec": "제공자",
+  "ee4d104c54e60bd3": "에이전트",
   "bc8eac5a8919c85d": "유지 관리",
   "09c824c2dfe2fb8c": "알림",
   "b9048fe222bb7936": "정보",
@@ -8985,6 +8985,62 @@
   "e0f68c2e11d6a0a1": "다시 시작하는 중…",
   "2db0c95613f59c24": "앱",
   "18040c4f55f3b533": "버전",
+  "3768526a35f10d32": "연결된 호스트 중 이 에이전트가 있는 호스트가 없습니다.",
+  "4e63c966644749b4": [
+    "한 번만 로그인하세요. RoboCode가 ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "내 호스트",
+        "other": ["모든 호스트 ", ["count"], "개"]
+      }
+    ],
+    "와 공유합니다."
+  ],
+  "0e81d63da3b2f3fa": ["호스트 ", ["count"], "개 중 ", ["signedIn"], "개와 공유됨."],
+  "b91a302de743939b": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "내 호스트",
+        "other": ["호스트 ", ["count"], "개"]
+      }
+    ],
+    "와 공유됨."
+  ],
+  "058d0a123c0b1da8": "이 에이전트는 호스트마다 로그인을 따로 유지합니다. 아래에서 각 호스트에 로그인하세요.",
+  "ce99757e34a5c625": "구독",
+  "9aabce176577c41e": [
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "다른 호스트",
+        "other": ["나머지 호스트 ", ["remaining"], "개"]
+      }
+    ],
+    "와 공유"
+  ],
+  "e9e160f51c99f025": "추가 계정",
+  "c4656fded679d0ac": [
+    "첫 번째 계정과 함께 두 번째 ",
+    ["provider"],
+    " 계정을 사용합니다. 계정을 둘 호스트를 선택하세요."
+  ],
+  "a8e2d23c74583c33": ["다른 ", ["provider"], " 계정 추가"],
+  "1c91c20dd24869e1": [["agent"], "을(를) 켤 수 없습니다"],
+  "68e7a910cab8558f": [["agent"], "을(를) 끌 수 없습니다"],
+  "4f3f9eb47f6db3a0": [["agent"], " 끄기"],
+  "b651df47085d6e9d": [["agent"], "을(를) 끌까요?"],
+  "ac974a6ee236c004": [
+    "실행 중인 ",
+    ["agent"],
+    " 스레드가 모든 호스트에서 중지됩니다. 기록은 유지됩니다."
+  ],
+  "688280f8a1e75025": "끄기",
+  "649baa54e0408cb8": [["agent"], " 켜기"],
   "89607fc089432360": [["environment"], "의 캐시를 지울까요?"],
   "439396cf73bd66d6": "이 환경의 오프라인 스레드, 서버 메타데이터, 캐시된 브랜치가 제거됩니다. 저장된 연결과 자격 증명은 그대로 유지됩니다.",
   "8c213eeb0e2cd68e": "캐시 지우기",
@@ -9023,6 +9079,7 @@
   "cc6d88f9820517a8": "이 머신에서 데스크톱 앱을 업데이트하세요.",
   "41b67c1c5549c994": ["이 머신에서 ", ["product"], "을(를) 업데이트하고 다시 시작하세요."],
   "513d89bb3dc1272b": [["organization"], "에서 도움 받기"],
+  "c77fb2068a5a56ec": "제공자",
   "034a77be6f19e5b8": "제공자 새로 고침",
   "3ca016f9b59fd6a9": "제공자 상태를 새로 고쳤습니다.",
   "bae722e02c33e562": [["version"], " · 최신 ", ["latest"]],
@@ -9218,56 +9275,12 @@
   "fa38c677c3af4f00": "이 프로젝트에는 선택한 연결된 환경의 체크아웃이 없습니다. 위 필터를 변경하세요.",
   "4614a422f1430cd7": "이름",
   "89c5ab924f851b78": "체크아웃 제거",
-  "edfb4e1dda239c75": [
-    "이 세션은 ",
-    ["environment"],
-    "의 제공자를 볼 수 있지만 설정을 변경할 수는 없습니다."
-  ],
-  "7b09352f3267f212": "Subscriptions",
-  "0a9da88de55937b9": "API keys",
-  "4e63c966644749b4": [
-    "한 번만 로그인하세요. RoboCode가 ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "내 호스트",
-        "other": ["모든 호스트 ", ["count"], "개"]
-      }
-    ],
-    "와 공유합니다."
-  ],
-  "0e81d63da3b2f3fa": ["호스트 ", ["count"], "개 중 ", ["signedIn"], "개와 공유됨."],
-  "b91a302de743939b": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "내 호스트",
-        "other": ["호스트 ", ["count"], "개"]
-      }
-    ],
-    "와 공유됨."
-  ],
-  "058d0a123c0b1da8": "이 에이전트는 호스트마다 로그인을 따로 유지합니다. 아래에서 각 호스트에 로그인하세요.",
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
-  "9aabce176577c41e": [
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "다른 호스트",
-        "other": ["나머지 호스트 ", ["remaining"], "개"]
-      }
-    ],
-    "와 공유"
-  ],
-  "c4656fded679d0ac": [
-    "첫 번째 계정과 함께 두 번째 ",
-    ["provider"],
-    " 계정을 사용합니다. 계정을 둘 호스트를 선택하세요."
-  ],
-  "e9e160f51c99f025": "추가 계정",
+  "509600b08f02b792": "연결된 호스트 없음",
+  "af1699bdaeb752c6": "에이전트는 호스트에서 실행됩니다. 설정하려면 호스트를 연결하세요.",
+  "71b40b0f90b9c9b5": "호스트 열기",
+  "8eacea665a81477b": "설정 안 됨",
+  "4ccf81be12905ab8": "설정되지 않은 에이전트 표시",
+  "ee222ed0d0912241": "일부 호스트가 표시되지 않습니다. 이 세션은 해당 호스트의 에이전트를 볼 수 있지만 변경할 수는 없습니다.",
   "caa7d94f4b91f896": "제공자 로그인을 업데이트할 수 없습니다.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "로그인 방법 찾는 중…",
@@ -9301,15 +9314,35 @@
   "5124470f73c12ee5": "마지막 localhost URL",
   "f40cc9d7837350f8": "계정 이메일을 숨깁니다",
   "0adc7b8dee7ac46e": "계정 이메일을 표시합니다",
+  "f16e4e833e0de39c": [
+    "로그인됨 · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "호스트 1개",
+        "other": ["호스트 ", ["count"], "개"]
+      }
+    ]
+  ],
+  "09ef0d6113d6ca7c": ["호스트 ", ["count"], "개 중 ", ["signedIn"], "개에 로그인됨"],
+  "0037c0ac99d6e19b": [
+    "API 키 사용 중 · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "호스트 1개",
+        "other": ["호스트 ", ["count"], "개"]
+      }
+    ]
+  ],
+  "6b67ce92c6785bcf": "어떤 호스트에도 설치되어 있지 않음",
   "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
   "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
   "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
   "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
-  "16bc6f6dc21e6167": "연결된 환경을 선택하세요.",
-  "229961ee1c32a532": "제한된 권한",
-  "bcc045f7e14646c1": "No agent on this host offers a sign-in.",
-  "7cc151a4ae532ee7": "웹이나 데스크톱 설정에서 앱 내 로그인을 지원하는 제공자를 구성하세요.",
   "4072ed310308636f": [
     "로그인 페이지에서 코드 ",
     {
@@ -9325,7 +9358,6 @@
   "b35682794f0edef1": "연결",
   "a2e7c3bdcb180f43": ["‘", ["query"], "’에 해당하는 설정이 없습니다."],
   "3a062e698b951ddc": "사용할 수 없는 프로젝트",
-  "ee4d104c54e60bd3": "에이전트",
   "6eefc4a4a2fea182": "코드",
   "3da73251e71a30f9": "보관",
   "e0aa6fd386bfdbbc": "실행할 때마다 새 스레드",
@@ -9676,6 +9708,7 @@
   "3a260203f2c67208": "보고서는 T3 팀에 전송됩니다. 요청한 보고서는 최근 턴의 개요와 함께 먼저 카드로 표시됩니다. 보고서와 관련된 턴의 메시지 본문을 추가하려면 카드에서 '대화 포함'을 켜세요.",
   "1f8486f9b5a75976": "사용량 접근 설정을 저장할 수 없습니다",
   "1840a3aa1d438dd9": "사용량",
+  "94649200cf2de9d2": "이 에이전트의 사용량 표시",
   "ed92c4fcb515e71f": "T3 Code는 토큰과 비용을 차트로 표시하기 위해 호스트에 있는 이 에이전트의 세션 기록을 읽습니다.",
   "a7f5f2ee808668f3": [["agent"], " 사용량 표시"],
   "dd96626316161779": [["model"], "을(를) 다운로드할까요?"],

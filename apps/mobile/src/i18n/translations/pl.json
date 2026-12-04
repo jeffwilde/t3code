@@ -6538,7 +6538,7 @@
   "24c9086f53cbbcf3": "Tracker zgłoszeń",
   "643ce90b70e3e880": "Worktree'y",
   "65be55ab7a5695a0": "Labs",
-  "c77fb2068a5a56ec": "Dostawcy",
+  "ee4d104c54e60bd3": "Agenci",
   "bc8eac5a8919c85d": "Konserwacja",
   "09c824c2dfe2fb8c": "Powiadomienia",
   "b9048fe222bb7936": "O aplikacji",
@@ -10628,6 +10628,72 @@
   "e0f68c2e11d6a0a1": "Ponowne uruchamianie…",
   "2db0c95613f59c24": "Aplikacja",
   "18040c4f55f3b533": "Wersja",
+  "3768526a35f10d32": "Żaden połączony host nie ma tego agenta.",
+  "4e63c966644749b4": [
+    "Zaloguj się raz. RoboCode udostępni logowanie ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Twojemu hostowi",
+        "few": ["wszystkim ", ["count"], " hostom"],
+        "many": ["wszystkim ", ["count"], " hostom"],
+        "one": ["wszystkim ", ["count"], " hostom"],
+        "other": ["wszystkim ", ["count"], " hosta"]
+      }
+    ],
+    "."
+  ],
+  "0e81d63da3b2f3fa": ["Udostępniono hostom: ", ["signedIn"], " z ", ["count"], "."],
+  "b91a302de743939b": [
+    "Udostępniono ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Twojemu hostowi",
+        "few": [["count"], " hostom"],
+        "many": [["count"], " hostom"],
+        "one": [["count"], " hostowi"],
+        "other": [["count"], " hosta"]
+      }
+    ],
+    "."
+  ],
+  "058d0a123c0b1da8": "Ten agent ma osobne logowanie na każdym hoście. Zaloguj się na każdym hoście poniżej.",
+  "ce99757e34a5c625": "Subskrypcja",
+  "9aabce176577c41e": [
+    "Udostępnij ",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "drugiemu hostowi",
+        "few": ["pozostałym ", ["remaining"], " hostom"],
+        "many": ["pozostałym ", ["remaining"], " hostom"],
+        "one": ["pozostałym ", ["remaining"], " hostom"],
+        "other": ["pozostałym ", ["remaining"], " hosta"]
+      }
+    ]
+  ],
+  "e9e160f51c99f025": "Więcej kont",
+  "c4656fded679d0ac": [
+    "Użyj drugiego konta ",
+    ["provider"],
+    " obok pierwszego. Wybierz host, na którym będzie działać."
+  ],
+  "a8e2d23c74583c33": ["Dodaj kolejne konto ", ["provider"]],
+  "1c91c20dd24869e1": ["Nie udało się włączyć ", ["agent"]],
+  "68e7a910cab8558f": ["Nie udało się wyłączyć ", ["agent"]],
+  "4f3f9eb47f6db3a0": ["Wyłącz ", ["agent"]],
+  "b651df47085d6e9d": ["Wyłączyć ", ["agent"], "?"],
+  "ac974a6ee236c004": [
+    "Uruchomione wątki ",
+    ["agent"],
+    " zostaną zatrzymane na wszystkich hostach. Historia zostanie zachowana."
+  ],
+  "688280f8a1e75025": "Wyłącz",
+  "649baa54e0408cb8": ["Włącz ", ["agent"]],
   "89607fc089432360": ["Wyczyścić pamięć podręczną ", ["environment"], "?"],
   "439396cf73bd66d6": "Usuwa to wątki offline, metadane serwera i zapisane w pamięci podręcznej gałęzie dla tego środowiska. Zachowane połączenie i dane uwierzytelniające pozostają nienaruszone.",
   "8c213eeb0e2cd68e": "Wyczyść pamięć podręczną",
@@ -10668,6 +10734,7 @@
   "cc6d88f9820517a8": "Zaktualizuj aplikację desktopową na tej maszynie.",
   "41b67c1c5549c994": ["Zaktualizuj i uruchom ponownie ", ["product"], " na tej maszynie."],
   "513d89bb3dc1272b": ["Uzyskaj pomoc od ", ["organization"]],
+  "c77fb2068a5a56ec": "Dostawcy",
   "034a77be6f19e5b8": "Odśwież dostawców",
   "3ca016f9b59fd6a9": "Stan dostawców odświeżony.",
   "bae722e02c33e562": [["version"], " · Najnowsza ", ["latest"]],
@@ -10875,66 +10942,12 @@
   "fa38c677c3af4f00": "Ten projekt nie ma checkoutu na wybranych połączonych środowiskach. Zmień filtr powyżej.",
   "4614a422f1430cd7": "Nazwa",
   "89c5ab924f851b78": "Usuń checkout",
-  "edfb4e1dda239c75": [
-    "Ta sesja może wyświetlać dostawców ",
-    ["environment"],
-    ", ale nie może zmieniać ich ustawień."
-  ],
-  "7b09352f3267f212": "Subscriptions",
-  "0a9da88de55937b9": "API keys",
-  "4e63c966644749b4": [
-    "Zaloguj się raz. RoboCode udostępni logowanie ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Twojemu hostowi",
-        "few": ["wszystkim ", ["count"], " hostom"],
-        "many": ["wszystkim ", ["count"], " hostom"],
-        "one": ["wszystkim ", ["count"], " hostom"],
-        "other": ["wszystkim ", ["count"], " hosta"]
-      }
-    ],
-    "."
-  ],
-  "0e81d63da3b2f3fa": ["Udostępniono hostom: ", ["signedIn"], " z ", ["count"], "."],
-  "b91a302de743939b": [
-    "Udostępniono ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Twojemu hostowi",
-        "few": [["count"], " hostom"],
-        "many": [["count"], " hostom"],
-        "one": [["count"], " hostowi"],
-        "other": [["count"], " hosta"]
-      }
-    ],
-    "."
-  ],
-  "058d0a123c0b1da8": "Ten agent ma osobne logowanie na każdym hoście. Zaloguj się na każdym hoście poniżej.",
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
-  "9aabce176577c41e": [
-    "Udostępnij ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "drugiemu hostowi",
-        "few": ["pozostałym ", ["remaining"], " hostom"],
-        "many": ["pozostałym ", ["remaining"], " hostom"],
-        "one": ["pozostałym ", ["remaining"], " hostom"],
-        "other": ["pozostałym ", ["remaining"], " hosta"]
-      }
-    ]
-  ],
-  "c4656fded679d0ac": [
-    "Użyj drugiego konta ",
-    ["provider"],
-    " obok pierwszego. Wybierz host, na którym będzie działać."
-  ],
-  "e9e160f51c99f025": "Więcej kont",
+  "509600b08f02b792": "Brak połączonych hostów",
+  "af1699bdaeb752c6": "Agenci działają na Twoich hostach. Połącz host, aby ich skonfigurować.",
+  "71b40b0f90b9c9b5": "Otwórz hosty",
+  "8eacea665a81477b": "Nieskonfigurowany",
+  "4ccf81be12905ab8": "Pokaż nieskonfigurowanych agentów",
+  "ee222ed0d0912241": "Niektóre hosty nie są wyświetlane: ta sesja widzi ich agentów, ale nie może ich zmieniać.",
   "caa7d94f4b91f896": "Nie udało się zaktualizować logowania dostawcy.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Wykrywanie metod logowania…",
@@ -10969,15 +10982,41 @@
   "5124470f73c12ee5": "Końcowy adres URL localhost",
   "f40cc9d7837350f8": "Ukrywa adres e-mail konta",
   "0adc7b8dee7ac46e": "Odsłania adres e-mail konta",
+  "f16e4e833e0de39c": [
+    "Zalogowano · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 host",
+        "few": [["count"], " hosty"],
+        "many": [["count"], " hostów"],
+        "one": [["count"], " host"],
+        "other": [["count"], " hosta"]
+      }
+    ]
+  ],
+  "09ef0d6113d6ca7c": ["Zalogowano na ", ["signedIn"], " z ", ["count"], " hostów"],
+  "0037c0ac99d6e19b": [
+    "Używany klucz API · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 host",
+        "few": [["count"], " hosty"],
+        "many": [["count"], " hostów"],
+        "one": [["count"], " host"],
+        "other": [["count"], " hosta"]
+      }
+    ]
+  ],
+  "6b67ce92c6785bcf": "Brak instalacji na żadnym hoście",
   "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
   "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
   "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
   "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
-  "16bc6f6dc21e6167": "Wybierz połączone środowisko.",
-  "229961ee1c32a532": "Ograniczone uprawnienia",
-  "bcc045f7e14646c1": "No agent on this host offers a sign-in.",
-  "7cc151a4ae532ee7": "Skonfiguruj dostawcę z logowaniem w aplikacji w Ustawieniach webowych lub desktopowych.",
   "4072ed310308636f": [
     "Wpisz kod ",
     {
@@ -10993,7 +11032,6 @@
   "b35682794f0edef1": "Połączenia",
   "a2e7c3bdcb180f43": ["Żadne ustawienia nie pasują do “", ["query"], "”."],
   "3a062e698b951ddc": "Niedostępny projekt",
-  "ee4d104c54e60bd3": "Agenci",
   "6eefc4a4a2fea182": "Kod",
   "3da73251e71a30f9": "Archiwum",
   "e0aa6fd386bfdbbc": "Nowy wątek przy każdym uruchomieniu",
@@ -11346,6 +11384,7 @@
   "3a260203f2c67208": "Raporty trafiają do zespołu T3. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
   "1f8486f9b5a75976": "Nie udało się zapisać dostępu do użycia",
   "1840a3aa1d438dd9": "Użycie",
+  "94649200cf2de9d2": "Pokaż użycie tego agenta",
   "ed92c4fcb515e71f": "T3 Code odczytuje historię sesji tego agenta na Twoich hostach, aby pokazać wykresy tokenów i kosztów.",
   "a7f5f2ee808668f3": ["Pokaż użycie dla ", ["agent"]],
   "dd96626316161779": ["Pobrać ", ["model"], "?"],

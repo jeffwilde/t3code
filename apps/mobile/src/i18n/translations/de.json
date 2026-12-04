@@ -5953,7 +5953,7 @@
   "24c9086f53cbbcf3": "Issue-Tracker",
   "643ce90b70e3e880": "Worktrees",
   "65be55ab7a5695a0": "Labs",
-  "c77fb2068a5a56ec": "Anbieter",
+  "ee4d104c54e60bd3": "Agenten",
   "bc8eac5a8919c85d": "Wartung",
   "09c824c2dfe2fb8c": "Benachrichtigungen",
   "b9048fe222bb7936": "Info",
@@ -9679,6 +9679,64 @@
   "e0f68c2e11d6a0a1": "Wird neu gestartet…",
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Version",
+  "3768526a35f10d32": "Kein verbundener Host hat diesen Agenten.",
+  "4e63c966644749b4": [
+    "Melde dich einmal an. RoboCode teilt die Anmeldung mit ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "deinem Host",
+        "other": ["allen ", ["count"], " Hosts"]
+      }
+    ],
+    "."
+  ],
+  "0e81d63da3b2f3fa": ["Geteilt mit ", ["signedIn"], " von ", ["count"], " Hosts."],
+  "b91a302de743939b": [
+    "Geteilt mit ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "deinem Host",
+        "other": [["count"], " Hosts"]
+      }
+    ],
+    "."
+  ],
+  "058d0a123c0b1da8": "Dieser Agent hat auf jedem Host eine eigene Anmeldung. Melde dich unten auf jedem Host an.",
+  "ce99757e34a5c625": "Abo",
+  "9aabce176577c41e": [
+    "Mit ",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "dem anderen Host",
+        "other": ["den anderen ", ["remaining"], " Hosts"]
+      }
+    ],
+    " teilen"
+  ],
+  "e9e160f51c99f025": "Weitere Konten",
+  "c4656fded679d0ac": [
+    "Nutze ein zweites ",
+    ["provider"],
+    "-Konto neben dem ersten. Wähle den Host, auf dem es liegt."
+  ],
+  "a8e2d23c74583c33": ["Weiteres ", ["provider"], "-Konto hinzufügen"],
+  "1c91c20dd24869e1": [["agent"], " konnte nicht aktiviert werden"],
+  "68e7a910cab8558f": [["agent"], " konnte nicht deaktiviert werden"],
+  "4f3f9eb47f6db3a0": [["agent"], " deaktivieren"],
+  "b651df47085d6e9d": [["agent"], " deaktivieren?"],
+  "ac974a6ee236c004": [
+    "Laufende ",
+    ["agent"],
+    "-Threads werden auf allen Hosts gestoppt. Der Verlauf bleibt erhalten."
+  ],
+  "688280f8a1e75025": "Deaktivieren",
+  "649baa54e0408cb8": [["agent"], " aktivieren"],
   "89607fc089432360": ["Cache für ", ["environment"], " leeren?"],
   "439396cf73bd66d6": "Dadurch werden Offline-Threads, Server-Metadaten und zwischengespeicherte Branches dieser Umgebung entfernt. Die gespeicherte Verbindung und die Anmeldedaten bleiben erhalten.",
   "8c213eeb0e2cd68e": "Cache leeren",
@@ -9717,6 +9775,7 @@
   "cc6d88f9820517a8": "Aktualisiere die Desktop-App auf diesem Rechner.",
   "41b67c1c5549c994": [["product"], " auf diesem Rechner aktualisieren und neu starten."],
   "513d89bb3dc1272b": ["Hilfe von ", ["organization"], " erhalten"],
+  "c77fb2068a5a56ec": "Anbieter",
   "034a77be6f19e5b8": "Anbieter aktualisieren",
   "3ca016f9b59fd6a9": "Anbieterstatus aktualisiert.",
   "bae722e02c33e562": [["version"], " · Neueste ", ["latest"]],
@@ -9922,58 +9981,12 @@
   "fa38c677c3af4f00": "Dieses Projekt hat keinen Checkout in den ausgewählten verbundenen Umgebungen. Ändere den Filter oben.",
   "4614a422f1430cd7": "Name",
   "89c5ab924f851b78": "Checkout entfernen",
-  "edfb4e1dda239c75": [
-    "Diese Sitzung kann die Anbieter von ",
-    ["environment"],
-    " anzeigen, aber ihre Einstellungen nicht ändern."
-  ],
-  "7b09352f3267f212": "Subscriptions",
-  "0a9da88de55937b9": "API keys",
-  "4e63c966644749b4": [
-    "Melde dich einmal an. RoboCode teilt die Anmeldung mit ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "deinem Host",
-        "other": ["allen ", ["count"], " Hosts"]
-      }
-    ],
-    "."
-  ],
-  "0e81d63da3b2f3fa": ["Geteilt mit ", ["signedIn"], " von ", ["count"], " Hosts."],
-  "b91a302de743939b": [
-    "Geteilt mit ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "deinem Host",
-        "other": [["count"], " Hosts"]
-      }
-    ],
-    "."
-  ],
-  "058d0a123c0b1da8": "Dieser Agent hat auf jedem Host eine eigene Anmeldung. Melde dich unten auf jedem Host an.",
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
-  "9aabce176577c41e": [
-    "Mit ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "dem anderen Host",
-        "other": ["den anderen ", ["remaining"], " Hosts"]
-      }
-    ],
-    " teilen"
-  ],
-  "c4656fded679d0ac": [
-    "Nutze ein zweites ",
-    ["provider"],
-    "-Konto neben dem ersten. Wähle den Host, auf dem es liegt."
-  ],
-  "e9e160f51c99f025": "Weitere Konten",
+  "509600b08f02b792": "Keine Hosts verbunden",
+  "af1699bdaeb752c6": "Agenten laufen auf deinen Hosts. Verbinde einen Host, um sie einzurichten.",
+  "71b40b0f90b9c9b5": "Hosts öffnen",
+  "8eacea665a81477b": "Nicht eingerichtet",
+  "4ccf81be12905ab8": "Nicht eingerichtete Agenten anzeigen",
+  "ee222ed0d0912241": "Einige Hosts sind nicht aufgeführt: Diese Sitzung kann ihre Agenten sehen, aber nicht ändern.",
   "caa7d94f4b91f896": "Anbieter-Anmeldung konnte nicht aktualisiert werden.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Anmeldemethoden werden ermittelt…",
@@ -10008,15 +10021,35 @@
   "5124470f73c12ee5": "Abschließende localhost-URL",
   "f40cc9d7837350f8": "Blendet die Konto-E-Mail aus",
   "0adc7b8dee7ac46e": "Zeigt die Konto-E-Mail an",
+  "f16e4e833e0de39c": [
+    "Angemeldet · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 Host",
+        "other": [["count"], " Hosts"]
+      }
+    ]
+  ],
+  "09ef0d6113d6ca7c": ["Auf ", ["signedIn"], " von ", ["count"], " Hosts angemeldet"],
+  "0037c0ac99d6e19b": [
+    "API-Schlüssel wird verwendet · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 Host",
+        "other": [["count"], " Hosts"]
+      }
+    ]
+  ],
+  "6b67ce92c6785bcf": "Auf keinem Host installiert",
   "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
   "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
   "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
   "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
-  "16bc6f6dc21e6167": "Wähle eine verbundene Umgebung.",
-  "229961ee1c32a532": "Eingeschränkte Berechtigungen",
-  "bcc045f7e14646c1": "No agent on this host offers a sign-in.",
-  "7cc151a4ae532ee7": "Konfiguriere einen Anbieter mit In-App-Anmeldung in den Einstellungen im Web oder auf dem Desktop.",
   "4072ed310308636f": [
     "Gib den Code ",
     {
@@ -10032,7 +10065,6 @@
   "b35682794f0edef1": "Verbindungen",
   "a2e7c3bdcb180f43": ["Keine Einstellungen für „", ["query"], "“ gefunden."],
   "3a062e698b951ddc": "Projekt nicht verfügbar",
-  "ee4d104c54e60bd3": "Agenten",
   "6eefc4a4a2fea182": "Code",
   "3da73251e71a30f9": "Archivieren",
   "e0aa6fd386bfdbbc": "Neuer Thread bei jeder Ausführung",
@@ -10388,6 +10420,7 @@
   "3a260203f2c67208": "Berichte gehen an das T3-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
   "1840a3aa1d438dd9": "Nutzung",
+  "94649200cf2de9d2": "Nutzung für diesen Agenten anzeigen",
   "ed92c4fcb515e71f": "T3 Code liest den Sitzungsverlauf dieses Agenten auf deinen Hosts, um Tokens und Kosten darzustellen.",
   "a7f5f2ee808668f3": ["Nutzung für ", ["agent"], " anzeigen"],
   "dd96626316161779": [["model"], " herunterladen?"],

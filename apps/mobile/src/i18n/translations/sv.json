@@ -5850,7 +5850,7 @@
   "24c9086f53cbbcf3": "Ärendehanterare",
   "643ce90b70e3e880": "Worktrees",
   "65be55ab7a5695a0": "Labs",
-  "c77fb2068a5a56ec": "Leverantörer",
+  "ee4d104c54e60bd3": "Agenter",
   "bc8eac5a8919c85d": "Underhåll",
   "09c824c2dfe2fb8c": "Aviseringar",
   "b9048fe222bb7936": "Om",
@@ -9569,6 +9569,63 @@
   "e0f68c2e11d6a0a1": "Startar om…",
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Version",
+  "3768526a35f10d32": "Ingen ansluten värd har den här agenten.",
+  "4e63c966644749b4": [
+    "Logga in en gång. RoboCode delar inloggningen med ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "din värd",
+        "other": ["alla ", ["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
+  "0e81d63da3b2f3fa": ["Delad med ", ["signedIn"], " av ", ["count"], " värdar."],
+  "b91a302de743939b": [
+    "Delad med ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "din värd",
+        "other": [["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
+  "058d0a123c0b1da8": "Den här agenten har en egen inloggning på varje värd. Logga in på varje värd nedan.",
+  "ce99757e34a5c625": "Prenumeration",
+  "9aabce176577c41e": [
+    "Dela med ",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "den andra värden",
+        "other": ["de ", ["remaining"], " andra värdarna"]
+      }
+    ]
+  ],
+  "e9e160f51c99f025": "Fler konton",
+  "c4656fded679d0ac": [
+    "Använd ett andra ",
+    ["provider"],
+    "-konto vid sidan av det första. Välj värden där det ska finnas."
+  ],
+  "a8e2d23c74583c33": ["Lägg till ett till ", ["provider"], "-konto"],
+  "1c91c20dd24869e1": ["Kunde inte slå på ", ["agent"]],
+  "68e7a910cab8558f": ["Kunde inte stänga av ", ["agent"]],
+  "4f3f9eb47f6db3a0": ["Stäng av ", ["agent"]],
+  "b651df47085d6e9d": ["Stäng av ", ["agent"], "?"],
+  "ac974a6ee236c004": [
+    "Pågående ",
+    ["agent"],
+    "-trådar stoppas på alla värdar. Historiken sparas."
+  ],
+  "688280f8a1e75025": "Stäng av",
+  "649baa54e0408cb8": ["Slå på ", ["agent"]],
   "89607fc089432360": ["Rensa cache för ", ["environment"], "?"],
   "439396cf73bd66d6": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
   "8c213eeb0e2cd68e": "Rensa cache",
@@ -9609,6 +9666,7 @@
   "cc6d88f9820517a8": "Uppdatera skrivbordsappen på den här datorn.",
   "41b67c1c5549c994": ["Uppdatera och starta om ", ["product"], " på den här datorn."],
   "513d89bb3dc1272b": ["Få hjälp från ", ["organization"]],
+  "c77fb2068a5a56ec": "Leverantörer",
   "034a77be6f19e5b8": "Uppdatera leverantörer",
   "3ca016f9b59fd6a9": "Leverantörsstatusen uppdaterades.",
   "bae722e02c33e562": [["version"], " · Senaste ", ["latest"]],
@@ -9814,57 +9872,12 @@
   "fa38c677c3af4f00": "Projektet har ingen utcheckning i de valda anslutna miljöerna. Ändra filtret ovan.",
   "4614a422f1430cd7": "Namn",
   "89c5ab924f851b78": "Ta bort utcheckning",
-  "edfb4e1dda239c75": [
-    "Den här sessionen kan visa leverantörerna för ",
-    ["environment"],
-    " men inte ändra deras inställningar."
-  ],
-  "7b09352f3267f212": "Subscriptions",
-  "0a9da88de55937b9": "API keys",
-  "4e63c966644749b4": [
-    "Logga in en gång. RoboCode delar inloggningen med ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "din värd",
-        "other": ["alla ", ["count"], " värdar"]
-      }
-    ],
-    "."
-  ],
-  "0e81d63da3b2f3fa": ["Delad med ", ["signedIn"], " av ", ["count"], " värdar."],
-  "b91a302de743939b": [
-    "Delad med ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "din värd",
-        "other": [["count"], " värdar"]
-      }
-    ],
-    "."
-  ],
-  "058d0a123c0b1da8": "Den här agenten har en egen inloggning på varje värd. Logga in på varje värd nedan.",
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
-  "9aabce176577c41e": [
-    "Dela med ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "den andra värden",
-        "other": ["de ", ["remaining"], " andra värdarna"]
-      }
-    ]
-  ],
-  "c4656fded679d0ac": [
-    "Använd ett andra ",
-    ["provider"],
-    "-konto vid sidan av det första. Välj värden där det ska finnas."
-  ],
-  "e9e160f51c99f025": "Fler konton",
+  "509600b08f02b792": "Inga värdar anslutna",
+  "af1699bdaeb752c6": "Agenter körs på dina värdar. Anslut en värd för att konfigurera dem.",
+  "71b40b0f90b9c9b5": "Öppna värdar",
+  "8eacea665a81477b": "Inte konfigurerad",
+  "4ccf81be12905ab8": "Visa agenter som inte är konfigurerade",
+  "ee222ed0d0912241": "Vissa värdar visas inte: den här sessionen kan se deras agenter men inte ändra dem.",
   "caa7d94f4b91f896": "Kunde inte uppdatera leverantörsinloggningen.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Söker efter inloggningsmetoder…",
@@ -9899,15 +9912,35 @@
   "5124470f73c12ee5": "Slutlig localhost-URL",
   "f40cc9d7837350f8": "Döljer kontots e-postadress",
   "0adc7b8dee7ac46e": "Visar kontots e-postadress",
+  "f16e4e833e0de39c": [
+    "Inloggad · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 värd",
+        "other": [["count"], " värdar"]
+      }
+    ]
+  ],
+  "09ef0d6113d6ca7c": ["Inloggad på ", ["signedIn"], " av ", ["count"], " värdar"],
+  "0037c0ac99d6e19b": [
+    "Använder en API-nyckel · ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 värd",
+        "other": [["count"], " värdar"]
+      }
+    ]
+  ],
+  "6b67ce92c6785bcf": "Inte installerad på någon värd",
   "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
   "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
   "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
   "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
-  "16bc6f6dc21e6167": "Välj en ansluten miljö.",
-  "229961ee1c32a532": "Begränsade behörigheter",
-  "bcc045f7e14646c1": "No agent on this host offers a sign-in.",
-  "7cc151a4ae532ee7": "Konfigurera en leverantör med inloggning i appen under Inställningar på webben eller skrivbordet.",
   "4072ed310308636f": [
     "Ange koden ",
     {
@@ -9923,7 +9956,6 @@
   "b35682794f0edef1": "Anslutningar",
   "a2e7c3bdcb180f43": ["Inga inställningar matchar ”", ["query"], "”."],
   "3a062e698b951ddc": "Projektet är inte tillgängligt",
-  "ee4d104c54e60bd3": "Agenter",
   "6eefc4a4a2fea182": "Kod",
   "3da73251e71a30f9": "Arkiv",
   "e0aa6fd386bfdbbc": "Ny tråd vid varje körning",
@@ -10279,6 +10311,7 @@
   "3a260203f2c67208": "Rapporter skickas till T3-teamet. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
   "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
   "1840a3aa1d438dd9": "Användning",
+  "94649200cf2de9d2": "Visa användning för den här agenten",
   "ed92c4fcb515e71f": "T3 Code läser den här agentens sessionshistorik på dina värdar för att visa token och kostnad i diagram.",
   "a7f5f2ee808668f3": ["Visa användning för ", ["agent"]],
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
