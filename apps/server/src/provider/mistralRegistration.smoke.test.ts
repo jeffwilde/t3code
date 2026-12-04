@@ -8,7 +8,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { BUILT_IN_DRIVERS } from "./builtInDrivers.ts";
 
 describe("Mistral driver registration", () => {
-  it("registers the first-class driver beside the SDK providers and leaves it disabled", () => {
+  it("registers the first-class driver beside the SDK providers, on by default", () => {
     const kinds = BUILT_IN_DRIVERS.map((driver) => driver.driverKind);
     assert.equal(kinds.includes(ProviderDriverKind.make("mistral")), true);
     assert.equal(kinds.includes(ProviderDriverKind.make("cursor")), true);
@@ -20,7 +20,7 @@ describe("Mistral driver registration", () => {
         driver: mistral,
         config: {},
       }),
-      false,
+      true,
     );
   });
 });
