@@ -48,19 +48,20 @@ export const make = Effect.gen(function* () {
     const policy = yield* policies.effective;
     const list = yield* providers.getProviders;
     // A signed-in agent whose sign-in the fleet shares says how, and which credential it holds.
-    const shared = (provider: (typeof list)[number]) =>
-      Effect.gen(function* () {
-        const method = sharedSignInMethodOf(provider.driver);
-        if (method === undefined || provider.auth.status !== "authenticated") return {};
-        if (method.mode !== "fleet-replicable") return { scope: method.mode };
-        const fingerprint = yield* credentials
-          .localFingerprint(provider.instanceId, method.methodId)
-          .pipe(Effect.orElseSucceed(() => Option.none<string>()));
-        return Option.match(fingerprint, {
-          onNone: () => ({}),
-          onSome: (keyFingerprint) => ({ scope: method.mode, keyFingerprint }),
-        });
+    const shared = Effect.fn("FleetHostRecords.shared")(function* (
+      provider: (typeof list)[number],
+    ) {
+      const method = sharedSignInMethodOf(provider.driver);
+      if (method === undefined || provider.auth.status !== "authenticated") return {};
+      if (method.mode !== "fleet-replicable") return { scope: method.mode };
+      const fingerprint = yield* credentials
+        .localFingerprint(provider.instanceId, method.methodId)
+        .pipe(Effect.orElseSucceed(() => Option.none<string>()));
+      return Option.match(fingerprint, {
+        onNone: () => ({}),
+        onSome: (keyFingerprint) => ({ scope: method.mode, keyFingerprint }),
       });
+    });
     const projected = yield* Effect.forEach(list, (provider) =>
       Effect.map(shared(provider), (auth) => {
         const entry = projectProvider(provider, new Map());
