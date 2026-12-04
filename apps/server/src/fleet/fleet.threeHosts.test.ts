@@ -2,6 +2,9 @@ import { assert, it } from "@effect/vitest";
 import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  resolveProviderInstanceEnabled,
   type EnvironmentId,
   type FleetOperation,
   type FleetOperationRequest,
@@ -120,6 +123,51 @@ it.effect("an owner-approved agent.enable lands on all three hosts", () =>
     assert.strictEqual(operation.phase, "succeeded");
     assert.deepStrictEqual(hostPhases(operation, all), ["succeeded", "succeeded", "succeeded"]);
     for (const host of all) assert.strictEqual(yield* instanceEnabled(host, "cursor"), true);
+  }).pipe(Effect.scoped),
+);
+
+// Settings fold an `enabled` inside the config into the instance's own on read and write, so a
+// stored off switch there cannot outlive agent.enable.
+it.effect("agent.enable turns on an agent whose config was stored switched off", () =>
+  Effect.gen(function* () {
+    const { alpha, all } = yield* threeHosts();
+    const owner = makeTestOwner();
+    yield* pairAll(owner, all);
+    const mistral = ProviderInstanceId.make("mistral");
+    for (const host of all) {
+      yield* onHost(
+        host,
+        Effect.flatMap(ServerSettings.ServerSettingsService, (settings) =>
+          settings.updateProviderInstance(
+            {
+              operation: "upsert",
+              instanceId: mistral,
+              instance: {
+                driver: ProviderDriverKind.make("mistral"),
+                enabled: false,
+                config: { enabled: false, allowance: "vibe" },
+              },
+            },
+            {},
+          ),
+        ),
+      );
+    }
+    const iat = yield* nowSeconds;
+    const body = { driver: "mistral" };
+    const approval = owner.sign(
+      approvalPayload({ id: "op-enable-mistral", kind: "agent.enable", targets: all, body, iat }),
+    );
+    const operation = yield* settled(
+      alpha,
+      (yield* start(alpha, { kind: "agent.enable", driver: "mistral" } as never, approval)).id,
+    );
+    assert.deepStrictEqual(hostPhases(operation, all), ["succeeded", "succeeded", "succeeded"]);
+    for (const host of all) {
+      const instance = (yield* settingValue(host)).providerInstances[mistral]!;
+      assert.strictEqual(resolveProviderInstanceEnabled(instance), true);
+      assert.strictEqual((instance.config as { allowance?: string }).allowance, "vibe");
+    }
   }).pipe(Effect.scoped),
 );
 
