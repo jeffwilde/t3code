@@ -25,8 +25,9 @@ export function useFleetOperations(fleet: Pick<Fleet, "fleetClient" | "coordinat
   async function start(
     request: FleetOperationRequest,
     hosts?: ReadonlyArray<EnvironmentId>,
-    via: EnvironmentId | null = fleet.coordinator,
+    on?: EnvironmentId | null,
   ): Promise<string | null> {
+    const via = on === undefined ? fleet.coordinator : on;
     if (fleet.fleetClient === null || via === null) {
       const reason = gt`No host is connected.`;
       setError(reason);
