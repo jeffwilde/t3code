@@ -136,7 +136,7 @@ export function SettingsProviderAccountsRouteScreen() {
               ? operations.operationIds.map((operationId) => (
                   <FleetOperationCard
                     key={operationId}
-                    coordinator={fleet.coordinator!}
+                    coordinator={operations.coordinatorOf(operationId) ?? fleet.coordinator!}
                     operationId={operationId}
                     members={fleet.view?.model.hosts.map((host) => host.member) ?? []}
                     operations={operations}
@@ -262,7 +262,7 @@ export function ProviderAccount({
   /** The fleet shares this method's sign-in from this host: a plain "Sign in" starts it. */
   readonly sharedMethodId?: string;
   /** Called once a sign-in with `sharedMethodId` has started here. */
-  readonly onSignInStarted?: () => void;
+  readonly onSignInStarted?: (flowId: string | null) => void;
   /** Another host's sign-in will be shared here, so this row offers none of its own. */
   readonly hideSignIn?: boolean;
   /** Only the steps of a running sign-in, under a button that started it elsewhere. */
@@ -561,18 +561,21 @@ export function ProviderAccount({
               ? mistralVibeMethod
               : undefined);
     if (hinted || (sharedMethodId !== undefined && advertised === sharedMethodId)) {
-      void run(() =>
-        start({
+      let flowId: string | null = null;
+      void run(async () => {
+        const result = await start({
           environmentId,
           input: {
             instanceId,
             ...(advertised ? { methodId: advertised } : {}),
             interactionKinds: PHONE_INTERACTION_KINDS,
           },
-        }),
-      ).then((started) => {
+        });
+        if (result._tag === "Success") flowId = result.value.flowId;
+        return result;
+      }).then((started) => {
         if (started && advertised !== undefined && advertised === sharedMethodId) {
-          onSignInStarted?.();
+          onSignInStarted?.(flowId);
         }
       });
       return;

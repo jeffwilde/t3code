@@ -149,7 +149,10 @@ export function AgentDetail({
   // not connected to; the plan counts those from their records, live where the phone follows them.
   const count = shared !== undefined ? ready!.hosts : running.length;
   const signedIn = shared !== undefined ? ready!.signedIn : signedInHosts.length;
-  const coordinatorHost = running.find((host) => host.environment.environmentId === coordinator);
+  // The host the sign-in runs on: the coordinator, or the first host that runs the agent.
+  const coordinatorHost = running.find(
+    (host) => host.environment.environmentId === (ready?.signInHost ?? coordinator),
+  );
   const coordinatorSignedIn =
     shared !== undefined
       ? ready!.coordinatorSignedIn
@@ -249,7 +252,7 @@ export function AgentDetail({
         ? operations.operationIds.map((operationId) => (
             <FleetOperationCard
               key={operationId}
-              coordinator={coordinator}
+              coordinator={operations.coordinatorOf(operationId) ?? coordinator}
               operationId={operationId}
               members={members}
               operations={operations}

@@ -8,9 +8,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { ProviderInstanceId } from "@t3tools/contracts";
+import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 
@@ -31,6 +32,8 @@ export type AgentFleetSignIn =
   | {
       readonly status: "ready";
       readonly plan: FleetSignInPlan;
+      /** The host that runs the sign-in and starts the share. */
+      readonly signInHost: EnvironmentId;
       /** Hosts the plan reaches, and how many of them are signed in already. */
       readonly hosts: number;
       readonly signedIn: number;
@@ -43,16 +46,16 @@ export type AgentFleetSignIn =
       readonly cancel: () => void;
       /** Signs in on the coordinator, then shares that sign-in with every host in the plan. */
       readonly signIn: () => Promise<void>;
-      /** Called once a sign-in this phone started on the coordinator runs: shares it when done. */
-      readonly shareWhenDone: () => void;
+      /** Called once a sign-in this phone started runs, with its flow: shares it when done. */
+      readonly shareWhenDone: (flowId: string | null | undefined) => void;
       /** Shares the coordinator's sign-in now, with the hosts that miss it. */
       readonly shareNow: () => void;
     };
 
 /**
- * How one agent signs in across the fleet from this phone. Null without a fleet coordinator, or
- * when no fleet host runs the agent. Sign-in state comes from the live fleet view, the same
- * snapshots the agent's rows draw.
+ * How one agent signs in across the fleet from this phone; null when no host it follows can. The
+ * sign-in runs on the coordinator if it runs the agent, else the first host that does, and that
+ * host starts the share, since it holds the credential.
  */
 export function useAgentFleetSignIn(input: {
   readonly fleet: ReturnType<typeof useFleet>;
@@ -64,16 +67,33 @@ export function useAgentFleetSignIn(input: {
   const { coordinator, view } = input.fleet;
   const { instanceId, operations } = input;
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
-  // Only an agent whose host runs a sign-in has sign-in state to ask for; asking for any other
-  // fails on the host ("does not support sign-in").
-  const coordinatorConfig = coordinator === null ? undefined : serverConfigs.get(coordinator);
-  const coordinatorProvider = coordinatorConfig?.providers.find(
-    (provider) => provider.instanceId === instanceId,
-  );
-  const signsIn = coordinatorProvider?.setup?.canAuthenticate === true;
+  const providerOn = (environmentId: EnvironmentId) =>
+    serverConfigs
+      .get(environmentId)
+      ?.providers.find((provider) => provider.instanceId === instanceId);
+  // Only a host whose agent runs a sign-in has sign-in state to ask for; any other refuses.
+  const signsInOn = (environmentId: EnvironmentId) => {
+    const provider = providerOn(environmentId);
+    return (
+      provider !== undefined &&
+      provider.installed &&
+      provider.enabled &&
+      provider.setup?.canAuthenticate === true
+    );
+  };
+  const candidates =
+    coordinator === null
+      ? []
+      : [
+          coordinator,
+          ...(view?.model.hosts ?? [])
+            .map(({ member }) => member.environmentId)
+            .filter((environmentId) => environmentId !== coordinator),
+        ];
+  const signInHost = candidates.find(signsInOn);
   const auth = useEnvironmentQuery(
-    coordinator !== null && instanceId !== undefined && signsIn
-      ? serverEnvironment.providerAuthState({ environmentId: coordinator, input: { instanceId } })
+    signInHost !== undefined && instanceId !== undefined
+      ? serverEnvironment.providerAuthState({ environmentId: signInHost, input: { instanceId } })
       : null,
   );
   const start = useAtomCommand(serverEnvironment.startProviderAuth, {
@@ -86,8 +106,11 @@ export function useAgentFleetSignIn(input: {
     reportDefect: false,
   });
   if (coordinator === null || instanceId === undefined) return null;
-  if (coordinatorConfig === undefined || coordinatorConfig === null) return { status: "checking" };
-  if (!signsIn) return null;
+  const coordinatorConfig = serverConfigs.get(coordinator);
+  if (coordinatorConfig === undefined || coordinatorConfig === null || view === null) {
+    return { status: "checking" };
+  }
+  if (signInHost === undefined) return null;
   if (input.fleet.error !== null || auth.error !== null) {
     return {
       status: "error",
@@ -97,27 +120,47 @@ export function useAgentFleetSignIn(input: {
       },
     };
   }
-  if (view === null || auth.data === null) return { status: "checking" };
+  if (auth.data === null) return { status: "checking" };
   const hosts = view.model.agents.find((agent) => agent.key === input.agentKey)?.hosts;
   if (hosts === undefined) return null;
-  const plan = fleetSignInPlan({ coordinator, instanceId, methods: auth.data.methods, hosts });
+  const plan = fleetSignInPlan({
+    coordinator: signInHost,
+    instanceId,
+    methods: auth.data.methods,
+    hosts,
+  });
   const targets = plan.kind === "shared" ? plan.targets : [];
   const signedInOn = (target: (typeof targets)[number]) =>
     hosts.find((host) => host.environmentId === target)?.provider?.auth.status === "authenticated";
   const signedIn = targets.filter(signedInOn).length;
+  const share = (
+    request: Parameters<typeof operations.startOperation>[0],
+    hostsToShare: ReadonlyArray<EnvironmentId>,
+  ) => operations.startOperation(request, hostsToShare, hostsToShare, signInHost);
 
-  const shareWhenDone = () => {
+  // Every way the share does not start says so: a silent nothing is what the fleet showed.
+  const shareWhenDone = (flowId: string | null | undefined) => {
     if (plan.kind !== "shared") return;
     setSharePending(true);
     void Effect.runPromise(
-      shareWhenSignedIn(phoneFleetRpc(), plan, (request, hostsToShare) =>
-        Effect.promise(() => operations.startOperation(request, hostsToShare, hostsToShare)),
+      shareWhenSignedIn(phoneFleetRpc(), plan, flowId, (request, hostsToShare) =>
+        Effect.promise(() => share(request, hostsToShare)),
       ),
     )
-      .catch(() =>
+      .then((shared) => {
+        if (Option.isNone(shared)) {
+          Dialog.alert(
+            gt`Sign-in did not finish`,
+            gt`Nothing was shared. Sign in again to share it with your hosts.`,
+          );
+        }
+      })
+      .catch((error: unknown) =>
         Dialog.alert(
           gt`Could not share the sign-in`,
-          gt`The sign-in finished on one host only. Try sharing it again.`,
+          error instanceof Error && error.message.length > 0
+            ? error.message
+            : gt`The sign-in finished on one host only. Try sharing it again.`,
         ),
       )
       .finally(() => setSharePending(false));
@@ -126,9 +169,10 @@ export function useAgentFleetSignIn(input: {
   return {
     status: "ready",
     plan,
+    signInHost,
     hosts: targets.length,
     signedIn,
-    coordinatorSignedIn: signedInOn(coordinator),
+    coordinatorSignedIn: signedInOn(signInHost),
     sharePending,
     signingIn:
       auth.data.phase === "starting" ||
@@ -136,16 +180,16 @@ export function useAgentFleetSignIn(input: {
       auth.data.phase === "verifying",
     cancel: () => {
       const flowId = auth.data?.flowId;
-      if (flowId) void cancel({ environmentId: coordinator, input: { instanceId, flowId } });
+      if (flowId) void cancel({ environmentId: signInHost, input: { instanceId, flowId } });
     },
     signIn: async () => {
       if (plan.kind !== "shared") return;
       const started = await start({
-        environmentId: coordinator,
+        environmentId: signInHost,
         input: { instanceId, methodId: plan.method.id, interactionKinds: PHONE_INTERACTION_KINDS },
       });
       if (started._tag === "Success") {
-        shareWhenDone();
+        shareWhenDone(started.value.flowId);
         return;
       }
       if (isAtomCommandInterrupted(started)) return;
@@ -158,7 +202,7 @@ export function useAgentFleetSignIn(input: {
     shareWhenDone,
     shareNow: () => {
       if (plan.kind !== "shared") return;
-      void operations.startOperation(plan.request, plan.targets, plan.targets);
+      void share(plan.request, plan.targets);
     },
   };
 }

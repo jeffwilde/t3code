@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   providers: new Map<string, ServerProvider[]>(),
   auth: new Map<string, ProviderAuthState>(),
   commands: {
-    start: vi.fn(async () => ({ _tag: "Success" as const })),
+    start: vi.fn(async () => ({ _tag: "Success" as const, value: { flowId: "flow-1" } })),
     respond: vi.fn(async () => ({ _tag: "Success" as const })),
     complete: vi.fn(async () => ({ _tag: "Success" as const })),
     cancel: vi.fn(async () => ({ _tag: "Success" as const })),
@@ -31,7 +31,8 @@ const mocks = vi.hoisted(() => ({
   queries: [] as Array<{ environmentId: string; instanceId: string }>,
   configs: new Map<string, unknown>(),
   fleetView: null as unknown,
-  started: [] as Array<{ request: unknown; targets: unknown; hosts: unknown }>,
+  permitted: new Set<string>(),
+  started: [] as Array<{ request: unknown; targets: unknown; hosts: unknown; via: unknown }>,
   authStream: [] as ProviderAuthState[],
   fleetSignIn: null as unknown,
   fleetCoordinator: null as unknown,
@@ -189,7 +190,7 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { name: keyof typeof mocks.commands }) => mocks.commands[command.name],
 }));
 vi.mock("../../state/session", () => ({
-  useEnvironmentsWithScope: () => new Set(["apex", "macked"]),
+  useEnvironmentsWithScope: () => mocks.permitted,
 }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn(async () => true) }));
 vi.mock("../connection/fleetBuild", () => ({ isFleetBuild: () => mocks.fleet }));
@@ -293,8 +294,9 @@ vi.mock("./FleetOperations", () => ({
   FleetOperationCard: () => null,
   useFleetOperationStarter: () => ({
     operationIds: [],
-    startOperation: async (request: unknown, targets: unknown, hosts: unknown) => {
-      mocks.started.push({ request, targets, hosts });
+    startOperation: async (request: unknown, targets: unknown, hosts: unknown, via: unknown) => {
+      mocks.started.push({ request, targets, hosts, via });
+      return true;
     },
   }),
 }));
@@ -329,6 +331,7 @@ import { fleetViewModel } from "@t3tools/client-runtime/fleet";
 import type { FleetHostRecord, FleetMember } from "@t3tools/contracts";
 import { FAKE_FLEET_HOST_RECORDS } from "@t3tools/shared/fleetFixtures";
 
+import * as Dialog from "../../components/ui/Dialog";
 import { SettingsAgentDetailRouteScreen } from "./SettingsAgentDetailRouteScreen.tsx";
 
 /**
@@ -384,22 +387,31 @@ const snapshot = (driver: string, signedIn: boolean, canAuthenticate = true) =>
     setup: { canAuthenticate, canInstall: false },
   }) as unknown as ServerProvider;
 
-function fleet(driver: string, signedIn: (host: string) => boolean, canAuthenticate = true) {
+/** All four hosts connected unless `connected` says otherwise; apex is the phone's coordinator. */
+function fleet(
+  driver: string,
+  signedIn: (host: string) => boolean,
+  options: {
+    readonly canAuthenticate?: boolean;
+    readonly connected?: ReadonlyArray<string>;
+    readonly runsOn?: (host: string) => boolean;
+  } = {},
+) {
+  const connected = options.connected ?? HOSTS;
+  const runs = options.runsOn ?? (() => true);
+  const live = (name: string) => ({
+    ...snapshot(driver, signedIn(name), options.canAuthenticate ?? true),
+    installed: runs(name),
+  });
   mocks.fleet = true;
-  mocks.targets = CONNECTED.map((name) => ({
+  mocks.targets = connected.map((name) => ({
     environmentId: env(name),
     label: name,
     serverConfig: { managedPolicy: undefined, settings: { providerInstances: {} } },
   }));
-  mocks.providers = new Map(
-    CONNECTED.map((name) => [name, [snapshot(driver, signedIn(name), canAuthenticate)]]),
-  );
-  mocks.configs = new Map(
-    CONNECTED.map((name) => [
-      name,
-      { providers: [snapshot(driver, signedIn(name), canAuthenticate)] },
-    ]),
-  );
+  mocks.providers = new Map(connected.map((name) => [name, [live(name)]]));
+  mocks.configs = new Map(connected.map((name) => [name, { providers: [live(name)] }]));
+  mocks.permitted = new Set(connected);
   const template = FAKE_FLEET_HOST_RECORDS[0]!;
   const records: FleetHostRecord[] = HOSTS.map((name) => ({
     ...template,
@@ -410,7 +422,7 @@ function fleet(driver: string, signedIn: (host: string) => boolean, canAuthentic
         instanceId: ProviderInstanceId.make(driver),
         driver: ProviderDriverKind.make(driver),
         enabled: true,
-        installed: true,
+        installed: runs(name),
         auth: { status: signedIn(name) ? "authenticated" : "unauthenticated" },
       },
     ],
@@ -430,7 +442,7 @@ const methodsFor = (agent: Agent) => [
     credentialScope: agent.scope,
   },
 ];
-const authState = (agent: Agent, phase: ProviderAuthState["phase"]) =>
+const authState = (agent: Agent, phase: ProviderAuthState["phase"]): ProviderAuthState =>
   auth({ instanceId: agent.driver, phase, methods: methodsFor(agent), flowId: "flow-1" });
 
 function auth(
@@ -497,6 +509,7 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
     mocks.fleetCoordinator = null;
     mocks.auth = new Map();
     mocks.commands.start.mockClear();
+    vi.mocked(Dialog.alert).mockClear();
   });
 
   it.each(AGENTS)(
@@ -504,16 +517,15 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
     async (agent) => {
       fleet(agent.driver, () => false);
       mocks.auth.set(agent.driver, authState(agent, "idle"));
-      mocks.authStream = [authState(agent, "waiting"), authState(agent, "succeeded")];
+      // Back from the browser, the reconnected subscription first sees its flow already done.
+      mocks.authStream = [authState(agent, "succeeded")];
       const screen = await renderScreen(agent.driver);
-      // Sign-in state is asked of the coordinator only.
       expect(mocks.queries).toEqual([{ environmentId: "apex", instanceId: agent.driver }]);
       await act(async () => {
         button(screen.container, `Sign in to ${agent.name}`).dispatchEvent(
           new MouseEvent("click", { bubbles: true }),
         );
       });
-      // The share starts once the coordinator's sign-in stream reports success.
       await vi.waitFor(() => expect(mocks.started).toHaveLength(1));
       expect(mocks.commands.start).toHaveBeenCalledWith({
         environmentId: env("apex"),
@@ -533,16 +545,63 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
           },
           targets: HOSTS.map(env),
           hosts: HOSTS.map(env),
+          via: env("apex"),
         },
       ]);
       await screen.unmount();
     },
   );
 
+  // Live rc6: all four hosts connected, Mistral Vibe not running on the phone's coordinator. The
+  // sign-in runs on the first fleet host that runs it (p1 here, in fleet order), and the share
+  // starts there too, since that host holds the credential.
+  it("signs in and shares from a host that runs the agent when the coordinator does not", async () => {
+    const vibe = AGENTS[3]!;
+    fleet(vibe.driver, () => false, { runsOn: (host) => host === "mack" || host === "p1" });
+    mocks.auth.set(vibe.driver, authState(vibe, "idle"));
+    mocks.authStream = [authState(vibe, "succeeded")];
+    const screen = await renderScreen(vibe.driver);
+    expect(mocks.queries).toEqual([{ environmentId: "p1", instanceId: vibe.driver }]);
+    await act(async () => {
+      button(screen.container, "Sign in to Mistral Vibe").dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+    });
+    await vi.waitFor(() => expect(mocks.started).toHaveLength(1));
+    expect(mocks.commands.start).toHaveBeenCalledWith(
+      expect.objectContaining({ environmentId: env("p1") }),
+    );
+    expect(mocks.started[0]).toMatchObject({
+      targets: [env("p1"), env("mack")],
+      via: env("p1"),
+    });
+    await screen.unmount();
+  });
+
+  it("says so when the sign-in ends without being shared", async () => {
+    const claude = AGENTS[0]!;
+    fleet(claude.driver, () => false);
+    mocks.auth.set(claude.driver, authState(claude, "idle"));
+    mocks.authStream = [authState(claude, "failed")];
+    const screen = await renderScreen(claude.driver);
+    await act(async () => {
+      button(screen.container, "Sign in to Claude").dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+    });
+    await vi.waitFor(() =>
+      expect(vi.mocked(Dialog.alert).mock.calls.map(([title]) => title)).toContain(
+        "Sign-in did not finish",
+      ),
+    );
+    expect(mocks.started).toEqual([]);
+    await screen.unmount();
+  });
+
   it("offers to share with hosts this phone is not connected to", async () => {
     const claude = AGENTS[0]!;
     // Signed in on the two hosts the phone follows; p1 and mack are not.
-    fleet(claude.driver, (host) => CONNECTED.includes(host));
+    fleet(claude.driver, (host) => CONNECTED.includes(host), { connected: CONNECTED });
     mocks.auth.set(claude.driver, authState(claude, "idle"));
     const screen = await renderScreen(claude.driver);
     expect(screen.container.textContent).toContain("Signed in on 2 of 4 hosts.");
@@ -557,7 +616,7 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
   });
 
   it("never asks a host for sign-in state of an agent it cannot sign in", async () => {
-    fleet("opencode", () => false, false);
+    fleet("opencode", () => false, { canAuthenticate: false });
     const screen = await renderScreen("opencode");
     expect(mocks.queries).toEqual([]);
     expect(screen.container.textContent).toContain(

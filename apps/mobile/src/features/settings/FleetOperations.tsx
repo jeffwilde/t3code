@@ -28,7 +28,7 @@ import { m } from "../../i18n/messages";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { ownerApproval } from "../connection/ownerApproval";
+import { ownerApproval, ownerApprovalOrReason } from "../connection/ownerApproval";
 import { SettingsSection } from "./components/SettingsSection";
 
 const failureText = (failure: unknown) =>
@@ -39,35 +39,61 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
   const gt = useGT();
   const start = useAtomCommand(serverEnvironment.startFleetOperation, { reportFailure: false });
   const [started, setStarted] = useState<
-    ReadonlyArray<{ readonly id: string; readonly request: FleetOperationRequest }>
+    ReadonlyArray<{
+      readonly id: string;
+      readonly request: FleetOperationRequest;
+      readonly via: EnvironmentId;
+    }>
   >([]);
+  /**
+   * Starts a change on `via` (the coordinator by default). Every way it does not start says why
+   * on screen; true once the host has taken it.
+   */
   async function startOperation(
     request: FleetOperationRequest,
     targets: ReadonlyArray<EnvironmentId>,
     hosts?: ReadonlyArray<EnvironmentId>,
-  ) {
-    if (coordinator === null) return;
-    const proof = await ownerApproval({ type: "start", coordinator, request, targets });
-    if (proof === null) {
-      Dialog.alert(
-        gt`Can't approve from this phone`,
-        gt`This phone is not set up to approve changes to your hosts. Approve from a device that is already set up, then try again.`,
-      );
-      return;
+    via: EnvironmentId | null = coordinator,
+  ): Promise<boolean> {
+    if (via === null) {
+      Dialog.alert(gt`Could not start`, gt`No host is connected.`);
+      return false;
+    }
+    const approval = await ownerApprovalOrReason({
+      type: "start",
+      coordinator: via,
+      request,
+      targets,
+    });
+    if (!("proof" in approval)) {
+      if (approval.reason === "no-key") {
+        Dialog.alert(
+          gt`Can't approve from this phone`,
+          gt`This phone is not set up to approve changes to your hosts. Approve from a device that is already set up, then try again.`,
+        );
+      } else {
+        Dialog.alert(gt`Could not start`, approval.reason);
+      }
+      return false;
     }
     const result = await start({
-      environmentId: coordinator,
-      input: { request, proof, ...(hosts ? { hosts } : {}) },
+      environmentId: via,
+      input: { request, proof: approval.proof, ...(hosts ? { hosts } : {}) },
     });
     if (result._tag === "Success") {
       const id = result.value.id;
-      setStarted((entries) => [{ id, request }, ...entries.filter((entry) => entry.id !== id)]);
+      setStarted((entries) => [
+        { id, request, via },
+        ...entries.filter((entry) => entry.id !== id),
+      ]);
+      return true;
     } else if (!isAtomCommandInterrupted(result)) {
       Dialog.alert(
         gt`Could not start`,
         failureText(squashAtomCommandFailure(result)) ?? gt`Your host refused the change.`,
       );
     }
+    return false;
   }
   // Newest first; a newer share of an agent's sign-in replaces the card of the one before it.
   const operationIds = started
@@ -82,7 +108,10 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
         ) === index,
     )
     .map((entry) => entry.id);
-  return { operationIds, startOperation };
+  /** The host that runs an operation this device started. */
+  const coordinatorOf = (operationId: string) =>
+    started.find((entry) => entry.id === operationId)?.via ?? coordinator;
+  return { operationIds, startOperation, coordinatorOf };
 }
 
 function hostPhaseLabel(host: FleetOperationHost, gt: ReturnType<typeof useGT>): string {
@@ -225,6 +254,7 @@ export function FleetOperationCard({
       { kind: "credential.propagate", instanceId, methodId, ...(mode ? { mode } : {}) },
       targets,
       targets,
+      coordinator,
     );
   };
 

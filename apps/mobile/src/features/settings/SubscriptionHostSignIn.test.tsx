@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   providers: new Map<string, ServerProvider[]>(),
   auth: new Map<string, ProviderAuthState>(),
   commands: {
-    start: vi.fn(async () => ({ _tag: "Success" as const })),
+    start: vi.fn(async () => ({ _tag: "Success" as const, value: { flowId: "flow-1" } })),
     respond: vi.fn(async () => ({ _tag: "Success" as const })),
     complete: vi.fn(async () => ({ _tag: "Success" as const })),
     cancel: vi.fn(async () => ({ _tag: "Success" as const })),

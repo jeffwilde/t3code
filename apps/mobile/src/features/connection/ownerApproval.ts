@@ -41,10 +41,23 @@ export function ownerApprovalAvailable(): boolean {
 
 /** Null when this device holds no owner key, or the user dismissed the key store's prompt. */
 export async function ownerApproval(subject: OwnerApprovalSubject): Promise<OwnerProof | null> {
-  if (signer === null) return null;
+  const result = await ownerApprovalOrReason(subject);
+  return "proof" in result ? result.proof : null;
+}
+
+/**
+ * The approval, or why there is none: `no-key` when this device cannot approve at all, otherwise
+ * what failed while preparing it (a host the change needs did not answer, or said no).
+ */
+export async function ownerApprovalOrReason(
+  subject: OwnerApprovalSubject,
+): Promise<{ readonly proof: OwnerProof } | { readonly reason: "no-key" | string }> {
+  if (signer === null) return { reason: "no-key" };
   try {
-    return await signer(subject);
-  } catch {
-    return null;
+    return { proof: await signer(subject) };
+  } catch (error) {
+    return {
+      reason: error instanceof Error && error.message.length > 0 ? error.message : "no-key",
+    };
   }
 }
