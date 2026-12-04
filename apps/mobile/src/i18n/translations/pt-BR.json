@@ -2910,8 +2910,10 @@
   "8ee2e862425d3ee4": [["agent"], " não está conectado"],
   "17e4e943c7187d7c": ["Em ", ["hosts"]],
   "ef6e6205d9c73535": "Entrar",
+  "1f0a7658ff3aebaa": ["Conectado em ", ["signedIn"], "."],
   "d2ce5c7fd47361ab": [["hosts"], ". Conectado em ", ["signedIn"], "."],
   "19c060a306b92037": "Compartilhar login",
+  "481b2c4c0168d033": [["agent"], " não está instalado em ", ["host"]],
   "b7b9ee4d3b50973d": [
     ["agent"],
     " não está instalado em ",

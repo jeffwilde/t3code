@@ -247,9 +247,7 @@ function AgentList({
       ) : null}
       {someHidden ? (
         <p className="px-3 text-xs text-muted-foreground sm:px-4">
-          <T>
-            Some hosts are not listed: this session can view their agents but can't change them.
-          </T>
+          <T>Some hosts are left out: this app can view their agents but not change them.</T>
         </p>
       ) : null}
     </>
