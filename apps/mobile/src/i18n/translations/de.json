@@ -2953,7 +2953,7 @@
     ],
     " nicht installiert"
   ],
-  "6c3ea6c46cc97f71": "Installieren",
+  "9a8158b6e58ed43b": "Einen Agenten mit der Installation beauftragen",
   "2f1366836ef31a07": ["Die Versionen von ", ["agent"], " unterscheiden sich zwischen den Hosts"],
   "e7c78e2098617412": [
     ["host"],
@@ -2966,7 +2966,7 @@
     "."
   ],
   "a410892717904d60": ["Neueste Version: ", ["latest"], "."],
-  "4b615738deb70c94": "Alle aktualisieren",
+  "7b98883ebd25457b": "Einen Agenten mit dem Update beauftragen",
   "823a371945938530": ["Update für ", ["agent"], " verfügbar"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2983,7 +2983,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " auf ", ["hosts"]],
-  "9abdec496604c0f4": "Aktualisieren",
   "73bce2c23be4f254": [
     ["agent"],
     " auf ",
@@ -7236,6 +7235,7 @@
   "85ef3a0deeaf2ece": "Mein MacBook",
   "ab72d114d0d156a9": "Speichern",
   "e5d7d7bfda837f88": "Umgebung erneut verbinden",
+  "2db8d532a7429aa2": "Auf diesem Telefon vergessen",
   "c799e4f42463451c": "Umgebung entfernen",
   "9eb2dbf6073def42": "Speichern",
   "2b9745f9017f252d": "Lange drücken, um die Trace-ID zu kopieren",
@@ -9476,20 +9476,15 @@
   ],
   "9b65a664cac0ff3b": "Standard-Konfigurationsordner",
   "01b8416f538d6481": ["Optionen für ", ["account"]],
-  "0ed4879986a0ea7c": [["provider"], "-Konto hinzufügen"],
-  "56db76537d754288": [
-    "Use a ",
-    ["provider"],
-    " config folder that is already signed in on this host. This does not copy a session from another host."
-  ],
-  "ade940aa38bf4863": [
-    "Point at a ",
+  "c90a4d203f3b6269": [["provider"], "-Konto auf ", ["host"], " hinzufügen"],
+  "7028302686125842": [
+    "Wähle einen ",
     ["variable"],
-    " folder on ",
+    "-Ordner auf ",
     ["environment"],
-    ". Sign in from this phone starts ",
+    ". Eine Anmeldung von diesem Telefon startet ",
     ["product"],
-    " there. A folder that is already signed in is not copied from another host."
+    " dort."
   ],
   "9c239cd8bbce4799": "Kontoname",
   "a68b246164e32833": "Name, z. B. Arbeit",
@@ -9597,7 +9592,7 @@
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
   "31b88ef5939ea4a2": "Optionen für das Robo-Konto",
   "e5e50e2a05f24cde": "Findet deine Hosts und verbindet sich mit allen.",
-  "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
+  "bdef678abf91f8d7": "Die Abmeldung wurde nicht abgeschlossen. Versuche es erneut.",
   "8d4d8703385830cb": "Hosts",
   "a86d90a58468e910": "Das Robo-Verzeichnis war nicht erreichbar. Es werden die Hosts angezeigt, die dieses Gerät bereits kennt.",
   "4a1e2623ff0716fb": [["state"], " · Andere Version als die übrigen Hosts"],
@@ -9605,18 +9600,36 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["Neueste Version ", ["version"]],
   "eb11d444e2854f6e": [["host"], " entfernen?"],
-  "b0a6e8d5ed1173ba": [
+  "679ca6159355699d": [
     "Deine anderen Hosts vertrauen ",
     ["host"],
-    " nicht mehr. Anmeldungen, die er erhalten hat, funktionieren dort weiter, bis du dich erneut anmeldest."
+    " nicht mehr, und er erhält keine neuen Codex-Tokens. ",
+    ["host"],
+    " behält die anderen Anmeldungen, die er bereits hat. Um sie zu sperren, melde dich bei jedem Agenten erneut an."
   ],
   "8067df33df8d5fd4": "Dieser Host koordiniert die anderen und kann hier nicht entfernt werden.",
   "bf83febf04eaa9a3": "Host entfernen",
   "4ad050ee03e9a185": "Not approved",
-  "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
-  "ff3fa0ff9028819e": "Could not start the change",
-  "75dbe1014d4c034b": "The host refused it.",
+  "5bf99508a451358c": "Dieses Telefon ist nicht dafür eingerichtet, Änderungen an deinen Hosts zu genehmigen.",
+  "21827046383a713a": "Konnte nicht gestartet werden",
+  "74365b5073f8469b": "Dein Host hat die Änderung abgelehnt.",
   "88775e85f8c5debd": "Could not send your answer",
+  "75dbe1014d4c034b": "The host refused it.",
+  "73d7f1b48f35048f": ["Anmeldung für ", ["agent"], " wird geteilt"],
+  "2a5599582c02a275": [["host"], " wird entfernt"],
+  "39ef1bf76e7c1a13": "Host wird hinzugefügt",
+  "164ac0c00b3b8801": "Update-Verteilung wird geändert",
+  "dc2ef3a8722fe68f": ["Auf ", ["count"], " Hosts angemeldet."],
+  "fdde8cb6ad3b32bf": [
+    "Auf ",
+    ["succeeded"],
+    " von ",
+    ["count"],
+    " Hosts angemeldet. ",
+    ["hosts"],
+    " hat nicht geantwortet."
+  ],
+  "474ccf7c5b874151": ["Auf ", ["succeeded"], " von ", ["count"], " Hosts angemeldet."],
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
@@ -9680,6 +9693,15 @@
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Version",
   "3768526a35f10d32": "Kein verbundener Host hat diesen Agenten.",
+  "a1aff329bb9db1ab": ["Überall von ", ["agent"], " abmelden?"],
+  "ac974a6ee236c004": [
+    "Laufende ",
+    ["agent"],
+    "-Threads werden auf allen Hosts gestoppt. Der Verlauf bleibt erhalten."
+  ],
+  "ffa62702bd034651": "Anmeldung wird geprüft…",
+  "1a8af101c95059e7": "Deine Hosts konnten nicht geprüft werden.",
+  "058d0a123c0b1da8": "Dieser Agent hat auf jedem Host eine eigene Anmeldung. Melde dich unten auf jedem Host an.",
   "4e63c966644749b4": [
     "Melde dich einmal an. RoboCode teilt die Anmeldung mit ",
     [
@@ -9692,21 +9714,27 @@
     ],
     "."
   ],
-  "0e81d63da3b2f3fa": ["Geteilt mit ", ["signedIn"], " von ", ["count"], " Hosts."],
-  "b91a302de743939b": [
-    "Geteilt mit ",
+  "6f4e10f9e4434fd3": ["Auf ", ["signedIn"], " von ", ["count"], " Hosts angemeldet."],
+  "aa571e342c7ca601": [
+    "Angemeldet auf ",
     [
       "count",
       "plural",
       {
         "=1": "deinem Host",
+        "one": [["count"], " Host"],
         "other": [["count"], " Hosts"]
       }
     ],
     "."
   ],
-  "058d0a123c0b1da8": "Dieser Agent hat auf jedem Host eine eigene Anmeldung. Melde dich unten auf jedem Host an.",
-  "ce99757e34a5c625": "Abo",
+  "d0e591f300bfefff": "Anmeldung",
+  "e3149348ae6d1a75": "Cancel sign-in",
+  "173661b658bcef5b": ["Bei ", ["agent"], " anmelden"],
+  "69a884e0636c4ba8": ["Angemeldet als ", ["account"]],
+  "1e420480cb2f588f": ["Optionen für das ", ["agent"], "-Konto"],
+  "dee7577532a78229": "Konto wechseln",
+  "4f1c5a928c603dae": "Überall abmelden",
   "9aabce176577c41e": [
     "Mit ",
     [
@@ -9719,6 +9747,13 @@
     ],
     " teilen"
   ],
+  "7c5e20af4d15e183": "Auf allen Hosts deaktiviert.",
+  "38ac8d91f283b883": "Auf keinem Host installiert.",
+  "bc180ba81f137d59": "Update verfügbar",
+  "1a72bbbe42a2aaa1": "Anmeldung erforderlich",
+  "e0ba31a8b02bd1a8": "Aktivieren",
+  "84bdb37756fc85ee": "Aktualisieren",
+  "764970e991605739": [["state"], " · ", ["version"]],
   "e9e160f51c99f025": "Weitere Konten",
   "c4656fded679d0ac": [
     "Nutze ein zweites ",
@@ -9730,11 +9765,6 @@
   "68e7a910cab8558f": [["agent"], " konnte nicht deaktiviert werden"],
   "4f3f9eb47f6db3a0": [["agent"], " deaktivieren"],
   "b651df47085d6e9d": [["agent"], " deaktivieren?"],
-  "ac974a6ee236c004": [
-    "Laufende ",
-    ["agent"],
-    "-Threads werden auf allen Hosts gestoppt. Der Verlauf bleibt erhalten."
-  ],
   "688280f8a1e75025": "Deaktivieren",
   "649baa54e0408cb8": [["agent"], " aktivieren"],
   "89607fc089432360": ["Cache für ", ["environment"], " leeren?"],
@@ -9769,7 +9799,11 @@
     " installieren. Der Server startet neu und verbindet sich wieder. Laufende Threads können unterbrochen werden."
   ],
   "56a8ce1ec65b9995": ["Auf ", ["version"], " aktualisiert."],
+  "7a94b9df115fc804": "Host",
+  "776a3ed9bdcf1d9a": "Dieser Host ist auf diesem Telefon nicht mehr gespeichert.",
   "4b600395ccdec9fc": "Verbindung",
+  "4cb64a939ff495d1": "Verbinde dich mit diesem Host, um ihn zu verwalten.",
+  "5ab18272c838e88d": "Dieses Telefon darf diesen Host nicht verwalten.",
   "3506f333d9e42368": "Diese Verbindung hat keine Berechtigung, die Umgebung zu verwalten.",
   "a15257510a1a91f5": "Du bist auf dem neuesten Stand.",
   "cc6d88f9820517a8": "Aktualisiere die Desktop-App auf diesem Rechner.",
@@ -9804,6 +9838,7 @@
   "d3284a7eb4a66f1b": "Aktualisiere diesen Anbieter auf dem Rechner der Umgebung.",
   "747940238c2fc286": "Robo-Konto & Hosts",
   "8a8ff278f0e01f14": "Cloud-Umgebungen aktualisieren",
+  "ff430c0f51557089": "Weitere gespeicherte Hosts",
   "0dba4d3b48f689c8": "Einreihen",
   "956651298f452ba0": "Deine Nachricht wartet und wird nach der aktuellen Runde ausgeführt.",
   "e36ec1053d6d6d48": "Umlenken",
@@ -10005,7 +10040,6 @@
     ["environment"],
     " werden beendet. Der Thread-Verlauf bleibt erhalten."
   ],
-  "dee7577532a78229": "Konto wechseln",
   "06d3ece653f15dc6": "Doku",
   "76a590ec14e574b9": "Die Anbieter-Dokumentation konnte nicht geöffnet werden.",
   "d65c9ce2327b587d": ["Anmeldung bei ", ["provider"], " abbrechen"],
@@ -10017,7 +10051,9 @@
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
   "667cfc8bcb7590ba": "Anmeldeseite öffnen",
   "46537f0d9f731ba8": "Die Anmeldeseite konnte nicht geöffnet werden.",
-  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "300a8d4657b21c0b": "Schließe die Anmeldung in der Abfrage unten ab.",
+  "2b172aae1f0dbe39": "Dieses Telefon kann die Anmeldeabfrage nicht anzeigen. Schließe sie auf dem Host ab.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "5124470f73c12ee5": "Abschließende localhost-URL",
   "f40cc9d7837350f8": "Blendet die Konto-E-Mail aus",
   "0adc7b8dee7ac46e": "Zeigt die Konto-E-Mail an",
@@ -10045,11 +10081,6 @@
     ]
   ],
   "6b67ce92c6785bcf": "Auf keinem Host installiert",
-  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
-  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
-  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
-  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
-  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "4072ed310308636f": [
     "Gib den Code ",
     {
@@ -10375,7 +10406,6 @@
   "de8c535b20542f32": "Vergessen",
   "c067130b3f0daf9d": [["title"], " vergessen"],
   "a71ffae963a09dca": "Einstellung auswählen",
-  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Oben",
   "0406a08168fb1f93": "Mitte",
   "a115c2a37255cde3": "Unten",
@@ -10421,7 +10451,10 @@
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
   "1840a3aa1d438dd9": "Nutzung",
   "94649200cf2de9d2": "Nutzung für diesen Agenten anzeigen",
-  "ed92c4fcb515e71f": "T3 Code liest den Sitzungsverlauf dieses Agenten auf deinen Hosts, um Tokens und Kosten darzustellen.",
+  "0d9ede321a894b93": [
+    ["product"],
+    " liest den Sitzungsverlauf dieses Agenten auf deinen Hosts, um Tokens und Kosten darzustellen."
+  ],
   "a7f5f2ee808668f3": ["Nutzung für ", ["agent"], " anzeigen"],
   "dd96626316161779": [["model"], " herunterladen?"],
   "99efdf5c165f63db": [
@@ -12506,7 +12539,7 @@
       "v": "v"
     }
   ],
-  "d1c32e217a2344a5": "Anbieter-Transkripte werden gescannt…",
+  "a786c6189a41619f": "Nutzung wird gelesen…",
   "49c4cd88ca4d260a": "Keine Aktivität in diesem Zeitraum.",
   "a3edb5a4f8bb2dce": "Fehler der Spracheingabe schließen",
   "e530f384a0d19632": "Diktieren abbrechen",

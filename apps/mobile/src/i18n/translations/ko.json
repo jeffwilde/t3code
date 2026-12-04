@@ -2577,7 +2577,7 @@
     ],
     "에 설치되어 있지 않습니다"
   ],
-  "6c3ea6c46cc97f71": "설치",
+  "9a8158b6e58ed43b": "에이전트에게 설치 요청",
   "2f1366836ef31a07": ["호스트마다 ", ["agent"], " 버전이 다릅니다"],
   "e7c78e2098617412": [
     ["host"],
@@ -2590,7 +2590,7 @@
     "입니다."
   ],
   "a410892717904d60": ["최신 버전은 ", ["latest"], "입니다."],
-  "4b615738deb70c94": "모두 업데이트",
+  "7b98883ebd25457b": "에이전트에게 업데이트 요청",
   "823a371945938530": [["agent"], " 업데이트 가능"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2606,7 +2606,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], ", ", ["hosts"]],
-  "9abdec496604c0f4": "업데이트",
   "73bce2c23be4f254": [["host"], "의 ", ["agent"], "이(가) 너무 오래되어 실행할 수 없습니다"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -6606,6 +6605,7 @@
   "85ef3a0deeaf2ece": "내 MacBook",
   "ab72d114d0d156a9": "저장",
   "e5d7d7bfda837f88": "환경 다시 연결",
+  "2db8d532a7429aa2": "이 휴대폰에서 삭제",
   "c799e4f42463451c": "환경 제거",
   "9eb2dbf6073def42": "저장",
   "2b9745f9017f252d": "길게 눌러 추적 ID 복사",
@@ -8783,20 +8783,14 @@
   ],
   "9b65a664cac0ff3b": "기본 구성 폴더",
   "01b8416f538d6481": [["account"], " 옵션"],
-  "0ed4879986a0ea7c": [["provider"], " 계정 추가"],
-  "56db76537d754288": [
-    "Use a ",
-    ["provider"],
-    " config folder that is already signed in on this host. This does not copy a session from another host."
-  ],
-  "ade940aa38bf4863": [
-    "Point at a ",
-    ["variable"],
-    " folder on ",
+  "c90a4d203f3b6269": [["host"], "에 ", ["provider"], " 계정 추가"],
+  "7028302686125842": [
     ["environment"],
-    ". Sign in from this phone starts ",
+    "의 ",
+    ["variable"],
+    " 폴더를 지정하세요. 이 휴대폰에서 로그인하면 그곳에서 ",
     ["product"],
-    " there. A folder that is already signed in is not copied from another host."
+    "이(가) 시작됩니다."
   ],
   "9c239cd8bbce4799": "계정 이름",
   "a68b246164e32833": "이름, 예: 업무용",
@@ -8903,7 +8897,7 @@
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
   "31b88ef5939ea4a2": "Robo 계정 옵션",
   "e5e50e2a05f24cde": "호스트를 찾아 모두에 연결합니다.",
-  "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
+  "bdef678abf91f8d7": "로그아웃이 완료되지 않았습니다. 다시 시도하세요.",
   "8d4d8703385830cb": "호스트",
   "a86d90a58468e910": "Robo 디렉터리에 연결할 수 없습니다. 이 기기가 이미 알고 있는 호스트를 표시합니다.",
   "4a1e2623ff0716fb": [["state"], " · 다른 호스트와 버전이 다름"],
@@ -8911,18 +8905,36 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["최신 ", ["version"]],
   "eb11d444e2854f6e": [["host"], "을(를) 제거할까요?"],
-  "b0a6e8d5ed1173ba": [
+  "679ca6159355699d": [
     "다른 호스트가 더 이상 ",
     ["host"],
-    "을(를) 신뢰하지 않습니다. 이 호스트에 전달된 로그인은 다시 로그인할 때까지 그곳에서 계속 작동합니다."
+    "을(를) 신뢰하지 않으며, 새 Codex 토큰도 받지 않습니다. ",
+    ["host"],
+    "은(는) 이미 가진 다른 로그인을 유지합니다. 이를 차단하려면 각 에이전트에 다시 로그인하세요."
   ],
   "8067df33df8d5fd4": "이 호스트는 다른 호스트를 조율하므로 여기서 제거할 수 없습니다.",
   "bf83febf04eaa9a3": "호스트 제거",
   "4ad050ee03e9a185": "Not approved",
-  "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
-  "ff3fa0ff9028819e": "Could not start the change",
-  "75dbe1014d4c034b": "The host refused it.",
+  "5bf99508a451358c": "이 휴대폰은 호스트 변경을 승인하도록 설정되어 있지 않습니다.",
+  "21827046383a713a": "시작할 수 없습니다",
+  "74365b5073f8469b": "호스트가 변경을 거부했습니다.",
   "88775e85f8c5debd": "Could not send your answer",
+  "75dbe1014d4c034b": "The host refused it.",
+  "73d7f1b48f35048f": [["agent"], " 로그인 공유 중"],
+  "2a5599582c02a275": [["host"], " 제거 중"],
+  "39ef1bf76e7c1a13": "호스트 추가 중",
+  "164ac0c00b3b8801": "업데이트 배포 방식 변경 중",
+  "dc2ef3a8722fe68f": ["호스트 ", ["count"], "개에 로그인됨."],
+  "fdde8cb6ad3b32bf": [
+    "호스트 ",
+    ["count"],
+    "개 중 ",
+    ["succeeded"],
+    "개에 로그인됨. ",
+    ["hosts"],
+    "이(가) 응답하지 않았습니다."
+  ],
+  "474ccf7c5b874151": ["호스트 ", ["count"], "개 중 ", ["succeeded"], "개에 로그인됨."],
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
@@ -8986,6 +8998,15 @@
   "2db0c95613f59c24": "앱",
   "18040c4f55f3b533": "버전",
   "3768526a35f10d32": "연결된 호스트 중 이 에이전트가 있는 호스트가 없습니다.",
+  "a1aff329bb9db1ab": ["모든 곳에서 ", ["agent"], " 로그아웃할까요?"],
+  "ac974a6ee236c004": [
+    "실행 중인 ",
+    ["agent"],
+    " 스레드가 모든 호스트에서 중지됩니다. 기록은 유지됩니다."
+  ],
+  "ffa62702bd034651": "로그인 확인 중…",
+  "1a8af101c95059e7": "호스트를 확인할 수 없습니다.",
+  "058d0a123c0b1da8": "이 에이전트는 호스트마다 로그인을 따로 유지합니다. 아래에서 각 호스트에 로그인하세요.",
   "4e63c966644749b4": [
     "한 번만 로그인하세요. RoboCode가 ",
     [
@@ -8998,8 +9019,8 @@
     ],
     "와 공유합니다."
   ],
-  "0e81d63da3b2f3fa": ["호스트 ", ["count"], "개 중 ", ["signedIn"], "개와 공유됨."],
-  "b91a302de743939b": [
+  "6f4e10f9e4434fd3": ["호스트 ", ["count"], "개 중 ", ["signedIn"], "개에 로그인됨."],
+  "aa571e342c7ca601": [
     [
       "count",
       "plural",
@@ -9008,10 +9029,15 @@
         "other": ["호스트 ", ["count"], "개"]
       }
     ],
-    "와 공유됨."
+    "에 로그인됨."
   ],
-  "058d0a123c0b1da8": "이 에이전트는 호스트마다 로그인을 따로 유지합니다. 아래에서 각 호스트에 로그인하세요.",
-  "ce99757e34a5c625": "구독",
+  "d0e591f300bfefff": "로그인",
+  "e3149348ae6d1a75": "Cancel sign-in",
+  "173661b658bcef5b": [["agent"], "에 로그인"],
+  "69a884e0636c4ba8": [["account"], "(으)로 로그인됨"],
+  "1e420480cb2f588f": [["agent"], " 계정 옵션"],
+  "dee7577532a78229": "계정 변경",
+  "4f1c5a928c603dae": "모든 곳에서 로그아웃",
   "9aabce176577c41e": [
     [
       "remaining",
@@ -9023,6 +9049,13 @@
     ],
     "와 공유"
   ],
+  "7c5e20af4d15e183": "모든 호스트에서 꺼짐.",
+  "38ac8d91f283b883": "어떤 호스트에도 설치되어 있지 않습니다.",
+  "bc180ba81f137d59": "업데이트 가능",
+  "1a72bbbe42a2aaa1": "로그인 필요",
+  "e0ba31a8b02bd1a8": "켜기",
+  "84bdb37756fc85ee": "업데이트",
+  "764970e991605739": [["state"], " · ", ["version"]],
   "e9e160f51c99f025": "추가 계정",
   "c4656fded679d0ac": [
     "첫 번째 계정과 함께 두 번째 ",
@@ -9034,11 +9067,6 @@
   "68e7a910cab8558f": [["agent"], "을(를) 끌 수 없습니다"],
   "4f3f9eb47f6db3a0": [["agent"], " 끄기"],
   "b651df47085d6e9d": [["agent"], "을(를) 끌까요?"],
-  "ac974a6ee236c004": [
-    "실행 중인 ",
-    ["agent"],
-    " 스레드가 모든 호스트에서 중지됩니다. 기록은 유지됩니다."
-  ],
   "688280f8a1e75025": "끄기",
   "649baa54e0408cb8": [["agent"], " 켜기"],
   "89607fc089432360": [["environment"], "의 캐시를 지울까요?"],
@@ -9073,7 +9101,11 @@
     "을(를) 설치합니다. 서버가 다시 시작되고 다시 연결됩니다. 실행 중인 스레드가 중단될 수 있습니다."
   ],
   "56a8ce1ec65b9995": [["version"], "(으)로 업데이트되었습니다."],
+  "7a94b9df115fc804": "호스트",
+  "776a3ed9bdcf1d9a": "이 호스트는 더 이상 이 휴대폰에 저장되어 있지 않습니다.",
   "4b600395ccdec9fc": "연결",
+  "4cb64a939ff495d1": "관리하려면 이 호스트에 연결하세요.",
+  "5ab18272c838e88d": "이 휴대폰은 이 호스트를 관리할 권한이 없습니다.",
   "3506f333d9e42368": "이 연결에는 환경을 관리할 권한이 없습니다.",
   "a15257510a1a91f5": "최신 상태입니다.",
   "cc6d88f9820517a8": "이 머신에서 데스크톱 앱을 업데이트하세요.",
@@ -9108,6 +9140,7 @@
   "d3284a7eb4a66f1b": "환경의 머신에서 이 제공자를 업데이트하세요.",
   "747940238c2fc286": "Robo 계정 및 호스트",
   "8a8ff278f0e01f14": "클라우드 환경 새로 고침",
+  "ff430c0f51557089": "저장된 다른 호스트",
   "0dba4d3b48f689c8": "대기열",
   "956651298f452ba0": "메시지가 대기했다가 현재 턴이 끝난 뒤 실행됩니다.",
   "e36ec1053d6d6d48": "방향 조정",
@@ -9298,7 +9331,6 @@
     ["environment"],
     "에서 이 로그인을 공유하는 실행 중인 스레드가 중지됩니다. 스레드 기록은 유지됩니다."
   ],
-  "dee7577532a78229": "계정 변경",
   "06d3ece653f15dc6": "문서",
   "76a590ec14e574b9": "제공자 문서를 열 수 없습니다.",
   "d65c9ce2327b587d": [["provider"], " 로그인 취소"],
@@ -9310,7 +9342,9 @@
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
   "667cfc8bcb7590ba": "로그인 페이지 열기",
   "46537f0d9f731ba8": "로그인 페이지를 열 수 없습니다.",
-  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "300a8d4657b21c0b": "아래 프롬프트에서 로그인을 완료하세요.",
+  "2b172aae1f0dbe39": "이 휴대폰에서는 로그인 프롬프트를 표시할 수 없습니다. 호스트에서 완료하세요.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "5124470f73c12ee5": "마지막 localhost URL",
   "f40cc9d7837350f8": "계정 이메일을 숨깁니다",
   "0adc7b8dee7ac46e": "계정 이메일을 표시합니다",
@@ -9338,11 +9372,6 @@
     ]
   ],
   "6b67ce92c6785bcf": "어떤 호스트에도 설치되어 있지 않음",
-  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
-  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
-  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
-  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
-  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "4072ed310308636f": [
     "로그인 페이지에서 코드 ",
     {
@@ -9663,7 +9692,6 @@
   "de8c535b20542f32": "삭제",
   "c067130b3f0daf9d": [["title"], " 삭제"],
   "a71ffae963a09dca": "설정 선택",
-  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "위",
   "0406a08168fb1f93": "가운데",
   "a115c2a37255cde3": "아래",
@@ -9709,7 +9737,10 @@
   "1f8486f9b5a75976": "사용량 접근 설정을 저장할 수 없습니다",
   "1840a3aa1d438dd9": "사용량",
   "94649200cf2de9d2": "이 에이전트의 사용량 표시",
-  "ed92c4fcb515e71f": "T3 Code는 토큰과 비용을 차트로 표시하기 위해 호스트에 있는 이 에이전트의 세션 기록을 읽습니다.",
+  "0d9ede321a894b93": [
+    ["product"],
+    "는 토큰과 비용을 차트로 표시하기 위해 호스트에 있는 이 에이전트의 세션 기록을 읽습니다."
+  ],
   "a7f5f2ee808668f3": [["agent"], " 사용량 표시"],
   "dd96626316161779": [["model"], "을(를) 다운로드할까요?"],
   "99efdf5c165f63db": [
@@ -11672,7 +11703,7 @@
       "v": "v"
     }
   ],
-  "d1c32e217a2344a5": "제공자 대화 기록 스캔 중…",
+  "a786c6189a41619f": "사용량 읽는 중…",
   "49c4cd88ca4d260a": "이 기간에 활동이 없습니다.",
   "a3edb5a4f8bb2dce": "음성 입력 오류 닫기",
   "e530f384a0d19632": "받아쓰기 취소",

@@ -2953,7 +2953,7 @@
     ],
     " nicht installiert"
   ],
-  "6c3ea6c46cc97f71": "Installieren",
+  "9a8158b6e58ed43b": "Einen Agenten mit der Installation beauftragen",
   "2f1366836ef31a07": ["Die Versionen von ", ["agent"], " unterscheiden sich zwischen den Hosts"],
   "e7c78e2098617412": [
     ["host"],
@@ -2966,7 +2966,7 @@
     "."
   ],
   "a410892717904d60": ["Neueste Version: ", ["latest"], "."],
-  "4b615738deb70c94": "Alle aktualisieren",
+  "7b98883ebd25457b": "Einen Agenten mit dem Update beauftragen",
   "823a371945938530": ["Update für ", ["agent"], " verfügbar"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2983,7 +2983,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " auf ", ["hosts"]],
-  "9abdec496604c0f4": "Aktualisieren",
   "73bce2c23be4f254": [
     ["agent"],
     " auf ",
@@ -7775,6 +7774,7 @@
     ["servers"],
     " aktualisieren? Sie werden auf diesen Rechnern geschlossen und neu gestartet."
   ],
+  "4b615738deb70c94": "Alle aktualisieren",
   "fcd997c4fbc229c5": "Update-Befehl kopiert",
   "8b21f11b7c0996f8": "Neustart-Befehl kopiert",
   "9aebed060b7e8b35": [

@@ -2923,7 +2923,7 @@
       }
     ]
   ],
-  "6c3ea6c46cc97f71": "Instalar",
+  "9a8158b6e58ed43b": "Pedir a um agente para instalar",
   "2f1366836ef31a07": ["As versões do ", ["agent"], " diferem entre os hosts"],
   "e7c78e2098617412": [
     ["host"],
@@ -2936,7 +2936,7 @@
     "."
   ],
   "a410892717904d60": ["A mais recente é ", ["latest"], "."],
-  "4b615738deb70c94": "Atualizar tudo",
+  "7b98883ebd25457b": "Pedir a um agente para atualizar",
   "823a371945938530": ["Atualização do ", ["agent"], " disponível"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2953,7 +2953,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " em ", ["hosts"]],
-  "9abdec496604c0f4": "Atualizar",
   "73bce2c23be4f254": [["agent"], " em ", ["host"], " é antigo demais para ser executado"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -7156,6 +7155,7 @@
   "85ef3a0deeaf2ece": "Meu MacBook",
   "ab72d114d0d156a9": "Salvar",
   "e5d7d7bfda837f88": "Reconectar ambiente",
+  "2db8d532a7429aa2": "Esquecer neste telefone",
   "c799e4f42463451c": "Remover ambiente",
   "9eb2dbf6073def42": "Salvar",
   "2b9745f9017f252d": "Mantenha pressionado para copiar o ID do trace",
@@ -9452,20 +9452,15 @@
   ],
   "9b65a664cac0ff3b": "Pasta de configuração padrão",
   "01b8416f538d6481": ["Opções de ", ["account"]],
-  "0ed4879986a0ea7c": ["Adicionar conta do ", ["provider"]],
-  "56db76537d754288": [
-    "Use a ",
-    ["provider"],
-    " config folder that is already signed in on this host. This does not copy a session from another host."
-  ],
-  "ade940aa38bf4863": [
-    "Point at a ",
+  "c90a4d203f3b6269": ["Adicionar uma conta do ", ["provider"], " em ", ["host"]],
+  "7028302686125842": [
+    "Aponte para uma pasta ",
     ["variable"],
-    " folder on ",
+    " em ",
     ["environment"],
-    ". Sign in from this phone starts ",
+    ". Entrar por este telefone inicia o ",
     ["product"],
-    " there. A folder that is already signed in is not copied from another host."
+    " lá."
   ],
   "9c239cd8bbce4799": "Nome da conta",
   "a68b246164e32833": "Nome, ex.: Trabalho",
@@ -9570,7 +9565,7 @@
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
   "31b88ef5939ea4a2": "Opções da conta Robo",
   "e5e50e2a05f24cde": "Encontra seus hosts e se conecta a todos eles.",
-  "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
+  "bdef678abf91f8d7": "A saída não foi concluída. Tente novamente.",
   "8d4d8703385830cb": "Hosts",
   "a86d90a58468e910": "Não foi possível acessar o diretório do Robo. Mostrando os hosts que este dispositivo já conhece.",
   "4a1e2623ff0716fb": [["state"], " · Versão diferente dos outros hosts"],
@@ -9578,18 +9573,36 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["Mais recente: ", ["version"]],
   "eb11d444e2854f6e": ["Remover ", ["host"], "?"],
-  "b0a6e8d5ed1173ba": [
+  "679ca6159355699d": [
     "Seus outros hosts deixam de confiar em ",
     ["host"],
-    ". Os logins que ele recebeu continuam funcionando lá até você entrar novamente."
+    ", e ele não recebe novos tokens do Codex. ",
+    ["host"],
+    " mantém os outros logins que já tem. Para cortá-los, entre novamente em cada agente."
   ],
   "8067df33df8d5fd4": "Este host coordena os outros e não pode ser removido aqui.",
   "bf83febf04eaa9a3": "Remover host",
   "4ad050ee03e9a185": "Not approved",
-  "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
-  "ff3fa0ff9028819e": "Could not start the change",
-  "75dbe1014d4c034b": "The host refused it.",
+  "5bf99508a451358c": "Este telefone não está configurado para aprovar alterações nos seus hosts.",
+  "21827046383a713a": "Não foi possível iniciar",
+  "74365b5073f8469b": "Seu host recusou a alteração.",
   "88775e85f8c5debd": "Could not send your answer",
+  "75dbe1014d4c034b": "The host refused it.",
+  "73d7f1b48f35048f": ["Compartilhando o login do ", ["agent"]],
+  "2a5599582c02a275": ["Removendo ", ["host"]],
+  "39ef1bf76e7c1a13": "Adicionando um host",
+  "164ac0c00b3b8801": "Alterando como as atualizações são distribuídas",
+  "dc2ef3a8722fe68f": ["Conectado em ", ["count"], " hosts."],
+  "fdde8cb6ad3b32bf": [
+    "Conectado em ",
+    ["succeeded"],
+    " de ",
+    ["count"],
+    " hosts. ",
+    ["hosts"],
+    " não respondeu."
+  ],
+  "474ccf7c5b874151": ["Conectado em ", ["succeeded"], " de ", ["count"], " hosts."],
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
@@ -9654,6 +9667,15 @@
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Versão",
   "3768526a35f10d32": "Nenhum host conectado tem este agente.",
+  "a1aff329bb9db1ab": ["Sair do ", ["agent"], " em todos os lugares?"],
+  "ac974a6ee236c004": [
+    "Os threads do ",
+    ["agent"],
+    " em execução param em todos os hosts. O histórico é mantido."
+  ],
+  "ffa62702bd034651": "Verificando o login…",
+  "1a8af101c95059e7": "Não foi possível verificar seus hosts.",
+  "058d0a123c0b1da8": "Este agente mantém um login próprio em cada host. Entre em cada host abaixo.",
   "4e63c966644749b4": [
     "Entre uma vez. O RoboCode compartilha o login com ",
     [
@@ -9666,21 +9688,27 @@
     ],
     "."
   ],
-  "0e81d63da3b2f3fa": ["Compartilhado com ", ["signedIn"], " de ", ["count"], " hosts."],
-  "b91a302de743939b": [
-    "Compartilhado com ",
+  "6f4e10f9e4434fd3": ["Conectado em ", ["signedIn"], " de ", ["count"], " hosts."],
+  "aa571e342c7ca601": [
+    "Conectado em ",
     [
       "count",
       "plural",
       {
         "=1": "seu host",
+        "one": [["count"], " host"],
         "other": [["count"], " hosts"]
       }
     ],
     "."
   ],
-  "058d0a123c0b1da8": "Este agente mantém um login próprio em cada host. Entre em cada host abaixo.",
-  "ce99757e34a5c625": "Assinatura",
+  "d0e591f300bfefff": "Login",
+  "e3149348ae6d1a75": "Cancel sign-in",
+  "173661b658bcef5b": ["Entrar no ", ["agent"]],
+  "69a884e0636c4ba8": ["Conectado como ", ["account"]],
+  "1e420480cb2f588f": ["Opções da conta do ", ["agent"]],
+  "dee7577532a78229": "Trocar de conta",
+  "4f1c5a928c603dae": "Sair em todos os lugares",
   "9aabce176577c41e": [
     "Compartilhar com ",
     [
@@ -9692,6 +9720,13 @@
       }
     ]
   ],
+  "7c5e20af4d15e183": "Desativado em todos os hosts.",
+  "38ac8d91f283b883": "Não instalado em nenhum host.",
+  "bc180ba81f137d59": "Atualização disponível",
+  "1a72bbbe42a2aaa1": "Requer login",
+  "e0ba31a8b02bd1a8": "Ativar",
+  "84bdb37756fc85ee": "Atualizar",
+  "764970e991605739": [["state"], " · ", ["version"]],
   "e9e160f51c99f025": "Mais contas",
   "c4656fded679d0ac": [
     "Use uma segunda conta do ",
@@ -9703,11 +9738,6 @@
   "68e7a910cab8558f": ["Não foi possível desativar o ", ["agent"]],
   "4f3f9eb47f6db3a0": ["Desativar ", ["agent"]],
   "b651df47085d6e9d": ["Desativar ", ["agent"], "?"],
-  "ac974a6ee236c004": [
-    "Os threads do ",
-    ["agent"],
-    " em execução param em todos os hosts. O histórico é mantido."
-  ],
   "688280f8a1e75025": "Desativar",
   "649baa54e0408cb8": ["Ativar ", ["agent"]],
   "89607fc089432360": ["Limpar o cache de ", ["environment"], "?"],
@@ -9744,7 +9774,11 @@
     ". O servidor vai reiniciar e se reconectar. As threads em execução podem ser interrompidas."
   ],
   "56a8ce1ec65b9995": ["Atualizado para ", ["version"], "."],
+  "7a94b9df115fc804": "Host",
+  "776a3ed9bdcf1d9a": "Este host não está mais salvo neste telefone.",
   "4b600395ccdec9fc": "Conexão",
+  "4cb64a939ff495d1": "Conecte-se a este host para gerenciá-lo.",
+  "5ab18272c838e88d": "Este telefone não tem permissão para gerenciar este host.",
   "3506f333d9e42368": "Esta conexão não tem permissão para gerenciar o ambiente.",
   "a15257510a1a91f5": "Você está atualizado.",
   "cc6d88f9820517a8": "Atualize o app desktop nesta máquina.",
@@ -9779,6 +9813,7 @@
   "d3284a7eb4a66f1b": "Atualize este provedor na máquina do ambiente.",
   "747940238c2fc286": "Conta Robo e hosts",
   "8a8ff278f0e01f14": "Atualizar ambientes na nuvem",
+  "ff430c0f51557089": "Outros hosts salvos",
   "0dba4d3b48f689c8": "Enfileirar",
   "956651298f452ba0": "Sua mensagem aguarda e é executada depois que o turno atual termina.",
   "e36ec1053d6d6d48": "Direcionar",
@@ -9976,7 +10011,6 @@
     ["environment"],
     " vão parar. O histórico das threads é mantido."
   ],
-  "dee7577532a78229": "Trocar de conta",
   "06d3ece653f15dc6": "Documentação",
   "76a590ec14e574b9": "Não foi possível abrir a documentação do provedor.",
   "d65c9ce2327b587d": ["Cancelar login no ", ["provider"]],
@@ -9988,7 +10022,9 @@
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
   "667cfc8bcb7590ba": "Abrir a página de login",
   "46537f0d9f731ba8": "Não foi possível abrir a página de login.",
-  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "300a8d4657b21c0b": "Conclua o login no aviso abaixo.",
+  "2b172aae1f0dbe39": "Este telefone não consegue mostrar o aviso de login. Conclua-o no host.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "5124470f73c12ee5": "URL final em localhost",
   "f40cc9d7837350f8": "Oculta o e-mail da conta",
   "0adc7b8dee7ac46e": "Mostra o e-mail da conta",
@@ -10016,11 +10052,6 @@
     ]
   ],
   "6b67ce92c6785bcf": "Não instalado em nenhum host",
-  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
-  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
-  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
-  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
-  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "4072ed310308636f": [
     "Digite o código ",
     {
@@ -10343,7 +10374,6 @@
   "de8c535b20542f32": "Esquecer",
   "c067130b3f0daf9d": ["Esquecer ", ["title"]],
   "a71ffae963a09dca": "Selecione uma configuração",
-  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Topo",
   "0406a08168fb1f93": "Meio",
   "a115c2a37255cde3": "Base",
@@ -10389,7 +10419,11 @@
   "1f8486f9b5a75976": "Não foi possível salvar o acesso ao uso",
   "1840a3aa1d438dd9": "Uso",
   "94649200cf2de9d2": "Mostrar uso deste agente",
-  "ed92c4fcb515e71f": "O T3 Code lê o histórico de sessões deste agente nos seus hosts para mostrar gráficos de tokens e custo.",
+  "0d9ede321a894b93": [
+    "O ",
+    ["product"],
+    " lê o histórico de sessões deste agente nos seus hosts para mostrar gráficos de tokens e custo."
+  ],
   "a7f5f2ee808668f3": ["Mostrar uso do ", ["agent"]],
   "dd96626316161779": ["Baixar ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -12459,7 +12493,7 @@
       "v": "v"
     }
   ],
-  "d1c32e217a2344a5": "Verificando as transcrições dos provedores…",
+  "a786c6189a41619f": "Lendo o uso…",
   "49c4cd88ca4d260a": "Nenhuma atividade nesta janela.",
   "a3edb5a4f8bb2dce": "Dispensar erro da entrada de voz",
   "e530f384a0d19632": "Cancelar ditado",

@@ -2871,7 +2871,7 @@
       }
     ]
   ],
-  "6c3ea6c46cc97f71": "Install",
+  "9a8158b6e58ed43b": "Ask an agent to install",
   "2f1366836ef31a07": [["agent"], " versions differ between hosts"],
   "e7c78e2098617412": [
     ["host"],
@@ -2884,7 +2884,7 @@
     "."
   ],
   "a410892717904d60": ["Latest is ", ["latest"], "."],
-  "4b615738deb70c94": "Update all",
+  "7b98883ebd25457b": "Ask an agent to update",
   "823a371945938530": [["agent"], " update available"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2901,7 +2901,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " on ", ["hosts"]],
-  "9abdec496604c0f4": "Update",
   "73bce2c23be4f254": [["agent"], " on ", ["host"], " is too old to run"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -7017,6 +7016,7 @@
   "85ef3a0deeaf2ece": "My MacBook",
   "ab72d114d0d156a9": "Save",
   "e5d7d7bfda837f88": "Reconnect environment",
+  "2db8d532a7429aa2": "Forget on this phone",
   "c799e4f42463451c": "Remove environment",
   "9eb2dbf6073def42": "Save",
   "2b9745f9017f252d": "Long press to copy the trace ID",
@@ -9302,20 +9302,15 @@
   ],
   "9b65a664cac0ff3b": "Default config folder",
   "01b8416f538d6481": [["account"], " options"],
-  "0ed4879986a0ea7c": ["Add ", ["provider"], " account"],
-  "56db76537d754288": [
-    "Use a ",
-    ["provider"],
-    " config folder that is already signed in on this host. This does not copy a session from another host."
-  ],
-  "ade940aa38bf4863": [
+  "c90a4d203f3b6269": ["Add a ", ["provider"], " account on ", ["host"]],
+  "7028302686125842": [
     "Point at a ",
     ["variable"],
     " folder on ",
     ["environment"],
     ". Sign in from this phone starts ",
     ["product"],
-    " there. A folder that is already signed in is not copied from another host."
+    " there."
   ],
   "9c239cd8bbce4799": "Account name",
   "a68b246164e32833": "Name, e.g. Work",
@@ -9415,7 +9410,7 @@
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
   "31b88ef5939ea4a2": "Robo account options",
   "e5e50e2a05f24cde": "Finds your hosts and connects to all of them.",
-  "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
+  "bdef678abf91f8d7": "Sign-out did not finish. Try again.",
   "8d4d8703385830cb": "Hosts",
   "a86d90a58468e910": "Could not reach the Robo directory. Showing the hosts this device already knows.",
   "4a1e2623ff0716fb": [["state"], " · Different version from other hosts"],
@@ -9423,18 +9418,36 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["Latest ", ["version"]],
   "eb11d444e2854f6e": ["Remove ", ["host"], "?"],
-  "b0a6e8d5ed1173ba": [
+  "679ca6159355699d": [
     "Your other hosts stop trusting ",
     ["host"],
-    ". Sign-ins it was given keep working there until you sign in again."
+    ", and it gets no new Codex tokens. ",
+    ["host"],
+    " keeps the other sign-ins it already has. To cut them off, sign in to each agent again."
   ],
   "8067df33df8d5fd4": "This host coordinates the others and cannot be removed here.",
   "bf83febf04eaa9a3": "Remove host",
   "4ad050ee03e9a185": "Not approved",
-  "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
-  "ff3fa0ff9028819e": "Could not start the change",
-  "75dbe1014d4c034b": "The host refused it.",
+  "5bf99508a451358c": "This phone is not set up to approve changes to your hosts.",
+  "21827046383a713a": "Could not start",
+  "74365b5073f8469b": "Your host refused the change.",
   "88775e85f8c5debd": "Could not send your answer",
+  "75dbe1014d4c034b": "The host refused it.",
+  "73d7f1b48f35048f": ["Sharing ", ["agent"], " sign-in"],
+  "2a5599582c02a275": ["Removing ", ["host"]],
+  "39ef1bf76e7c1a13": "Adding a host",
+  "164ac0c00b3b8801": "Changing how updates roll out",
+  "dc2ef3a8722fe68f": ["Signed in on ", ["count"], " hosts."],
+  "fdde8cb6ad3b32bf": [
+    "Signed in on ",
+    ["succeeded"],
+    " of ",
+    ["count"],
+    " hosts. ",
+    ["hosts"],
+    " did not answer."
+  ],
+  "474ccf7c5b874151": ["Signed in on ", ["succeeded"], " of ", ["count"], " hosts."],
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
@@ -9495,6 +9508,11 @@
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Version",
   "3768526a35f10d32": "No connected host has this agent.",
+  "a1aff329bb9db1ab": ["Sign out of ", ["agent"], " everywhere?"],
+  "ac974a6ee236c004": ["Running ", ["agent"], " threads stop on every host. History is kept."],
+  "ffa62702bd034651": "Checking sign-in…",
+  "1a8af101c95059e7": "Could not check your hosts.",
+  "058d0a123c0b1da8": "This agent keeps its sign-in on each host. Sign in on each host below.",
   "4e63c966644749b4": [
     "Sign in once. RoboCode shares it with ",
     [
@@ -9507,9 +9525,9 @@
     ],
     "."
   ],
-  "0e81d63da3b2f3fa": ["Shared with ", ["signedIn"], " of ", ["count"], " hosts."],
-  "b91a302de743939b": [
-    "Shared with ",
+  "6f4e10f9e4434fd3": ["Signed in on ", ["signedIn"], " of ", ["count"], " hosts."],
+  "aa571e342c7ca601": [
+    "Signed in on ",
     [
       "count",
       "plural",
@@ -9520,8 +9538,13 @@
     ],
     "."
   ],
-  "058d0a123c0b1da8": "This agent keeps its sign-in on each host. Sign in on each host below.",
-  "ce99757e34a5c625": "Subscription",
+  "d0e591f300bfefff": "Sign-in",
+  "e3149348ae6d1a75": "Cancel sign-in",
+  "173661b658bcef5b": ["Sign in to ", ["agent"]],
+  "69a884e0636c4ba8": ["Signed in as ", ["account"]],
+  "1e420480cb2f588f": [["agent"], " account options"],
+  "dee7577532a78229": "Change account",
+  "4f1c5a928c603dae": "Sign out everywhere",
   "9aabce176577c41e": [
     "Share with the other ",
     [
@@ -9533,6 +9556,13 @@
       }
     ]
   ],
+  "7c5e20af4d15e183": "Turned off on all hosts.",
+  "38ac8d91f283b883": "Not installed on any host.",
+  "bc180ba81f137d59": "Update available",
+  "1a72bbbe42a2aaa1": "Needs sign-in",
+  "e0ba31a8b02bd1a8": "Turn on",
+  "84bdb37756fc85ee": "Update",
+  "764970e991605739": [["state"], " · ", ["version"]],
   "e9e160f51c99f025": "More accounts",
   "c4656fded679d0ac": [
     "Use a second ",
@@ -9544,7 +9574,6 @@
   "68e7a910cab8558f": ["Could not turn off ", ["agent"]],
   "4f3f9eb47f6db3a0": ["Turn off ", ["agent"]],
   "b651df47085d6e9d": ["Turn off ", ["agent"], "?"],
-  "ac974a6ee236c004": ["Running ", ["agent"], " threads stop on every host. History is kept."],
   "688280f8a1e75025": "Turn off",
   "649baa54e0408cb8": ["Turn on ", ["agent"]],
   "89607fc089432360": ["Clear cache for ", ["environment"], "?"],
@@ -9581,7 +9610,11 @@
     ". The server will restart and reconnect. Running threads may be interrupted."
   ],
   "56a8ce1ec65b9995": ["Updated to ", ["version"], "."],
+  "7a94b9df115fc804": "Host",
+  "776a3ed9bdcf1d9a": "This host is no longer saved on this phone.",
   "4b600395ccdec9fc": "Connection",
+  "4cb64a939ff495d1": "Connect to this host to manage it.",
+  "5ab18272c838e88d": "This phone is not allowed to manage this host.",
   "3506f333d9e42368": "This connection does not have permission to manage the environment.",
   "a15257510a1a91f5": "You are up to date.",
   "cc6d88f9820517a8": "Update the desktop app on this machine.",
@@ -9616,6 +9649,7 @@
   "d3284a7eb4a66f1b": "Update this provider on the environment's machine.",
   "747940238c2fc286": "Robo account & hosts",
   "8a8ff278f0e01f14": "Refresh cloud environments",
+  "ff430c0f51557089": "Other saved hosts",
   "0dba4d3b48f689c8": "Queue",
   "956651298f452ba0": "Your message waits and runs after the current turn finishes.",
   "e36ec1053d6d6d48": "Steer",
@@ -9803,7 +9837,6 @@
     ["environment"],
     " will stop. Thread history is kept."
   ],
-  "dee7577532a78229": "Change account",
   "06d3ece653f15dc6": "Docs",
   "76a590ec14e574b9": "Could not open the provider docs.",
   "d65c9ce2327b587d": ["Cancel ", ["provider"], " sign-in"],
@@ -9815,7 +9848,9 @@
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
   "667cfc8bcb7590ba": "Open sign-in page",
   "46537f0d9f731ba8": "Could not open the sign-in page.",
-  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "300a8d4657b21c0b": "Finish sign-in in the prompt below.",
+  "2b172aae1f0dbe39": "This phone can't show the sign-in prompt. Finish it on the host.",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "5124470f73c12ee5": "Final localhost URL",
   "f40cc9d7837350f8": "Hides the account email",
   "0adc7b8dee7ac46e": "Reveals the account email",
@@ -9843,11 +9878,6 @@
     ]
   ],
   "6b67ce92c6785bcf": "Not installed on any host",
-  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
-  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
-  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
-  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
-  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "4072ed310308636f": [
     "Enter code ",
     {
@@ -10170,7 +10200,6 @@
   "de8c535b20542f32": "Forget",
   "c067130b3f0daf9d": ["Forget ", ["title"]],
   "a71ffae963a09dca": "Select a setting",
-  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Top",
   "0406a08168fb1f93": "Middle",
   "a115c2a37255cde3": "Bottom",
@@ -10216,7 +10245,10 @@
   "1f8486f9b5a75976": "Could not save usage access",
   "1840a3aa1d438dd9": "Usage",
   "94649200cf2de9d2": "Show usage for this agent",
-  "ed92c4fcb515e71f": "T3 Code reads this agent's session history on your hosts to chart tokens and cost.",
+  "0d9ede321a894b93": [
+    ["product"],
+    " reads this agent's session history on your hosts to chart tokens and cost."
+  ],
   "a7f5f2ee808668f3": ["Show usage for ", ["agent"]],
   "dd96626316161779": ["Download ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -12255,7 +12287,7 @@
       "v": "v"
     }
   ],
-  "d1c32e217a2344a5": "Scanning provider transcripts…",
+  "a786c6189a41619f": "Reading usage…",
   "49c4cd88ca4d260a": "No activity in this window.",
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "e530f384a0d19632": "Cancel dictation",

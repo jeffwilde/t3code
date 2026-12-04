@@ -3565,7 +3565,7 @@
       }
     ]
   ],
-  "6c3ea6c46cc97f71": "Zainstaluj",
+  "9a8158b6e58ed43b": "Poproś agenta o instalację",
   "2f1366836ef31a07": ["Wersje ", ["agent"], " różnią się między hostami"],
   "e7c78e2098617412": [
     ["host"],
@@ -3578,7 +3578,7 @@
     "."
   ],
   "a410892717904d60": ["Najnowsza to ", ["latest"], "."],
-  "4b615738deb70c94": "Zaktualizuj wszystkie",
+  "7b98883ebd25457b": "Poproś agenta o aktualizację",
   "823a371945938530": ["Dostępna aktualizacja ", ["agent"]],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -3597,7 +3597,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " na ", ["hosts"]],
-  "9abdec496604c0f4": "Zaktualizuj",
   "73bce2c23be4f254": [["agent"], " na ", ["host"], ": wersja jest zbyt stara, by działać"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -8464,6 +8463,7 @@
     ["servers"],
     "? Zostaną zamknięte i ponownie uruchomione na tych komputerach."
   ],
+  "4b615738deb70c94": "Zaktualizuj wszystkie",
   "fcd997c4fbc229c5": "Polecenie aktualizacji skopiowane",
   "8b21f11b7c0996f8": "Polecenie ponownego uruchomienia skopiowane",
   "9aebed060b7e8b35": [

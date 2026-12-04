@@ -2646,7 +2646,7 @@
     ],
     "にインストールされていません"
   ],
-  "6c3ea6c46cc97f71": "インストール",
+  "9a8158b6e58ed43b": "エージェントにインストールを依頼",
   "2f1366836ef31a07": [["agent"], " のバージョンがホスト間で異なります"],
   "e7c78e2098617412": [
     ["host"],
@@ -2659,7 +2659,7 @@
     " です。"
   ],
   "a410892717904d60": ["最新は ", ["latest"], " です。"],
-  "4b615738deb70c94": "すべて更新",
+  "7b98883ebd25457b": "エージェントにアップデートを依頼",
   "823a371945938530": [["agent"], " のアップデートがあります"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2676,7 +2676,6 @@
     "）"
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], "（", ["hosts"], "）"],
-  "9abdec496604c0f4": "アップデート",
   "73bce2c23be4f254": [["host"], " の ", ["agent"], " は古すぎて実行できません"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -6721,6 +6720,7 @@
   "85ef3a0deeaf2ece": "自分の MacBook",
   "ab72d114d0d156a9": "保存",
   "e5d7d7bfda837f88": "環境に再接続",
+  "2db8d532a7429aa2": "このスマートフォンで削除",
   "c799e4f42463451c": "環境を削除",
   "9eb2dbf6073def42": "保存",
   "2b9745f9017f252d": "長押しでトレース ID をコピー",
@@ -8855,20 +8855,14 @@
   ],
   "9b65a664cac0ff3b": "デフォルトの設定フォルダー",
   "01b8416f538d6481": [["account"], " のオプション"],
-  "0ed4879986a0ea7c": [["provider"], " アカウントを追加"],
-  "56db76537d754288": [
-    "Use a ",
-    ["provider"],
-    " config folder that is already signed in on this host. This does not copy a session from another host."
-  ],
-  "ade940aa38bf4863": [
-    "Point at a ",
-    ["variable"],
-    " folder on ",
+  "c90a4d203f3b6269": [["host"], " に ", ["provider"], " アカウントを追加"],
+  "7028302686125842": [
     ["environment"],
-    ". Sign in from this phone starts ",
+    " 上の ",
+    ["variable"],
+    " フォルダーを指定してください。このスマートフォンからサインインすると、そこで ",
     ["product"],
-    " there. A folder that is already signed in is not copied from another host."
+    " が起動します。"
   ],
   "9c239cd8bbce4799": "アカウント名",
   "a68b246164e32833": "名前 (例: 仕事用)",
@@ -8969,7 +8963,7 @@
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
   "31b88ef5939ea4a2": "Robo アカウントのオプション",
   "e5e50e2a05f24cde": "ホストを見つけて、すべてに接続します。",
-  "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
+  "bdef678abf91f8d7": "サインアウトが完了しませんでした。もう一度お試しください。",
   "8d4d8703385830cb": "ホスト",
   "a86d90a58468e910": "Robo ディレクトリに接続できませんでした。このデバイスが既に把握しているホストを表示しています。",
   "4a1e2623ff0716fb": [["state"], " · ほかのホストとバージョンが異なります"],
@@ -8977,20 +8971,37 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["最新 ", ["version"]],
   "eb11d444e2854f6e": [["host"], " を削除しますか？"],
-  "b0a6e8d5ed1173ba": [
+  "679ca6159355699d": [
     "ほかのホストは ",
     ["host"],
-    " を信頼しなくなります。",
+    " を信頼しなくなり、",
     ["host"],
-    " に渡されたサインインは、再度サインインするまでそこで引き続き有効です。"
+    " には新しい Codex トークンが渡されなくなります。",
+    ["host"],
+    " が既に持っているほかのサインインはそのまま残ります。それらを無効にするには、各エージェントに再度サインインしてください。"
   ],
   "8067df33df8d5fd4": "このホストはほかのホストを統括しているため、ここでは削除できません。",
   "bf83febf04eaa9a3": "ホストを削除",
   "4ad050ee03e9a185": "Not approved",
-  "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
-  "ff3fa0ff9028819e": "Could not start the change",
-  "75dbe1014d4c034b": "The host refused it.",
+  "5bf99508a451358c": "このスマートフォンは、ホストへの変更を承認するように設定されていません。",
+  "21827046383a713a": "開始できませんでした",
+  "74365b5073f8469b": "ホストが変更を拒否しました。",
   "88775e85f8c5debd": "Could not send your answer",
+  "75dbe1014d4c034b": "The host refused it.",
+  "73d7f1b48f35048f": [["agent"], " のサインインを共有中"],
+  "2a5599582c02a275": [["host"], " を削除中"],
+  "39ef1bf76e7c1a13": "ホストを追加中",
+  "164ac0c00b3b8801": "アップデートの配信方法を変更中",
+  "dc2ef3a8722fe68f": [["count"], " 台のホストでサインイン済みです。"],
+  "fdde8cb6ad3b32bf": [
+    ["count"],
+    " 台中 ",
+    ["succeeded"],
+    " 台のホストでサインイン済みです。",
+    ["hosts"],
+    " から応答がありませんでした。"
+  ],
+  "474ccf7c5b874151": [["count"], " 台中 ", ["succeeded"], " 台のホストでサインイン済みです。"],
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
@@ -9054,6 +9065,15 @@
   "2db0c95613f59c24": "アプリ",
   "18040c4f55f3b533": "バージョン",
   "3768526a35f10d32": "接続中のホストにこのエージェントはありません。",
+  "a1aff329bb9db1ab": ["すべての場所で ", ["agent"], " からサインアウトしますか？"],
+  "ac974a6ee236c004": [
+    "実行中の ",
+    ["agent"],
+    " のスレッドはすべてのホストで停止します。履歴は保持されます。"
+  ],
+  "ffa62702bd034651": "サインインを確認中…",
+  "1a8af101c95059e7": "ホストを確認できませんでした。",
+  "058d0a123c0b1da8": "このエージェントはホストごとにサインイン情報を保持します。以下で各ホストにサインインしてください。",
   "4e63c966644749b4": [
     "一度サインインするだけで、RoboCode が",
     [
@@ -9066,8 +9086,8 @@
     ],
     "と共有します。"
   ],
-  "0e81d63da3b2f3fa": [["count"], " 台中 ", ["signedIn"], " 台のホストと共有済みです。"],
-  "b91a302de743939b": [
+  "6f4e10f9e4434fd3": [["count"], " 台中 ", ["signedIn"], " 台のホストでサインイン済みです。"],
+  "aa571e342c7ca601": [
     [
       "count",
       "plural",
@@ -9076,10 +9096,15 @@
         "other": [["count"], " 台のホスト"]
       }
     ],
-    "と共有済みです。"
+    "でサインイン済みです。"
   ],
-  "058d0a123c0b1da8": "このエージェントはホストごとにサインイン情報を保持します。以下で各ホストにサインインしてください。",
-  "ce99757e34a5c625": "サブスクリプション",
+  "d0e591f300bfefff": "サインイン",
+  "e3149348ae6d1a75": "Cancel sign-in",
+  "173661b658bcef5b": [["agent"], " にサインイン"],
+  "69a884e0636c4ba8": [["account"], " としてサインイン済み"],
+  "1e420480cb2f588f": [["agent"], " アカウントのオプション"],
+  "dee7577532a78229": "アカウントを変更",
+  "4f1c5a928c603dae": "すべての場所からサインアウト",
   "9aabce176577c41e": [
     [
       "remaining",
@@ -9091,6 +9116,13 @@
     ],
     "と共有"
   ],
+  "7c5e20af4d15e183": "すべてのホストでオフになっています。",
+  "38ac8d91f283b883": "どのホストにもインストールされていません。",
+  "bc180ba81f137d59": "アップデートがあります",
+  "1a72bbbe42a2aaa1": "サインインが必要",
+  "e0ba31a8b02bd1a8": "オンにする",
+  "84bdb37756fc85ee": "アップデート",
+  "764970e991605739": [["state"], " · ", ["version"]],
   "e9e160f51c99f025": "その他のアカウント",
   "c4656fded679d0ac": [
     "1 つ目に加えて 2 つ目の ",
@@ -9102,11 +9134,6 @@
   "68e7a910cab8558f": [["agent"], " をオフにできませんでした"],
   "4f3f9eb47f6db3a0": [["agent"], " をオフにする"],
   "b651df47085d6e9d": [["agent"], " をオフにしますか？"],
-  "ac974a6ee236c004": [
-    "実行中の ",
-    ["agent"],
-    " のスレッドはすべてのホストで停止します。履歴は保持されます。"
-  ],
   "688280f8a1e75025": "オフにする",
   "649baa54e0408cb8": [["agent"], " をオンにする"],
   "89607fc089432360": [["environment"], " のキャッシュを消去しますか？"],
@@ -9141,7 +9168,11 @@
     " をインストールします。サーバーが再起動して再接続します。実行中のスレッドが中断される場合があります。"
   ],
   "56a8ce1ec65b9995": [["version"], " に更新しました。"],
+  "7a94b9df115fc804": "ホスト",
+  "776a3ed9bdcf1d9a": "このホストはこのスマートフォンに保存されなくなりました。",
   "4b600395ccdec9fc": "接続",
+  "4cb64a939ff495d1": "管理するには、このホストに接続してください。",
+  "5ab18272c838e88d": "このスマートフォンには、このホストを管理する権限がありません。",
   "3506f333d9e42368": "この接続には環境を管理する権限がありません。",
   "a15257510a1a91f5": "最新の状態です。",
   "cc6d88f9820517a8": "このマシンのデスクトップアプリを更新してください。",
@@ -9176,6 +9207,7 @@
   "d3284a7eb4a66f1b": "環境のマシンでこのプロバイダーを更新してください。",
   "747940238c2fc286": "Robo アカウントとホスト",
   "8a8ff278f0e01f14": "クラウド環境を更新",
+  "ff430c0f51557089": "保存済みのほかのホスト",
   "0dba4d3b48f689c8": "キューに追加",
   "956651298f452ba0": "メッセージは待機し、現在のターンが終わった後に実行されます。",
   "e36ec1053d6d6d48": "軌道修正",
@@ -9361,7 +9393,6 @@
     ["environment"],
     " でこのサインインを共有している実行中のスレッドは停止します。スレッドの履歴は保持されます。"
   ],
-  "dee7577532a78229": "アカウントを変更",
   "06d3ece653f15dc6": "ドキュメント",
   "76a590ec14e574b9": "プロバイダーのドキュメントを開けませんでした。",
   "d65c9ce2327b587d": [["provider"], " へのサインインをキャンセル"],
@@ -9373,7 +9404,9 @@
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
   "667cfc8bcb7590ba": "サインインページを開く",
   "46537f0d9f731ba8": "サインインページを開けませんでした。",
-  "080b6c8720ebb7ed": "This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.",
+  "300a8d4657b21c0b": "下のプロンプトでサインインを完了してください。",
+  "2b172aae1f0dbe39": "このスマートフォンではサインインのプロンプトを表示できません。ホストで完了してください。",
+  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "5124470f73c12ee5": "最後の localhost の URL",
   "f40cc9d7837350f8": "アカウントのメールアドレスを非表示にします",
   "0adc7b8dee7ac46e": "アカウントのメールアドレスを表示します",
@@ -9401,11 +9434,6 @@
     ]
   ],
   "6b67ce92c6785bcf": "どのホストにもインストールされていません",
-  "df9157eb7a755bf7": "ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.",
-  "ac6bcf962c8a22c6": "Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.",
-  "853eccd2beca0b16": "The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.",
-  "e30cdec8596f6c19": "This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.",
-  "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
   "4072ed310308636f": [
     "サインインページでコード ",
     {
@@ -9734,7 +9762,6 @@
   "de8c535b20542f32": "削除",
   "c067130b3f0daf9d": [["title"], " を削除"],
   "a71ffae963a09dca": "設定を選択",
-  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "上",
   "0406a08168fb1f93": "中",
   "a115c2a37255cde3": "下",
@@ -9780,7 +9807,10 @@
   "1f8486f9b5a75976": "使用状況へのアクセスを保存できませんでした",
   "1840a3aa1d438dd9": "使用量",
   "94649200cf2de9d2": "このエージェントの使用量を表示",
-  "ed92c4fcb515e71f": "T3 Code は、トークンとコストをグラフ化するために、ホスト上のこのエージェントのセッション履歴を読み取ります。",
+  "0d9ede321a894b93": [
+    ["product"],
+    " は、トークンとコストをグラフ化するために、ホスト上のこのエージェントのセッション履歴を読み取ります。"
+  ],
   "a7f5f2ee808668f3": [["agent"], " の使用量を表示"],
   "dd96626316161779": [["model"], " をダウンロードしますか？"],
   "99efdf5c165f63db": [
@@ -11760,7 +11790,7 @@
       "v": "v"
     }
   ],
-  "d1c32e217a2344a5": "プロバイダーのトランスクリプトをスキャンしています…",
+  "a786c6189a41619f": "使用量を読み取り中…",
   "49c4cd88ca4d260a": "この期間にアクティビティはありません。",
   "a3edb5a4f8bb2dce": "音声入力のエラーを閉じる",
   "e530f384a0d19632": "音声入力をキャンセル",

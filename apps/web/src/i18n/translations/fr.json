@@ -2946,7 +2946,7 @@
       }
     ]
   ],
-  "6c3ea6c46cc97f71": "Installer",
+  "9a8158b6e58ed43b": "Demander à un agent de l’installer",
   "2f1366836ef31a07": ["Les versions de ", ["agent"], " diffèrent entre les hôtes"],
   "e7c78e2098617412": [
     ["host"],
@@ -2959,7 +2959,7 @@
     "."
   ],
   "a410892717904d60": ["La plus récente est ", ["latest"], "."],
-  "4b615738deb70c94": "Tout mettre à jour",
+  "7b98883ebd25457b": "Demander à un agent de le mettre à jour",
   "823a371945938530": ["Mise à jour de ", ["agent"], " disponible"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2976,7 +2976,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " sur ", ["hosts"]],
-  "9abdec496604c0f4": "Mettre à jour",
   "73bce2c23be4f254": [["agent"], " sur ", ["host"], " est trop ancien pour fonctionner"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -7759,6 +7758,7 @@
     ["servers"],
     " ? Elles vont se fermer et se relancer sur ces machines."
   ],
+  "4b615738deb70c94": "Tout mettre à jour",
   "fcd997c4fbc229c5": "Commande de mise à jour copiée",
   "8b21f11b7c0996f8": "Commande de relance copiée",
   "9aebed060b7e8b35": [

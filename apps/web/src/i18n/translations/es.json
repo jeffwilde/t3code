@@ -2933,7 +2933,7 @@
       }
     ]
   ],
-  "6c3ea6c46cc97f71": "Instalar",
+  "9a8158b6e58ed43b": "Pedir a un agente que lo instale",
   "2f1366836ef31a07": ["Las versiones de ", ["agent"], " difieren entre hosts"],
   "e7c78e2098617412": [
     ["host"],
@@ -2946,7 +2946,7 @@
     "."
   ],
   "a410892717904d60": ["La más reciente es ", ["latest"], "."],
-  "4b615738deb70c94": "Actualizar todo",
+  "7b98883ebd25457b": "Pedir a un agente que lo actualice",
   "823a371945938530": ["Actualización de ", ["agent"], " disponible"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2963,7 +2963,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " en ", ["hosts"]],
-  "9abdec496604c0f4": "Actualizar",
   "73bce2c23be4f254": [["agent"], " en ", ["host"], " es demasiado antiguo para ejecutarse"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -7706,6 +7705,7 @@
     ["servers"],
     "? Se cerrarán y se volverán a abrir en esas máquinas."
   ],
+  "4b615738deb70c94": "Actualizar todo",
   "fcd997c4fbc229c5": "Comando de actualización copiado",
   "8b21f11b7c0996f8": "Comando de reinicio copiado",
   "9aebed060b7e8b35": [

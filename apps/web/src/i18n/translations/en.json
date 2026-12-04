@@ -2871,7 +2871,7 @@
       }
     ]
   ],
-  "6c3ea6c46cc97f71": "Install",
+  "9a8158b6e58ed43b": "Ask an agent to install",
   "2f1366836ef31a07": [["agent"], " versions differ between hosts"],
   "e7c78e2098617412": [
     ["host"],
@@ -2884,7 +2884,7 @@
     "."
   ],
   "a410892717904d60": ["Latest is ", ["latest"], "."],
-  "4b615738deb70c94": "Update all",
+  "7b98883ebd25457b": "Ask an agent to update",
   "823a371945938530": [["agent"], " update available"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2901,7 +2901,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " on ", ["hosts"]],
-  "9abdec496604c0f4": "Update",
   "73bce2c23be4f254": [["agent"], " on ", ["host"], " is too old to run"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -7567,6 +7566,7 @@
     ["servers"],
     "? They will close and relaunch on those machines."
   ],
+  "4b615738deb70c94": "Update all",
   "fcd997c4fbc229c5": "Update command copied",
   "8b21f11b7c0996f8": "Relaunch command copied",
   "9aebed060b7e8b35": [

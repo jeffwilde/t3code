@@ -2926,7 +2926,7 @@
       }
     ]
   ],
-  "6c3ea6c46cc97f71": "Installera",
+  "9a8158b6e58ed43b": "Be en agent att installera",
   "2f1366836ef31a07": ["Versionerna av ", ["agent"], " skiljer sig mellan värdarna"],
   "e7c78e2098617412": [
     ["host"],
@@ -2939,7 +2939,7 @@
     "."
   ],
   "a410892717904d60": ["Senaste är ", ["latest"], "."],
-  "4b615738deb70c94": "Uppdatera alla",
+  "7b98883ebd25457b": "Be en agent att uppdatera",
   "823a371945938530": ["Uppdatering av ", ["agent"], " tillgänglig"],
   "1d95ef7f64a49ad3": [
     ["installed"],
@@ -2956,7 +2956,6 @@
     ]
   ],
   "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " på ", ["hosts"]],
-  "9abdec496604c0f4": "Uppdatera",
   "73bce2c23be4f254": [["agent"], " på ", ["host"], " är för gammal för att köras"],
   "a0b5f1b8733ea939": [
     ["agent"],
@@ -7644,6 +7643,7 @@
     ["servers"],
     "? De stängs och startas om på de datorerna."
   ],
+  "4b615738deb70c94": "Uppdatera alla",
   "fcd997c4fbc229c5": "Uppdateringskommandot kopierades",
   "8b21f11b7c0996f8": "Omstartskommandot kopierades",
   "9aebed060b7e8b35": [
