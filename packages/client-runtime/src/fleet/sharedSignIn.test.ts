@@ -57,6 +57,7 @@ describe("fleetSignInPlan", () => {
         instanceId: CLAUDE,
         methodId: "claude-setup-token",
         mode: "fleet-replicable",
+        replace: true,
       },
       // gamma has Claude turned off and not installed: nothing to share with there.
       targets: [FAKE_FLEET_ALPHA, FAKE_FLEET_BETA],

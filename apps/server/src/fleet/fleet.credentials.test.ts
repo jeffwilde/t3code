@@ -221,6 +221,25 @@ it.effect("a host keeps a different local key unless the approval names it", () 
   }).pipe(Effect.scoped),
 );
 
+it.effect("the tap that shares a sign-in replaces every host's older key for that agent", () =>
+  Effect.gen(function* () {
+    const { owner, alpha, beta, gamma, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    // Two Macs kept different keys from earlier sign-ins (rc9: mack and macked).
+    yield* setKey(beta, "sk-older-mack-0123456789abcdef");
+    yield* setKey(gamma, OTHER_KEY);
+    const shared = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-share", kind: "credential.propagate", targets: all },
+      grant({ replacesAnyLocal: true }),
+    );
+    assert.deepStrictEqual(phases(shared, all), ["succeeded", "succeeded", "succeeded"]);
+    assert.strictEqual(yield* keyOn(beta), KEY);
+    assert.strictEqual(yield* keyOn(gamma), KEY);
+  }).pipe(Effect.scoped),
+);
+
 it.effect("a member cannot slip its own key into an offer under the fleet's grant", () =>
   Effect.gen(function* () {
     const { owner, alpha, beta, gamma, all } = yield* fleetOf();

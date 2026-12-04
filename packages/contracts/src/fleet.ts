@@ -436,9 +436,13 @@ export const FleetOperationRequest = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("credential.propagate"),
     ...FleetCredentialGrantRequestFields,
-    /** Replace a different existing key; the UI showed both fingerprints first. */
+    /**
+     * Replace a different existing key. With `replacesFingerprint`, only that key (the approval card
+     * showed both); without it, whatever key a host holds for this instance and method, which is
+     * what the one tap that shares a sign-in approves.
+     */
     replace: Schema.optionalKey(Schema.Boolean),
-    /** The local credential the approval card showed as replaced; required with `replace`. */
+    /** The one local credential the approval card showed as replaced. */
     replacesFingerprint: Schema.optionalKey(TrimmedNonEmptyString),
   }),
   Schema.Struct({

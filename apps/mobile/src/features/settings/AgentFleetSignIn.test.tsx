@@ -544,6 +544,8 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
             instanceId: agent.driver,
             methodId: agent.methodId,
             mode: agent.scope,
+            // The one tap also approves replacing an older key a host holds for the agent.
+            replace: true,
           },
           targets: HOSTS.map(env),
           hosts: HOSTS.map(env),

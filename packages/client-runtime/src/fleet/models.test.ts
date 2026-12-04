@@ -1,5 +1,7 @@
 import {
   EnvironmentAuthorizationError,
+  EnvironmentId,
+  type FleetOperation,
   FleetError,
   ProviderInstanceId,
   ProviderSetupError,
@@ -21,6 +23,7 @@ import {
   providerLabel,
   repairPrimaryAction,
   routePickerOptions,
+  shareLeftBehind,
   toFleetError,
 } from "./index.ts";
 
@@ -51,6 +54,8 @@ describe("fleet models", () => {
       instanceId: INSTANCE,
       methodId: "k",
       mode: "fleet-replicable",
+      // The tap that shares is also the approval to replace an older key on a host.
+      replace: true,
     });
     expect(fleetSignInRequest(INSTANCE, { id: "k", credentialScope: "fleet-brokered" })?.mode).toBe(
       "fleet-brokered",
@@ -161,5 +166,64 @@ describe("fleet models", () => {
       ).reason,
     ).toBe("refused");
     expect(toFleetError("lost").reason).toBe("unavailable");
+  });
+
+  it("names the hosts a shared sign-in left behind, and retries just them with replacing", () => {
+    const VIBE = ProviderInstanceId.make("mistral");
+    const share = (hosts: FleetOperation["hosts"], phase: FleetOperation["phase"] = "partial") =>
+      ({
+        id: "fleet-b547ce4240daf85c36d087a72b6ae38b",
+        request: {
+          kind: "credential.propagate",
+          instanceId: VIBE,
+          methodId: "browser-auth-delegated",
+          mode: "fleet-replicable",
+        },
+        hosts,
+        phase,
+      }) as unknown as FleetOperation;
+    const [apex, p1, mack, macked] = ["apex", "p1", "mack", "macked"].map((id) =>
+      EnvironmentId.make(id),
+    ) as [EnvironmentId, EnvironmentId, EnvironmentId, EnvironmentId];
+    const differs =
+      "This host has a different credential than the approval replaces; approve replacing it again.";
+    // The rc9 share: apex and p1 took it, both Macs kept their older keys.
+    const left = shareLeftBehind(
+      share({
+        [apex]: { phase: "succeeded" },
+        [p1]: { phase: "succeeded" },
+        [mack]: { phase: "needs-user", detail: differs },
+        [macked]: { phase: "needs-user", detail: differs },
+      } as FleetOperation["hosts"]),
+    );
+    expect(left).toEqual({
+      hosts: [mack, macked],
+      detail: differs,
+      retry: {
+        kind: "credential.propagate",
+        instanceId: VIBE,
+        methodId: "browser-auth-delegated",
+        mode: "fleet-replicable",
+        replace: true,
+      },
+    });
+    // Still working, all done, or cancelled by the user: nothing to show.
+    expect(
+      shareLeftBehind(
+        share({
+          [apex]: { phase: "succeeded" },
+          [mack]: { phase: "running" },
+          [macked]: { phase: "needs-user" },
+        } as FleetOperation["hosts"]),
+      ),
+    ).toBeNull();
+    expect(
+      shareLeftBehind(share({ [apex]: { phase: "succeeded" } } as FleetOperation["hosts"])),
+    ).toBeNull();
+    expect(
+      shareLeftBehind(
+        share({ [mack]: { phase: "needs-user" } } as FleetOperation["hosts"], "cancelled"),
+      ),
+    ).toBeNull();
   });
 });

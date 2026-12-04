@@ -54,6 +54,11 @@ export const CredentialGrant = Schema.Struct({
   custodian: Schema.optionalKey(EnvironmentId),
   chatgptAccountId: Schema.optionalKey(TrimmedNonEmptyString),
   replacesLocal: Schema.optionalKey(Schema.Struct({ fingerprint: TrimmedNonEmptyString })),
+  /**
+   * The owner's tap that shares a sign-in also approves replacing an older key a host holds for
+   * the same instance and method, whatever its fingerprint. Never carried into renewals.
+   */
+  replacesAnyLocal: Schema.optionalKey(Schema.Literal(true)),
   /** The sign-in host, the only one whose renewed key the holders take in its place (7.4 step 5). */
   renewer: Schema.optionalKey(EnvironmentId),
 });
@@ -122,6 +127,10 @@ const LOCAL_DIFFERS = step(
   "This host has a different credential than the approval replaces; approve replacing it again.",
 );
 const REFUSED = step("failed", "The credential does not match the approved one.");
+
+/** Whether the approval covers replacing the key this host holds now (`local` fingerprint). */
+const approvesReplacing = (grant: CredentialGrant, local: string) =>
+  grant.replacesAnyLocal === true || grant.replacesLocal?.fingerprint === local;
 
 /**
  * A provider's own store for the methods it shares (Claude setup-token, a Grok key, a Codex
@@ -398,7 +407,7 @@ export const make = Effect.gen(function* () {
           const local = credentialFingerprint(grant.methodId, existing.value);
           // Already installed: a repeated offer never restarts the provider (7.3).
           if (local === grant.fingerprint) return step("succeeded");
-          if (grant.replacesLocal?.fingerprint !== local) return LOCAL_DIFFERS;
+          if (!approvesReplacing(grant, local)) return LOCAL_DIFFERS;
         }
         if (Option.isSome(provider)) {
           const installed = yield* provider.value.install(grant, Redacted.make(secret));
@@ -488,7 +497,9 @@ export const make = Effect.gen(function* () {
     if (Option.isSome(local) && local.value !== ad.fingerprint && !lineage.includes(local.value)) {
       return LOCAL_DIFFERS;
     }
-    const successor: CredentialGrant = { ...grant, fingerprint: ad.fingerprint };
+    // A renewal replaces only the lineage's own keys, never a host's own sign-in.
+    const { replacesAnyLocal: _replacesAnyLocal, ...renewed } = grant;
+    const successor: CredentialGrant = { ...renewed, fingerprint: ad.fingerprint };
     const result = yield* install(
       Option.isSome(local) && local.value !== ad.fingerprint
         ? { ...successor, replacesLocal: { fingerprint: local.value } }
@@ -581,7 +592,7 @@ export const make = Effect.gen(function* () {
       credentialFingerprint(grant.methodId, value),
     );
     if (Option.isSome(localFingerprint) && localFingerprint.value !== grant.fingerprint) {
-      if (grant.replacesLocal?.fingerprint !== localFingerprint.value) return LOCAL_DIFFERS;
+      if (!approvesReplacing(grant, localFingerprint.value)) return LOCAL_DIFFERS;
     }
     yield* write(entry);
     if (Option.isSome(localFingerprint) && localFingerprint.value === grant.fingerprint) {

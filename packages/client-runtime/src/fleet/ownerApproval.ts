@@ -69,15 +69,17 @@ export function newApprovalId(): string {
 
 /**
  * The change a host applies, as the approval states it: the request without its `kind` (the
- * statement carries that). A credential replacement names the local key it replaces.
+ * statement carries that). A credential replacement names the local key it replaces, or, for a
+ * shared sign-in, covers whatever older key a host holds for the same agent.
  */
 export function approvalBody(request: FleetOperationRequest): Record<string, unknown> {
   const { kind: _kind, ...body } = request;
   if (request.kind !== "credential.propagate") return body;
   const { replace, replacesFingerprint, ...grant } = body as Record<string, unknown>;
-  return replace === true && typeof replacesFingerprint === "string"
+  if (replace !== true) return grant;
+  return typeof replacesFingerprint === "string"
     ? { ...grant, replacesLocal: { fingerprint: replacesFingerprint } }
-    : grant;
+    : { ...grant, replacesAnyLocal: true };
 }
 
 export function approvalStatement(input: {

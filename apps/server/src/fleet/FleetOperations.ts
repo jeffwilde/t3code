@@ -112,7 +112,9 @@ export function requestFromApproval(
             instanceId: grant.instanceId,
             methodId: grant.methodId,
             ...(grant.fingerprint === undefined ? {} : { fingerprint: grant.fingerprint }),
-            ...(grant.replacesLocal === undefined ? {} : { replace: true }),
+            ...(grant.replacesLocal === undefined && grant.replacesAnyLocal !== true
+              ? {}
+              : { replace: true }),
           }),
         ),
       );

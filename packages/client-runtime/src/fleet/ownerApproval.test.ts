@@ -267,6 +267,23 @@ describe("owner approvals", () => {
     }),
   );
 
+  it("states a shared sign-in's replacement as any older key for that agent", () => {
+    expect(
+      approvalBody({
+        kind: "credential.propagate",
+        instanceId: CLAUDE,
+        methodId: "oauth",
+        mode: "fleet-replicable",
+        replace: true,
+      }),
+    ).toEqual({
+      instanceId: CLAUDE,
+      methodId: "oauth",
+      mode: "fleet-replicable",
+      replacesAnyLocal: true,
+    });
+  });
+
   it("states a replacement as the local key it replaces", () => {
     expect(
       approvalBody({

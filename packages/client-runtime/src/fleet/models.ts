@@ -51,9 +51,10 @@ export function fleetSignInRequest(
   method: Pick<ProviderAuthMethod, "id" | "credentialScope">,
 ): Extract<FleetOperationRequest, { kind: "credential.propagate" }> | undefined {
   const mode = signInMethodScope(method);
-  // The method's scope rides along: host records do not publish it, and the grant needs it.
+  // The method's scope rides along: host records do not publish it, and the grant needs it. The
+  // tap that shares a sign-in is the owner's approval, including replacing a host's older key.
   return isFleetWideScope(mode)
-    ? { kind: "credential.propagate", instanceId, methodId: method.id, mode }
+    ? { kind: "credential.propagate", instanceId, methodId: method.id, mode, replace: true }
     : undefined;
 }
 
@@ -171,4 +172,32 @@ export function routePickerOptions(
     options.find((route) => route.id === defaultRouteId) ??
     options[0];
   return { options, selected: selected?.id };
+}
+
+/** The hosts a shared sign-in did not reach, once every other host has finished. */
+export interface ShareLeftBehind {
+  readonly hosts: ReadonlyArray<EnvironmentId>;
+  /** The first such host's own sentence for why, as it reported it. */
+  readonly detail: string | undefined;
+  /** The same share, for just those hosts; the tap that starts it approves replacing their keys. */
+  readonly retry: Extract<FleetOperationRequest, { kind: "credential.propagate" }>;
+}
+
+/**
+ * A shared sign-in that left hosts waiting on the user or failed. Null while any host still works,
+ * for any other change, and when every host took it (or the user cancelled).
+ */
+export function shareLeftBehind(operation: FleetOperation): ShareLeftBehind | null {
+  if (operation.request.kind !== "credential.propagate" || operation.phase === "cancelled")
+    return null;
+  const hosts = Object.entries(operation.hosts) as Array<[EnvironmentId, FleetOperationHost]>;
+  if (hosts.some(([, host]) => host.phase === "pending" || host.phase === "running")) return null;
+  const left = hosts.filter(([, host]) => host.phase === "needs-user" || host.phase === "failed");
+  if (left.length === 0) return null;
+  const { replacesFingerprint: _one, ...request } = operation.request;
+  return {
+    hosts: left.map(([environmentId]) => environmentId),
+    detail: left.find(([, host]) => host.detail !== undefined)?.[1].detail,
+    retry: { ...request, replace: true },
+  };
 }
