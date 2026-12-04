@@ -102,3 +102,30 @@ it.effect("qualifies the inherited Windows hostname only inside WSL", () =>
     }
   }),
 );
+
+it.effect("names a fleet host by its hostname, not its Computer Name", () =>
+  Effect.gen(function* () {
+    const computerName = ProcessRunner.ProcessRunner.of({
+      run: () =>
+        Effect.succeed({
+          stdout: "Macked\n",
+          stderr: "",
+          code: ChildProcessSpawner.ExitCode(0),
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+          stdoutInvalidUtf8: false,
+          stderrInvalidUtf8: false,
+        }),
+    });
+    const label = (hostnameFirst: boolean) =>
+      resolveServerEnvironmentLabel({ cwdBaseName: "project", hostnameFirst }).pipe(
+        Effect.provideService(HostProcess.Platform, "darwin"),
+        Effect.provideService(HostProcess.Hostname, "macked.local"),
+        Effect.provideService(ProcessRunner.ProcessRunner, computerName),
+        Effect.provide(FileSystem.layerNoop({})),
+      );
+    assert.equal(yield* label(false), "Macked");
+    assert.equal(yield* label(true), "macked");
+  }),
+);
