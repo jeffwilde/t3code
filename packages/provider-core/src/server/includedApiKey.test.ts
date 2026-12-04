@@ -120,7 +120,7 @@ describe("the API credit route", () => {
       decorated?.routes?.map((route) => [route.id, route.label, route.selectable, route.windowIds]),
       [
         ["plan", "Plan", true, ["five_hour"]],
-        ["included-api", "API credits", true, ["included-api"]],
+        ["included-api", "API credits included with your plan", true, ["included-api"]],
       ],
     );
     assert.deepStrictEqual(

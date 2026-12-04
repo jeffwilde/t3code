@@ -110,12 +110,14 @@ function codexCreditsWindow(
     id: CODEX_CREDITS_WINDOW_ID,
     routeId: PLAN_ROUTE_ID,
     kind: "monthly" as const,
-    label: "Codex credits",
+    label: "ChatGPT top-up credits",
     usedPercent: 0,
   };
   if (credits.unlimited === true) return { ...base, meter: "unlimited" };
   const balance = reportedAmount(credits.balance);
-  return balance === undefined ? undefined : { ...base, meter: "amount", remainingAmount: balance };
+  return balance === undefined
+    ? undefined
+    : { ...base, meter: "amount", remainingAmount: `${balance} credits` };
 }
 
 /** primary/secondary are positions; without windowDurationMins, paid plans use 5-hour/weekly windows and Free/Go use monthly. */

@@ -420,3 +420,22 @@ export function routeKeyMethodId(
 export function providerDefaultRouteId(provider: ServerProvider | undefined): string {
   return provider?.defaultRouteId ?? planRouteId(provider?.usageLimits);
 }
+
+/** Which hosts can pay through a route; "Pay with this" waits until every host can. */
+export function routeCoverage(route: Pick<LimitRoute, "setup" | "selectable" | "hosts">): {
+  readonly ready: readonly string[];
+  readonly missing: readonly string[];
+  /** Ready everywhere it is reported, so choosing it never strands a host. */
+  readonly everywhere: boolean;
+} {
+  const ready = route.hosts.filter((host) => host.setup.state === "ready").map((host) => host.label);
+  const missing = route.hosts
+    .filter((host) => host.setup.state !== "ready")
+    .map((host) => host.label);
+  return {
+    ready,
+    missing,
+    everywhere:
+      route.setup.state === "ready" && (route.hosts.length === 0 || missing.length === 0),
+  };
+}

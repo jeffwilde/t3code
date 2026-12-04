@@ -727,11 +727,7 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
         );
       })}
       {routed.map((account) => (
-        <SubscriptionRoutesCard
-          key={account.key}
-          account={account}
-          showAccount={routed.length > 1}
-        />
+        <SubscriptionRoutesCard key={account.key} account={account} />
       ))}
     </section>
   );

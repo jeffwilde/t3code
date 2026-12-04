@@ -357,7 +357,7 @@ describe("Codex credits", () => {
   const included = {
     id: "codex-credits",
     kind: "monthly" as const,
-    label: "Codex credits",
+    label: "ChatGPT top-up credits",
   };
 
   it("keeps a reported credit balance beside the monthly cap and the plan windows", () => {
@@ -385,7 +385,7 @@ describe("Codex credits", () => {
         ...included,
         usedPercent: 0,
         meter: "amount",
-        remainingAmount: "62500.00",
+        remainingAmount: "62500.00 credits",
       },
       expect.objectContaining({
         id: "individual",
@@ -403,7 +403,7 @@ describe("Codex credits", () => {
     }).windows;
     expect(cap.find((window) => window.id === "individual")?.meter).toBeUndefined();
     expect(cap.find((window) => window.id === "codex-credits")).toMatchObject({
-      remainingAmount: "62500",
+      remainingAmount: "62500 credits",
       meter: "amount",
       usedPercent: 0,
     });
@@ -433,7 +433,7 @@ describe("Codex credits", () => {
       ...included,
       usedPercent: 0,
       meter: "amount",
-      remainingAmount: "0.00",
+      remainingAmount: "0.00 credits",
     });
     expect(
       withoutRoutes(
@@ -454,7 +454,7 @@ describe("Codex credits", () => {
         snapshot: { credits },
         rateLimitsByLimitId: { codex: { primary } },
       }).windows.find((window) => window.id === "codex-credits")?.remainingAmount,
-    ).toBe("62500.00");
+    ).toBe("62500.00 credits");
     expect(
       withoutRoutes(
         codexRateLimitsToLimits({
@@ -492,7 +492,7 @@ describe("Codex credits", () => {
         ...included,
         usedPercent: 0,
         meter: "amount",
-        remainingAmount: "1",
+        remainingAmount: "1 credits",
       },
     ]);
   });

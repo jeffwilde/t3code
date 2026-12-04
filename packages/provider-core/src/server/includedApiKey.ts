@@ -152,7 +152,7 @@ export function includedApiKeyMethod(
   return {
     id: INCLUDED_API_KEY_METHOD,
     name: `${provider.organization} API key`,
-    description: `Spends the API credit your plan includes. Use a key from the ${provider.organization} organization your plan is linked to. An admin key is optional: it lets RoboCode show what has been spent. Both are shared with every host.`,
+    description: `Pays with the API credit your plan includes. Paste a key from the ${provider.organization} account linked to your plan. An admin key is optional: it lets RoboCode show how much credit is left. RoboCode shares both with every host.`,
     type: "credentials",
     credentialScope: "fleet-replicable",
     remoteCapable: true,
@@ -168,19 +168,15 @@ export const enterIncludedApiKeys = Effect.fn("enterIncludedApiKeys")(function* 
 ) {
   const { provider } = store;
   const fail = (detail: string) => Effect.fail(failure(detail));
-  if (store.configured) return yield* fail("This agent uses the API key in its settings.");
+  if (store.configured) return yield* fail("This key is set in the host's configuration and can't be changed here.");
   const entered = yield* Deferred.make<IncludedApiKeys>();
   yield* context.setInteraction(
     {
       type: "credentials",
       id: INCLUDED_API_KEY_METHOD,
       fields: [
-        { name: API_KEY_FIELD, label: `${provider.organization} API key`, secret: true },
-        {
-          name: ADMIN_KEY_FIELD,
-          label: `${provider.organization} admin key (optional)`,
-          secret: true,
-        },
+        { name: API_KEY_FIELD, label: "API key", secret: true },
+        { name: ADMIN_KEY_FIELD, label: "Admin key (optional)", secret: true },
       ],
     },
     (response) => {
@@ -202,7 +198,7 @@ export const enterIncludedApiKeys = Effect.fn("enterIncludedApiKeys")(function* 
   yield* context.verifying;
   yield* store
     .save(keys)
-    .pipe(Effect.mapError(() => failure("Could not save the key on this host.")));
+    .pipe(Effect.mapError(() => failure("Couldn't save the key on this host. Try again.")));
 });
 
 /**
@@ -275,7 +271,7 @@ export function includedApiAuth(
         ? undefined
         : store.clear.pipe(
             Effect.mapError(() =>
-              options.fail("removeMethod", "Could not remove the key on this host."),
+              options.fail("removeMethod", "Couldn't remove the key on this host. Try again."),
             ),
             Effect.andThen(changed),
           ),
@@ -284,9 +280,9 @@ export function includedApiAuth(
       if (store === undefined || methodId !== INCLUDED_API_KEY_METHOD) return undefined;
       const keys = decodeIncludedApiKeys(Redacted.value(secret), store.provider);
       if (keys === undefined || store.configured)
-        return Effect.fail(options.fail("install", "This agent does not take that key."));
+        return Effect.fail(options.fail("install", "That key isn't one this agent can use."));
       return store.save(keys).pipe(
-        Effect.mapError(() => options.fail("install", "Could not save the key on this host.")),
+        Effect.mapError(() => options.fail("install", "Couldn't save the key on this host. Try again.")),
         Effect.andThen(changed),
       );
     },
@@ -326,7 +322,7 @@ export function withIncludedApiRoute(
     routes.push({
       id: INCLUDED_API_ROUTE_ID,
       kind: "included-api",
-      label: "API credits",
+      label: "API credits included with your plan",
       windowIds: window ? [window.id] : [],
       setup: state.setup,
       credentialScope: state.credentialScope,

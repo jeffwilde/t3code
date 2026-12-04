@@ -24,8 +24,8 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const MISTRAL_SPEND_POOL_COPY = {
-  vibe: msg("Mistral's own harness over ACP spends this pool."),
-  api: msg("A third-party harness spends this pool."),
+  vibe: msg("Used when Mistral runs in its own app, Vibe."),
+  api: msg("Used when RoboCode agents call Mistral's API."),
 } as const;
 
 const CURSOR_USAGE_WINDOW_COPY: Readonly<

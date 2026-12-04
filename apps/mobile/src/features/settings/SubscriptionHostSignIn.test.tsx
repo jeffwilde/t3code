@@ -89,6 +89,7 @@ function format(strings: unknown, ...values: unknown[]): unknown {
   return text;
 }
 
+vi.mock("./AgentRoutesSection", () => ({ AgentRoutesSection: () => null }));
 vi.mock("gt-react-native", () => ({
   useGT: () => format,
   plural: (_values: unknown, branches: Record<string, unknown>) => branches.other,

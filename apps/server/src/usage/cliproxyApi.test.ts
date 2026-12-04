@@ -268,9 +268,9 @@ describe("CLIProxyAPI built-in management API", () => {
         expect.objectContaining({ id: "secondary", kind: "weekly", usedPercent: 47 }),
         expect.objectContaining({
           id: "codex-credits",
-          label: "Codex credits",
+          label: "ChatGPT top-up credits",
           meter: "amount",
-          remainingAmount: "62500.00",
+          remainingAmount: "62500.00 credits",
           usedPercent: 0,
         }),
         expect.objectContaining({

@@ -48,7 +48,7 @@ import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-con
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { refillLabel, ResetCredits, resetLabels } from "./UsageLimitsSection";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
-import { accountsWithRoutes, cardRouteIds, SubscriptionRoutesCard } from "./SubscriptionRoutes";
+import { accountsWithRoutes, cardRouteIds, SubscriptionRouteLines } from "./SubscriptionRoutes";
 
 function amountLabel(remainder: UsageRemainder, gt: ReturnType<typeof useGT>): string | null {
   switch (remainder.kind) {
@@ -593,10 +593,14 @@ export function UsageLimitsSection({
                 );
               })}
               {routed.map((account) => (
-                <SubscriptionRoutesCard
+                <SubscriptionRouteLines
                   key={account.key}
                   account={account}
-                  showAccount={routed.length > 1}
+                  color={
+                    String(pool.driver) === "mistral"
+                      ? "#ff6b1a"
+                      : colors[usageProviderKind(pool.driver) ?? "codex"]
+                  }
                 />
               ))}
             </View>

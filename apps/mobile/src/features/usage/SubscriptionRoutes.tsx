@@ -1,4 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
+import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import type { LimitAccount } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react-native";
 import { Pressable, View } from "react-native";
@@ -7,61 +8,71 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { routeStateText } from "../settings/AgentRoutesSection";
 
-/** Subscriptions with more than one way to pay; their other routes draw in their own card. */
+/** Subscriptions with more than one way to pay. */
 export function accountsWithRoutes(accounts: readonly LimitAccount[]): readonly LimitAccount[] {
-  return accounts.filter((account) => account.routes.length > 1);
+  return accounts.filter((account) => account.routes.some(isReportedExtraRoute));
 }
 
-/** Routes beyond the plan: their windows show in the subscription's "Ways to pay" card. */
+/** A way to pay beyond the plan that a host reports; an older server's implied one stays a card. */
+const isReportedExtraRoute = (route: LimitAccount["routes"][number]) =>
+  route.kind !== "plan" && route.setup.state !== "unreported";
+
+/** Routes beyond the plan: each draws once, as a line of its subscription, not as a pool card. */
 export function cardRouteIds(accounts: readonly LimitAccount[]): ReadonlySet<string> {
   return new Set(
     accountsWithRoutes(accounts).flatMap((account) =>
-      account.routes.filter((route) => route.kind !== "plan").map((route) => route.id),
+      account.routes.filter(isReportedExtraRoute).map((route) => route.id),
     ),
   );
 }
 
 /**
- * One subscription's ways to pay, inside its Limits section: which one its agent uses, and what is
- * left of each. Tapping opens the agent, where a route is set up or chosen.
+ * The API credit a subscription bundles, read-only inside its Limits section, with one link to
+ * the agent where it is set up and chosen.
  */
-export function SubscriptionRoutesCard({
+export function SubscriptionRouteLines({
   account,
-  showAccount,
+  color,
 }: {
   readonly account: LimitAccount;
-  /** The pool has several accounts, so the card names its own. */
-  readonly showAccount: boolean;
+  readonly color: string;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const defaultRouteId =
+  const paying =
     account.defaultRouteId ?? account.routes.find((route) => route.kind === "plan")?.id ?? "plan";
-  const agentKey = account.routes.flatMap((route) => route.hosts)[0]?.instanceId ?? account.driver;
+  const agent = providerClients.get(account.driver)?.label ?? String(account.driver);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={gt`Ways to pay`}
-      accessibilityHint={gt`Opens the agent, where you choose how it pays`}
-      onPress={() => navigation.navigate("SettingsAgentDetail", { agentKey })}
-      className="gap-3 rounded-[24px] bg-grouped-card p-4"
-    >
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="text-sm font-t3-medium text-foreground">
-          {showAccount && account.email
-            ? gt`Ways to pay · ${{ account: account.email }}`
-            : gt`Ways to pay`}
+    <View className="gap-3 rounded-[24px] bg-grouped-card p-4">
+      {account.routes.filter(isReportedExtraRoute).map((route) => {
+        const used = route.windows[0]?.meter === "amount" ? route.windows[0].usedPercent : null;
+        return (
+          <View key={route.id} className="gap-1.5">
+            <Text className="text-sm font-t3-medium text-foreground">{route.label}</Text>
+            <Text className="text-sm text-foreground-muted">
+              {routeStateText(route, route.id === paying, gt)}
+            </Text>
+            {used !== null && typeof route.windows[0]?.remainingAmount === "number" ? (
+              <View className="h-1.5 overflow-hidden rounded-full bg-subtle-strong">
+                <View
+                  style={{ width: `${Math.max(0, 100 - used)}%`, backgroundColor: color }}
+                  className="h-full rounded-full"
+                />
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => navigation.navigate("SettingsAgentDetail", { agentKey: account.driver })}
+        className="min-h-11 flex-row items-center justify-between"
+      >
+        <Text className="text-sm font-t3-medium text-primary">
+          {gt`Change how ${{ agent }} pays`}
         </Text>
         <SymbolView name="chevron.right" size={14} tintColorClassName="accent-icon" />
-      </View>
-      {account.routes.map((route) => (
-        <View key={route.id} className="gap-0.5">
-          <Text className="text-base text-foreground">{route.label}</Text>
-          <Text className="text-sm text-foreground-muted">
-            {routeStateText(route, route.id === defaultRouteId, gt)}
-          </Text>
-        </View>
-      ))}
-    </Pressable>
+      </Pressable>
+    </View>
   );
 }

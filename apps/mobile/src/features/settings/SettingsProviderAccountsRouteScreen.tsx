@@ -253,6 +253,7 @@ export function ProviderAccount({
   hideSignIn = false,
   stepsOnly = false,
   showsSteps,
+  submitLabel,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
@@ -270,6 +271,8 @@ export function ProviderAccount({
   readonly stepsOnly?: boolean;
   /** With `stepsOnly`: whether this place shows the running step, by its interaction id. */
   readonly showsSteps?: (interactionId: string | undefined) => boolean;
+  /** A route's key form: its button's words, and no "not a subscription account" note. */
+  readonly submitLabel?: string;
 }) {
   const gt = useGT();
   const environmentId = environment.environmentId;
@@ -846,15 +849,17 @@ export function ProviderAccount({
           ) : null}
           {interaction?.type === "credentials" ? (
             <>
-              <Text className="text-sm text-foreground-muted">
-                {gt`API key fallback. This is not a subscription account.`}
-              </Text>
+              {submitLabel === undefined ? (
+                <Text className="text-sm text-foreground-muted">
+                  {gt`API key fallback. This is not a subscription account.`}
+                </Text>
+              ) : null}
               {interaction.fields.map((entry) => (
                 <View key={entry.name}>{field(entry.name, entry.label, entry.secret)}</View>
               ))}
               <SettingsActionRow
                 icon="person.crop.circle"
-                label={gt`Connect`}
+                label={submitLabel ?? gt`Connect`}
                 disabled={disabled}
                 onPress={() => {
                   void send({ type: "credentials", values }).then((sent) => {

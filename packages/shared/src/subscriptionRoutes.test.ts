@@ -1,7 +1,7 @@
 import { ProviderDriverKind } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { routeKeyMethodId, routeMeter } from "./subscriptionRoutes.ts";
+import { routeCoverage, routeKeyMethodId, routeMeter } from "./subscriptionRoutes.ts";
 
 describe("route lines", () => {
   it("reads what is left of the API credits as plain facts", () => {
@@ -51,5 +51,31 @@ describe("route lines", () => {
         setup: { state: "ready" },
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("route coverage", () => {
+  const host = (label: string, state: "ready" | "needs-setup") => ({
+    environmentId: label as never,
+    label,
+    instanceId: "claudeAgent" as never,
+    setup: { state },
+    selectable: state === "ready",
+  });
+  it("is everywhere only once every host has the key", () => {
+    expect(
+      routeCoverage({
+        setup: { state: "ready" },
+        selectable: true,
+        hosts: [host("apex", "ready"), host("p1", "needs-setup")],
+      }),
+    ).toEqual({ ready: ["apex"], missing: ["p1"], everywhere: false });
+    expect(
+      routeCoverage({
+        setup: { state: "ready" },
+        selectable: true,
+        hosts: [host("apex", "ready"), host("p1", "ready")],
+      }).everywhere,
+    ).toBe(true);
   });
 });
