@@ -10,7 +10,12 @@ import {
 import { FAKE_FLEET_HOST_RECORDS, FAKE_FLEET_MEMBERS } from "@t3tools/shared/fleetFixtures";
 import { describe, expect, it } from "vite-plus/test";
 
-import { fleetAttention, fleetAttentionCopy, type FleetAttentionItem } from "./attention.ts";
+import {
+  fleetAttention,
+  fleetAttentionCopy,
+  hostSignIn,
+  type FleetAttentionItem,
+} from "./attention.ts";
 import { fleetViewModel } from "./index.ts";
 
 // The rc5 fleet from the design review's screenshots.
@@ -109,7 +114,9 @@ describe("fleetAttention", () => {
       "codex:version",
       "claudeAgent:version",
     ]);
-    expect(item("codex", "version").hosts.map((host) => host.name)).toEqual([...HOSTS]);
+    expect(item("codex", "version").hosts.map((host) => host.name)).toEqual(
+      HOSTS.map((name) => name.toLowerCase()),
+    );
     // A host reports a missing agent as `installed: "false"`, which is no version.
     expect(item("opencode", "missing").hosts.map((host) => host.version)).toEqual([
       undefined,
@@ -125,13 +132,13 @@ describe("fleetAttention", () => {
   it("names the agent and lists the hosts in plain sentences", () => {
     expect(copy(item("claudeAgent", "sign-in"))).toEqual({
       title: "Claude is not signed in",
-      detail: "On apex, p1, mack, and Macked",
+      detail: "On apex, p1, mack, and macked",
       action: "sign-in",
       actionLabel: "Sign in",
     });
     expect(copy(item("codex", "sign-in"))).toEqual({
       title: "Codex is not signed in on 2 hosts",
-      detail: "p1 and mack. Signed in on apex and Macked.",
+      detail: "p1 and mack. Signed in on apex and macked.",
       action: "share-sign-in",
       actionLabel: "Share sign-in",
     });
@@ -218,5 +225,47 @@ describe("fleetAttention", () => {
     const single = fleetAttention(fleetViewModel(FAKE_FLEET_MEMBERS, FAKE_FLEET_HOST_RECORDS));
     const missing = single.find((entry) => entry.problem === "missing")!;
     expect(copy(missing)).toMatchObject({ title: "Claude is not installed on gamma", detail: "" });
+  });
+});
+
+describe("one sign-in state for every screen", () => {
+  it("lists every host the agent page calls not signed in, even one that raised no repair", () => {
+    // rc10: apex and macked signed in; p1 signed out with a repair; mack's Vibe said "unknown"
+    // and raised nothing, so Needs attention hid it while the agent page said "Needs sign-in".
+    const vibe = (name: Host): FleetHostProvider =>
+      name === "apex" || name === "Macked"
+        ? agent("mistral")
+        : name === "p1"
+          ? agent("mistral", {
+              auth: { status: "unauthenticated" },
+              repair: [repair("provider.auth", "mistral", { auth: "unauthenticated" })],
+            })
+          : agent("mistral", { auth: { status: "unknown" } });
+    const withVibe = records.map((record) => ({
+      ...record,
+      providers: [vibe(record.name as Host)],
+    }));
+    const view = fleetViewModel(members, withVibe);
+    const listed = fleetAttention(view)
+      .filter((entry) => entry.driver === "mistral" && entry.problem === "sign-in")
+      .flatMap((entry) => entry.hosts.map((host) => host.name));
+    const cells = view.agents.find((entry) => entry.key === "mistral")!.hosts;
+    const providers = cells.map((cell) => cell.provider);
+    const onAgentPage = cells
+      .filter((cell) => hostSignIn(cell.provider!, providers) === "needs-sign-in")
+      .map(
+        (cell) =>
+          view.hosts.find(({ member }) => member.environmentId === cell.environmentId)!.member.name,
+      );
+    expect(listed).toEqual(["p1", "mack"]);
+    // Names as the hosts report them: "Macked" pinned at join time reads "macked".
+    expect(view.hosts.map(({ member }) => member.name)).toEqual(["apex", "p1", "mack", "macked"]);
+    expect(onAgentPage).toEqual(listed);
+  });
+
+  it("calls an unknown sign-in unknown for an agent no host signs in", () => {
+    const unknown = agent("opencode", { auth: { status: "unknown" } });
+    expect(hostSignIn(unknown, [unknown, unknown])).toBe("unknown");
+    expect(hostSignIn(agent("opencode", { enabled: false }), [])).toBe("off");
   });
 });

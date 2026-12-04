@@ -69,6 +69,38 @@ function mostCommon<T>(values: ReadonlyArray<T>): T | undefined {
   return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0];
 }
 
+/** The sign-in fields a host's copy of an agent reports, live or from its record. */
+export interface HostSignInFields {
+  readonly installed: boolean;
+  readonly enabled: boolean;
+  readonly auth: { readonly status: "authenticated" | "unauthenticated" | "unknown" };
+}
+
+export type HostSignIn = "signed-in" | "needs-sign-in" | "unknown" | "off" | "not-installed";
+
+/**
+ * One host's sign-in, the way every screen says it. A host that cannot tell ("unknown") needs a
+ * sign-in when another host signs the same agent in, since the agent clearly takes one.
+ */
+export function hostSignIn(
+  provider: HostSignInFields,
+  agentHosts: ReadonlyArray<HostSignInFields | undefined>,
+): HostSignIn {
+  if (!provider.installed) return "not-installed";
+  if (!provider.enabled) return "off";
+  if (provider.auth.status === "authenticated") return "signed-in";
+  if (provider.auth.status === "unauthenticated") return "needs-sign-in";
+  return agentHosts.some(
+    (other) =>
+      other !== undefined &&
+      other.installed &&
+      other.enabled &&
+      other.auth.status === "authenticated",
+  )
+    ? "needs-sign-in"
+    : "unknown";
+}
+
 /** Groups every host's agent repairs by (agent, problem). Sign-ins first, then installs, then updates. */
 export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttentionItem> {
   const items = new Map<string, FleetAttentionItem & { hosts: FleetAttentionHost[] }>();
@@ -115,11 +147,56 @@ export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttenti
       }
     }
   }
+  // A host that needs a sign-in is listed even when it raised no repair, so this list and the
+  // agent's page (hostSignIn) never disagree about a host.
+  const names = new Map(view.hosts.map(({ member }) => [member.environmentId, member.name]));
+  for (const agent of view.agents) {
+    const providers = agent.hosts.map((cell) => cell.provider);
+    for (const { environmentId, provider } of agent.hosts) {
+      if (provider === undefined || hostSignIn(provider, providers) !== "needs-sign-in") continue;
+      const key = `${agent.key}:sign-in`;
+      const host: FleetAttentionHost = {
+        environmentId,
+        name: names.get(environmentId) ?? environmentId,
+        version: provider.version,
+        descriptor: {
+          kind: "provider.auth",
+          subject: { driver: provider.driver, instanceId: provider.instanceId, environmentId },
+          facts: {},
+          actions: ["sign-in"],
+        },
+      };
+      const existing = items.get(key);
+      if (existing) {
+        if (!existing.hosts.some((entry) => entry.environmentId === environmentId)) {
+          existing.hosts.push(host);
+        }
+        continue;
+      }
+      items.set(key, {
+        key,
+        agentKey: agent.key,
+        driver: provider.driver,
+        instanceId: undefined,
+        agent: agentName(provider),
+        problem: "sign-in",
+        hosts: [host],
+        signedIn: [],
+        signedInIds: [],
+        latest: undefined,
+        onEveryHost: false,
+      });
+    }
+  }
+  const fleetOrder = view.hosts.map(({ member }) => member.environmentId as string);
   return [...items.values()]
     .map((item) => {
+      item.hosts.sort(
+        (left, right) =>
+          fleetOrder.indexOf(left.environmentId) - fleetOrder.indexOf(right.environmentId),
+      );
       const cells = view.agents.find((agent) => agent.key === item.agentKey)?.hosts ?? [];
       const affected = new Set(item.hosts.map((host) => host.environmentId));
-      const names = new Map(view.hosts.map(({ member }) => [member.environmentId, member.name]));
       const signedIn = cells.filter(
         ({ environmentId, provider }) =>
           !affected.has(environmentId) &&

@@ -1,3 +1,4 @@
+import { hostSignIn, type HostSignIn, type HostSignInFields } from "@t3tools/client-runtime/fleet";
 import { useFleetShares } from "./fleetShares";
 import { ShareLeftBehind } from "./ShareLeftBehind";
 import { useAtomValue } from "@effect/atom-react";
@@ -175,6 +176,10 @@ export function AgentDetail({
           cell.provider?.installed === true &&
           cell.provider.enabled,
       ) ?? [];
+  const agentProviders = [
+    ...agent.hosts.map((host) => host.provider),
+    ...recordOnly.map((cell) => cell.provider),
+  ];
   const names = new Map(
     (fleet.view?.model.hosts ?? []).map(({ member }) => [
       member.environmentId as string,
@@ -387,7 +392,11 @@ export function AgentDetail({
               hideSignIn={fleetSignIn?.status === "checking"}
             />
           ) : (
-            <AgentHostRow key={host.environment.environmentId} host={host} />
+            <AgentHostRow
+              key={host.environment.environmentId}
+              host={host}
+              agentProviders={agentProviders}
+            />
           ),
         )}
         {recordOnly.map((cell) => (
@@ -396,9 +405,9 @@ export function AgentDetail({
             icon="server.rack"
             label={names.get(cell.environmentId) ?? cell.environmentId}
             description={
-              cell.provider?.auth.status === "authenticated"
-                ? gt`Signed in · Not connected to this phone`
-                : gt`Needs sign-in · Not connected to this phone`
+              cell.provider === undefined
+                ? gt`Not connected to this phone`
+                : gt`${{ state: signInLabel(hostSignIn(cell.provider, agentProviders), gt) }} · Not connected to this phone`
             }
           />
         ))}
@@ -436,20 +445,36 @@ export function AgentDetail({
 }
 
 /** One host's copy of the agent: its state, and the one thing that would fix it here. */
-function AgentHostRow({ host }: { readonly host: Agent["hosts"][number] }) {
+function signInLabel(state: HostSignIn, gt: ReturnType<typeof useGT>): string {
+  switch (state) {
+    case "not-installed":
+      return gt`Not installed`;
+    case "off":
+      return gt`Turned off`;
+    case "signed-in":
+      return gt`Signed in`;
+    case "needs-sign-in":
+      return gt`Needs sign-in`;
+    case "unknown":
+      return gt`Sign-in not checked`;
+  }
+}
+
+function AgentHostRow({
+  host,
+  agentProviders,
+}: {
+  readonly host: Agent["hosts"][number];
+  /** Every host's copy of this agent, so a host's sign-in reads the same as in Needs attention. */
+  readonly agentProviders: ReadonlyArray<HostSignInFields | undefined>;
+}) {
   const gt = useGT();
   const mutate = useAtomCommand(serverEnvironment.mutateProviderInstance, { reportFailure: false });
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider, { reportFailure: false });
   const [pending, setPending] = useState(false);
   const { provider } = host;
   // Sign-in state first; an available update follows it.
-  const signIn = !provider.installed
-    ? gt`Not installed`
-    : !provider.enabled
-      ? gt`Turned off`
-      : provider.auth.status === "authenticated"
-        ? gt`Signed in`
-        : gt`Needs sign-in`;
+  const signIn = signInLabel(hostSignIn(provider, agentProviders), gt);
   const state =
     provider.enabled && canUpdateEnvironmentProvider(provider)
       ? gt`${{ state: signIn }} · Update available`
