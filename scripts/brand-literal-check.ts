@@ -7,10 +7,12 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 const ROOTS = ["apps/web/src", "apps/mobile/src"];
-// A quoted literal or JSX text that starts with the product name.
-const LITERAL = /["'>]T3 Code/g;
-// Already branded: brand("T3 Code…"), a gt/msg interpolation ${{ product: "T3 Code" }}, or <T>T3 Code….
-const BRANDED = /brand\(["']T3 Code|\$\{\{ ?\w+: "T3 Code" ?\}\}|<T>T3 Code/g;
+// A quoted or template literal, or JSX text, that starts with the product name.
+const LITERAL = /["'>`]T3 Code/g;
+// Already branded: brand("T3 Code…"), a gt/msg interpolation ${{ product: "T3 Code" }}, <T>T3 Code…,
+// or a gt/msg/part tagged template, which the translators brand.
+const BRANDED =
+  /brand\(["']T3 Code|\$\{\{ ?\w+: "T3 Code" ?\}\}|<T>T3 Code|\b(?:gt|msg|part)`T3 Code/g;
 
 // Known occurrences per file, as of the check's introduction. Lower a count when you fix one;
 // do not raise it.

@@ -72,6 +72,7 @@ import {
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { T3Wordmark } from "../../components/T3Wordmark";
+import { isFleetBuild } from "../connection/fleetBuild";
 import { BrowserAppIcon } from "./BrowserAppIcon";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 import { cn } from "../../lib/cn";
@@ -147,7 +148,8 @@ function WorkLogIcon(props: {
   readonly highlighted?: boolean;
 }) {
   const colorClassName = props.highlighted ? "accent-foreground" : props.colorClassName;
-  if (props.icon === "t3-code") {
+  // The T3 mark is the vendor's; a fleet build marks its own messages with a plain glyph.
+  if (props.icon === "t3-code" && !isFleetBuild()) {
     return (
       <T3Wordmark height={10} {...(colorClassName ? { colorClassName } : { color: props.color })} />
     );
@@ -169,7 +171,9 @@ function WorkLogIcon(props: {
             ? { ios: "globe", android: "public" }
             : props.icon === "device"
               ? { ios: "iphone", android: "smartphone" }
-              : props.icon
+              : props.icon === "t3-code"
+                ? "server.rack"
+                : props.icon
       }
       size={14}
       weight="medium"
