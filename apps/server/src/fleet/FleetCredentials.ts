@@ -225,6 +225,14 @@ export class FleetCredentials extends Context.Service<
     readonly reconcile: Effect.Effect<void, FleetError>;
     /** Offers `target` what this host holds that `target` is a holder of. */
     readonly offerTo: (target: EnvironmentId) => Effect.Effect<void, FleetError>;
+    /**
+     * The fingerprint of the credential this host holds for `methodId`, as a shared grant names it.
+     * None when it holds none. The secret itself never leaves this service.
+     */
+    readonly localFingerprint: (
+      instanceId: ProviderInstanceId,
+      methodId: string,
+    ) => Effect.Effect<Option.Option<string>, FleetError>;
     /** What this host holds of the fleet's credentials, for its host record; never a secret. */
     readonly summaries: Effect.Effect<ReadonlyArray<CredentialSummary>, FleetError>;
     /**
@@ -798,7 +806,21 @@ export const make = Effect.gen(function* () {
     return { token, ...(answer.expiresAt === undefined ? {} : { expiresAt: answer.expiresAt }) };
   });
 
+  const localFingerprint = Effect.fn("FleetCredentials.localFingerprint")(function* (
+    instanceId: ProviderInstanceId,
+    methodId: string,
+  ) {
+    const probe: CredentialGrant = {
+      credentialId: `local-${instanceId}`.slice(0, 128),
+      instanceId,
+      methodId,
+      mode: "fleet-replicable",
+    };
+    return Option.map(yield* localValue(probe), (value) => credentialFingerprint(methodId, value));
+  });
+
   return FleetCredentials.of({
+    localFingerprint,
     summaries,
     renewed,
     serveBroker,

@@ -10,6 +10,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as InstallationService from "../installation/InstallationService.ts";
@@ -18,6 +19,7 @@ import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 import * as FleetHostKeys from "./FleetHostKeys.ts";
 import { projectProvider } from "./fleetHostRecord.ts";
+import { sharedSignInMethodOf } from "./providerCredentials.ts";
 import * as FleetTransport from "./FleetTransport.ts";
 
 export class FleetHostRecords extends Context.Service<
@@ -45,6 +47,26 @@ export const make = Effect.gen(function* () {
     const snapshot = yield* installation.read;
     const policy = yield* policies.effective;
     const list = yield* providers.getProviders;
+    // A signed-in agent whose sign-in the fleet shares says how, and which credential it holds.
+    const shared = (provider: (typeof list)[number]) =>
+      Effect.gen(function* () {
+        const method = sharedSignInMethodOf(provider.driver);
+        if (method === undefined || provider.auth.status !== "authenticated") return {};
+        if (method.mode !== "fleet-replicable") return { scope: method.mode };
+        const fingerprint = yield* credentials
+          .localFingerprint(provider.instanceId, method.methodId)
+          .pipe(Effect.orElseSucceed(() => Option.none<string>()));
+        return Option.match(fingerprint, {
+          onNone: () => ({}),
+          onSome: (keyFingerprint) => ({ scope: method.mode, keyFingerprint }),
+        });
+      });
+    const projected = yield* Effect.forEach(list, (provider) =>
+      Effect.map(shared(provider), (auth) => {
+        const entry = projectProvider(provider, new Map());
+        return { ...entry, auth: { ...entry.auth, ...auth } };
+      }),
+    );
     return {
       environmentId: descriptor.environmentId,
       name: descriptor.label,
@@ -59,7 +81,7 @@ export const make = Effect.gen(function* () {
       },
       change: { policy },
       // Declared versions reach the record once the installation snapshot carries them (W2).
-      providers: list.map((provider) => projectProvider(provider, new Map())),
+      providers: projected,
       hostKeys: { signing: { ...identity.signing }, sealing: { ...identity.sealing } },
       credentials: (yield* credentials.summaries).map((summary) =>
         summary.exposedTo.length === 0

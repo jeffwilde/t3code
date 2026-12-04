@@ -9,8 +9,10 @@ import {
   EnvironmentId,
   FleetError,
   ProviderSetupError,
+  type CredentialScope,
   type ProviderInstanceId,
 } from "@t3tools/contracts";
+import { CODEX_DEVICE_CODE_METHOD_ID } from "@t3tools/shared/subscriptionAccounts";
 import {
   CURSOR_API_KEY_METHOD_ID,
   CURSOR_BROWSER_METHOD_ID,
@@ -51,6 +53,28 @@ import { credentialFingerprint } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 
 type ProviderMethod = "claude" | "codex-brokered" | "cursor" | "mistral-vibe" | "mistral-studio";
+
+/**
+ * The sign-in each driver shares with the fleet: the method its host prefers for it in fleet
+ * builds. A host record publishes it, with the held credential's fingerprint, so an owner's
+ * client can approve sharing exactly that credential.
+ */
+export function sharedSignInMethodOf(
+  driver: string,
+): { readonly methodId: string; readonly mode: CredentialScope } | undefined {
+  switch (driver) {
+    case "claudeAgent":
+      return { methodId: CLAUDE_SETUP_TOKEN_METHOD_ID, mode: "fleet-replicable" };
+    case "cursor":
+      return { methodId: CURSOR_BROWSER_METHOD_ID, mode: "fleet-replicable" };
+    case "mistral":
+      return { methodId: VIBE_DELEGATED_AUTH_METHOD, mode: "fleet-replicable" };
+    case "codex":
+      return { methodId: CODEX_DEVICE_CODE_METHOD_ID, mode: "fleet-brokered" };
+    default:
+      return undefined;
+  }
+}
 
 /** Which provider store a grant names; the method ids alone are not unique across drivers. */
 export function providerMethodOf(
