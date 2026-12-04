@@ -143,13 +143,39 @@ export function AgentDetail({
   ).data as FleetOperation | null | undefined;
   const running = agent.hosts.filter(runsOn);
   const signedInHosts = running.filter((host) => host.provider.auth.status === "authenticated");
-  const count = running.length;
-  const signedIn = signedInHosts.length;
   const ready = fleetSignIn?.status === "ready" ? fleetSignIn : undefined;
   const shared = ready?.plan.kind === "shared" ? ready.plan : undefined;
+  // A shared sign-in reaches every fleet host that runs the agent, including hosts this phone is
+  // not connected to; the plan counts those from their records, live where the phone follows them.
+  const count = shared !== undefined ? ready!.hosts : running.length;
+  const signedIn = shared !== undefined ? ready!.signedIn : signedInHosts.length;
   const coordinatorHost = running.find((host) => host.environment.environmentId === coordinator);
-  const coordinatorSignedIn = coordinatorHost?.provider.auth.status === "authenticated";
+  const coordinatorSignedIn =
+    shared !== undefined
+      ? ready!.coordinatorSignedIn
+      : coordinatorHost?.provider.auth.status === "authenticated";
   const remaining = count - signedIn;
+  // Fleet hosts that run the agent but that this phone does not follow: shown from their records.
+  const connected = new Set(agent.hosts.map((host) => host.environment.environmentId as string));
+  const recordOnly =
+    fleet.view?.model.agents
+      .find((entry) => entry.key === agent.key)
+      ?.hosts.filter(
+        (cell) =>
+          !connected.has(cell.environmentId) &&
+          cell.provider?.installed === true &&
+          cell.provider.enabled,
+      ) ?? [];
+  const names = new Map(
+    (fleet.view?.model.hosts ?? []).map(({ member }) => [
+      member.environmentId as string,
+      member.name,
+    ]),
+  );
+  const signsIn = running.some(
+    (host) =>
+      host.provider.setup?.canAuthenticate === true || host.provider.driver === "acpRegistry",
+  );
   // Each host signs in on its own only where the last share did not reach it.
   const shareMissed = new Set(
     last?.kind === "credential.propagate" && last.phase !== "running"
@@ -205,16 +231,18 @@ export function AgentDetail({
       ? gt`Checking sign-in…`
       : fleetSignIn?.status === "error"
         ? gt`Could not check your hosts.`
-        : perHost
-          ? gt`This agent keeps its sign-in on each host. Sign in on each host below.`
-          : signedIn === 0
-            ? gt`Sign in once. RoboCode shares it with ${plural(
-                { count },
-                { "=1": "your host", other: part`all ${{ count }} hosts` },
-              )}.`
-            : remaining > 0
-              ? gt`Signed in on ${{ signedIn }} of ${{ count }} hosts.`
-              : gt`Signed in on ${plural({ count }, { "=1": "your host", other: part`${{ count }} hosts` })}.`;
+        : !signsIn
+          ? gt`This agent has no sign-in to run from this phone.`
+          : perHost
+            ? gt`This agent keeps its sign-in on each host. Sign in on each host below.`
+            : signedIn === 0
+              ? gt`Sign in once. RoboCode shares it with ${plural(
+                  { count },
+                  { "=1": "your host", other: part`all ${{ count }} hosts` },
+                )}.`
+              : remaining > 0
+                ? gt`Signed in on ${{ signedIn }} of ${{ count }} hosts.`
+                : gt`Signed in on ${plural({ count }, { "=1": "your host", other: part`${{ count }} hosts` })}.`;
   return (
     <>
       {coordinator !== null
@@ -335,6 +363,18 @@ export function AgentDetail({
             <AgentHostRow key={host.environment.environmentId} host={host} />
           ),
         )}
+        {recordOnly.map((cell) => (
+          <ListRowLayout
+            key={cell.environmentId}
+            icon="server.rack"
+            label={names.get(cell.environmentId) ?? cell.environmentId}
+            description={
+              cell.provider?.auth.status === "authenticated"
+                ? gt`Signed in · Not connected to this phone`
+                : gt`Needs sign-in · Not connected to this phone`
+            }
+          />
+        ))}
       </SettingsSection>
       {apiKeys.length > 0 ? (
         <SettingsSection title={gt`API key`}>

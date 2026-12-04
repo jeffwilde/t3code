@@ -9,6 +9,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { ProviderInstanceId } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -16,7 +17,7 @@ import { useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
 import { useEnvironmentQuery } from "../../state/query";
-import { serverEnvironment } from "../../state/server";
+import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { phoneFleetRpc } from "../connection/fleetClient";
 import type { useFleet } from "../connection/useFleetView";
@@ -62,8 +63,16 @@ export function useAgentFleetSignIn(input: {
   const gt = useGT();
   const { coordinator, view } = input.fleet;
   const { instanceId, operations } = input;
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+  // Only an agent whose host runs a sign-in has sign-in state to ask for; asking for any other
+  // fails on the host ("does not support sign-in").
+  const coordinatorConfig = coordinator === null ? undefined : serverConfigs.get(coordinator);
+  const coordinatorProvider = coordinatorConfig?.providers.find(
+    (provider) => provider.instanceId === instanceId,
+  );
+  const signsIn = coordinatorProvider?.setup?.canAuthenticate === true;
   const auth = useEnvironmentQuery(
-    coordinator !== null && instanceId !== undefined
+    coordinator !== null && instanceId !== undefined && signsIn
       ? serverEnvironment.providerAuthState({ environmentId: coordinator, input: { instanceId } })
       : null,
   );
@@ -77,6 +86,8 @@ export function useAgentFleetSignIn(input: {
     reportDefect: false,
   });
   if (coordinator === null || instanceId === undefined) return null;
+  if (coordinatorConfig === undefined || coordinatorConfig === null) return { status: "checking" };
+  if (!signsIn) return null;
   if (input.fleet.error !== null || auth.error !== null) {
     return {
       status: "error",

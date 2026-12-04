@@ -66,7 +66,8 @@ function AttentionRow({
     fleet,
     operations,
     agentKey: item.agentKey,
-    instanceId: item.instanceId,
+    // Only a sign-in needs to know how the agent signs in.
+    instanceId: item.problem === "sign-in" ? item.instanceId : undefined,
   });
   const ready = fleetSignIn?.status === "ready" ? fleetSignIn : undefined;
   const copy = fleetAttentionCopy(

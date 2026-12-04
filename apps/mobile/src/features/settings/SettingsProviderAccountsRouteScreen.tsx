@@ -272,7 +272,9 @@ export function ProviderAccount({
   const environmentId = environment.environmentId;
   const instanceId = provider.instanceId;
   const target = { environmentId, input: { instanceId } };
-  const auth = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
+  // A host answers sign-in questions only for an agent it can sign in; never ask for the rest.
+  const signsIn = provider.setup?.canAuthenticate === true || provider.driver === "acpRegistry";
+  const auth = useEnvironmentQuery(signsIn ? serverEnvironment.providerAuthState(target) : null);
   const options = { reportFailure: false, reportDefect: false };
   const start = useAtomCommand(serverEnvironment.startProviderAuth, options);
   const respond = useAtomCommand(serverEnvironment.respondProviderAuth, options);
