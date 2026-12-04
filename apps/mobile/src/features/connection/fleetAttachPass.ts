@@ -3,6 +3,7 @@ import {
   probeAttachService,
   type AttachServiceConfig,
 } from "@t3tools/shared/fleet/adapters/attach-service";
+import { roboLiveplaneCapability } from "@t3tools/shared/fleet/adapters/robo/liveplane-capability";
 import {
   readFleetFeedTargets,
   resolveFleetTargets,
@@ -37,8 +38,10 @@ export interface FleetClientHosts {
 export interface FleetAttachPassInput {
   readonly directory: FleetDirectory;
   readonly attachService: AttachServiceConfig;
-  /** The owner's access token. It is the Liveplane bearer and the attach service's credential. */
+  /** The owner's access token: the attach service's credential, traded at Robo for the Liveplane's. */
   readonly token: string;
+  /** The Robo issuer that trades the token for a Liveplane feed capability. */
+  readonly issuer: string;
   readonly hosts: FleetClientHosts;
   /** Hosts paired during this run, waiting for their session. */
   readonly settling: Set<string>;
@@ -76,10 +79,20 @@ function hostLabel(target: FleetAttachTarget, labels: ReadonlyMap<string, string
 export async function runFleetAttachPass(
   input: FleetAttachPassInput,
 ): Promise<FleetAttachPassResult> {
+  const bearer =
+    input.directory.ref === null
+      ? null
+      : await roboLiveplaneCapability({
+          issuer: input.issuer,
+          accessToken: input.token,
+          fetchImpl: input.fetchImpl,
+          nowUnixMs: input.nowUnixMs(),
+          signal: fleetRequestSignal(),
+        });
   const resolved = await resolveFleetTargets({
     pinnedJson: input.directory.pinnedJson,
     ref: input.directory.ref,
-    bearer: input.directory.ref === null ? null : input.token,
+    bearer,
     nowUnixMs: input.nowUnixMs(),
     readKey: (subscription) =>
       readFleetFeedTargets({

@@ -7,6 +7,7 @@ import {
   readFleetFeedTargets,
   resolveFleetTargets,
 } from "@t3tools/shared/fleet/adapters/liveplane";
+import { roboLiveplaneCapability } from "@t3tools/shared/fleet/adapters/robo/liveplane-capability";
 import {
   fleetAttachUrl,
   fleetRequestSignal,
@@ -17,7 +18,7 @@ import {
   parseFleetTargets,
 } from "@t3tools/shared/fleetTopology";
 
-import { fleetLiveplaneRef } from "./fleetClientBootstrap.ts";
+import { fleetLiveplaneRef, fleetRoboConfig } from "./fleetClientBootstrap.ts";
 import type { FleetSecretStore } from "./fleetRoboSignIn.ts";
 import { sendFleetPairRequest } from "./fleetPairingSubmit.ts";
 import { currentFleetTargetDocument, rememberFleetTargetDocument } from "./fleetTargetDocument.ts";
@@ -36,10 +37,23 @@ export async function discoverFleetTargets(input: {
   readonly fetchImpl?: typeof fetch;
 }): Promise<ReturnType<typeof parseFleetTargets>> {
   const fetchImpl = input.fetchImpl ?? fetch;
+  const ref = fleetLiveplaneRef();
+  const robo = fleetRoboConfig();
+  // The Liveplane takes its own capability, which Robo issues for the owner's access token.
+  const bearer =
+    ref === null || robo === null
+      ? null
+      : await roboLiveplaneCapability({
+          issuer: robo.issuer,
+          accessToken: input.accessToken,
+          fetchImpl,
+          nowUnixMs: Date.now(),
+          signal: fleetRequestSignal(),
+        });
   const resolved = await resolveFleetTargets({
     pinnedJson: currentFleetTargetDocument() ?? "[]",
-    ref: fleetLiveplaneRef(),
-    bearer: input.accessToken,
+    ref,
+    bearer,
     nowUnixMs: Date.now(),
     readKey: (subscription) =>
       readFleetFeedTargets({ subscription, fetchImpl, signal: fleetRequestSignal() }),

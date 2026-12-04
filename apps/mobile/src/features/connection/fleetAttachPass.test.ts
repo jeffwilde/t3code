@@ -1,10 +1,13 @@
 import type { FleetGrantBooks } from "@t3tools/shared/fleetAttach";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { forgetRoboLiveplaneCapability } from "@t3tools/shared/fleet/adapters/robo/liveplane-capability";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { runFleetAttachPass, type FleetClientHosts } from "./fleetAttachPass";
 import type { FleetDirectory } from "./fleetBootstrap";
 
 const TOKEN = "owner-access-token-0123456789";
+const ISSUER = "https://auth.example";
+const CAPABILITY = "liveplane-feed-capability-0123456789";
 const A = { environmentId: "env-a", origin: "https://a.example:8445" };
 const B = { environmentId: "env-b", origin: "https://b.example:8445" };
 const PINNED = { environmentId: "env-p", origin: "https://p.example:8445" };
@@ -22,6 +25,8 @@ const directory: FleetDirectory = {
 const attachService = { port: "8446", path: "/v1/fleet/attach" };
 
 interface FakeNetwork {
+  /** The issuer refuses to trade the owner's token for a feed capability. */
+  readonly issuerRefuses?: boolean;
   /** Targets the directory publishes, or "down" for a transport failure. */
   readonly feed: readonly { environmentId: string; origin: string }[] | "down";
   /** Hostnames whose attach service does not answer. */
@@ -36,8 +41,17 @@ function fakeFetch(network: FakeNetwork) {
     const url = new URL(String(input));
     const headers = new Headers(init?.headers);
     calls.push({ url: url.toString(), authorization: headers.get("authorization") });
+    if (url.origin === ISSUER) {
+      if (network.issuerRefuses || headers.get("authorization") !== `Bearer ${TOKEN}`) {
+        return Response.json({ error: "no" }, { status: 403 });
+      }
+      return Response.json({ capability: CAPABILITY, expiresAtUnixMs: 1_000_000 + 900_000 });
+    }
     if (url.origin === "https://directory.example") {
       if (network.feed === "down") throw new TypeError("network down");
+      if (headers.get("authorization") !== `Bearer ${CAPABILITY}`) {
+        return new Response(null, { status: 403 });
+      }
       return new Response(JSON.stringify({ key: "fleet.v1", value: network.feed }));
     }
     if (network.offline?.includes(url.hostname)) throw new TypeError("connection refused");
@@ -86,6 +100,7 @@ function pass(
     directory: fleetDirectory,
     attachService,
     token: TOKEN,
+    issuer: ISSUER,
     hosts,
     settling: new Set(),
     books,
@@ -100,6 +115,8 @@ function pass(
 }
 
 describe("runFleetAttachPass", () => {
+  beforeEach(() => forgetRoboLiveplaneCapability());
+
   it("attaches every directory host that is not already a live pair", async () => {
     const { result, pair, fetch } = pass({ feed: [A, B] }, clientHosts([A]));
     const { report, done } = await result;
@@ -113,13 +130,14 @@ describe("runFleetAttachPass", () => {
       "https://b.example:8445/pair#token=one-time-code",
       "env-b",
     );
-    // The owner token goes only in the Authorization header, to the directory and the attach service.
+    // The owner token goes only in the Authorization header, to Robo and the attach service; the
+    // directory gets the feed capability Robo traded it for.
     const authorized = fetch.calls.filter((call) => call.authorization !== null);
-    expect(authorized.map((call) => call.url)).toEqual([
-      "https://directory.example/liveplane.feed.v1.FeedService/Subscribe",
-      "https://b.example:8446/v1/fleet/attach",
+    expect(authorized.map((call) => [call.url, call.authorization])).toEqual([
+      [`${ISSUER}/v1/liveplane/capability`, `Bearer ${TOKEN}`],
+      ["https://directory.example/liveplane.feed.v1.FeedService/Subscribe", `Bearer ${CAPABILITY}`],
+      ["https://b.example:8446/v1/fleet/attach", `Bearer ${TOKEN}`],
     ]);
-    expect(authorized.every((call) => call.authorization === `Bearer ${TOKEN}`)).toBe(true);
     expect(fetch.calls.some((call) => call.url.includes(TOKEN))).toBe(false);
   });
 
@@ -128,6 +146,15 @@ describe("runFleetAttachPass", () => {
     const { report } = await result;
     expect(report.hosts.map((host) => host.environmentId)).toEqual(["env-a"]);
     expect(onTargets).toHaveBeenCalledWith([A], "feed");
+  });
+
+  it("falls back to the pinned members when Robo will not issue a feed capability", async () => {
+    const { result, fetch } = pass({ feed: [A], issuerRefuses: true });
+    const { report } = await result;
+    expect(report.source).toBe("pin");
+    expect(fetch.calls.some((call) => call.url.startsWith("https://directory.example"))).toBe(
+      false,
+    );
   });
 
   it("falls back to the pinned members only when the directory cannot be read", async () => {

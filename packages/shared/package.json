@@ -495,6 +495,10 @@
       "types": "./src/fleet/adapters/robo/config.ts",
       "import": "./src/fleet/adapters/robo/config.ts"
     },
+    "./fleet/adapters/robo/liveplane-capability": {
+      "types": "./src/fleet/adapters/robo/liveplaneCapability.ts",
+      "import": "./src/fleet/adapters/robo/liveplaneCapability.ts"
+    },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
       "import": "./src/desktopAppControl.ts"

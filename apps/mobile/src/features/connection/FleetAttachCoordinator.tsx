@@ -130,6 +130,7 @@ export function FleetAttachCoordinator() {
                 directory,
                 attachService,
                 token,
+                issuer: robo.issuer,
                 hosts,
                 settling,
                 books,
