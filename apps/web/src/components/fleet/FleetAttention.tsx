@@ -5,7 +5,7 @@ import {
 } from "@t3tools/client-runtime/fleet";
 import { useNavigate } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
-import { T, useGT, useLocale, useMessages } from "gt-react";
+import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { serverEnvironment } from "../../state/server";
@@ -15,10 +15,26 @@ import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import { runFleet } from "./fleetRun";
 import { APP_INTERACTION_KINDS, useAgentFleetSignIn } from "./useAgentFleetSignIn";
-import type { Fleet } from "./useFleet";
+import { useFleet, type Fleet } from "./useFleet";
 import type { FleetOperations } from "./useFleetOperations";
 
 /** How many agent problems the fleet has; the Agents entry in Settings shows it as a badge. */
+/** How many agent problems the fleet has, on the Agents entry in Settings; nothing when none. */
+export function FleetAttentionBadge() {
+  const gt = useGT();
+  const fleet = useFleet();
+  const count = fleet.view === null ? 0 : fleetAttention(fleet.view).length;
+  if (count === 0) return null;
+  return (
+    <span
+      className="ms-auto rounded-full bg-destructive px-1.5 text-[10px] leading-4 font-medium text-white tabular-nums"
+      aria-label={gt`${plural({ count }, { one: part`${{ count }} item needs attention`, other: part`${{ count }} items need attention` })}`}
+    >
+      {count}
+    </span>
+  );
+}
+
 /** What is wrong with the fleet's agents: one row per agent and problem, absent when all is well. */
 export function FleetAttentionSection({
   fleet,

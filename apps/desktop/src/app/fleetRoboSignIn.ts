@@ -110,6 +110,14 @@ export async function fleetSecretStore(stateDir: string): Promise<FleetSecretSto
 }
 
 /** Restore a sealed subject after restart. A missing or unreadable record leaves sign-in empty. */
+/** Forgets this app's Robo sign-in: the stored tokens and the identity they proved. */
+export async function forgetFleetRoboSignIn(store: FleetSecretStore): Promise<void> {
+  await store.put(ACCESS_SECRET, "");
+  await store.put(REFRESH_SECRET, "");
+  await store.put(IDENTITY_SECRET, "");
+  clearVerifiedFleetIdentity();
+}
+
 export async function restoreFleetIdentity(input: {
   readonly store: FleetSecretStore;
   readonly nowMs: number;

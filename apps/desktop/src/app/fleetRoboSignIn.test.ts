@@ -7,6 +7,7 @@ import {
 } from "../../../../packages/client-runtime/src/fleet/testJwtFixture.mjs";
 import { clearVerifiedFleetIdentity, currentFleetIdentity, rememberVerifiedFleetIdentity } from "./fleetRoboSession.ts";
 import {
+  forgetFleetRoboSignIn,
   refreshFleetRoboAccess,
   restoreFleetIdentity,
   startFleetRoboSignIn,
@@ -280,4 +281,21 @@ it("discards the session when refresh is rejected", async () => {
   expect(store.saved.get("fleet-robo-refresh")).toBe("");
   expect(store.saved.get("fleet-robo-access")).toBe("");
   expect(currentFleetIdentity(now)).toBeNull();
+});
+
+it("signs out: forgets the stored tokens and the verified subject", async () => {
+  const now = 1_800_000_000_000;
+  rememberVerifiedFleetIdentity({
+    subject: "robo:abcdefghijklmnop",
+    audience: config.audience,
+    expiresAtMs: now + 60_000,
+  });
+  const store = memoryStore();
+  for (const name of ["fleet-robo-access", "fleet-robo-refresh", "fleet-robo-identity"]) {
+    await store.put(name, "kept");
+  }
+  await forgetFleetRoboSignIn(store);
+  expect([...store.saved.values()]).toEqual(["", "", ""]);
+  expect(currentFleetIdentity(now)).toBeNull();
+  expect(await restoreFleetIdentity({ store, nowMs: now, audience: config.audience })).toBeNull();
 });

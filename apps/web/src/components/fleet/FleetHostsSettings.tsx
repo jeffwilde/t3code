@@ -2,7 +2,7 @@ import { hostsOnOtherVersions, readableVersion } from "@t3tools/client-runtime/f
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId, FleetMember } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon } from "lucide-react";
 import { T, useGT, useLocale } from "gt-react";
 import { useEffect, useState } from "react";
 
@@ -10,6 +10,7 @@ import { ensureLocalApi } from "../../localApi";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { FleetChanges } from "./FleetChanges";
 import { FleetClientContext } from "./fleetClient";
 import { useFleet, type Fleet } from "./useFleet";
@@ -63,6 +64,7 @@ function RoboAccountSection() {
   const bridge = typeof window === "undefined" ? undefined : window.desktopBridge;
   const [phase, setPhase] = useState<RoboPhase>("checking");
   const [failed, setFailed] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reads the desktop shell's saved Robo session once.
   useEffect(() => {
     const session = bridge?.fleetSession;
@@ -81,6 +83,25 @@ function RoboAccountSection() {
   }, [bridge]);
   if (bridge?.fleetSession === undefined || bridge.startFleetSignIn === undefined) return null;
   const start = bridge.startFleetSignIn;
+  const forget = bridge.signOutOfFleet;
+  const signOut = () => {
+    if (forget === undefined) return;
+    void ensureLocalApi()
+      .dialogs.confirm(
+        gt`Sign out of Robo? This removes the Robo account from this app. Your hosts and conversations stay.`,
+        { variant: "destructive" },
+      )
+      .then((confirmed) => {
+        if (!confirmed) return;
+        setFailed(false);
+        void forget()
+          .then((result) => {
+            if (result.ok) setPhase("signed-out");
+            else setSignOutFailed(true);
+          })
+          .catch(() => setSignOutFailed(true));
+      });
+  };
   const signIn = () => {
     setFailed(false);
     setPhase("signing-in");
@@ -97,7 +118,40 @@ function RoboAccountSection() {
   return (
     <SettingsSection id="robo-account" title={gt`Robo account`}>
       {phase === "signed-in" ? (
-        <SettingsRow title={gt`Signed in`} description={gt`Robo account`} />
+        <SettingsRow
+          title={gt`Signed in`}
+          description={gt`Robo account`}
+          status={
+            signOutFailed ? (
+              <p role="alert" className="text-destructive">
+                <T>Sign-out did not finish. Try again.</T>
+              </p>
+            ) : undefined
+          }
+          control={
+            forget === undefined ? undefined : (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost-muted"
+                      aria-label={gt`Robo account options`}
+                    />
+                  }
+                >
+                  <EllipsisIcon className="size-4" />
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  <MenuItem variant="destructive" onClick={signOut}>
+                    <T>Sign out</T>
+                  </MenuItem>
+                </MenuPopup>
+              </Menu>
+            )
+          }
+        />
       ) : (
         <SettingsRow
           title={gt`Sign in with Robo`}
@@ -330,14 +384,17 @@ function HostDetail({
             title={gt`RoboCode version`}
             description={readableVersion(version, locale)}
             control={
-              <Button
-                size="sm"
-                variant="ghost-muted"
-                aria-expanded={details}
-                onClick={() => setDetails((open) => !open)}
-              >
-                <T>Details</T>
-              </Button>
+              // The full build id, only when the readable version leaves something out.
+              readableVersion(version, locale) === version ? undefined : (
+                <Button
+                  size="sm"
+                  variant="ghost-muted"
+                  aria-expanded={details}
+                  onClick={() => setDetails((open) => !open)}
+                >
+                  <T>Details</T>
+                </Button>
+              )
             }
           >
             {details ? (

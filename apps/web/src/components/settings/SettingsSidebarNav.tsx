@@ -37,7 +37,9 @@ import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
+import { fleetPrivateWeb } from "../../fleetPrivate";
 import { cn } from "../../lib/utils";
+import { FleetAttentionBadge } from "../fleet/FleetAttention";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import {
@@ -431,6 +433,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                                   >
                                     {m(SETTINGS_NAV_LABELS[to])}
                                   </span>
+                                  {fleetPrivateWeb && to === "/settings/providers" ? (
+                                    <FleetAttentionBadge />
+                                  ) : null}
                                 </SidebarMenuButton>
                               </SidebarMenuItem>
                             );

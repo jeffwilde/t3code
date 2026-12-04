@@ -368,6 +368,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   },
   fleetSession: () => ipcRenderer.invoke(IpcChannels.GET_FLEET_SESSION_CHANNEL),
   startFleetSignIn: () => ipcRenderer.invoke(IpcChannels.START_FLEET_SIGN_IN_CHANNEL),
+  signOutOfFleet: () => ipcRenderer.invoke(IpcChannels.SIGN_OUT_FLEET_CHANNEL),
   getFleetTargets: () => {
     const document: unknown = ipcRenderer.sendSync(IpcChannels.GET_FLEET_TARGETS_CHANNEL);
     return typeof document === "string" ? document : null;
