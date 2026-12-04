@@ -62,6 +62,7 @@ import {
   presentIncomingThreadUrl,
   shouldHandleAppLink,
   restoreDraftLinkState,
+  pairLinkPath,
 } from "./lib/appLinking";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
@@ -132,7 +133,8 @@ const linkingConfig = {
   screens: createPathConfigForStaticNavigation(RootStack, { initialRouteName: "Home" }) ?? {},
 } as const;
 
-function getAppStateFromPath(path: string, options: Parameters<typeof getStateFromPath>[1]) {
+function getAppStateFromPath(link: string, options: Parameters<typeof getStateFromPath>[1]) {
+  const path = pairLinkPath(link);
   return pipe(
     getStateFromPath(path, options),
     (state) => restoreDraftLinkState(state, path),

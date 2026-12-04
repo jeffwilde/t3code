@@ -160,6 +160,24 @@ describe("remote", () => {
     ).toBeNull();
   });
 
+  it("prints robocode:// pair links from a fleet server", () => {
+    const pairingUrl = "https://apex.example.ts.net/pair#token=ABC123";
+    vi.stubEnv("T3CODE_LINK_ROUTER_SCHEME", "robocode");
+    try {
+      expect(buildPairingAppLink(pairingUrl).startsWith("robocode://pair?")).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    vi.stubGlobal("__T3CODE_FLEET_PRIVATE__", true);
+    try {
+      const appLink = buildPairingAppLink(pairingUrl);
+      expect(appLink.startsWith("robocode://pair?")).toBe(true);
+      expect(readPairingAppLink(appLink)).toBe(pairingUrl);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("writes and reads pairing links on the baked link router's scheme", () => {
     const pairingUrl = "https://vps.example.com/pair#token=ABC123";
     expect(
