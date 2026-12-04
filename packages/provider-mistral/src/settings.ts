@@ -11,9 +11,9 @@ export type MistralAllowance = typeof MistralAllowance.Type;
 
 export const MistralSettings = makeProviderSettingsSchema(
   {
-    // Off by default: users opt in from Settings.
+    // On by default, like Codex and Claude; an explicit off stays off.
     enabled: Schema.Boolean.pipe(
-      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.withDecodingDefault(Effect.succeed(true)),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
     allowance: MistralAllowance.pipe(

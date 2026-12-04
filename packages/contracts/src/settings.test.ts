@@ -17,6 +17,7 @@ import {
   idleCompactionPatch,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   requiredScopesForProjectMutation,
+  isUnconfiguredDefaultInstanceEnabled,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
@@ -389,6 +390,17 @@ describe("provider enabled defaults", () => {
     expect(
       resolveProviderInstanceEnabled({ driver: codex, enabled: false, config: { enabled: true } }),
     ).toBe(false);
+  });
+
+  it("turns the dedicated Mistral agent on by default, and keeps an explicit off", () => {
+    const mistral = ProviderDriverKind.make("mistral");
+    expect(resolveProviderInstanceEnabled({ driver: mistral, config: {} })).toBe(true);
+    expect(resolveProviderInstanceEnabled({ driver: mistral })).toBe(true);
+    expect(resolveProviderInstanceEnabled({ driver: mistral, enabled: false })).toBe(false);
+    expect(resolveProviderInstanceEnabled({ driver: mistral, config: { enabled: false } })).toBe(
+      false,
+    );
+    expect(isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make("mistral"))).toBe(true);
   });
 
   it("keeps the retired Grok ACP driver disabled even when explicitly enabled", () => {

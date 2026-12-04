@@ -65,7 +65,7 @@ function versionSpawner(launches: string[]) {
 }
 
 describe("Mistral allowance smoke", () => {
-  it("decodes a synthetic API configuration and keeps the default disabled", () => {
+  it("decodes a synthetic API configuration, on by default and off when told", () => {
     const synthetic = decodeSettings({
       enabled: true,
       allowance: "api",
@@ -75,7 +75,8 @@ describe("Mistral allowance smoke", () => {
     assert.equal(synthetic.allowance, "api");
     assert.equal(synthetic.binaryPath, "/opt/synthetic/vibe-acp");
     const defaults = decodeSettings({});
-    assert.equal(defaults.enabled, false);
+    assert.equal(defaults.enabled, true);
+    assert.equal(decodeSettings({ enabled: false }).enabled, false);
     assert.equal(defaults.allowance, "vibe");
   });
 
