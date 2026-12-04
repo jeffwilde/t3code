@@ -1,7 +1,8 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
 
+import { AppText } from "../../../components/ui/AppText";
 import { ListRow } from "../../../components/ui/ListRow";
 import { ListRowLayout } from "../../../components/ui/ListRowLayout";
 import { RowPressable } from "../../../components/ui/RowPressable";
@@ -50,13 +51,26 @@ export function SettingsRow(props: {
     return (
       <RowPressable
         accessibilityRole="button"
-        accessibilityLabel={[props.label, props.value].filter(Boolean).join(", ")}
+        accessibilityLabel={[props.label, props.value, props.badge ? String(props.badge) : null]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityState={{ disabled: Boolean(props.disabled), selected }}
         disabled={props.disabled}
         onPress={onPress}
         className={cn("rounded-2xl", selected && "bg-thread-selected")}
       >
-        <ListRowLayout {...content} />
+        <ListRowLayout
+          {...content}
+          accessory={
+            props.badge ? (
+              <View className="min-w-6 items-center rounded-full bg-danger px-2 py-0.5">
+                <AppText textRole="footnote" className="text-danger-foreground">
+                  {props.badge}
+                </AppText>
+              </View>
+            ) : undefined
+          }
+        />
       </RowPressable>
     );
   }

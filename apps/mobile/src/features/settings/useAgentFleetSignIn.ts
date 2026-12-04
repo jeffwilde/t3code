@@ -11,6 +11,7 @@ import {
 import type { ProviderInstanceId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { useGT } from "gt-react-native";
+import { useState } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
@@ -36,6 +37,8 @@ export type AgentFleetSignIn =
       readonly coordinatorSignedIn: boolean;
       /** A sign-in is running on the coordinator; its steps show under the sign-in button. */
       readonly signingIn: boolean;
+      /** A sign-in this phone started is waiting to be shared once it finishes. */
+      readonly sharePending: boolean;
       readonly cancel: () => void;
       /** Signs in on the coordinator, then shares that sign-in with every host in the plan. */
       readonly signIn: () => Promise<void>;
@@ -68,6 +71,7 @@ export function useAgentFleetSignIn(input: {
     reportFailure: false,
     reportDefect: false,
   });
+  const [sharePending, setSharePending] = useState(false);
   const cancel = useAtomCommand(serverEnvironment.cancelProviderAuth, {
     reportFailure: false,
     reportDefect: false,
@@ -93,16 +97,19 @@ export function useAgentFleetSignIn(input: {
 
   const shareWhenDone = () => {
     if (plan.kind !== "shared") return;
+    setSharePending(true);
     void Effect.runPromise(
       shareWhenSignedIn(phoneFleetRpc(), plan, (request, hostsToShare) =>
         Effect.promise(() => operations.startOperation(request, hostsToShare, hostsToShare)),
       ),
-    ).catch(() =>
-      Dialog.alert(
-        gt`Could not share the sign-in`,
-        gt`The sign-in finished on one host only. Try sharing it again.`,
-      ),
-    );
+    )
+      .catch(() =>
+        Dialog.alert(
+          gt`Could not share the sign-in`,
+          gt`The sign-in finished on one host only. Try sharing it again.`,
+        ),
+      )
+      .finally(() => setSharePending(false));
   };
 
   return {
@@ -111,6 +118,7 @@ export function useAgentFleetSignIn(input: {
     hosts: targets.length,
     signedIn,
     coordinatorSignedIn: signedInOn(coordinator),
+    sharePending,
     signingIn:
       auth.data.phase === "starting" ||
       auth.data.phase === "waiting" ||

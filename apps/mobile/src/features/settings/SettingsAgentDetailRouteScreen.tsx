@@ -194,7 +194,12 @@ export function AgentDetail({
         },
       ],
     );
-  const perHost = fleetSignIn === null || ready?.plan.kind === "per-host";
+  // Without an answer from the coordinator, each host signs in on its own.
+  const perHost =
+    fleetSignIn === null || fleetSignIn.status === "error" || ready?.plan.kind === "per-host";
+  const sharing =
+    ready?.sharePending === true ||
+    (last?.kind === "credential.propagate" && last.phase === "running");
   const sentence =
     fleetSignIn?.status === "checking"
       ? gt`Checking sign-in…`
@@ -221,6 +226,8 @@ export function AgentDetail({
               members={members}
               operations={operations}
               onSettled={fleet.refresh}
+              agentLabel={agent.label}
+              onAgentScreen
             />
           ))
         : null}
@@ -280,7 +287,11 @@ export function AgentDetail({
               }
             />
           ) : null}
-          {shared !== undefined && ready !== undefined && coordinatorSignedIn && remaining > 0 ? (
+          {shared !== undefined &&
+          ready !== undefined &&
+          coordinatorSignedIn &&
+          remaining > 0 &&
+          !sharing ? (
             <ListActionRow
               icon="person.2"
               label={gt`Share with the other ${plural(
@@ -363,15 +374,18 @@ function AgentHostRow({ host }: { readonly host: Agent["hosts"][number] }) {
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider, { reportFailure: false });
   const [pending, setPending] = useState(false);
   const { provider } = host;
-  const state = !provider.installed
+  // Sign-in state first; an available update follows it.
+  const signIn = !provider.installed
     ? gt`Not installed`
     : !provider.enabled
       ? gt`Turned off`
-      : canUpdateEnvironmentProvider(provider)
-        ? gt`Update available`
-        : provider.auth.status === "authenticated"
-          ? gt`Signed in`
-          : gt`Needs sign-in`;
+      : provider.auth.status === "authenticated"
+        ? gt`Signed in`
+        : gt`Needs sign-in`;
+  const state =
+    provider.enabled && canUpdateEnvironmentProvider(provider)
+      ? gt`${{ state: signIn }} · Update available`
+      : signIn;
   const version = provider.installedVersion ?? provider.version;
   const act = async (run: () => Promise<unknown>) => {
     setPending(true);

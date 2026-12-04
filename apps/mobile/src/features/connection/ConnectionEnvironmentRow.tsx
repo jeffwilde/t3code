@@ -314,19 +314,32 @@ export function ConnectionEnvironmentRow(props: {
                 />
               </Pressable>
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={gt`Remove environment`}
-                className="h-[42px] w-[42px] items-center justify-center rounded-[14px] border border-danger-border bg-danger active:opacity-70"
-                onPress={() => props.onRemove(props.environment.environmentId)}
-              >
-                <SymbolView
-                  name="trash"
-                  size={14}
-                  tintColorClassName="accent-danger-foreground"
-                  type="monochrome"
-                />
-              </Pressable>
+              {isFleetBuild() ? (
+                // Fleet hosts are removed from the fleet in host detail; this only forgets it here.
+                <Pressable
+                  accessibilityRole="button"
+                  className="min-h-[42px] items-center justify-center rounded-[14px] border border-danger-border bg-danger px-3.5 active:opacity-70"
+                  onPress={() => props.onRemove(props.environment.environmentId)}
+                >
+                  <Text className="text-sm font-t3-medium text-danger-foreground">
+                    {gt`Forget on this phone`}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`Remove environment`}
+                  className="h-[42px] w-[42px] items-center justify-center rounded-[14px] border border-danger-border bg-danger active:opacity-70"
+                  onPress={() => props.onRemove(props.environment.environmentId)}
+                >
+                  <SymbolView
+                    name="trash"
+                    size={14}
+                    tintColorClassName="accent-danger-foreground"
+                    type="monochrome"
+                  />
+                </Pressable>
+              )}
             </View>
           )}
         </View>

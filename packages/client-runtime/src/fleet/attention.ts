@@ -32,7 +32,8 @@ export interface FleetAttentionItem {
   readonly driver: ProviderDriverKind;
   /** The instance the fleet actions address: the one the most affected hosts run. */
   readonly instanceId: ProviderInstanceId | undefined;
-  readonly agent: string;
+  /** Its name; absent for an agent nothing names, which the copy calls "An agent". */
+  readonly agent: string | undefined;
   readonly problem: FleetAttentionProblem;
   /** The hosts with the problem, in fleet order. */
   readonly hosts: ReadonlyArray<FleetAttentionHost>;
@@ -60,8 +61,7 @@ const agentName = (provider: {
 }) =>
   (provider.driver === "acpRegistry" ? provider.displayName : undefined) ??
   PROVIDER_DISPLAY_NAMES[provider.driver] ??
-  provider.displayName ??
-  provider.driver;
+  provider.displayName;
 
 function mostCommon<T>(values: ReadonlyArray<T>): T | undefined {
   const counts = new Map<T, number>();
@@ -195,7 +195,7 @@ export function fleetAttentionCopy(
   },
   resolve: M = mFallback,
 ): FleetAttentionCopy {
-  const { agent } = item;
+  const agent = item.agent ?? resolve(msg("An agent"));
   const count = item.hosts.length;
   const list = (names: ReadonlyArray<string>) =>
     formatConjunctionList(names, options.locale, resolve);

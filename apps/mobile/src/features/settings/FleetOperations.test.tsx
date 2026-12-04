@@ -81,7 +81,12 @@ function text(strings: unknown, ...values: unknown[]) {
   return text;
 }
 
-vi.mock("gt-react-native", () => ({ useGT: () => text, useMessages: () => text }));
+vi.mock("gt-react-native", () => ({
+  useGT: () => text,
+  useMessages: () => text,
+  plural: (_values: unknown, branches: Record<string, unknown>) => branches.other,
+  part: text,
+}));
 vi.mock("react-native", () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
@@ -231,7 +236,7 @@ describe("ask-first card", () => {
     );
     await screen.click("Approve");
     expect(mocks.respond).not.toHaveBeenCalled();
-    expect(mocks.alerts.map((alert) => alert.title)).toEqual(["Not approved"]);
+    expect(mocks.alerts.map((alert) => alert.title)).toEqual(["Can't approve from this phone"]);
     await screen.click("Decline");
     expect(mocks.respond).toHaveBeenCalledWith({
       environmentId: ALPHA,
@@ -242,6 +247,64 @@ describe("ask-first card", () => {
         response: { type: "approval", approved: false },
       },
     });
+    await screen.unmount();
+  });
+});
+
+describe("shared sign-in card", () => {
+  const share = (hosts: FleetOperation["hosts"]): FleetOperation => ({
+    id: "op-share",
+    kind: "credential.propagate",
+    request: {
+      kind: "credential.propagate",
+      instanceId: "claudeAgent" as never,
+      methodId: "claude-setup-token",
+      mode: "fleet-replicable",
+    },
+    requestedBy: {},
+    createdAt: "2026-12-04T12:00:00.000Z",
+    coordinator: ALPHA,
+    phase: "succeeded",
+    hosts,
+  });
+
+  it("titles the card with the agent and says a single retried host is signed in", async () => {
+    mocks.operation = share({ [ALPHA]: { phase: "succeeded" }, [BETA]: { phase: "succeeded" } });
+    const screen = await render(
+      <FleetOperationCard
+        coordinator={ALPHA}
+        operationId="op-share"
+        members={members}
+        agentLabel="Claude"
+      />,
+    );
+    expect(screen.container.querySelector("section")?.getAttribute("aria-label")).toBe(
+      "Sharing Claude sign-in",
+    );
+    expect(screen.container.textContent).toContain("beta is signed in.");
+    await screen.unmount();
+  });
+
+  it("points at the Hosts section instead of another sign-in button on the agent's screen", async () => {
+    mocks.operation = share({
+      [ALPHA]: { phase: "succeeded" },
+      [BETA]: { phase: "failed", detail: "unreachable" },
+    });
+    const screen = await render(
+      <FleetOperationCard
+        coordinator={ALPHA}
+        operationId="op-share"
+        members={members}
+        onAgentScreen
+      />,
+    );
+    expect(screen.container.textContent).toContain("Sign in on beta under Hosts below.");
+    expect(screen.container.textContent).toContain("beta did not answer.");
+    expect(
+      [...screen.container.querySelectorAll("button")].some((entry) =>
+        (entry.getAttribute("aria-label") ?? "").startsWith("Sign in on"),
+      ),
+    ).toBe(false);
     await screen.unmount();
   });
 });

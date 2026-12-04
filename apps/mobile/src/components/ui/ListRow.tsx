@@ -20,7 +20,14 @@ export function ListRow(
   return (
     <RowPressable
       accessibilityRole="button"
-      accessibilityLabel={[props.label, props.description, props.detail].filter(Boolean).join(", ")}
+      accessibilityLabel={[
+        props.label,
+        props.description,
+        props.detail,
+        props.badge ? String(props.badge) : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}
       accessibilityState={{
         disabled: Boolean(props.disabled),
         ...(props.selected === undefined ? {} : { checked: props.selected }),
