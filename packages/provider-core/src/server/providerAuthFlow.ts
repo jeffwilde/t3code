@@ -1,3 +1,4 @@
+import { wellFormedHttpsUrl } from "@t3tools/shared/terminalLinks";
 import {
   ProviderSetupError,
   type ProviderAuthInteraction,
@@ -39,6 +40,22 @@ export interface ProviderAuthFlowContext {
 }
 
 const isSetupError = Schema.is(ProviderSetupError);
+
+/** The interaction with its link checked; undefined when a required link is not a clean https URL. */
+function readableInteraction(
+  interaction: ProviderAuthInteraction,
+): ProviderAuthInteraction | undefined {
+  if (interaction.type === "browser" || interaction.type === "deviceCode") {
+    const url = wellFormedHttpsUrl(interaction.url);
+    return url === undefined ? undefined : { ...interaction, url };
+  }
+  if (interaction.type === "code" && interaction.url !== undefined) {
+    const url = wellFormedHttpsUrl(interaction.url);
+    const { url: _raw, ...rest } = interaction;
+    return url === undefined ? rest : { ...rest, url };
+  }
+  return interaction;
+}
 
 const failureMessage = (cause: Cause.Cause<ProviderSetupError>) => {
   const error = Cause.findErrorOption(cause);
@@ -314,8 +331,20 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
               ...(callbackMode ? { callbackMode } : {}),
               ...(interactionKinds ? { interactionKinds } : {}),
               // Terminal sign-in updates this for every output chunk within the auth operation.
-              setInteraction: Effect.fnUntraced(function* (interaction, respond, complete) {
+              setInteraction: Effect.fnUntraced(function* (raw, respond, complete) {
                 if (active !== flow) return;
+                // Every link the phone opens is a well-formed https URL: never escape bytes.
+                const interaction = readableInteraction(raw);
+                if (interaction === undefined) {
+                  yield* publish(flow, {
+                    phase: "failed",
+                    interaction: null,
+                    authorizationUrl: null,
+                    message:
+                      "The provider printed a sign-in link RoboCode could not read. Start again.",
+                  });
+                  return;
+                }
                 flow.respond = respond;
                 flow.complete = complete;
                 yield* publish(flow, {

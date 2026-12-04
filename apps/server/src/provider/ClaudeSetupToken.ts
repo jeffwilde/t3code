@@ -13,7 +13,6 @@ import * as Stream from "effect/Stream";
 
 import type { ServerSettingsService } from "../serverSettings.ts";
 import {
-  ANSI_SEQUENCE,
   claudeLoginEnvironment,
   observeClaudeLoginChunk,
   publishClaudeCodePrompt,
@@ -21,6 +20,7 @@ import {
   spawnClaudeCliPty,
   type ClaudeLoginEvent,
 } from "./ClaudeHostLogin.ts";
+import { plainTerminalText } from "@t3tools/shared/terminalLinks";
 
 export const CLAUDE_SETUP_TOKEN_METHOD_ID = "claude-setup-token";
 /** Where a provider instance keeps its long-lived Claude sign-in. */
@@ -61,7 +61,7 @@ export function observeClaudeSetupTokenChunk(
   chunk: string,
 ): ClaudeSetupTokenObservation {
   const login = observeClaudeLoginChunk({ ...previous.login, chunk });
-  const tail = `${previous.tail}${chunk.replace(ANSI_SEQUENCE, "")}`.slice(-TAIL_CHARS);
+  const tail = `${previous.tail}${plainTerminalText(chunk)}`.slice(-TAIL_CHARS);
   const token = TOKEN.exec(tail)?.[0];
   const refused = REFUSED.test(tail);
   const event: ClaudeSetupTokenEvent | undefined =

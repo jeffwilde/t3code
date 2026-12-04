@@ -1,3 +1,5 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -288,3 +290,29 @@ it.effect("reads the token from split output and never exposes it in the event",
     assert.isUndefined(refused.event?.token);
   }),
 );
+
+it("reads the real setup-token output in any chunking: the whole page link, then the code prompt", () => {
+  // Claude Code 2.1.332's bytes under a pty: an OSC 8 hyperlink, and words laid out with cursor moves.
+  const raw = NodeFS.readFileSync(
+    NodePath.join(
+      import.meta.dirname,
+      "../../../../packages/shared/src/fixtures/claude-setup-token-2.1.332.bin",
+    ),
+    "utf8",
+  );
+  for (const size of [1, 7, 64, 4096]) {
+    let observation = initialClaudeSetupTokenObservation;
+    const urls: string[] = [];
+    let prompted = false;
+    for (let index = 0; index < raw.length; index += size) {
+      observation = observeClaudeSetupTokenChunk(observation, raw.slice(index, index + size));
+      if (observation.event?.login?.url) urls.push(observation.event.login.url);
+      prompted ||= observation.event?.login?.codePrompt === true;
+    }
+    assert.deepStrictEqual(urls, [
+      "https://claude.ai/oauth/authorize?IQzgfthjgx67-9OU8bpsIwLtd1kFUquFiiejg2fp-NZg",
+    ]);
+    // The phone then shows a field for the code from the Claude page.
+    assert.isTrue(prompted, `code prompt seen with ${size}-byte chunks`);
+  }
+});

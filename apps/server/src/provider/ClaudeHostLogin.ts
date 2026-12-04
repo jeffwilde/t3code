@@ -5,6 +5,7 @@ import {
 } from "@t3tools/provider-core/server/snapshotProbe";
 import type { ProviderAuthFlowContext } from "@t3tools/provider-core/server/providerAuthFlow";
 import { claudeBrowserSignInUrl } from "@t3tools/shared/subscriptionAccounts";
+import { plainTerminalText, terminalLinks } from "@t3tools/shared/terminalLinks";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
@@ -17,8 +18,6 @@ import { NodePtyModuleLoaderRef } from "../terminal/NodePtyAdapter.ts";
 type ProcessSpawner = Context.Service.Shape<typeof ChildProcessSpawner.ChildProcessSpawner>;
 
 const PASTE_PROMPT = "Paste code here if prompted";
-export const ANSI_SEQUENCE = /\x1b\[[0-?]*[ -/]*[@-~]/g;
-const URL_IN_TEXT = /https:\/\/[^\s<>"']+/g;
 const SECRET_ENV = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_AUTH_TOKEN",
@@ -129,12 +128,14 @@ export function observeClaudeLoginChunk(input: {
   readonly urlFound: boolean;
   readonly prompted: boolean;
 }): ClaudeLoginObservation {
-  const text = input.chunk.replace(ANSI_SEQUENCE, "");
-  const combined = input.prompted ? text : `${input.pending}${text}`.slice(-8192);
+  // Pending output stays raw, so an escape sequence split across chunks still parses whole.
+  const raw = input.prompted ? input.chunk : `${input.pending}${input.chunk}`.slice(-8192);
+  const combined = plainTerminalText(raw);
   let url: string | undefined;
   if (!input.urlFound) {
-    for (const match of combined.match(URL_IN_TEXT) ?? []) {
-      const candidate = claudeBrowserSignInUrl(match.replace(/[),.;]+$/g, ""));
+    // The OSC 8 target first; a link still arriving at the end of the output waits for more.
+    for (const link of terminalLinks(raw)) {
+      const candidate = claudeBrowserSignInUrl(link);
       if (candidate) {
         url = candidate;
         break;
@@ -160,7 +161,7 @@ export function observeClaudeLoginChunk(input: {
     event.expired ||
     event.wrongCode;
   return {
-    pending: prompted ? "" : urlFound ? combined.slice(-64) : combined,
+    pending: prompted ? "" : urlFound ? raw.slice(-256) : raw,
     urlFound,
     prompted,
     ...(visible ? { event } : {}),

@@ -1,3 +1,4 @@
+import { plainTerminalText, terminalLinks } from "@t3tools/shared/terminalLinks";
 import {
   ProviderSetupError,
   type CredentialScope,
@@ -47,8 +48,6 @@ export function withoutForeignAuth(environment: NodeJS.ProcessEnv): NodeJS.Proce
   return next;
 }
 
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, "g");
-
 /**
  * Reads the page and code `grok login --device-auth` prints, for example
  * `https://accounts.x.ai/oauth2/device?user_code=ABCD-1234` and `ABCD-1234`.
@@ -56,19 +55,14 @@ const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, "g");
 export function parseGrokDeviceLogin(
   output: string,
 ): { readonly url: string; readonly userCode: string } | undefined {
-  const text = output.replace(ANSI, "");
-  for (const match of text.matchAll(/https:\/\/[^\s"'<>]+/g)) {
-    let url: URL;
-    try {
-      url = new URL(match[0]);
-    } catch {
-      continue;
-    }
+  const text = plainTerminalText(output);
+  for (const link of terminalLinks(output, { complete: true })) {
+    const url = new URL(link);
     if (url.username || url.password) continue;
     if (!/(^|\.)x\.ai$|(^|\.)grok\.com$/i.test(url.hostname)) continue;
     const userCode =
       url.searchParams.get("user_code")?.trim() ||
-      /\b([A-Z0-9]{4,}-[A-Z0-9]{4,})\b/.exec(text.slice((match.index ?? 0) + match[0].length))?.[1];
+      /\b([A-Z0-9]{4,}-[A-Z0-9]{4,})\b/.exec(text.slice(Math.max(0, text.indexOf(link))))?.[1];
     if (userCode && userCode.length <= 64) return { url: url.toString(), userCode };
   }
   return undefined;

@@ -569,3 +569,33 @@ it.effect("profile import stops owned sessions and gates access until credential
     );
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+
+it.effect("never hands the phone a sign-in link with terminal escape bytes in it", () =>
+  Effect.gen(function* () {
+    // rc11: Claude's OSC 8 link reached the phone as "…authorize?ID\u0007https://…\u001b]8;;".
+    const page = "https://claude.ai/oauth/authorize?IQzgfthjgx67";
+    const controller = yield* ProviderAuthFlow.make({
+      instanceId,
+      credentialBinding: { owner: "provider", key: "garbled-link" },
+      methods: Effect.succeed([method]),
+      authenticate: (_, context) =>
+        context
+          .setInteraction({
+            type: "browser",
+            id: "page",
+            url: `${page}\u0007${page}\u001b]8;;`,
+            requiresConsent: false,
+          })
+          .pipe(Effect.andThen(Effect.never)),
+      logout: Effect.void,
+    });
+    yield* controller.start("owner");
+    const failed = yield* controller.subscribe("owner").pipe(
+      Stream.filter((state) => state.phase === "failed"),
+      Stream.runHead,
+      Effect.map(Option.getOrThrow),
+    );
+    assert.isNull(failed.authorizationUrl);
+    assert.include(failed.message ?? "", "could not read");
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);

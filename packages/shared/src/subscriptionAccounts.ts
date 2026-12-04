@@ -1,6 +1,7 @@
 import type { CredentialScope } from "@t3tools/contracts";
 
 import { codexAuthorizationRequest, codexCallbackUrl } from "./codexAuthHandoff.ts";
+import { terminalLinks } from "./terminalLinks.ts";
 
 /**
  * Account links for Codex, Claude, and Mistral.
@@ -442,17 +443,9 @@ export function claudeBrowserSignInUrl(value: string): string | undefined {
 
 /** One https sign-in page from provider output. Several or none is not a guess. */
 export function providerSignInUrl(output: string): string | undefined {
-  const text = output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
-  const matches = text.match(/https:\/\/[^\s<>"']+/g) ?? [];
-  const urls = [...new Set(matches.map((value) => value.replace(/[),.;]+$/g, "")))];
-  if (urls.length !== 1) return undefined;
-  try {
-    const url = new URL(urls[0]!);
-    if (url.protocol !== "https:" || url.username || url.password) return undefined;
-    return url.toString();
-  } catch {
-    return undefined;
-  }
+  // An OSC 8 hyperlink and its visible text are the same link; terminalLinks counts it once.
+  const urls = terminalLinks(output, { complete: true });
+  return urls.length === 1 ? urls[0] : undefined;
 }
 
 /**

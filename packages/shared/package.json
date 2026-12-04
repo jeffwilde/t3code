@@ -571,6 +571,10 @@
       "types": "./src/providerAuthReturnUrl.ts",
       "import": "./src/providerAuthReturnUrl.ts"
     },
+    "./terminalLinks": {
+      "types": "./src/terminalLinks.ts",
+      "import": "./src/terminalLinks.ts"
+    },
     "./subscriptionAccounts": {
       "types": "./src/subscriptionAccounts.ts",
       "import": "./src/subscriptionAccounts.ts"
