@@ -262,29 +262,34 @@ it.effect("a member cannot slip its own key into an offer under the fleet's gran
   }).pipe(Effect.scoped),
 );
 
-it.effect("a host whose policy manages the variable answers needs-user, never a change request", () =>
-  Effect.gen(function* () {
-    const { owner, alpha, beta, gamma, all } = yield* fleetOf({
-      gamma: {
-        policy: {
-          schemaVersion: 1,
-          organization: "Example Corp",
-          limits: { maxRuntimeMode: "auto-accept-edits" },
+it.effect(
+  "a host whose policy manages the variable answers needs-user, never a change request",
+  () =>
+    Effect.gen(function* () {
+      const { owner, alpha, beta, gamma, all } = yield* fleetOf({
+        gamma: {
+          policy: {
+            schemaVersion: 1,
+            organization: "Example Corp",
+            limits: { maxRuntimeMode: "auto-accept-edits" },
+          },
         },
-      },
-    });
-    yield* setKey(alpha, KEY);
-    const operation = yield* signAndRun(
-      owner,
-      alpha,
-      { id: "op-key", kind: "credential.propagate", targets: all },
-      grant(),
-    );
-    assert.deepStrictEqual(phases(operation, [alpha, beta]), ["succeeded", "succeeded"]);
-    assert.strictEqual(operation.hosts[gamma.environmentId]?.phase, "needs-user");
-    assert.strictEqual(operation.hosts[gamma.environmentId]?.reason, "credential-locked-by-policy");
-    assert.strictEqual(yield* keyOn(gamma), undefined);
-  }).pipe(Effect.scoped),
+      });
+      yield* setKey(alpha, KEY);
+      const operation = yield* signAndRun(
+        owner,
+        alpha,
+        { id: "op-key", kind: "credential.propagate", targets: all },
+        grant(),
+      );
+      assert.deepStrictEqual(phases(operation, [alpha, beta]), ["succeeded", "succeeded"]);
+      assert.strictEqual(operation.hosts[gamma.environmentId]?.phase, "needs-user");
+      assert.strictEqual(
+        operation.hosts[gamma.environmentId]?.reason,
+        "credential-locked-by-policy",
+      );
+      assert.strictEqual(yield* keyOn(gamma), undefined);
+    }).pipe(Effect.scoped),
 );
 
 it.effect("a host that came back with new keys receives nothing", () =>

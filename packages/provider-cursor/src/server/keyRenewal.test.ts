@@ -10,7 +10,7 @@ import { CursorKeyRenewalError, mintSuccessorCursorApiKey } from "./keyRenewal.t
 const input = {
   backendUrl: "https://api2.cursor.sh/",
   apiKey: "test-only-current-key",
-  name: "T3 Code - Grok Build",
+  name: "T3 Code - Cursor",
   expiresAtMs: 1_800_000_000_000.7,
 };
 

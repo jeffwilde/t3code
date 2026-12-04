@@ -32,7 +32,11 @@ async function homes(): Promise<{ root: string; vendorCatalog: string; isolatedC
   await NodeFSP.writeFile(vendorCatalog, identity("vendor").encrypt("saved-connections"), {
     mode: 0o600,
   });
-  return { root, vendorCatalog, isolatedCatalog: NodePath.join(isolated, "connection-catalog.json") };
+  return {
+    root,
+    vendorCatalog,
+    isolatedCatalog: NodePath.join(isolated, "connection-catalog.json"),
+  };
 }
 
 describe("catalog migration", () => {

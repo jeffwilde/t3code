@@ -57,7 +57,6 @@ describe("fleet agents", () => {
       provider("claudeAgent", { instanceId: "claude-work" }),
       provider("mistral"),
       ...(host === "mack" ? [provider("acpRegistry", { instanceId: "vibe" })] : []),
-      provider("grok", { enabled: false, installed: false }),
     ]);
     expect(agents.map((agent) => agent.label)).toEqual(["Claude", "Mistral Vibe"]);
     const claude = agents[0]!;

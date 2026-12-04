@@ -159,7 +159,10 @@ const fleetFor = (agent: Agent) =>
         id: "op-form",
         kind: "host.add",
         targets: hosts,
-        body: { hosts: hosts.map(identityOf), newHost: { members: hosts.map(identityOf), grants: [] } },
+        body: {
+          hosts: hosts.map(identityOf),
+          newHost: { members: hosts.map(identityOf), grants: [] },
+        },
         iat: yield* nowSeconds,
         lifetimeSeconds: null,
       }),

@@ -25,7 +25,7 @@ export class CursorKeyRenewalError extends Schema.TaggedError<CursorKeyRenewalEr
   },
 ) {
   override get message(): string {
-    return `Grok Build key renewal failed at ${this.step}${
+    return `Cursor key renewal failed at ${this.step}${
       this.status === undefined ? "" : ` (HTTP ${this.status})`
     }.`;
   }

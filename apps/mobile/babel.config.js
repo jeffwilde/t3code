@@ -70,7 +70,11 @@ module.exports = function (api) {
             ImportDeclaration(importPath, state) {
               if (importPath.node.source.value !== "gt-react-native") return;
               const filename = state.filename || state.file.opts.filename || "";
-              if (!filename || filename.includes("node_modules") || filename.includes("productCopy")) {
+              if (
+                !filename ||
+                filename.includes("node_modules") ||
+                filename.includes("productCopy")
+              ) {
                 return;
               }
               if (/\.test\.|\.spec\./.test(filename)) return;

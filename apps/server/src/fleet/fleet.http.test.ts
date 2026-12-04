@@ -140,7 +140,9 @@ it.effect("the fleet API takes only host-signed requests, on separate budgets", 
     const alphaKeys = Context.get(alpha.context, FleetHostKeys.FleetHostKeys).keys;
     const htu = "https://beta.fleet.test/api/fleet/host-record";
     const body = "{}";
-    const signed = (overrides: { readonly body?: string; readonly key?: typeof alphaKeys.signing } = {}) =>
+    const signed = (
+      overrides: { readonly body?: string; readonly key?: typeof alphaKeys.signing } = {},
+    ) =>
       Effect.map(nowSeconds, (now) =>
         signFleetRequest({
           key: overrides.key ?? alphaKeys.signing,

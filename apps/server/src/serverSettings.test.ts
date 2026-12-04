@@ -11,6 +11,7 @@ import {
   ProviderDriverKind,
   type ProviderInstanceEnvironment,
   ProviderInstanceId,
+  resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
   SecretProviderId,
   ServerSettings,
@@ -998,6 +999,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           enabled: false,
           config: {},
         },
+        // Grok Build is on by default, so turning it off is kept like Claude's.
+        [ProviderInstanceId.make("grok")]: {
+          driver: ProviderDriverKind.make("grok"),
+          enabled: false,
+          config: {},
+        },
       });
 
       const persisted = JSON.parse(yield* fileSystem.readFileString(serverConfig.settingsPath));
@@ -1091,10 +1098,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         config: { serverUrl: "http://127.0.0.1:4096" },
       });
 
-      assert.isUndefined(settings.providerInstances[ProviderInstanceId.make("grok")]);
+      // Grok Build is on by default; its used default instance needs no stored entry.
+      assert.isTrue(
+        resolveProjectProviderInstanceEnabled(settings, null, ProviderInstanceId.make("grok")),
+      );
       assert.deepEqual(settings.providerInstances[ProviderInstanceId.make("cursor_work")], {
         driver: ProviderDriverKind.make("cursor"),
-        displayName: "Grok Build",
+        displayName: "Cursor",
         enabled: true,
         config: { customModels: ["saved-sdk-model"] },
       });
@@ -1104,14 +1114,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       );
       assert.equal(settings.defaultModelSelection?.instanceId, "cursor_work");
       assert.equal(settings.defaultModelSelection?.model, "auto");
-      assert.equal(settings.textGenerationModelSelection.instanceId, "codex");
+      assert.equal(settings.textGenerationModelSelection.instanceId, "grok_work");
       const legacy = settings.providerInstances[ProviderInstanceId.make("grok_work")];
       assert.deepEqual(legacy, {
         driver: ProviderDriverKind.make("grok"),
         enabled: true,
         config: { binaryPath: "/opt/grok" },
       });
-      assert.isFalse(resolveProviderInstanceEnabled(legacy!));
+      // Grok Build runs xAI's grok CLI again, so an instance from before the retirement works.
+      assert.isTrue(resolveProviderInstanceEnabled(legacy!));
 
       assert.isTrue(settings.providerInstances[ProviderInstanceId.make("cursor")]?.enabled);
       const unused = settings.providerInstances[ProviderInstanceId.make("opencode_unused")];
@@ -1186,19 +1197,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
 
       const next = yield* serverSettings.updateSettings({
         providerInstances: {
-          [ProviderInstanceId.make("grok")]: {
-            driver: ProviderDriverKind.make("grok"),
+          [ProviderInstanceId.make("opencode")]: {
+            driver: ProviderDriverKind.make("opencode"),
             config: {},
           },
         },
       });
 
-      const grok = next.providerInstances[ProviderInstanceId.make("grok")];
-      assert.isDefined(grok);
-      assert.isFalse(resolveProviderInstanceEnabled(grok));
+      const opencode = next.providerInstances[ProviderInstanceId.make("opencode")];
+      assert.isDefined(opencode);
+      assert.isFalse(resolveProviderInstanceEnabled(opencode));
       const persisted = JSON.parse(yield* fileSystem.readFileString(serverConfig.settingsPath));
       assert.isUndefined(persisted.providers);
-      assert.isUndefined(persisted.providerInstances.grok.enabled);
+      assert.isUndefined(persisted.providerInstances.opencode.enabled);
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -3640,10 +3651,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           })
           .pipe(Effect.flip);
         assert.equal(rejected.operation, "use-disallowed-provider");
-        assert.equal(
-          rejected.message,
-          "Example Corp's policy does not allow the Grok Build provider.",
-        );
+        assert.equal(rejected.message, "Example Corp's policy does not allow the Cursor provider.");
         // Switching it on for one project is enabling it too.
         const perProject = yield* service
           .updateSettings({

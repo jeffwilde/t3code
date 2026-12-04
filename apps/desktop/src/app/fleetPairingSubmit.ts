@@ -47,7 +47,11 @@ function parsePairings(raw: string): readonly FleetPairing[] | null {
 
 export function sendFleetPairRequest(
   address: string,
-  pairing: { readonly environmentId: string; readonly origin: string; readonly pairingCode?: string },
+  pairing: {
+    readonly environmentId: string;
+    readonly origin: string;
+    readonly pairingCode?: string;
+  },
 ): Promise<"paired" | "saved" | "absent" | "retry" | "reject"> {
   const requestId = NodeCrypto.randomBytes(8).toString("hex");
   const request = {

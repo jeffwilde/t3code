@@ -403,14 +403,13 @@ describe("provider enabled defaults", () => {
     expect(isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make("mistral"))).toBe(true);
   });
 
-  it("keeps the retired Grok ACP driver disabled even when explicitly enabled", () => {
-    expect(
-      resolveProviderInstanceEnabled({
-        driver: ProviderDriverKind.make("grok"),
-        enabled: true,
-        config: { enabled: true },
-      }),
-    ).toBe(false);
+  it("runs Grok Build by default and honors turning it off", () => {
+    const grok = ProviderDriverKind.make("grok");
+    expect(resolveProviderInstanceEnabled({ driver: grok, config: {} })).toBe(true);
+    expect(resolveProviderInstanceEnabled({ driver: grok, enabled: false, config: {} })).toBe(
+      false,
+    );
+    expect(isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make("grok"))).toBe(true);
   });
 });
 

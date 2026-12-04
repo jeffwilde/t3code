@@ -149,7 +149,7 @@ describe("Cursor usage limits", () => {
       );
       expect(limits.unavailable).toEqual({
         reason: "probeFailed",
-        message: "Grok Build could not read usage limits.",
+        message: "Cursor could not read usage limits.",
       });
     }),
   );

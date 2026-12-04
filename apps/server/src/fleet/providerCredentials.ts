@@ -25,9 +25,20 @@ import {
   STUDIO_API_KEY_METHOD,
   VIBE_DELEGATED_AUTH_METHOD,
 } from "@t3tools/provider-mistral/server";
+import {
+  GROK_BROKERED_METHOD_ID,
+  GROK_DEVICE_METHOD_ID,
+  GrokBrokerClient,
+  GrokCustodian,
+  decodeGrokBrokeredToken,
+  encodeGrokBrokerBinding,
+  encodeGrokBrokeredToken,
+  layerGrokCustodian,
+} from "@t3tools/provider-grok/server";
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -66,6 +77,7 @@ type ProviderMethod =
   | "claude"
   | "codex-brokered"
   | "cursor"
+  | "grok-brokered"
   | "mistral-vibe"
   | "mistral-studio"
   | "included-api";
@@ -85,6 +97,9 @@ export function sharedSignInMethodOf(
       return { methodId: CURSOR_BROWSER_METHOD_ID, mode: "fleet-replicable" };
     case "mistral":
       return { methodId: VIBE_DELEGATED_AUTH_METHOD, mode: "fleet-replicable" };
+    // xAI rotates the refresh token, so one host keeps it and lends access tokens (broker.ts).
+    case "grok":
+      return { methodId: GROK_DEVICE_METHOD_ID, mode: "fleet-brokered" };
     case "codex":
       return { methodId: CODEX_DEVICE_CODE_METHOD_ID, mode: "fleet-brokered" };
     default:
@@ -97,7 +112,11 @@ export function providerMethodOf(
   driver: string,
   grant: FleetCredentials.CredentialGrant,
 ): ProviderMethod | undefined {
-  if (grant.mode === "fleet-brokered") return driver === "codex" ? "codex-brokered" : undefined;
+  if (grant.mode === "fleet-brokered") {
+    if (driver === "codex") return "codex-brokered";
+    if (driver === "grok") return "grok-brokered";
+    return undefined;
+  }
   if (
     (driver === "claudeAgent" || driver === "codex") &&
     grant.methodId === INCLUDED_API_KEY_METHOD
@@ -227,34 +246,61 @@ export const layerMethods = Layer.effect(
       bindBrokered: Effect.fn("FleetProviderCredentials.bindBrokered")(function* (grant) {
         if (grant.custodian === undefined)
           return yield* failed("A brokered grant names its custodian.");
-        const binding = encodeCodexBrokerBinding({
-          custodian: grant.custodian,
-          credentialId: grant.credentialId,
-        });
-        return yield* install(grant.instanceId, CODEX_BROKERED_METHOD_ID, Redacted.make(binding));
+        const { method } = yield* methodOf(grant);
+        const binding = { custodian: grant.custodian, credentialId: grant.credentialId };
+        if (method === "grok-brokered") {
+          return yield* install(
+            grant.instanceId,
+            GROK_BROKERED_METHOD_ID,
+            Redacted.make(encodeGrokBrokerBinding(binding)),
+          );
+        }
+        return yield* install(
+          grant.instanceId,
+          CODEX_BROKERED_METHOD_ID,
+          Redacted.make(encodeCodexBrokerBinding(binding)),
+        );
       }),
     });
   }),
 );
 
-/** FleetBrokerCustodian over W4's custodian, which serves this host's own Codex ChatGPT login. */
+/**
+ * FleetBrokerCustodian over the provider custodians: W4's for this host's own Codex ChatGPT login,
+ * and Grok Build's for its own xAI sign-in.
+ */
 export const layerCustodian = Layer.effect(
   FleetCredentials.FleetBrokerCustodian,
   Effect.gen(function* () {
     const custodian = yield* CodexChatGptCustodian;
+    const grok = yield* GrokCustodian;
+    const settings = yield* ServerSettings.ServerSettingsService;
     return FleetCredentials.FleetBrokerCustodian.of({
       issue: Effect.fn("FleetBrokerCustodian.issue")(function* (input) {
-        const tokens = yield* custodian
-          .issue({
+        const current = yield* settings.getSettings;
+        const driver =
+          current.providerInstances[input.grant.instanceId]?.driver ?? input.grant.instanceId;
+        if (providerMethodOf(driver, input.grant) === "grok-brokered") {
+          const token = yield* grok.issue({
             instanceId: input.grant.instanceId,
             requester: input.requester,
             reason: input.reason,
-          })
-          .pipe(Effect.mapError(asFleetError));
+          });
+          return {
+            token: Redacted.make(encodeGrokBrokeredToken(token)),
+            expiresAt: DateTime.formatIso(DateTime.makeUnsafe(token.expiresAtMs)),
+          };
+        }
+        const tokens = yield* custodian.issue({
+          instanceId: input.grant.instanceId,
+          requester: input.requester,
+          reason: input.reason,
+        });
         return { token: Redacted.make(encodeCodexBrokeredTokens(tokens)) };
-      }),
+      }, Effect.mapError(asFleetError)),
       revoke: Effect.fn("FleetBrokerCustodian.revoke")(function* (requester) {
         yield* custodian.revoke(requester);
+        yield* grok.revoke(requester);
       }),
     });
   }),
@@ -309,8 +355,44 @@ const layerBrokerClientOverRelay = Layer.effect(
   }),
 );
 
+/** Grok Build's broker client over the fleet API: a member's grok borrows the custodian's token. */
+const layerGrokBrokerClientOverRelay = Layer.effect(
+  GrokBrokerClient,
+  Effect.gen(function* () {
+    const relay = yield* FleetCredentialsRelay;
+    return GrokBrokerClient.of({
+      fetch: Effect.fn("GrokBrokerClient.fleet.fetch")(function* (request) {
+        const credentials = yield* Ref.get(relay);
+        if (Option.isNone(credentials)) {
+          return yield* notLinked(request.instanceId, "This host's fleet is not running yet.");
+        }
+        const grant = (yield* credentials.value.grants.pipe(
+          Effect.mapError((error) => notLinked(request.instanceId, error.detail)),
+        )).find((entry) => entry.grant.credentialId === request.credentialId)?.grant;
+        // The binding names a custodian; only the one in this host's own grant is asked.
+        if (grant === undefined || grant.custodian !== EnvironmentId.make(request.custodian)) {
+          return yield* notLinked(request.instanceId, "No fleet grant names that custodian.");
+        }
+        const answer = yield* credentials.value
+          .fetchBrokered(request.credentialId, request.reason)
+          .pipe(Effect.mapError((error) => notLinked(request.instanceId, error.detail)));
+        return yield* decodeGrokBrokeredToken(Redacted.value(answer.token)).pipe(
+          Effect.mapError(() =>
+            notLinked(request.instanceId, "The custodian's answer was not valid."),
+          ),
+        );
+      }),
+    });
+  }),
+);
+
 /** The broker client with its own relay, as tests build it. */
 export const layerBrokerClient = layerBrokerClientOverRelay.pipe(Layer.provideMerge(layerRelay));
+
+/** Grok Build's broker client with its own relay, as tests build it. */
+export const layerGrokBrokerClient = layerGrokBrokerClientOverRelay.pipe(
+  Layer.provideMerge(layerRelay),
+);
 
 /**
  * W5's Grok Build renewal hook: when the sign-in host's key is renewed, the fleet core offers the
@@ -347,9 +429,12 @@ export const layerCursorRenewals = Layer.effect(
  */
 export const layerBelowProviders = Layer.mergeAll(
   CodexChatGptCustodianLayer,
-  Layer.mergeAll(layerBrokerClientOverRelay, layerCursorRenewals).pipe(
-    Layer.provideMerge(layerRelay),
-  ),
+  layerGrokCustodian,
+  Layer.mergeAll(
+    layerBrokerClientOverRelay,
+    layerGrokBrokerClientOverRelay,
+    layerCursorRenewals,
+  ).pipe(Layer.provideMerge(layerRelay)),
   FleetCredentials.layerSeams,
 );
 

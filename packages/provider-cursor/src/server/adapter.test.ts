@@ -2957,7 +2957,7 @@ describe("CursorAdapterV2", () => {
         runtimePolicy,
       });
       const expected =
-        'Grok Build cannot run the model "deepseek/deepseek-v4.1-flash". Choose a model available in your Grok Build account, or use OpenCode for OpenRouter and other API-key models.';
+        'Cursor cannot run the model "deepseek/deepseek-v4.1-flash". Choose a model available in your Cursor account, or use OpenCode for OpenRouter and other API-key models.';
 
       const createFailure = yield* runtime
         .ensureThread({ threadId, modelSelection: customModel, runtimePolicy })
@@ -4182,7 +4182,7 @@ describe("CursorAdapterV2", () => {
             projectId: ProjectId.make("cursor-follow-up-project"),
             createdBy: "user",
             creationSource: "web",
-            title: "Grok Build follow-up",
+            title: "Cursor follow-up",
             providerInstanceId: instanceId,
             modelSelection,
             runtimeMode: "full-access",

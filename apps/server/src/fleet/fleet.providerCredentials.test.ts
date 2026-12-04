@@ -145,59 +145,61 @@ it.effect("a setup token held in the provider's own store reaches every host's s
   }).pipe(Effect.scoped),
 );
 
-it.effect("members get Codex tokens only from their grant's custodian, sealed, while they hold it", () =>
-  Effect.gen(function* () {
-    const issued: Array<string> = [];
-    const custodian: FleetCredentials.FleetBrokerCustodian["Service"] = {
-      issue: ({ requester }) =>
-        Effect.sync(() => {
-          issued.push(requester);
-          return { token: Redacted.make(`access-token-for-${requester}`) };
-        }),
-      revoke: () => Effect.void,
-    };
-    const stores = { beta: providerStore(), gamma: providerStore() };
-    const { owner, alpha, beta, gamma, all } = yield* fleetOver({
-      alpha: { custodian },
-      beta: { credentialMethods: stores.beta.service },
-      gamma: { credentialMethods: stores.gamma.service },
-    });
-    const granted = yield* signAndRun(
-      owner,
-      alpha,
-      { id: "op-codex", kind: "credential.propagate", targets: all },
-      {
-        credentialId: "codex-chatgpt",
-        instanceId: CODEX,
-        methodId: "chatgpt-device-code",
-        mode: "fleet-brokered",
-        custodian: alpha.environmentId,
-        chatgptAccountId: "account-1",
-      },
-    );
-    assert.deepStrictEqual(phases(granted, all), ["succeeded", "succeeded", "succeeded"]);
-    assert.deepStrictEqual(stores.beta.bindings, [`codex-chatgpt@${alpha.environmentId}`]);
-
-    const fetch = (host: TestHost) =>
-      onHost(
-        host,
-        Effect.flatMap(FleetCredentials.FleetCredentials, (credentials) =>
-          credentials.fetchBrokered("codex-chatgpt"),
-        ),
+it.effect(
+  "members get Codex tokens only from their grant's custodian, sealed, while they hold it",
+  () =>
+    Effect.gen(function* () {
+      const issued: Array<string> = [];
+      const custodian: FleetCredentials.FleetBrokerCustodian["Service"] = {
+        issue: ({ requester }) =>
+          Effect.sync(() => {
+            issued.push(requester);
+            return { token: Redacted.make(`access-token-for-${requester}`) };
+          }),
+        revoke: () => Effect.void,
+      };
+      const stores = { beta: providerStore(), gamma: providerStore() };
+      const { owner, alpha, beta, gamma, all } = yield* fleetOver({
+        alpha: { custodian },
+        beta: { credentialMethods: stores.beta.service },
+        gamma: { credentialMethods: stores.gamma.service },
+      });
+      const granted = yield* signAndRun(
+        owner,
+        alpha,
+        { id: "op-codex", kind: "credential.propagate", targets: all },
+        {
+          credentialId: "codex-chatgpt",
+          instanceId: CODEX,
+          methodId: "chatgpt-device-code",
+          mode: "fleet-brokered",
+          custodian: alpha.environmentId,
+          chatgptAccountId: "account-1",
+        },
       );
-    const token = yield* fetch(beta);
-    assert.strictEqual(Redacted.value(token.token), `access-token-for-${beta.environmentId}`);
+      assert.deepStrictEqual(phases(granted, all), ["succeeded", "succeeded", "succeeded"]);
+      assert.deepStrictEqual(stores.beta.bindings, [`codex-chatgpt@${alpha.environmentId}`]);
 
-    yield* signAndRun(
-      owner,
-      alpha,
-      { id: "op-remove-gamma", kind: "host.remove", targets: all },
-      { environmentId: gamma.environmentId },
-    );
-    const refused = yield* Effect.flip(fetch(gamma));
-    assert.notInclude(String(refused), "access-token");
-    assert.deepStrictEqual(issued, [EnvironmentId.make(beta.environmentId)]);
-  }).pipe(Effect.scoped),
+      const fetch = (host: TestHost) =>
+        onHost(
+          host,
+          Effect.flatMap(FleetCredentials.FleetCredentials, (credentials) =>
+            credentials.fetchBrokered("codex-chatgpt"),
+          ),
+        );
+      const token = yield* fetch(beta);
+      assert.strictEqual(Redacted.value(token.token), `access-token-for-${beta.environmentId}`);
+
+      yield* signAndRun(
+        owner,
+        alpha,
+        { id: "op-remove-gamma", kind: "host.remove", targets: all },
+        { environmentId: gamma.environmentId },
+      );
+      const refused = yield* Effect.flip(fetch(gamma));
+      assert.notInclude(String(refused), "access-token");
+      assert.deepStrictEqual(issued, [EnvironmentId.make(beta.environmentId)]);
+    }).pipe(Effect.scoped),
 );
 
 const KEY_0 = "grok-key-0";
@@ -314,7 +316,10 @@ it.effect("no one but the renewer replaces the key, and never a host's own sign-
     const offered = yield* onHost(
       gamma,
       Effect.flatMap(FleetCredentials.FleetCredentials, (credentials) =>
-        credentials.receiveOffer({ credentialId: "grok-build", envelope: forged }, beta.environmentId),
+        credentials.receiveOffer(
+          { credentialId: "grok-build", envelope: forged },
+          beta.environmentId,
+        ),
       ),
     );
     assert.isFalse(offered.accepted);
@@ -348,7 +353,12 @@ it.effect("a removed host leaves what it held marked exposed until a new grant r
       mode: "fleet-replicable" as const,
       fingerprint: credentialFingerprint(SETUP_TOKEN_METHOD, SETUP_TOKEN),
     };
-    yield* signAndRun(owner, alpha, { id: "op-key", kind: "credential.propagate", targets: all }, keyGrant);
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key", kind: "credential.propagate", targets: all },
+      keyGrant,
+    );
     yield* signAndRun(
       owner,
       alpha,

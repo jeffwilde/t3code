@@ -174,6 +174,9 @@ export const ACP_PROTOCOL = "acp.ndjson-jsonrpc" as const;
 const ACP_DEFERRED_FINALIZE_DEBOUNCE: Duration.Input = "3000 millis";
 // A model can stay silent this long before the first token of a reply the agent started itself.
 const ACP_OPEN_REPLY_QUIET_LIMIT: Duration.Input = "2 minutes";
+// Quiet interval since the latest foreground progress. Only Grok's explicit
+// `releaseSettledForegroundWithoutReplySignal` opt-in uses it. It is not an arm-time tick.
+export const ACP_UNSIGNALED_BACKGROUND_HOLD_LIMIT: Duration.Input = "60 seconds";
 const ACP_BUSY_PROMPT_RETRY_INTERVAL: Duration.Input = "1 second";
 // Agents such as omp advertise a loaded session's commands shortly after answering session/load.
 const ACP_LOADED_COMMANDS_WAIT: Duration.Input = "2 seconds";
@@ -332,6 +335,15 @@ export interface AcpAdapterV2ExtensionContext {
   readonly reportForegroundWork: (notice: {
     readonly sessionId: string;
     readonly state: "running" | "idle";
+  }) => Effect.Effect<void>;
+  /**
+   * A Grok `turn_completed` frame, including one whose prompt id is `task-completed-*`.
+   * That prefix does not settle the prompt RPC. The adapter correlates it to a follow-up.
+   */
+  readonly reportNativeTurnCompleted: (notice: {
+    readonly sessionId: string;
+    readonly promptId: string;
+    readonly status: "completed" | "failed" | "cancelled";
   }) => Effect.Effect<void>;
   readonly requestUserInput: (
     input: AcpAdapterV2UserInputRequest,
@@ -756,6 +768,8 @@ export interface AcpAdapterV2Flavor {
   readonly isProviderWakeNotification?: (
     notification: EffectAcpSchema.SessionNotification,
   ) => boolean;
+  /** Grok can release an ended foreground while its registered monitor keeps running. */
+  readonly releaseSettledForegroundWithoutReplySignal?: boolean;
   readonly deferFinalizeForBackgroundWork?: AcpNegotiatedFlag;
   /**
    * Every model reply ends with `usage_update`, also the ones the agent starts with no prompt
@@ -2044,6 +2058,16 @@ interface ActiveAcpTurn {
   nativePromptId: string | undefined;
   /** Clock millis of the prompt's last progress, for `promptInactivityTimeout`. */
   lastProgressAt: number;
+  /**
+   * Tool call ids already open when a Grok native follow-up began. They belong to the prompt
+   * that already ended. A tool that appears after the snapshot belongs to the follow-up.
+   */
+  readonly staleForegroundToolCallIds: Set<string>;
+  /** The first task-completed wake opened a native follow-up on this settled turn. */
+  nativeFollowUpOpened: boolean;
+  /** Prompt id of that follow-up. Only a completion frame with this id ends it. */
+  nativeFollowUpPromptId: string | undefined;
+  nativeFollowUpStatus: "completed" | "failed" | "cancelled" | undefined;
   inactivityWatchdog: Fiber.Fiber<void> | undefined;
   inactivityOutcomeCheck: AcpPromptOutcomeCheck | undefined;
   /** The outcome check of the turn's first prompt, which later prompt-steers build on. */
@@ -2191,7 +2215,7 @@ function acpPostSettleMonitorPromptShouldSuppress(
   return mutation?.status === "running";
 }
 
-function acpCompletedTurnShouldTerminalizeTool(
+export function acpCompletedTurnShouldTerminalizeTool(
   tool: AcpToolCallState & { readonly backgroundCommandTaskId?: string },
   flavor: Pick<AcpAdapterV2Flavor, "extractBackgroundTaskId" | "extractSubagentUpdate">,
 ): boolean {
@@ -3289,6 +3313,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           yield* Ref.update(detachedBackgroundCommands, (current) => {
             const next = new Map(current);
             for (const taskId of context.backgroundCommands.keys()) next.set(taskId, context);
+            // Monitors are not background commands. Keep a still-running one addressable
+            // after the foreground turn closes, so its later completion lands on this row.
+            for (const [taskId, toolCallId] of context.toolCallIdsByBackgroundTaskId) {
+              if (next.has(taskId)) continue;
+              const tool = context.tools.get(toolCallId);
+              const status = tool === undefined ? undefined : toolStatus(tool.status);
+              if (status === "pending" || status === "running") next.set(taskId, context);
+            }
             const ended = [...next].filter(([taskId, turn]) => {
               const toolCallId = turn.toolCallIdsByBackgroundTaskId.get(taskId);
               const tool = toolCallId === undefined ? undefined : turn.tools.get(toolCallId);
@@ -3447,6 +3479,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         });
         let scheduleDeferredFinalize: (context: ActiveAcpTurn) => Effect.Effect<void> = () =>
           Effect.void;
+        let finalizeReportedNativeFollowUp: (context: ActiveAcpTurn) => Effect.Effect<void> = () =>
+          Effect.void;
+        let reportNativeFollowUpCompleted: (notice: {
+          readonly sessionId: string;
+          readonly promptId: string;
+          readonly status: "completed" | "failed" | "cancelled";
+        }) => Effect.Effect<void> = () => Effect.void;
         let refreshModelSwitchCapability: Effect.Effect<void> = Effect.void;
         let reportStartupPhase: (phase: string | undefined) => Effect.Effect<void> = () =>
           Effect.void;
@@ -3475,7 +3514,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           Effect.fnUntraced(function* (notification?: EffectAcpSchema.SessionNotification) {
             if (
               promptInactivityTimeoutMillis === undefined &&
-              flavor.postSettleCommandHold === undefined
+              flavor.postSettleCommandHold === undefined &&
+              flavor.releaseSettledForegroundWithoutReplySignal !== true
             ) {
               return;
             }
@@ -3493,6 +3533,32 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 !context.subagentsBySessionId.has(notification.sessionId))
             ) {
               return;
+            }
+            if (
+              context.promptSettled &&
+              flavor.releaseSettledForegroundWithoutReplySignal === true &&
+              notification !== undefined
+            ) {
+              const promptId = notification._meta?.promptId;
+              if (typeof promptId === "string" && promptId.startsWith("notifications-")) return;
+              const update = notification.update;
+              switch (update.sessionUpdate) {
+                case "agent_message":
+                case "agent_message_chunk":
+                case "agent_thought":
+                case "agent_thought_chunk":
+                  break;
+                case "tool_call":
+                case "tool_call_update":
+                  if (
+                    [...context.toolCallIdsByBackgroundTaskId.values()].includes(update.toolCallId)
+                  ) {
+                    return;
+                  }
+                  break;
+                default:
+                  return;
+              }
             }
             context.lastProgressAt = yield* Clock.currentTimeMillis;
           });
@@ -5675,11 +5741,65 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           return false;
         };
 
+        // Explicit Grok opt-in. Antigravity CLI and Hermes also omit a command hold and a
+        // pending-reply check; they must not inherit this settlement.
+        const releasesSettledForegroundWithoutReplySignal =
+          flavor.releaseSettledForegroundWithoutReplySignal === true;
+
+        // A live monitor is not one of these. A subagent, hydration wait, injected report,
+        // outliving tool, or detached agent request still has to finish on its own.
+        const unsignaledBackgroundHoldStillBlocked = (context: ActiveAcpTurn): boolean => {
+          if (!releasesSettledForegroundWithoutReplySignal) return true;
+          if (flavor.wakeOnDetachedRequest && agentRequests.size > 0) return true;
+          if (flavor.toolOutlivesPrompt !== undefined) {
+            for (const tool of context.tools.values()) {
+              if (toolStatus(tool.status) === "running" && flavor.toolOutlivesPrompt(tool)) {
+                return true;
+              }
+            }
+          }
+          if (context.awaitingBackgroundHydration.size > 0) return true;
+          if (context.pendingInjectedReport.size > 0) return true;
+          if (
+            flavor.subagentsIdleOnTurnCompletion === true &&
+            flavor.subagentsOutlivingPrompt === undefined
+          ) {
+            return false;
+          }
+          for (const subagent of context.subagents.values()) {
+            if (acpSubagentStatusBlocksTurnSettlement(subagent.task.status)) return true;
+          }
+          return false;
+        };
+
+        // A foreground tool the native follow-up started. Rows inherited from the ended prompt are not.
+        const nativeFollowUpForegroundToolActive = (context: ActiveAcpTurn): boolean => {
+          if (!context.nativeFollowUpOpened) return false;
+          for (const tool of context.tools.values()) {
+            if (context.staleForegroundToolCallIds.has(tool.toolCallId)) continue;
+            if (
+              !acpCompletedTurnShouldTerminalizeTool(tool, {
+                ...flavor,
+                extractSubagentUpdate,
+              })
+            ) {
+              continue;
+            }
+            const status = toolStatus(tool.status);
+            if (status === "pending" || status === "running") return true;
+          }
+          return false;
+        };
+
         const rearmDeferredFinalize =
           /* Provider events include streaming deltas; avoid a span for each update. */
           Effect.fnUntraced(function* (context: ActiveAcpTurn) {
             if (!defersFinalizeForBackgroundWork) return;
             if (!context.promptSettled || context.finalized) return;
+            if (releasesSettledForegroundWithoutReplySignal && context.nativeFollowUpOpened) {
+              yield* finalizeReportedNativeFollowUp(context);
+              return;
+            }
             if (hasDeferredBackgroundWork(context)) return;
             yield* scheduleDeferredFinalize(context);
           });
@@ -6830,9 +6950,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
           if (active?.finalized === false && active.tools.has(update.toolCallId)) return false;
           if (notification.sessionId !== (yield* Ref.get(activeSessionId))) return false;
-          const owner = [...(yield* Ref.get(detachedBackgroundCommands)).values()].find(
-            (turn) => turn.tools.get(update.toolCallId)?.backgroundCommandTaskId !== undefined,
-          );
+          const owner = [...(yield* Ref.get(detachedBackgroundCommands))].find(
+            ([taskId, turn]) =>
+              turn.tools.get(update.toolCallId)?.backgroundCommandTaskId !== undefined ||
+              (releasesSettledForegroundWithoutReplySignal &&
+                turn.toolCallIdsByBackgroundTaskId.get(taskId) === update.toolCallId),
+          )?.[1];
           if (owner === undefined) return false;
           for (const event of parseSessionUpdateEvent(notification).events) {
             if (event._tag === "ToolCallUpdated") yield* emitTool(owner, event.toolCall);
@@ -6941,11 +7064,17 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               update.sessionUpdate === "agent_thought_chunk");
           // Grok re-prompts for each post-settle monitor event; retaining them would replay the whole burst.
           let buffered = false;
+          // After the foreground closes, keep a Grok wake while its monitor is still running
+          // so the monitor's own completion can offer the continuation.
+          const retainUnsignaledProviderWake =
+            releasesSettledForegroundWithoutReplySignal &&
+            flavor.isProviderWakeNotification?.(notification) === true;
           if (
             !alreadyHandledToolUpdate &&
             !projectedDetachedUnawaitedTool &&
             !isInTurnHandledAgentChatter &&
-            acpPostSettleWakeShouldBuffer(notification, backgroundWorkRunning)
+            (retainUnsignaledProviderWake ||
+              acpPostSettleWakeShouldBuffer(notification, backgroundWorkRunning))
           ) {
             yield* Ref.update(wakeBuffer, (current) => [...current, notification]);
             buffered = true;
@@ -7545,16 +7674,47 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             !acpIsProviderContinuationMessage(context.input.message) &&
             flavor.isProviderWakeNotification?.(notification) === true
           ) {
-            if (hasDeferredBackgroundWork(context)) {
+            // Antigravity keeps buffering while deferred work remains. Grok buffers only a
+            // real hold (subagent, hydration, injected report). A lone monitor does not.
+            if (
+              hasDeferredBackgroundWork(context) &&
+              (!releasesSettledForegroundWithoutReplySignal ||
+                unsignaledBackgroundHoldStillBlocked(context))
+            ) {
               yield* Ref.update(wakeBuffer, (current) => [...current, notification]);
               return;
             }
-            yield* finalizeTurn(context, context.promptSettledStatus ?? "completed");
-            const wake = yield* bufferPostSettleWake(notification);
-            if (wake.offerContinuation) {
-              yield* offerContinuationRun(notification.sessionId);
+            if (releasesSettledForegroundWithoutReplySignal) {
+              // The first task-completed chunk starts a native turn. It is not proof it finished.
+              if (!context.nativeFollowUpOpened) {
+                context.nativeFollowUpOpened = true;
+                context.backgroundFinalizeGeneration += 1;
+                for (const tool of context.tools.values()) {
+                  if (
+                    !acpCompletedTurnShouldTerminalizeTool(tool, {
+                      ...flavor,
+                      extractSubagentUpdate,
+                    })
+                  ) {
+                    continue;
+                  }
+                  context.staleForegroundToolCallIds.add(tool.toolCallId);
+                  yield* emitTool(context, tool, "completed");
+                }
+              }
+              const promptId = notification._meta?.promptId;
+              if (typeof promptId === "string" && promptId.length > 0) {
+                if (context.nativeFollowUpPromptId !== promptId) {
+                  context.nativeFollowUpPromptId = promptId;
+                  context.nativeFollowUpStatus = undefined;
+                }
+              }
+            } else {
+              yield* finalizeTurn(context, context.promptSettledStatus ?? "completed");
+              const wake = yield* bufferPostSettleWake(notification);
+              if (wake.offerContinuation) yield* offerContinuationRun(notification.sessionId);
+              return;
             }
-            return;
           }
           if (
             update.sessionUpdate !== "tool_call_update" &&
@@ -9153,6 +9313,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   handlerGeneration,
                   markSessionCompacted(sessionId),
                 ).pipe(Effect.asVoid),
+              reportNativeTurnCompleted: (notice) =>
+                runRuntimeCallbackAtGeneration(
+                  handlerGeneration,
+                  reportNativeFollowUpCompleted(notice),
+                ).pipe(Effect.asVoid),
               reportForegroundWork: (notice) =>
                 runRuntimeCallbackAtGeneration(
                   handlerGeneration,
@@ -10349,7 +10514,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
           yield* Ref.set(activeTurn, null);
           yield* reportRuntimeGone;
-          if (settledStatus === "completed" && !directStopQuarantine) {
+          if (
+            !directStopQuarantine &&
+            (settledStatus === "completed" ||
+              (releasesSettledForegroundWithoutReplySignal &&
+                settledStatus === context.nativeFollowUpStatus))
+          ) {
             yield* detachBackgroundCommands(context);
           }
           steerInjections.clear();
@@ -10399,6 +10569,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               yield* scheduleDeferredFinalize(context);
               return;
             }
+            if (releasesSettledForegroundWithoutReplySignal && context.nativeFollowUpOpened) return;
             const status = context.promptSettledStatus ?? "completed";
             yield* finalizeTurn(context, status);
           }).pipe(Effect.forkIn(sessionScope), Effect.asVoid);
@@ -10437,6 +10608,101 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             }).pipe(Effect.forkIn(sessionScope), Effect.asVoid);
           },
         );
+
+        const scheduleUnsignaledForegroundQuiet = Effect.fn(
+          "AcpAdapterV2.scheduleUnsignaledForegroundQuiet",
+        )(function* (context: ActiveAcpTurn) {
+          if (!releasesSettledForegroundWithoutReplySignal || !defersFinalizeForBackgroundWork) {
+            return;
+          }
+          if (!context.promptSettled || context.finalized || context.interrupted) return;
+          const timeoutMillis = Duration.toMillis(ACP_UNSIGNALED_BACKGROUND_HOLD_LIMIT);
+          // No finish-armed hook: replay gates must keep waiting on the real debounce.
+          let quietSince = yield* Clock.currentTimeMillis;
+          yield* Effect.gen(function* () {
+            while (!context.finalized && !context.interrupted) {
+              quietSince = Math.max(quietSince, context.lastProgressAt);
+              const now = yield* Clock.currentTimeMillis;
+              const remaining = quietSince + timeoutMillis - now;
+              if (remaining > 0) {
+                yield* Effect.sleep(Duration.millis(remaining));
+                continue;
+              }
+              const settled = yield* runtimeCallbackPermit.withPermit(
+                Effect.gen(function* () {
+                  if (context.finalized || context.interrupted) return true;
+                  const checkedAt = yield* Clock.currentTimeMillis;
+                  if (Math.max(quietSince, context.lastProgressAt) + timeoutMillis > checkedAt) {
+                    return false;
+                  }
+                  if (context.nativeFollowUpStatus !== undefined) {
+                    yield* finalizeReportedNativeFollowUp(context);
+                    if (context.finalized) return true;
+                  }
+                  if (
+                    unsignaledBackgroundHoldStillBlocked(context) ||
+                    nativeFollowUpForegroundToolActive(context) ||
+                    openAgentRequests.size > 0 ||
+                    (yield* Ref.get(pendingRuntimeRequests)).size > 0
+                  ) {
+                    quietSince = checkedAt;
+                    return false;
+                  }
+                  yield* finalizeTurn(context, context.promptSettledStatus ?? "completed");
+                  return true;
+                }),
+              );
+              if (settled) return;
+            }
+          }).pipe(Effect.forkIn(sessionScope), Effect.asVoid);
+        });
+
+        finalizeReportedNativeFollowUp = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
+          const status = context.nativeFollowUpStatus;
+          if (
+            status === undefined ||
+            context.finalized ||
+            context.interrupted ||
+            unsignaledBackgroundHoldStillBlocked(context) ||
+            openAgentRequests.size > 0 ||
+            (yield* Ref.get(pendingRuntimeRequests)).size > 0
+          ) {
+            return;
+          }
+          const failure =
+            status === "failed"
+              ? makeProviderFailure({
+                  message: "Grok follow-up failed.",
+                  class: "provider_error",
+                })
+              : undefined;
+          if (status !== "completed") yield* terminalizeOpenForegroundTools(context, "failed");
+          yield* finalizeTurn(context, status, failure, {
+            childTurnsContinue: hasSurvivingBackgroundWork(context),
+          });
+        });
+
+        reportNativeFollowUpCompleted = Effect.fnUntraced(function* (notice: {
+          readonly sessionId: string;
+          readonly promptId: string;
+          readonly status: "completed" | "failed" | "cancelled";
+        }) {
+          if (!releasesSettledForegroundWithoutReplySignal) return;
+          const context = yield* Ref.get(activeTurn);
+          if (
+            context === null ||
+            context.finalized ||
+            context.interrupted ||
+            !context.promptSettled ||
+            context.nativeThreadId !== notice.sessionId ||
+            context.nativeFollowUpPromptId === undefined ||
+            context.nativeFollowUpPromptId !== notice.promptId
+          ) {
+            return;
+          }
+          context.nativeFollowUpStatus = notice.status;
+          yield* finalizeReportedNativeFollowUp(context);
+        });
 
         const promptInactivityPaused = Effect.fn("AcpAdapterV2.promptInactivityPaused")(function* (
           context: ActiveAcpTurn,
@@ -10991,6 +11257,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     if (pendingReply) {
                       context.replyOpen = true;
                       yield* scheduleDeferredFinalize(context);
+                    } else if (deferredBackgroundWork) {
+                      yield* scheduleUnsignaledForegroundQuiet(context);
                     }
                     yield* (
                       options.testHooks?.afterPromptSettledWithBackgroundWork?.() ?? Effect.void
@@ -11268,6 +11536,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               replyOpen: false,
               nativePromptId: undefined,
               lastProgressAt: 0,
+              staleForegroundToolCallIds: new Set(),
+              nativeFollowUpOpened: false,
+              nativeFollowUpPromptId: undefined,
+              nativeFollowUpStatus: undefined,
               inactivityWatchdog: undefined,
               inactivityOutcomeCheck: undefined,
               turnOutcomeCheck: undefined,
@@ -11429,6 +11701,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               if (!context.finalized) {
                 yield* schedulePostSettleHoldExpiry(context);
                 if (hasDeferredBackgroundWork(context)) {
+                  yield* scheduleUnsignaledForegroundQuiet(context);
                   yield* rearmDeferredFinalize(context);
                 } else {
                   yield* scheduleDeferredFinalize(context);
