@@ -30,15 +30,17 @@ const CLOUD_ONLY_LINK_PATH =
 
 /**
  * `t3 pair` prints `<scheme>://pair?pairingUrl=…`. That opens the pairing form with the URL filled
- * in; the person still confirms the host before anything connects.
+ * in; the person still confirms the host before anything connects. `linkId` tells one link from
+ * the next, so a link that arrives while the form is open replaces what it holds.
  */
-export function pairLinkPath(path: string): string {
+export function pairLinkPath(path: string, linkId?: string): string {
   const match = /^\/*pair\/*(?:\?([^#]*))?(?:#.*)?$/.exec(path);
   if (!match) return path;
   const pairingUrl = new URLSearchParams(match[1] ?? "").get("pairingUrl")?.trim() ?? "";
-  return pairingUrl.length > 0
-    ? `connections/new?${new URLSearchParams({ pairingUrl }).toString()}`
-    : "connections/new";
+  const query = new URLSearchParams(pairingUrl.length > 0 ? { pairingUrl } : {});
+  if (linkId !== undefined) query.set("linkId", linkId);
+  const search = query.toString();
+  return search.length > 0 ? `connections/new?${search}` : "connections/new";
 }
 
 /** A thread this app's route table claims becomes an in-app thread URL. Other links stay as written. */

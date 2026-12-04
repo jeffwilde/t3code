@@ -280,6 +280,17 @@ describe("pair links", () => {
     expect(pairLinkPath("pair")).toBe("connections/new");
   });
 
+  it("marks each link, so one that arrives while the form is open refills it", () => {
+    const link = `pair?${new URLSearchParams({ pairingUrl })}`;
+    const first = new URL(pairLinkPath(link, "1"), "robocode://app/");
+    const second = new URL(pairLinkPath(link, "2"), "robocode://app/");
+    expect(first.searchParams.get("pairingUrl")).toBe(pairingUrl);
+    expect([first.searchParams.get("linkId"), second.searchParams.get("linkId")]).toEqual([
+      "1",
+      "2",
+    ]);
+  });
+
   it.each(["pairing", "threads/pair", "settings?x=pair"])("leaves %s alone", (path) => {
     expect(pairLinkPath(path)).toBe(path);
   });

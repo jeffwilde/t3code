@@ -56,6 +56,14 @@ describe("extractPairingUrlFromQrPayload", () => {
 });
 
 describe("parsePairingUrl", () => {
+  it("reads a whole pair link pasted or handed over as is", () => {
+    expect(
+      parsePairingUrl(
+        "robocode://pair?pairingUrl=https%3A%2F%2Fapex.example.ts.net%3A8445%2Fpair%23token%3DPAIRCODE123",
+      ),
+    ).toEqual({ host: "https://apex.example.ts.net:8445", code: "PAIRCODE123" });
+  });
+
   it("reads hosted pairing links into backend host fields", () => {
     expect(
       parsePairingUrl(

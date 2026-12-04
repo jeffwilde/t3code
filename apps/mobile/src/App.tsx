@@ -134,8 +134,11 @@ const linkingConfig = {
   screens: createPathConfigForStaticNavigation(RootStack, { initialRouteName: "Home" }) ?? {},
 } as const;
 
+// Counts pair links, so each one refills the pairing form even when it repeats the last.
+let pairLinksSeen = 0;
+
 function getAppStateFromPath(link: string, options: Parameters<typeof getStateFromPath>[1]) {
-  const path = pairLinkPath(link);
+  const path = pairLinkPath(link, String((pairLinksSeen += 1)));
   return pipe(
     getStateFromPath(path, options),
     (state) => restoreDraftLinkState(state, path),

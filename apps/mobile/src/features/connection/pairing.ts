@@ -48,6 +48,9 @@ export function buildPairingUrl(host: string, code: string): string {
 export function parsePairingUrl(url: string): { host: string; code: string } {
   const trimmed = url.trim();
   if (!trimmed) return { host: "", code: "" };
+  // A whole pair link (pasted, or handed over as is) carries the pairing URL inside it.
+  const inner = readPairingAppLink(trimmed);
+  if (inner !== null) return parsePairingUrl(inner);
 
   try {
     const parsed = new URL(trimmed);

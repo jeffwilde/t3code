@@ -194,3 +194,57 @@ it("fills the form from a pair link in a store build and leaves connecting to th
     act(() => root.unmount());
   }
 });
+
+it("replaces an open form's contents with each new pair link", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("__DEV__", false);
+  harness.pendingConnectionError = null;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const field = (label: string) =>
+    container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!.value;
+  try {
+    // Opened by hand: the scanner leads.
+    act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    expect(container.textContent).toContain("Tap to scan");
+    // A link arrives while it is open (replaceParams on the open route).
+    act(() =>
+      root.render(
+        <ConnectionsNewRouteScreen
+          route={{
+            params: {
+              pairingUrl: "https://apex.example.ts.net:8445/pair#token=FIRSTCODE11",
+              linkId: "1",
+            },
+          }}
+        />,
+      ),
+    );
+    expect([field("Address"), field("Code")]).toEqual([
+      "https://apex.example.ts.net:8445",
+      "FIRSTCODE11",
+    ]);
+    expect(container.textContent).not.toContain("Tap to scan");
+    // A second link, even one handed over as the whole robocode:// link, replaces it again.
+    act(() =>
+      root.render(
+        <ConnectionsNewRouteScreen
+          route={{
+            params: {
+              pairingUrl:
+                "robocode://pair?pairingUrl=https%3A%2F%2Fp1.example.ts.net%3A8445%2Fpair%23token%3DSECONDCODE2",
+              linkId: "2",
+            },
+          }}
+        />,
+      ),
+    );
+    expect([field("Address"), field("Code")]).toEqual([
+      "https://p1.example.ts.net:8445",
+      "SECONDCODE2",
+    ]);
+    expect(container.textContent).toContain("From your link");
+  } finally {
+    act(() => root.unmount());
+  }
+});
