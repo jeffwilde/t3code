@@ -26,6 +26,7 @@ export interface FleetClient {
     request: FleetOperationRequest,
     hosts: ReadonlyArray<EnvironmentId> | undefined,
     operationId?: string,
+    via?: EnvironmentId,
   ) => Effect.Effect<OwnerProof, FleetError>;
   /** Starts a prepared repair as a thread in the app; without it nothing offers a fix. */
   readonly launchRepair?: (prepared: FleetRepairPrepareResult) => Effect.Effect<void, FleetError>;

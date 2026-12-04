@@ -25,12 +25,15 @@ export function FleetOperationPanel({
   operationId,
   members,
   providerLabel,
+  title,
 }: {
   readonly coordinator: EnvironmentId;
   readonly operationId: string;
   readonly members: ReadonlyArray<FleetMember>;
   /** Names the provider in per-host sign-in rows. */
   readonly providerLabel?: string;
+  /** What the change does, in a plain sentence: "Sharing Claude sign-in". */
+  readonly title?: string;
 }) {
   const client = useFleetClient();
   if (client === null) return null;
@@ -41,6 +44,7 @@ export function FleetOperationPanel({
       operationId={operationId}
       members={members}
       providerLabel={providerLabel}
+      title={title}
     />
   );
 }
@@ -51,12 +55,14 @@ function OperationWithClient({
   operationId,
   members,
   providerLabel,
+  title,
 }: {
   readonly client: FleetClient;
   readonly coordinator: EnvironmentId;
   readonly operationId: string;
   readonly members: ReadonlyArray<FleetMember>;
   readonly providerLabel: string | undefined;
+  readonly title: string | undefined;
 }) {
   const gt = useGT();
   const { operation: model, state: stateAtom } = operationModel(client, coordinator, operationId);
@@ -117,7 +123,8 @@ function OperationWithClient({
     members.find((member) => member.environmentId === environmentId)?.name ?? environmentId;
 
   return (
-    <section className="grid gap-2" aria-label={gt`Fleet change`}>
+    <section className="grid gap-2" aria-label={title ?? gt`Fleet change`}>
+      {title ? <h3 className="text-sm font-medium text-foreground">{title}</h3> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-sm text-foreground">
           {operation.phase === "running"

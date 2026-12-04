@@ -133,6 +133,8 @@ export type OwnerApprove = (
   hosts: ReadonlyArray<EnvironmentId> | undefined,
   /** Approving a change a host is waiting on: the approval carries that operation's id. */
   operationId?: string,
+  /** The host that runs the change and holds the sign-in it shares; the coordinator by default. */
+  via?: EnvironmentId,
 ) => Effect.Effect<OwnerProof, FleetError>;
 
 /**
@@ -146,8 +148,8 @@ export function makeOwnerApprove(options: {
   readonly coordinator: () => EnvironmentId | null;
 }): OwnerApprove {
   const { rpc } = options;
-  return Effect.fn("OwnerApproval.approve")(function* (request, hosts, operationId) {
-    const coordinator = options.coordinator();
+  return Effect.fn("OwnerApproval.approve")(function* (request, hosts, operationId, via) {
+    const coordinator = via ?? options.coordinator();
     if (coordinator === null) {
       return yield* new FleetError({ reason: "unavailable", detail: "No host is connected." });
     }

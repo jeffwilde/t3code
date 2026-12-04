@@ -83,7 +83,9 @@ export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttenti
         const host = {
           environmentId: member.environmentId,
           name: member.name,
-          version: descriptor.facts.installed ?? provider.version,
+          // A missing agent has no version; its `installed` fact says "false".
+          version:
+            problem === "missing" ? undefined : (descriptor.facts.installed ?? provider.version),
           descriptor: {
             ...descriptor,
             subject: { ...descriptor.subject, environmentId: member.environmentId },

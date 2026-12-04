@@ -4,13 +4,25 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 
+import { FleetAgentsSettings } from "../components/fleet/FleetAgentsSettings";
 import { ProviderSettingsPanel } from "../components/settings/ProviderSettingsPanel";
+import { fleetPrivateWeb } from "../fleetPrivate";
 import { useSettingsScope } from "../components/settings/SettingsScopeContext";
 
 const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
 const decodeProviderInstanceId = Schema.decodeUnknownOption(ProviderInstanceId);
 
 function SettingsProvidersRoute() {
+  const target = Route.useSearch();
+  // RoboCode lists agents, not providers per host. One host's full provider settings open only
+  // from an agent's "More settings".
+  if (fleetPrivateWeb && !(target.environmentId && target.instanceId)) {
+    return <FleetAgentsSettings agentKey={target.agent} />;
+  }
+  return <SettingsProvidersForEnvironment />;
+}
+
+function SettingsProvidersForEnvironment() {
   const target = Route.useSearch();
   const { environment, scope } = useSettingsScope();
   const gt = useGT();
@@ -42,10 +54,20 @@ function SettingsProvidersRoute() {
 export const Route = createFileRoute("/_chat/settings/providers")({
   validateSearch: (
     raw: Record<string, unknown>,
-  ): { environmentId?: EnvironmentId; instanceId?: ProviderInstanceId | undefined } => {
+  ): {
+    environmentId?: EnvironmentId;
+    instanceId?: ProviderInstanceId | undefined;
+    /** RoboCode: the agent whose screen is open. */
+    agent?: string;
+  } => {
     const environmentId = Option.getOrUndefined(decodeEnvironmentId(raw.environmentId));
+    const agent =
+      typeof raw.agent === "string" && raw.agent.length > 0 && raw.agent.length <= 256
+        ? raw.agent
+        : undefined;
     return {
       ...(environmentId ? { environmentId } : {}),
+      ...(agent ? { agent } : {}),
       // An explicit undefined stops an invalid raw id from surviving the router's search merge.
       instanceId: Option.getOrUndefined(decodeProviderInstanceId(raw.instanceId)),
     };

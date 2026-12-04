@@ -23,10 +23,12 @@ import {
   limitsNotice,
   MISTRAL_SPEND_POOL_COPY,
 } from "@t3tools/shared/usageLimitsCopy";
+import { fleetAgentKey } from "@t3tools/client-runtime/fleet";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
 
+import { fleetPrivateWeb } from "../../fleetPrivate";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironmentScope } from "../../state/session";
@@ -200,7 +202,16 @@ function UsageAccessRow({
           {gt({ context: "usage limits row label" })`Limits`}
         </span>
         <span className="col-span-2 text-end">
-          {canAnswer ? (
+          {canAnswer && fleetPrivateWeb ? (
+            // RoboCode keeps each agent's usage switch in Settings, never in a dialog.
+            <Button
+              size="micro"
+              variant="outline"
+              render={<Link to="/settings/providers" search={{ agent: fleetAgentKey(provider) }} />}
+            >
+              {gt({ context: "allow reading an agent's usage limits" })`Set up`}
+            </Button>
+          ) : canAnswer ? (
             <Button size="micro" variant="outline" onClick={() => setOpen(true)}>
               {gt({ context: "allow reading an agent's usage limits" })`Set up`}
             </Button>

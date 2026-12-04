@@ -13,7 +13,7 @@ import type {
   ServerProvider,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { CopyIcon } from "lucide-react";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
@@ -28,6 +28,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SettingsRow } from "./settingsLayout";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { APP_INTERACTION_KINDS } from "../fleet/useAgentFleetSignIn";
 
 const ProviderAuthTerminal = lazy(() => import("./ProviderAuthTerminal"));
 
@@ -37,12 +38,18 @@ export function ProviderAuthenticationSection({
   instanceId,
   provider,
   readOnly,
+  title,
+  stepsOnly = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly instanceId: ProviderInstanceId;
   readonly provider: ServerProvider;
   readonly readOnly: boolean;
+  /** What the row is called; "Account" by default. An agent's screen names the host. */
+  readonly title?: ReactNode;
+  /** Only the steps of a running sign-in, under a button that started it elsewhere. */
+  readonly stepsOnly?: boolean;
 }) {
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
@@ -92,7 +99,9 @@ export function ProviderAuthenticationSection({
           ? gt`Complete sign-in in the terminal below.`
           : interaction?.type === "credentials"
             ? gt`Enter your credentials below.`
-            : gt`Finish signing in in your browser.`
+            : interaction?.type === "code"
+              ? gt`Sign in in your browser, then enter the code it shows below.`
+              : gt`Finish signing in in your browser.`
     : signedIn
       ? gt`Signed in.`
       : isDiscovering
@@ -101,13 +110,18 @@ export function ProviderAuthenticationSection({
           ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
           : usesCredentials
             ? gt`Connect on ${{ environment: environmentLabel }} to load models.`
-            : gt`Sign in on ${{ environment: environmentLabel }}.`;
+            : // A row named for its host need not name it again.
+              title !== undefined
+              ? gt`Needs sign-in`
+              : gt`Sign in on ${{ environment: environmentLabel }}.`;
   const statusMessage = auth?.phase === "failed" ? auth.message : null;
   const disabled = readOnly || pending || query.error !== null || isDiscovering;
   const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
   const values = draft.id === draftId ? draft.values : {};
   const url =
-    interaction?.type === "browser" || interaction?.type === "deviceCode"
+    interaction?.type === "browser" ||
+    interaction?.type === "deviceCode" ||
+    interaction?.type === "code"
       ? interaction.url
       : auth?.authorizationUrl;
 
@@ -174,9 +188,11 @@ export function ProviderAuthenticationSection({
     setDraft({ id: draftId, values: { ...values, [name]: value } });
   }
 
+  if (stepsOnly && !active && !error && !statusMessage) return null;
+
   return (
     <SettingsRow
-      title={gt`Account`}
+      title={title ?? gt`Account`}
       description={
         signedIn && !active && provider.auth.email?.trim() ? (
           <span>
@@ -205,7 +221,7 @@ export function ProviderAuthenticationSection({
       }
       control={
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {!active && (auth?.methods?.length ?? 0) > 1 ? (
+          {!stepsOnly && !active && (auth?.methods?.length ?? 0) > 1 ? (
             <Select
               value={auth?.methods?.some((method) => method.id === methodId) ? methodId : ""}
               disabled={disabled}
@@ -301,7 +317,10 @@ export function ProviderAuthenticationSection({
               >
                 <T>Cancel</T>
               </Button>
-            ) : !active && !needsExternalSetup && provider.setup?.canAuthenticate !== false ? (
+            ) : !stepsOnly &&
+              !active &&
+              !needsExternalSetup &&
+              provider.setup?.canAuthenticate !== false ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -312,6 +331,7 @@ export function ProviderAuthenticationSection({
                       environmentId,
                       input: {
                         instanceId,
+                        interactionKinds: APP_INTERACTION_KINDS,
                         ...(methodId && auth?.methods?.some((method) => method.id === methodId)
                           ? { methodId }
                           : {}),
@@ -331,7 +351,10 @@ export function ProviderAuthenticationSection({
                       : gt`Sign in`}
               </Button>
             ) : null}
-            {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
+            {!stepsOnly &&
+            !active &&
+            signedIn &&
+            (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
               <Button
                 size="sm"
                 variant="ghost"
@@ -356,6 +379,7 @@ export function ProviderAuthenticationSection({
       {interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||
       interaction?.type === "deviceCode" ||
+      interaction?.type === "code" ||
       (url && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction)) ||
       error ||
       query.error ? (
@@ -426,6 +450,42 @@ export function ProviderAuthenticationSection({
                 />
               </Suspense>
             </div>
+          ) : null}
+          {interaction?.type === "code" ? (
+            <form
+              className="grid gap-2 py-2 text-sm leading-normal"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const value = values.code?.trim();
+                if (!value) return;
+                void send({ type: "code", value }).then((sent) => {
+                  if (sent) setDraft({ id: "", values: {} });
+                });
+              }}
+            >
+              <label className="grid gap-1">
+                {interaction.label}
+                <Input
+                  size="sm"
+                  autoComplete="one-time-code"
+                  spellCheck={false}
+                  placeholder={interaction.format}
+                  value={values.code ?? ""}
+                  disabled={disabled}
+                  maxLength={4_096}
+                  onChange={(event) => updateDraft("code", event.target.value)}
+                />
+              </label>
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                className="w-fit"
+                disabled={disabled || !values.code?.trim()}
+              >
+                <T>Continue</T>
+              </Button>
+            </form>
           ) : null}
           {interaction?.type === "credentials" ? (
             <form

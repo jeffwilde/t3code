@@ -110,6 +110,11 @@ describe("fleetAttention", () => {
       "claudeAgent:version",
     ]);
     expect(item("codex", "version").hosts.map((host) => host.name)).toEqual([...HOSTS]);
+    // A host reports a missing agent as `installed: "false"`, which is no version.
+    expect(item("opencode", "missing").hosts.map((host) => host.version)).toEqual([
+      undefined,
+      undefined,
+    ]);
     for (const entry of items) {
       for (const host of entry.hosts) {
         expect(host.descriptor.subject.environmentId).toBe(host.environmentId);

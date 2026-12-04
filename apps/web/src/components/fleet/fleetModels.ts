@@ -94,7 +94,7 @@ export function startFleetOperation(
   request: FleetOperationRequest,
   hosts?: ReadonlyArray<EnvironmentId>,
 ) {
-  return client.approve(request, hosts).pipe(
+  return client.approve(request, hosts, undefined, coordinator).pipe(
     Effect.flatMap((proof) =>
       client.rpc.startOperation(coordinator, {
         request,
