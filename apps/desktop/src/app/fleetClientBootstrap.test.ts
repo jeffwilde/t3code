@@ -129,6 +129,24 @@ describe("fleet client bootstrap", () => {
     }),
   );
 
+  it("reads Robo settings from an installation that also names keys for other clients", () => {
+    const installed = {
+      ...robo,
+      ownerIdentity: {
+        kind: "robo",
+        config: {
+          ...robo.ownerIdentity.config,
+          jwksUrl: "https://id.example/jwks.json",
+          ownerGrant: { clients: ["fleet-app"], role: "owner", service: "t3:owner" },
+        },
+      },
+    };
+    assert.deepEqual(
+      fleetRoboConfig(installed as Parameters<typeof fleetRoboConfig>[0]),
+      robo.ownerIdentity.config,
+    );
+  });
+
   it.effect("trusts the Nix store and refuses group-writable or unreadable documents", () =>
     Effect.gen(function* () {
       const store = "/nix/store/abc-robocode-installation/fleet-bootstrap.json";

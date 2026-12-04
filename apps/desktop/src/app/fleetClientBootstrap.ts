@@ -6,7 +6,10 @@ import {
   type FleetLiveplaneRef,
 } from "@t3tools/shared/fleet/adapters/liveplane";
 import { applyDiscoveredFleetTargetDocument } from "@t3tools/shared/fleetTopology";
-import { parseFleetRoboConfig, type FleetRoboConfig } from "@t3tools/shared/fleetRoboConfig";
+import {
+  fleetRoboConfigFromValue,
+  type FleetRoboConfig,
+} from "@t3tools/shared/fleet/adapters/robo";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -97,7 +100,13 @@ export function fleetRoboConfig(
 ): FleetRoboConfig | null {
   const identity = bootstrap?.ownerIdentity;
   if (identity?.kind !== "robo" || identity.config === undefined) return null;
-  return parseFleetRoboConfig(JSON.stringify(identity.config));
+  // The installation also names keys other clients use (jwksUrl, ownerGrant); take the three this needs.
+  const config = identity.config as Readonly<Record<string, unknown>>;
+  return fleetRoboConfigFromValue({
+    issuer: config.issuer,
+    clientId: config.clientId,
+    audience: config.audience,
+  });
 }
 
 /** A directory's pinned hosts, as the document `fleet-targets.json` would hold them. */
