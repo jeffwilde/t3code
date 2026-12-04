@@ -25,52 +25,52 @@ class T3NativeControlsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("T3NativeControls")
 
-    // The Robo owner identity. The audience comes from the installation's bootstrap.
+    // The Robo owner identity. Issuer, client and audience come from the installation's bootstrap.
     Function("roboAvailable") { RoboAccounts.AVAILABLE }
 
-    // AccountManager.getAuthToken blocks, so these stay off the main queue.
-    AsyncFunction("roboSignedIn") { audience: String ->
+    // AccountManager.getAuthToken and the web login's refresh block, so these stay off the main queue.
+    AsyncFunction("roboSignedIn") { issuer: String, clientId: String, audience: String ->
       val context = appContext.reactContext ?: error("The app is not active.")
-      RoboAccounts.signedIn(context, audience)
+      RoboAccounts.signedIn(context, RoboConfig(issuer, clientId, audience))
     }
 
-    AsyncFunction("roboAccountName") { audience: String ->
+    AsyncFunction("roboAccountName") { issuer: String, clientId: String, audience: String ->
       val context = appContext.reactContext ?: error("The app is not active.")
-      RoboAccounts.accountName(context, audience)
+      RoboAccounts.accountName(context, RoboConfig(issuer, clientId, audience))
     }
 
-    AsyncFunction("roboAccessToken") { audience: String ->
+    AsyncFunction("roboAccessToken") { issuer: String, clientId: String, audience: String ->
       val context = appContext.reactContext ?: error("The app is not active.")
-      RoboAccounts.accessToken(context, audience)
+      RoboAccounts.accessToken(context, RoboConfig(issuer, clientId, audience))
     }
 
-    AsyncFunction("roboSignIn") { audience: String, promise: Promise ->
+    AsyncFunction("roboSignIn") { issuer: String, clientId: String, audience: String, promise: Promise ->
       val activity = appContext.currentActivity
       if (activity == null) {
         promise.reject("E_UNAVAILABLE", "The app is not active.", null)
         return@AsyncFunction
       }
-      RoboAccounts.signIn(activity, audience) { result ->
+      RoboAccounts.signIn(activity, RoboConfig(issuer, clientId, audience)) { result ->
         result.fold(
           onSuccess = { promise.resolve() },
           onFailure = { error ->
-            promise.reject("E_ROBO_SIGN_IN", error.message ?: "Sign-in did not finish.", error)
+            promise.reject("E_ROBO_SIGN_IN", RoboAccounts.reason(error), error)
           },
         )
       }
     }.runOnQueue(Queues.MAIN)
 
-    AsyncFunction("roboSignOut") { audience: String, promise: Promise ->
+    AsyncFunction("roboSignOut") { issuer: String, clientId: String, audience: String, promise: Promise ->
       val activity = appContext.currentActivity
       if (activity == null) {
         promise.reject("E_UNAVAILABLE", "The app is not active.", null)
         return@AsyncFunction
       }
-      RoboAccounts.signOut(activity, audience) { result ->
+      RoboAccounts.signOut(activity, RoboConfig(issuer, clientId, audience)) { result ->
         result.fold(
           onSuccess = { promise.resolve() },
           onFailure = { error ->
-            promise.reject("E_ROBO_SIGN_OUT", error.message ?: "Sign-out did not finish.", error)
+            promise.reject("E_ROBO_SIGN_OUT", RoboAccounts.reason(error), error)
           },
         )
       }

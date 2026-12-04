@@ -1,5 +1,6 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT } from "gt-react-native";
+import { Button } from "../../components/ui/Button";
 import { ListRow } from "../../components/ui/ListRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -24,16 +25,13 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
+import { isFleetBuild } from "./fleetBuild";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { CloudEnvironmentRows } from "./CloudEnvironmentRows";
-import {
-  autoConnectReport,
-  devAutoConnectAttemptAtom,
-  pairingLinksAllowed,
-} from "./devAutoConnect";
+import { autoConnectReport, devAutoConnectAttemptAtom } from "./devAutoConnect";
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { splitEnvironmentSections } from "./environmentSections";
 import { leaveSettingsPage } from "../settings/settings-navigation";
@@ -53,8 +51,9 @@ export function ConnectionsNewRouteScreen({
   route,
 }: StaticScreenProps<ConnectionsNewRouteParams | undefined>) {
   const params = route.params ?? {};
-  // Store builds ignore the prefill so a link can never supply an attacker-chosen host and token.
-  const routePairingUrl = pairingLinksAllowed() ? (params.pairingUrl?.trim() ?? "") : "";
+  // A link only fills in the form, where the host shows before the person connects to it. Only
+  // development builds connect from the link itself (devAutoConnect).
+  const routePairingUrl = params.pairingUrl?.trim() ?? "";
   const known = useAtomValue(linkedEnvironmentPrefillAtom);
   const linked = known !== null && known.environmentId === params.linked ? known : null;
   // A new prefill link replaces whatever the form held.
@@ -83,6 +82,7 @@ function PairingForm({
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [initialPairing] = useState(() => parsePairingUrl(routePairingUrl || connectionPairingUrl));
+  const fromLink = routePairingUrl.length > 0 && initialPairing.code.length > 0;
   const [hostInput, setHostInput] = useState(linked?.host ?? initialPairing.host);
   const [codeInput, setCodeInput] = useState(initialPairing.code);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -200,12 +200,20 @@ function PairingForm({
 
   return (
     <SettingsScreen
-      title={linked ? gt`Connect to ${{ environment: linked.label }}` : gt`Add environment`}
+      title={
+        linked
+          ? gt`Connect to ${{ environment: linked.label }}`
+          : isFleetBuild()
+            ? gt`Add host`
+            : gt`Add environment`
+      }
       actions={[
         {
           accessibilityLabel: connecting
             ? gt({ context: "connection status" })`Connecting`
-            : gt`Add environment`,
+            : isFleetBuild()
+              ? gt`Add host`
+              : gt`Add environment`,
           loading: connecting,
           icon: "checkmark",
           tintColor: headerIconColor,
@@ -230,17 +238,20 @@ function PairingForm({
         }}
       >
         <View collapsable={false} className="gap-6.5">
-          <PairingScanCard
-            cameraActive={cameraPermission?.granted === true && screenFocused && !scanComplete}
-            onScan={handleQrScan}
-            onScanPress={() => {
-              void handleScanPress();
-            }}
-          />
+          {/* A pair link already filled the form; what is left is to confirm the host. */}
+          {fromLink ? null : (
+            <PairingScanCard
+              cameraActive={cameraPermission?.granted === true && screenFocused && !scanComplete}
+              onScan={handleQrScan}
+              onScanPress={() => {
+                void handleScanPress();
+              }}
+            />
+          )}
 
           <View collapsable={false} className="gap-2">
             <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
-              <T>Or enter it</T>
+              {fromLink ? <T>From your link</T> : <T>Or enter it</T>}
             </Text>
             <View
               collapsable={false}
@@ -278,9 +289,22 @@ function PairingForm({
               {pairingConnectionError ??
                 (linked
                   ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
-                  : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
+                  : isFleetBuild()
+                    ? gt`For a host on your local network or tailnet that your Robo account does not connect.`
+                    : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
             </Text>
           </View>
+
+          {fromLink ? (
+            <Button
+              fullWidth
+              tone="primary"
+              label={isFleetBuild() ? gt`Add host` : gt`Add environment`}
+              loading={connecting}
+              disabled={connectDisabled}
+              onPress={() => void handleSubmit()}
+            />
+          ) : null}
 
           {hasCloudPublicConfig() ? <T3ConnectSection /> : null}
         </View>
@@ -374,8 +398,10 @@ function PairingScanCard(props: {
             </>
           )}
         </View>
-        <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
-          {gt`Scan the code from ${{ command: "t3 pair" }} or desktop Connections settings`}
+        <Text className={cn("px-4 text-center text-sm", light ? "text-black/70" : "text-white/80")}>
+          {isFleetBuild()
+            ? gt`Scan the pairing code from the host. In RoboCode there, open Settings → Sharing & access.`
+            : gt`Scan the code from ${{ command: "t3 pair" }} or desktop Connections settings`}
         </Text>
       </View>
     </Pressable>

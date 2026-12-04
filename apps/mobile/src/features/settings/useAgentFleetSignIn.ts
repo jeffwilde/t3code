@@ -24,6 +24,7 @@ import { phoneFleetRpc } from "../connection/fleetClient";
 import type { useFleet } from "../connection/useFleetView";
 import type { useFleetOperationStarter } from "./FleetOperations";
 import { PHONE_INTERACTION_KINDS } from "./providerSignInMethods";
+import { openSignInPageWhenReady } from "./signInPageAutoOpen";
 
 export type AgentFleetSignIn =
   /** The fleet, or the coordinator's sign-in methods, are still loading. */
@@ -189,6 +190,7 @@ export function useAgentFleetSignIn(input: {
         input: { instanceId, methodId: plan.method.id, interactionKinds: PHONE_INTERACTION_KINDS },
       });
       if (started._tag === "Success") {
+        openSignInPageWhenReady(started.value.flowId);
         shareWhenDone(started.value.flowId);
         return;
       }

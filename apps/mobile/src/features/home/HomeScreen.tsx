@@ -48,7 +48,8 @@ import {
   deriveCenteredContentHorizontalPadding,
 } from "../../lib/layout";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { FleetSignInOffer } from "../connection/FleetSignInOffer";
+import { FleetSignInOffer, fleetEntry } from "../connection/FleetSignInOffer";
+import { isFleetBuild } from "../connection/fleetBuild";
 import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import type { WorkspaceEnvironment, WorkspaceState } from "../../state/workspaceModel";
 import type { SavedRemoteConnection } from "../../lib/connection";
@@ -655,7 +656,12 @@ export function HomeScreen(props: HomeScreenProps) {
       ? null
       : (props.savedConnectionsById[props.selectedEnvironmentId]?.environmentLabel ??
         "this environment");
-  const emptyState = deriveHomeEmptyState(props.catalogState, props.projects.length, m);
+  const emptyState = deriveHomeEmptyState(
+    props.catalogState,
+    props.projects.length,
+    m,
+    fleetEntry(),
+  );
 
   if (!hasAnyThreads) {
     return (
@@ -675,25 +681,33 @@ export function HomeScreen(props: HomeScreenProps) {
             }}
           >
             <View className="w-full max-w-[430px]">
-              <EmptyState
-                title={emptyState.title}
-                detail={emptyState.detail}
-                actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
-                onAction={emptyState.showsAddEnvironment ? props.onAddConnection : undefined}
-                action={
-                  Platform.OS === "android" && emptyState.showsAddEnvironment ? (
-                    <FloatingActionButton
-                      label={gt`Add environment`}
-                      icon="plus"
-                      variant="extended"
-                      tone="primary"
-                      onPress={props.onAddConnection}
-                    />
-                  ) : undefined
-                }
-                variant="plain"
-              />
-              {emptyState.showsAddEnvironment ? <FleetSignInOffer /> : null}
+              {isFleetBuild() ? (
+                <>
+                  <EmptyState title={emptyState.title} detail={emptyState.detail} variant="plain" />
+                  {emptyState.showsAddEnvironment ? (
+                    <FleetSignInOffer onAddHost={props.onAddConnection} />
+                  ) : null}
+                </>
+              ) : (
+                <EmptyState
+                  title={emptyState.title}
+                  detail={emptyState.detail}
+                  actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
+                  onAction={emptyState.showsAddEnvironment ? props.onAddConnection : undefined}
+                  action={
+                    Platform.OS === "android" && emptyState.showsAddEnvironment ? (
+                      <FloatingActionButton
+                        label={gt`Add environment`}
+                        icon="plus"
+                        variant="extended"
+                        tone="primary"
+                        onPress={props.onAddConnection}
+                      />
+                    ) : undefined
+                  }
+                  variant="plain"
+                />
+              )}
               {emptyState.loading ? (
                 <View className="mt-4 items-center">
                   <AppActivityIndicator colorClassName="accent-icon-muted" />

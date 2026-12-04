@@ -184,6 +184,73 @@ describe("owner approvals", () => {
     }),
   );
 
+  it.effect("shares a sign-in on a phone runtime, whose crypto is only the app's polyfill", () =>
+    Effect.gen(function* () {
+      // The phone's key lives in the platform keystore, so signing needs no Web Crypto.
+      const { privateKey, publicKey } = NodeCrypto.generateKeyPairSync("ec", {
+        namedCurve: "P-256",
+      });
+      const jwk = publicKey.export({ format: "jwk" });
+      const phoneKey: FleetDeviceKey = {
+        jwk: { kty: "EC", crv: "P-256", x: jwk.x!, y: jwk.y! },
+        signBytes: async (input) =>
+          new Uint8Array(
+            NodeCrypto.sign("sha256", input, { key: privateKey, dsaEncoding: "ieee-p1363" }),
+          ),
+      };
+      const { rpc } = stubRpc({
+        record: {
+          providers: [
+            {
+              instanceId: CLAUDE,
+              driver: "claudeAgent",
+              enabled: true,
+              installed: true,
+              auth: { status: "authenticated", scope: "fleet-replicable", keyFingerprint: "fp-1" },
+            },
+          ] as unknown as FleetHostRecord["providers"],
+        },
+      });
+      const approve = makeOwnerApprove({
+        rpc,
+        approver: Effect.succeed(makeFleetApprover(phoneKey)),
+        coordinator: () => ALPHA,
+      });
+      const share = approve(
+        { kind: "credential.propagate", instanceId: CLAUDE, methodId: "oauth" },
+        undefined,
+      );
+      const native = Object.getOwnPropertyDescriptor(globalThis, "crypto")!;
+      const withCrypto = <A, E>(value: unknown, effect: Effect.Effect<A, E>) =>
+        Effect.acquireUseRelease(
+          Effect.sync(() =>
+            Object.defineProperty(globalThis, "crypto", { value, configurable: true }),
+          ),
+          () => effect,
+          () => Effect.sync(() => Object.defineProperty(globalThis, "crypto", native)),
+        );
+      // Hermes: no crypto at all. This is the "getRandomValues of undefined" the phone showed.
+      const bare = yield* Effect.exit(
+        withCrypto(
+          undefined,
+          Effect.suspend(() => share),
+        ),
+      );
+      expect(bare._tag).toBe("Failure");
+      // What apps/mobile's crypto-polyfill installs, and nothing else.
+      const polyfill = {
+        getRandomValues: <T extends ArrayBufferView>(array: T) =>
+          NodeCrypto.getRandomValues(array as never) as T,
+        randomUUID: () => NodeCrypto.randomUUID(),
+      };
+      const proof = yield* withCrypto(
+        polyfill,
+        Effect.suspend(() => share),
+      );
+      expect(verify(proof.approval).ok).toBe(true);
+    }),
+  );
+
   it.effect("refuses to share a sign-in the coordinator does not hold", () =>
     Effect.gen(function* () {
       const key = yield* Effect.promise(webCryptoKey);

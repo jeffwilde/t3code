@@ -1,10 +1,12 @@
-import type {
-  EnvironmentId,
-  FleetHostProvider,
-  FleetHostRecord,
-  ProviderInstanceConfig,
-  RepairDescriptor,
-  ServerProvider,
+import {
+  isRegistryMistralVibeConfig,
+  PROVIDER_DISPLAY_NAMES,
+  type EnvironmentId,
+  type FleetHostProvider,
+  type FleetHostRecord,
+  type ProviderInstanceConfig,
+  type RepairDescriptor,
+  type ServerProvider,
 } from "@t3tools/contracts";
 
 import { fleetViewModel, type FleetViewModel } from "./index.ts";
@@ -23,12 +25,26 @@ export function isRegistryMistralVibe(
   provider: Pick<ServerProvider, "driver" | "instanceId">,
   providerInstances: Readonly<Record<string, ProviderInstanceConfig>> | undefined,
 ): boolean {
-  if (provider.driver !== "acpRegistry") return false;
-  const config = providerInstances?.[provider.instanceId]?.config;
   return (
-    typeof config === "object" &&
-    config !== null &&
-    (config as { agentId?: unknown }).agentId === "mistral-vibe"
+    provider.driver === "acpRegistry" &&
+    isRegistryMistralVibeConfig(providerInstances?.[provider.instanceId]?.config)
+  );
+}
+
+/**
+ * Where a host's settings are not at hand (its record, or an older host), a registry agent is told
+ * apart by its name: one named like a dedicated driver the same host runs is that agent again.
+ */
+function duplicatesDedicatedDriver(
+  provider: FleetHostProvider,
+  providers: ReadonlyArray<FleetHostProvider>,
+): boolean {
+  if (provider.driver !== "acpRegistry" || !provider.displayName) return false;
+  const name = provider.displayName.trim().toLowerCase();
+  return providers.some(
+    (other) =>
+      other.driver !== "acpRegistry" &&
+      PROVIDER_DISPLAY_NAMES[other.driver]?.toLowerCase() === name,
   );
 }
 
@@ -78,8 +94,14 @@ export function liveFleetView(
 ): FleetViewModel {
   const records = view.hosts.flatMap(({ member, record }) => {
     const host = live(member.environmentId);
-    if (host === undefined) return record === undefined ? [] : [record];
-    const providers = host.providers
+    if (host === undefined) {
+      if (record === undefined) return [];
+      const providers = record.providers.filter(
+        (provider) => !duplicatesDedicatedDriver(provider, record.providers),
+      );
+      return [{ ...record, providers } satisfies FleetHostRecord];
+    }
+    const snapshots = host.providers
       .filter((provider) => !isRegistryMistralVibe(provider, host.providerInstances))
       .map((provider) =>
         fromSnapshot(
@@ -88,6 +110,9 @@ export function liveFleetView(
         ),
       );
     if (record === undefined) return [];
+    const providers = snapshots.filter(
+      (provider) => !duplicatesDedicatedDriver(provider, snapshots),
+    );
     return [{ ...record, providers } satisfies FleetHostRecord];
   });
   return fleetViewModel(

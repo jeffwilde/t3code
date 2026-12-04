@@ -22,6 +22,21 @@ export function officialAcpRegistryIconUrlForAgentId(
   return `https://${ACP_REGISTRY_CDN_HOSTNAME}/registry/v1/latest/${agentId}.svg`;
 }
 
+/**
+ * Whether a registry instance's settings run Mistral Vibe, by registry id or by a local `vibe-acp`
+ * command. The dedicated Mistral driver is that agent, so such an instance is not a second one.
+ */
+export function isRegistryMistralVibeConfig(config: unknown): boolean {
+  if (typeof config !== "object" || config === null) return false;
+  const { agentId, source, commandPath } = config as Record<string, unknown>;
+  if (agentId === "mistral-vibe") return true;
+  return (
+    source === "local" &&
+    typeof commandPath === "string" &&
+    /^(?:mistral-)?vibe(?:-acp)?(\.exe|\.cmd)?$/i.test(commandPath.split(/[\\/]/).pop() ?? "")
+  );
+}
+
 export function resolveOfficialAcpRegistryIconUrl(icon: string | null | undefined): string | null {
   if (!icon) return null;
   try {

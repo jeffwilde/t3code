@@ -8,6 +8,7 @@ import {
   FILE_PATH_LINK_PARAM,
   findLinkedRoute,
   findStackRoute,
+  pairLinkPath,
   presentIncomingThreadUrl,
   restoreDraftLinkState,
   shouldHandleAppLink,
@@ -258,5 +259,28 @@ describe("findStackRoute", () => {
     ]);
     expect(findStackRoute(root, "NewTaskProject")?.routeKey).toBe("second");
     expect(findStackRoute(root, "Thread")).toBeUndefined();
+  });
+});
+
+describe("pair links", () => {
+  const pairingUrl = "https://apex.example.ts.net/pair#token=pairing-token";
+
+  // connections/new is the pairing form's path in Stack.tsx; anything unmatched is Route not found.
+  it.each(["pair", "/pair", "pair/"])("opens the pairing form for %s", (path) => {
+    const link = `${path}?${new URLSearchParams({ pairingUrl })}`;
+    const target = new URL(pairLinkPath(link), "robocode://app/");
+    expect(target.pathname).toBe("/connections/new");
+    expect(target.searchParams.get("pairingUrl")).toBe(pairingUrl);
+  });
+
+  it("drops everything but the pairing URL, so a link cannot ask to connect by itself", () => {
+    expect(pairLinkPath(`pair?${new URLSearchParams({ pairingUrl, autoConnect: "1" })}`)).toBe(
+      `connections/new?${new URLSearchParams({ pairingUrl })}`,
+    );
+    expect(pairLinkPath("pair")).toBe("connections/new");
+  });
+
+  it.each(["pairing", "threads/pair", "settings?x=pair"])("leaves %s alone", (path) => {
+    expect(pairLinkPath(path)).toBe(path);
   });
 });

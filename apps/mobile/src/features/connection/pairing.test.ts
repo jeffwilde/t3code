@@ -38,6 +38,14 @@ describe("buildPairingUrl", () => {
 });
 
 describe("extractPairingUrlFromQrPayload", () => {
+  it("unwraps the robocode:// pair link a fleet server prints", () => {
+    expect(
+      extractPairingUrlFromQrPayload(
+        "robocode://pair?pairingUrl=https%3A%2F%2Fapex.example.ts.net%2Fpair%23token%3Dpairing-token",
+      ),
+    ).toBe("https://apex.example.ts.net/pair#token=pairing-token");
+  });
+
   it("unwraps mobile deep links that carry an encoded pairing url", () => {
     expect(
       extractPairingUrlFromQrPayload(

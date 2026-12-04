@@ -3,14 +3,23 @@ import { requireOptionalNativeModule } from "expo";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
+type ConfigArgs = [issuer: string, clientId: string, audience: string];
+
+/** Robo Auth when it is installed; otherwise the app's own browser sign-in, so always present on Android. */
 interface RoboAccountControls {
   roboAvailable(): boolean;
-  roboSignedIn(audience: string): Promise<boolean>;
-  roboSignIn(audience: string): Promise<void>;
-  roboAccountName(audience: string): Promise<string | null>;
-  roboAccessToken(audience: string): Promise<string>;
-  roboSignOut(audience: string): Promise<void>;
+  roboSignedIn(...config: ConfigArgs): Promise<boolean>;
+  roboSignIn(...config: ConfigArgs): Promise<void>;
+  roboAccountName(...config: ConfigArgs): Promise<string | null>;
+  roboAccessToken(...config: ConfigArgs): Promise<string>;
+  roboSignOut(...config: ConfigArgs): Promise<void>;
 }
+
+const args = (config: FleetRoboConfig): ConfigArgs => [
+  config.issuer,
+  config.clientId,
+  config.audience,
+];
 
 function controls(): RoboAccountControls | null {
   if (Platform.OS !== "android") return null;
@@ -52,7 +61,7 @@ export function useRoboAccount(): RoboAccountState {
   return useSyncExternalStore(subscribe, roboAccountState, roboAccountState);
 }
 
-/** Ask the authenticator whether this device has a Robo account, and publish the answer. */
+/** Ask whether this device is signed in to Robo, and publish the answer. */
 export async function refreshRoboAccount(config: FleetRoboConfig): Promise<RoboAccountState> {
   const native = controls();
   if (native === null) {
@@ -60,8 +69,8 @@ export async function refreshRoboAccount(config: FleetRoboConfig): Promise<RoboA
     return state;
   }
   try {
-    const signedIn = await native.roboSignedIn(config.audience);
-    const name = signedIn ? await native.roboAccountName(config.audience).catch(() => null) : null;
+    const signedIn = await native.roboSignedIn(...args(config));
+    const name = signedIn ? await native.roboAccountName(...args(config)).catch(() => null) : null;
     publish({ phase: signedIn ? "signed-in" : "signed-out", name });
   } catch {
     publish({ phase: "signed-out", name: null });
@@ -69,19 +78,25 @@ export async function refreshRoboAccount(config: FleetRoboConfig): Promise<RoboA
   return state;
 }
 
-/** Shows the Robo Auth sign-in. Rejects when it did not finish. */
+/**
+ * Signs in through Robo Auth, or the browser where Robo Auth is not installed. Rejects with the
+ * reason the sign-in did not finish.
+ */
 export async function signInToRobo(config: FleetRoboConfig): Promise<void> {
   const native = controls();
   if (native === null) throw new Error("Robo sign-in is not available in this build.");
-  await native.roboSignIn(config.audience);
-  await refreshRoboAccount(config);
+  try {
+    await native.roboSignIn(...args(config));
+  } finally {
+    await refreshRoboAccount(config);
+  }
 }
 
 /** Removes the Robo account from this device. Saved hosts and conversations stay. */
 export async function signOutOfRobo(config: FleetRoboConfig): Promise<void> {
   const native = controls();
   if (native === null) return;
-  await native.roboSignOut(config.audience);
+  await native.roboSignOut(...args(config));
   await refreshRoboAccount(config);
 }
 
@@ -90,7 +105,7 @@ export async function roboAccessToken(config: FleetRoboConfig): Promise<string |
   const native = controls();
   if (native === null) return null;
   try {
-    const token = await native.roboAccessToken(config.audience);
+    const token = await native.roboAccessToken(...args(config));
     return token.length >= 20 && !/\s/.test(token) ? token : null;
   } catch {
     return null;

@@ -295,6 +295,7 @@ vi.mock("../terminal/NativeTerminalSurface", () => ({
 
 import { SettingsAgentDetailRouteScreen } from "./SettingsAgentDetailRouteScreen.tsx";
 import { SettingsProviderAccountsRouteScreen } from "./SettingsProviderAccountsRouteScreen.tsx";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 
 const USER_CODE = "TEST-CODE";
 const PAGE = "https://auth.openai.com/activate";
@@ -583,6 +584,58 @@ describe("Android host sign-in", () => {
     expect(screen.container.textContent).not.toContain("Return to sign-in");
     expect(mocks.inputs).toEqual([]);
     expect(mocks.commands.respond).not.toHaveBeenCalled();
+    await screen.unmount();
+  });
+
+  it("opens the provider's sign-in page once the host returns it, and keeps the button", async () => {
+    const claude = provider({ instanceId: "claude-fleet", driver: "claudeAgent" });
+    mocks.targets = [target("nix-host", "Nix host")];
+    mocks.providers = new Map([["nix-host", [claude]]]);
+    const methods = [
+      {
+        id: "claude-browser",
+        name: "Sign in with Claude",
+        description: null,
+        type: "agent" as const,
+        remoteCapable: true,
+        preferred: true,
+      },
+    ];
+    mocks.auth.set("claude-fleet", auth({ instanceId: "claude-fleet", methods }));
+    const opened = vi.mocked(tryOpenExternalUrl);
+    opened.mockClear();
+    const screen = await renderScreen("claudeAgent");
+    await act(async () => {
+      button(screen.container, "Sign in to Claude").dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+    });
+    expect(opened).not.toHaveBeenCalled();
+    const page = "https://claude.ai/oauth/authorize?state=fixture";
+    mocks.auth.set(
+      "claude-fleet",
+      auth({
+        instanceId: "claude-fleet",
+        phase: "waiting",
+        flowId: "flow-1",
+        methods,
+        interaction: {
+          type: "browser",
+          id: "interaction-browser",
+          url: page,
+          requiresConsent: false,
+        },
+      }),
+    );
+    await screen.rerender();
+    await screen.rerender();
+    expect(opened.mock.calls).toEqual([[page, "provider-auth"]]);
+    await act(async () => {
+      button(screen.container, "Open sign-in page").dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+    });
+    expect(opened).toHaveBeenCalledTimes(2);
     await screen.unmount();
   });
 

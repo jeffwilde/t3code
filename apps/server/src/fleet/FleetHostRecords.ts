@@ -5,7 +5,12 @@
  *
  * @module FleetHostRecords
  */
-import { FleetError, type EnvironmentId, type FleetHostRecord } from "@t3tools/contracts";
+import {
+  FleetError,
+  isRegistryMistralVibeConfig,
+  type EnvironmentId,
+  type FleetHostRecord,
+} from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -13,6 +18,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as InstallationService from "../installation/InstallationService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as FleetChangePolicyStore from "./FleetChangePolicyStore.ts";
@@ -41,12 +47,22 @@ export const make = Effect.gen(function* () {
   const transport = yield* FleetTransport.FleetTransport;
   const { identity } = yield* FleetHostKeys.FleetHostKeys;
   const credentials = yield* FleetCredentials.FleetCredentials;
+  const settings = yield* ServerSettings.ServerSettingsService;
 
   const own = Effect.gen(function* () {
     const descriptor = yield* environment.getDescriptor;
     const snapshot = yield* installation.read;
     const policy = yield* policies.effective;
-    const list = yield* providers.getProviders;
+    const instances = yield* settings.getSettings.pipe(
+      Effect.map((current) => current.providerInstances),
+      Effect.orElseSucceed(() => ({})),
+    );
+    // The registry's Mistral Vibe is the dedicated Mistral agent again; the fleet sees that one.
+    const list = (yield* providers.getProviders).filter(
+      (provider) =>
+        provider.driver !== "acpRegistry" ||
+        !isRegistryMistralVibeConfig(instances[provider.instanceId]?.config),
+    );
     // A signed-in agent whose sign-in the fleet shares says how, and which credential it holds.
     const shared = Effect.fn("FleetHostRecords.shared")(function* (
       provider: (typeof list)[number],

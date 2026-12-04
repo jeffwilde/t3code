@@ -2933,6 +2933,7 @@
   "8ee2e862425d3ee4": [["agent"], " n’est pas connecté"],
   "17e4e943c7187d7c": ["Sur ", ["hosts"]],
   "ef6e6205d9c73535": "Se connecter",
+  "1f0a7658ff3aebaa": ["Connecté sur ", ["signedIn"], "."],
   "d2ce5c7fd47361ab": [["hosts"], ". Connecté sur ", ["signedIn"], "."],
   "19c060a306b92037": "Partager la connexion",
   "b7b9ee4d3b50973d": [

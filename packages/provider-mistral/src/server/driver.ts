@@ -30,6 +30,7 @@ import {
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { type MistralAdapterV2DriverEnv, makeMistralAdapterV2Driver } from "./adapter.ts";
 import { buildInitialMistralProviderSnapshot, checkMistralProviderStatus } from "./status.ts";
+import { forgetVibeAuthStatus } from "./vibeAuthProbe.ts";
 import { makeStudioKeyStore } from "./studioKey.ts";
 import { makeVibeSubscriptionAuth } from "./vibeSignIn.ts";
 
@@ -147,7 +148,10 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       instanceId,
       command: effectiveConfig.binaryPath || "vibe-acp",
       environment: processEnv,
-      onChanged: snapshot.refresh.pipe(Effect.asVoid),
+      onChanged: Effect.sync(forgetVibeAuthStatus).pipe(
+        Effect.andThen(snapshot.refresh),
+        Effect.asVoid,
+      ),
       studio,
       vibeHome: { environment: processEnv, homeDirectory },
     }).pipe(

@@ -2939,6 +2939,7 @@
   "8ee2e862425d3ee4": [["agent"], " ist nicht angemeldet"],
   "17e4e943c7187d7c": ["Auf ", ["hosts"]],
   "ef6e6205d9c73535": "Anmelden",
+  "1f0a7658ff3aebaa": ["Angemeldet auf ", ["signedIn"], "."],
   "d2ce5c7fd47361ab": [["hosts"], ". Angemeldet auf ", ["signedIn"], "."],
   "19c060a306b92037": "Anmeldung teilen",
   "b7b9ee4d3b50973d": [

@@ -1,6 +1,9 @@
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+
+/** How a fleet build's empty app is entered: Robo sign-in, or only adding hosts by hand. */
+export type FleetEntry = "robo" | "hosts" | null;
 import { isWorkspaceCatalogPending, type WorkspaceState } from "../../state/workspaceModel";
 
 export interface HomeEmptyState {
@@ -10,12 +13,31 @@ export interface HomeEmptyState {
   readonly showsAddEnvironment: boolean;
 }
 
+/** What an app with no host says in a fleet build. */
+export function fleetEmptyCopy(
+  resolve: MessageResolver,
+  fleet: Exclude<FleetEntry, null>,
+): { readonly title: string; readonly detail: string } {
+  return {
+    title: resolve(msg("No hosts connected")),
+    detail:
+      fleet === "robo"
+        ? resolve(msg("Sign in once to connect every host in your fleet."))
+        : resolve(msg("Add a host to load projects and start coding sessions.")),
+  };
+}
+
+/** A fleet build talks about hosts, and leads with signing in rather than adding one by hand. */
 export function deriveHomeEmptyState(
   catalogState: WorkspaceState,
   projectCount: number,
   resolve: MessageResolver = m,
+  fleet: FleetEntry = null,
 ): HomeEmptyState {
-  const emptyState = deriveEmptyState(catalogState, projectCount, resolve);
+  const emptyState =
+    fleet !== null && !catalogState.isLoadingConnections && !catalogState.hasConnections
+      ? { ...fleetEmptyCopy(resolve, fleet), loading: false }
+      : deriveEmptyState(catalogState, projectCount, resolve);
   return {
     ...emptyState,
     showsAddEnvironment: !emptyState.loading && !catalogState.hasReadyEnvironment,

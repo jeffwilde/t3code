@@ -34,10 +34,6 @@ android {
         if (roboAccountClientAvailable) {
           srcDir(roboAccountClientSource)
           srcDir("src/robo/kotlin")
-          // Web login is excluded: this app asks the installed Robo Auth app for a token.
-          exclude("**/RoboWebLogin.kt")
-          exclude("**/RoboSignIn.kt")
-          exclude("**/WebFlow.kt")
         } else {
           srcDir("src/roboUnavailable/kotlin")
         }

@@ -28,6 +28,19 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
 const CLOUD_ONLY_LINK_PATH =
   /^[a-z][\w+.-]*:\/*(?:[^/]*\/--\/)?(?:connect-onboarding|settings\/(?:auth|waitlist))\/*$/i;
 
+/**
+ * `t3 pair` prints `<scheme>://pair?pairingUrl=…`. That opens the pairing form with the URL filled
+ * in; the person still confirms the host before anything connects.
+ */
+export function pairLinkPath(path: string): string {
+  const match = /^\/*pair\/*(?:\?([^#]*))?(?:#.*)?$/.exec(path);
+  if (!match) return path;
+  const pairingUrl = new URLSearchParams(match[1] ?? "").get("pairingUrl")?.trim() ?? "";
+  return pairingUrl.length > 0
+    ? `connections/new?${new URLSearchParams({ pairingUrl }).toString()}`
+    : "connections/new";
+}
+
 /** A thread this app's route table claims becomes an in-app thread URL. Other links stay as written. */
 export function presentIncomingThreadUrl(
   url: string,

@@ -17,7 +17,11 @@ import {
   type FleetHostAttachState,
 } from "../connection/fleetAttachKick";
 import { installationFleetAdapters } from "../connection/fleetBootstrap";
-import { useFleetSignIn } from "../connection/FleetSignInOffer";
+import {
+  roboFailureReason,
+  useFleetSignIn,
+  useRoboFailureText,
+} from "../connection/FleetSignInOffer";
 import { hostsOnOtherVersions } from "../connection/fleetView";
 import { signOutOfRobo, useRoboAccount } from "../connection/roboAccount";
 import type { useFleet } from "../connection/useFleetView";
@@ -41,8 +45,10 @@ export function FleetAccountSection({
   const account = useRoboAccount();
   const report = useFleetAttachReport();
   const { savedConnectionsById } = useSavedRemoteConnections();
-  const { signIn, signingIn, failed } = useFleetSignIn(robo);
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  const { signIn, signingIn, failure } = useFleetSignIn(robo);
+  const failureText = useRoboFailureText(failure);
+  // null: no failure; "": a failure that gave no reason.
+  const [signOutFailure, setSignOutFailure] = useState<string | null>(null);
   if (robo === null) return null;
 
   const signOut = () =>
@@ -52,9 +58,11 @@ export function FleetAccountSection({
       confirmText: gt`Sign out`,
       destructive: true,
       onConfirm: () => {
-        setSignOutFailed(false);
+        setSignOutFailure(null);
         cancelFleetAttach();
-        signOutOfRobo(robo).catch(() => setSignOutFailed(true));
+        signOutOfRobo(robo).catch((error: unknown) =>
+          setSignOutFailure(roboFailureReason(error) ?? ""),
+        );
       },
     });
 
@@ -116,14 +124,16 @@ export function FleetAccountSection({
             onPress={signIn}
           />
         )}
-        {failed ? (
+        {failureText !== null ? (
           <Text accessibilityRole="alert" className="p-4 text-sm text-danger-foreground">
-            {gt`Sign-in did not finish. Try again.`}
+            {failureText}
           </Text>
         ) : null}
-        {signOutFailed ? (
+        {signOutFailure !== null ? (
           <Text accessibilityRole="alert" className="p-4 text-sm text-danger-foreground">
-            {gt`Sign-out did not finish. Try again.`}
+            {signOutFailure.length > 0
+              ? gt`Sign-out did not finish: ${{ reason: signOutFailure }}`
+              : gt`Sign-out did not finish. Try again.`}
           </Text>
         ) : null}
       </SettingsSection>

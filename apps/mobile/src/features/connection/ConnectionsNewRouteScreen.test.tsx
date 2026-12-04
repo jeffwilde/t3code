@@ -43,6 +43,11 @@ vi.mock("expo-haptics", () => ({
   NotificationFeedbackType: { Success: "success", Error: "error" },
 }));
 vi.mock("../../components/ui/ListRow", () => ({ ListRow: () => null }));
+vi.mock("../../components/ui/Button", () => ({
+  Button: (props: { label: string; onPress?: () => void }) => (
+    <button onClick={props.onPress}>{props.label}</button>
+  ),
+}));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/AppText", () => ({
@@ -152,6 +157,39 @@ it("splits a pasted pairing link and preserves the code during address edits", (
       expect(address.value).toBe(value);
       expect(code.value).toBe("replacement-code");
     }
+  } finally {
+    act(() => root.unmount());
+  }
+});
+
+it("fills the form from a pair link in a store build and leaves connecting to the person", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("__DEV__", false);
+  harness.pendingConnectionError = null;
+  harness.connectPress.mockClear();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    act(() =>
+      root.render(
+        <ConnectionsNewRouteScreen
+          route={{
+            params: { pairingUrl: "https://apex.example.ts.net:8445/pair#token=PAIRCODE123" },
+          }}
+        />,
+      ),
+    );
+    const address = container.querySelector<HTMLInputElement>('input[aria-label="Address"]')!;
+    const code = container.querySelector<HTMLInputElement>('input[aria-label="Code"]')!;
+    expect(address.value).toBe("https://apex.example.ts.net:8445");
+    expect(code.value).toBe("PAIRCODE123");
+    // The link already did the scanning; the form asks only to confirm.
+    expect(container.textContent).not.toContain("Tap to scan");
+    expect(container.textContent).toContain("From your link");
+    expect(harness.connectPress).not.toHaveBeenCalled();
+    expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toContain(
+      "Add environment",
+    );
   } finally {
     act(() => root.unmount());
   }

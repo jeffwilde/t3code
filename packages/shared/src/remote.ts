@@ -9,7 +9,27 @@ const HOSTED_PAIRING_LABEL_PARAM = "label";
 const PAIRING_APP_LINK_PARAM = "pairingUrl";
 const APP_LINK_PROTOCOL = /^(?:t3code(?:-[a-z]+)?|robocode):$/;
 
-const pairingAppScheme = (): string => bakedLinkRouterConfig()?.scheme ?? "t3code";
+declare const __T3CODE_FLEET_PRIVATE__: boolean | undefined;
+const SCHEME = /^[a-z][a-z0-9+.-]*$/;
+
+/** The configured link scheme where a host process sets one (T3CODE_LINK_ROUTER_SCHEME). */
+const runtimeLinkScheme = (): string | undefined => {
+  const value = (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process?.env?.T3CODE_LINK_ROUTER_SCHEME?.trim();
+  return value && SCHEME.test(value) ? value : undefined;
+};
+
+/**
+ * The scheme of the app links this build prints: the baked route table's, else the configured
+ * one, else RoboCode's in a fleet build, else T3 Code's.
+ */
+export const pairingAppScheme = (): string =>
+  bakedLinkRouterConfig()?.scheme ??
+  runtimeLinkScheme() ??
+  (typeof __T3CODE_FLEET_PRIVATE__ !== "undefined" && __T3CODE_FLEET_PRIVATE__
+    ? "robocode"
+    : "t3code");
 const SUPPORTED_REMOTE_BACKEND_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
 
 export const readHashParams = (url: URL): URLSearchParams =>
@@ -200,10 +220,8 @@ export const buildPairingAppLink = (pairingUrl: string): string =>
 export const readPairingAppLink = (value: string): string | null => {
   const url = parseUrl(value);
   if (!url) return null;
-  const configured = bakedLinkRouterConfig()?.scheme;
   const accepted =
-    APP_LINK_PROTOCOL.test(url.protocol) ||
-    (configured !== undefined && url.protocol === `${configured}:`);
+    APP_LINK_PROTOCOL.test(url.protocol) || url.protocol === `${pairingAppScheme()}:`;
   if (!accepted || url.host !== "pair") return null;
   if (url.pathname !== "" && url.pathname !== "/") return null;
   return url.searchParams.get(PAIRING_APP_LINK_PARAM)?.trim() || null;

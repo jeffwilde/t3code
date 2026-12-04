@@ -1,4 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 
 import {
   VIBE_CANCEL_STOP_REASON,
@@ -6,17 +9,21 @@ import {
   VIBE_SIGN_IN_CANCELLED,
   VIBE_SIGN_IN_EXPIRED,
   VIBE_SIGN_IN_FAILED,
+  VIBE_SIGN_IN_RATE_LIMITED,
   classifyVibeAuthError,
   classifyVibeCredential,
   delegatedAuthCompleteParams,
   delegatedAuthStartParams,
   isTransientVibeStatusError,
+  isVibeExchangeFailure,
   parseDelegatedAuthComplete,
   parseDelegatedAuthStart,
   parseVibeAuthStatus,
   vibeAuthMethodsAdvertised,
+  vibeLogShowsRateLimit,
   vibeRuntimeEnvironment,
 } from "./vibeAuthContract.ts";
+import { VIBE_SIGN_IN_RETRY } from "./vibeSignIn.ts";
 
 const START = {
   _meta: {
@@ -151,4 +158,53 @@ describe("isTransientVibeStatusError", () => {
     expect(isTransientVibeStatusError(VIBE_SIGN_IN_CANCELLED)).toBe(false);
     expect(isTransientVibeStatusError(VIBE_SIGN_IN_FAILED)).toBe(false);
   });
+});
+
+describe("Mistral rate limits", () => {
+  it("names a 429 as Mistral limiting sign-in, and keeps the attempt going", () => {
+    for (const message of [
+      "Too many requests. Retry later.",
+      "status_code=429",
+      "Rate limit exceeded",
+    ]) {
+      expect(classifyVibeAuthError(message)).toEqual({
+        state: "failed",
+        detail: VIBE_SIGN_IN_RATE_LIMITED,
+      });
+    }
+    expect(isTransientVibeStatusError(VIBE_SIGN_IN_RATE_LIMITED)).toBe(true);
+    expect(VIBE_SIGN_IN_RATE_LIMITED).toBe(
+      "Mistral is limiting sign-in requests right now. Try again in a few minutes.",
+    );
+  });
+
+  it("finds the 429 Vibe logs but leaves out of its exchange error", () => {
+    expect(isVibeExchangeFailure("Failed to exchange browser sign-in for an API key")).toBe(true);
+    const log = [
+      "2026-12-04 13:01:58 INFO Browser sign-in completed",
+      "2026-12-04 13:02:01 WARNING Browser sign-in exchange request returned status_code=429 for api_base_url=https://console.mistral.ai/api response_detail=Too many requests. Retry later.",
+    ].join("\n");
+    expect(vibeLogShowsRateLimit(log)).toBe(true);
+    expect(
+      vibeLogShowsRateLimit("2026-12-04 13:02:01 ERROR exchange returned status_code=500"),
+    ).toBe(false);
+  });
+
+  it.effect("polls a sign-in a few times over ten minutes, not every two seconds", () =>
+    Effect.gen(function* () {
+      let polls = 0;
+      const fiber = yield* Effect.sync(() => {
+        polls += 1;
+      }).pipe(
+        Effect.andThen(Effect.fail("status could not be retrieved")),
+        Effect.retry({ schedule: VIBE_SIGN_IN_RETRY }),
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust("10 minutes");
+      yield* Fiber.interrupt(fiber);
+      // 5s, 10s, 20s, 40s, then once a minute: 14 polls, where the old 2s spacing made 300.
+      expect(polls).toBeLessThanOrEqual(15);
+      expect(polls).toBeGreaterThanOrEqual(10);
+    }),
+  );
 });

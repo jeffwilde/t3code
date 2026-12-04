@@ -1,4 +1,5 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -9,6 +10,8 @@ import * as ProcessRunner from "../processRunner.ts";
 
 interface ResolveServerEnvironmentLabelInput {
   readonly cwdBaseName: string;
+  /** Name the host by its configured hostname, not a display name someone typed (fleet builds). */
+  readonly hostnameFirst?: boolean;
 }
 
 const ServerEnvironmentLabelCommandProbe = Schema.Literals([
@@ -207,12 +210,15 @@ export const resolveServerEnvironmentLabel = Effect.fn("resolveServerEnvironment
     return override.value;
   }
 
-  const friendlyHostLabel = yield* resolveFriendlyHostLabel();
+  const hostnameFirst = input.hostnameFirst ?? fleetPrivateBuild;
+  // A fleet names its hosts by hostname; a Mac's Computer Name ("Macked") would stand out.
+  const friendlyHostLabel = hostnameFirst ? null : yield* resolveFriendlyHostLabel();
   if (friendlyHostLabel) {
     return friendlyHostLabel;
   }
 
-  const hostname = normalizeLabel(yield* HostProcess.Hostname);
+  const fullHostname = normalizeLabel(yield* HostProcess.Hostname);
+  const hostname = hostnameFirst ? (fullHostname?.split(".")[0] ?? null) : fullHostname;
   if (hostname) {
     // WSL inherits the Windows hostname, so qualify it to tell the two environments apart.
     if (yield* isWsl()) {
