@@ -13,6 +13,8 @@ import * as Semaphore from "effect/Semaphore";
 
 import { m } from "../i18n/messages";
 import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
+import { isFleetBuild } from "../features/connection/fleetBuild";
+import { withFleetHostLabels } from "./fleetHostLabels";
 import { migrateLegacyConnectionCatalog } from "./migration";
 
 export const CONNECTION_CATALOG_KEY = "t3code.connection-catalog.v1";
@@ -116,6 +118,8 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
     } else {
       catalog = yield* loadLegacyCatalog();
     }
+    // A fleet names its hosts as they report themselves, including labels saved before that.
+    if (isFleetBuild()) catalog = withFleetHostLabels(catalog);
     yield* Ref.set(state, Option.some(catalog));
     return catalog;
   });

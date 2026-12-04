@@ -302,6 +302,12 @@ export interface FleetViewModel {
   readonly repairs: ReadonlyArray<RepairDescriptor>;
 }
 
+/**
+ * A fleet host's name as hosts report themselves: their hostname, lowercase. Its own record wins
+ * over the name pinned when it joined, which may be an older display name ("Macked").
+ */
+export const fleetHostName = (name: string) => name.trim().toLowerCase();
+
 /** One agent as users see it: a driver, except registry agents, which differ by instance. */
 export const fleetAgentKey = (provider: { readonly driver: string; readonly instanceId: string }) =>
   provider.driver === "acpRegistry" ? `acpRegistry:${provider.instanceId}` : provider.driver;
@@ -315,7 +321,10 @@ export function fleetViewModel(
   records: ReadonlyArray<FleetHostRecord>,
 ): FleetViewModel {
   const recordById = new Map(records.map((record) => [record.environmentId, record]));
-  const hosts = members.map((member) => ({ member, record: recordById.get(member.environmentId) }));
+  const hosts = members.map((member) => {
+    const record = recordById.get(member.environmentId);
+    return { member: { ...member, name: fleetHostName(record?.name ?? member.name) }, record };
+  });
   const providers = hosts.flatMap(({ record }) => record?.providers ?? []);
   const running = providers.filter((provider) => provider.installed && provider.enabled);
   return {
