@@ -2919,6 +2919,7 @@
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
+  "6d9a0e775daedb22": "Ein Agent",
   "0c4df6be72f9acb0": [["agent"], " ist auf ", ["host"], " nicht angemeldet"],
   "549e79da26f4c3c0": [
     ["agent"],
@@ -9600,17 +9601,17 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["Neueste Version ", ["version"]],
   "eb11d444e2854f6e": [["host"], " entfernen?"],
-  "679ca6159355699d": [
+  "a847424001103ce1": [
     "Deine anderen Hosts vertrauen ",
     ["host"],
-    " nicht mehr, und er erhält keine neuen Codex-Tokens. ",
+    " nicht mehr und teilen keine Anmeldungen mehr mit ihm. ",
     ["host"],
-    " behält die anderen Anmeldungen, die er bereits hat. Um sie zu sperren, melde dich bei jedem Agenten erneut an."
+    " behält die Anmeldungen, die er bereits hat. Um sie zu sperren, melde dich bei jedem Agenten erneut an."
   ],
   "8067df33df8d5fd4": "Dieser Host koordiniert die anderen und kann hier nicht entfernt werden.",
   "bf83febf04eaa9a3": "Host entfernen",
-  "4ad050ee03e9a185": "Not approved",
-  "5bf99508a451358c": "Dieses Telefon ist nicht dafür eingerichtet, Änderungen an deinen Hosts zu genehmigen.",
+  "d010ee8275be262a": "Genehmigen von diesem Telefon nicht möglich",
+  "a1cba47dc6c3d72d": "Dieses Telefon ist nicht dafür eingerichtet, Änderungen an deinen Hosts zu genehmigen. Genehmige sie auf einem bereits eingerichteten Gerät und versuche es dann erneut.",
   "21827046383a713a": "Konnte nicht gestartet werden",
   "74365b5073f8469b": "Dein Host hat die Änderung abgelehnt.",
   "88775e85f8c5debd": "Could not send your answer",
@@ -9619,7 +9620,20 @@
   "2a5599582c02a275": [["host"], " wird entfernt"],
   "39ef1bf76e7c1a13": "Host wird hinzugefügt",
   "164ac0c00b3b8801": "Update-Verteilung wird geändert",
-  "dc2ef3a8722fe68f": ["Auf ", ["count"], " Hosts angemeldet."],
+  "bd3fded408374d4c": [["host"], " ist angemeldet."],
+  "00d87df61d863873": [
+    "Angemeldet auf ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 Host",
+        "one": [["count"], " Host"],
+        "other": [["count"], " Hosts"]
+      }
+    ],
+    "."
+  ],
   "fdde8cb6ad3b32bf": [
     "Auf ",
     ["succeeded"],
@@ -9633,6 +9647,7 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
+  "893f354963fac322": ["Melde dich unten unter „Hosts“ auf ", ["host"], " an."],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
@@ -9749,8 +9764,8 @@
   ],
   "7c5e20af4d15e183": "Auf allen Hosts deaktiviert.",
   "38ac8d91f283b883": "Auf keinem Host installiert.",
-  "bc180ba81f137d59": "Update verfügbar",
   "1a72bbbe42a2aaa1": "Anmeldung erforderlich",
+  "51678ee5d2eb88be": [["state"], " · Update verfügbar"],
   "e0ba31a8b02bd1a8": "Aktivieren",
   "84bdb37756fc85ee": "Aktualisieren",
   "764970e991605739": [["state"], " · ", ["version"]],

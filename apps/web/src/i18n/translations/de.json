@@ -2919,6 +2919,7 @@
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
+  "6d9a0e775daedb22": "Ein Agent",
   "0c4df6be72f9acb0": [["agent"], " ist auf ", ["host"], " nicht angemeldet"],
   "549e79da26f4c3c0": [
     ["agent"],

@@ -3486,6 +3486,7 @@
   "65dacd78e64ee408": "Ta przeglądarka nie potrafi dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
   "d3136d981487784d": "Twój DNS lub firewall może blokować T3 Connect. Spróbuj innej sieci, np. innego Wi-Fi lub danych komórkowych.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
+  "6d9a0e775daedb22": "Agent",
   "0c4df6be72f9acb0": [["agent"], ": brak zalogowania na ", ["host"]],
   "549e79da26f4c3c0": [
     ["agent"],
@@ -10552,17 +10553,17 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["Najnowsza ", ["version"]],
   "eb11d444e2854f6e": ["Usunąć ", ["host"], "?"],
-  "679ca6159355699d": [
+  "a847424001103ce1": [
     "Twoje pozostałe hosty przestaną ufać ",
     ["host"],
-    " i nie otrzyma on nowych tokenów Codex. ",
+    " i udostępniać mu logowania. ",
     ["host"],
-    " zachowa inne logowania, które już ma. Aby je odciąć, zaloguj się ponownie do każdego agenta."
+    " zachowa logowania, które już ma. Aby je odciąć, zaloguj się ponownie do każdego agenta."
   ],
   "8067df33df8d5fd4": "Ten host koordynuje pozostałe i nie można go tutaj usunąć.",
   "bf83febf04eaa9a3": "Usuń host",
-  "4ad050ee03e9a185": "Not approved",
-  "5bf99508a451358c": "Ten telefon nie jest skonfigurowany do zatwierdzania zmian na Twoich hostach.",
+  "d010ee8275be262a": "Nie można zatwierdzić z tego telefonu",
+  "a1cba47dc6c3d72d": "Ten telefon nie jest skonfigurowany do zatwierdzania zmian na Twoich hostach. Zatwierdź na urządzeniu, które jest już skonfigurowane, i spróbuj ponownie.",
   "21827046383a713a": "Nie udało się uruchomić",
   "74365b5073f8469b": "Twój host odrzucił zmianę.",
   "88775e85f8c5debd": "Could not send your answer",
@@ -10571,7 +10572,22 @@
   "2a5599582c02a275": ["Usuwanie ", ["host"]],
   "39ef1bf76e7c1a13": "Dodawanie hosta",
   "164ac0c00b3b8801": "Zmiana sposobu wdrażania aktualizacji",
-  "dc2ef3a8722fe68f": ["Zalogowano na hostach: ", ["count"], "."],
+  "bd3fded408374d4c": [["host"], ": zalogowano."],
+  "00d87df61d863873": [
+    "Zalogowano na ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 hoście",
+        "few": [["count"], " hostach"],
+        "many": [["count"], " hostach"],
+        "one": [["count"], " hoście"],
+        "other": [["count"], " hosta"]
+      }
+    ],
+    "."
+  ],
   "fdde8cb6ad3b32bf": [
     "Zalogowano na ",
     ["succeeded"],
@@ -10585,6 +10601,7 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
+  "893f354963fac322": ["Zaloguj się na ", ["host"], " w sekcji „Hosty” poniżej."],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
@@ -10705,8 +10722,8 @@
   ],
   "7c5e20af4d15e183": "Wyłączono na wszystkich hostach.",
   "38ac8d91f283b883": "Brak instalacji na żadnym hoście.",
-  "bc180ba81f137d59": "Dostępna aktualizacja",
   "1a72bbbe42a2aaa1": "Wymaga zalogowania",
+  "51678ee5d2eb88be": [["state"], " · Dostępna aktualizacja"],
   "e0ba31a8b02bd1a8": "Włącz",
   "84bdb37756fc85ee": "Zaktualizuj",
   "764970e991605739": [["state"], " · ", ["version"]],

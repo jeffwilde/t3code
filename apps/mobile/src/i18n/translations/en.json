@@ -2839,6 +2839,7 @@
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
   "d3136d981487784d": "Your DNS or firewall may be blocking T3 Connect. Try another network, such as a different Wi-Fi or mobile data.",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
+  "6d9a0e775daedb22": "An agent",
   "0c4df6be72f9acb0": [["agent"], " is not signed in on ", ["host"]],
   "549e79da26f4c3c0": [
     ["agent"],
@@ -9418,17 +9419,17 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["Latest ", ["version"]],
   "eb11d444e2854f6e": ["Remove ", ["host"], "?"],
-  "679ca6159355699d": [
+  "a847424001103ce1": [
     "Your other hosts stop trusting ",
     ["host"],
-    ", and it gets no new Codex tokens. ",
+    " and stop sharing sign-ins with it. ",
     ["host"],
-    " keeps the other sign-ins it already has. To cut them off, sign in to each agent again."
+    " keeps the sign-ins it already has. To cut them off, sign in to each agent again."
   ],
   "8067df33df8d5fd4": "This host coordinates the others and cannot be removed here.",
   "bf83febf04eaa9a3": "Remove host",
-  "4ad050ee03e9a185": "Not approved",
-  "5bf99508a451358c": "This phone is not set up to approve changes to your hosts.",
+  "d010ee8275be262a": "Can't approve from this phone",
+  "a1cba47dc6c3d72d": "This phone is not set up to approve changes to your hosts. Approve from a device that is already set up, then try again.",
   "21827046383a713a": "Could not start",
   "74365b5073f8469b": "Your host refused the change.",
   "88775e85f8c5debd": "Could not send your answer",
@@ -9437,7 +9438,19 @@
   "2a5599582c02a275": ["Removing ", ["host"]],
   "39ef1bf76e7c1a13": "Adding a host",
   "164ac0c00b3b8801": "Changing how updates roll out",
-  "dc2ef3a8722fe68f": ["Signed in on ", ["count"], " hosts."],
+  "bd3fded408374d4c": [["host"], " is signed in."],
+  "00d87df61d863873": [
+    "Signed in on ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 host",
+        "other": [["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
   "fdde8cb6ad3b32bf": [
     "Signed in on ",
     ["succeeded"],
@@ -9451,6 +9464,7 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
+  "893f354963fac322": ["Sign in on ", ["host"], " under Hosts below."],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
@@ -9558,8 +9572,8 @@
   ],
   "7c5e20af4d15e183": "Turned off on all hosts.",
   "38ac8d91f283b883": "Not installed on any host.",
-  "bc180ba81f137d59": "Update available",
   "1a72bbbe42a2aaa1": "Needs sign-in",
+  "51678ee5d2eb88be": [["state"], " · Update available"],
   "e0ba31a8b02bd1a8": "Turn on",
   "84bdb37756fc85ee": "Update",
   "764970e991605739": [["state"], " · ", ["version"]],

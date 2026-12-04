@@ -2894,6 +2894,7 @@
   "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
   "d3136d981487784d": "Din DNS eller brandvägg kanske blockerar T3 Connect. Prova ett annat nätverk, till exempel ett annat wifi eller mobildata.",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
+  "6d9a0e775daedb22": "En agent",
   "0c4df6be72f9acb0": [["agent"], " är inte inloggad på ", ["host"]],
   "549e79da26f4c3c0": [
     ["agent"],
@@ -9493,17 +9494,17 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["Senaste ", ["version"]],
   "eb11d444e2854f6e": ["Ta bort ", ["host"], "?"],
-  "679ca6159355699d": [
+  "a847424001103ce1": [
     "Dina andra värdar slutar lita på ",
     ["host"],
-    ", och den får inga nya Codex-token. ",
+    " och slutar dela inloggningar med den. ",
     ["host"],
-    " behåller de andra inloggningar den redan har. Logga in på varje agent igen för att stänga ute dem."
+    " behåller de inloggningar den redan har. Logga in på varje agent igen för att stänga ute dem."
   ],
   "8067df33df8d5fd4": "Den här värden samordnar de andra och kan inte tas bort här.",
   "bf83febf04eaa9a3": "Ta bort värd",
-  "4ad050ee03e9a185": "Not approved",
-  "5bf99508a451358c": "Den här telefonen är inte konfigurerad för att godkänna ändringar på dina värdar.",
+  "d010ee8275be262a": "Kan inte godkänna från den här telefonen",
+  "a1cba47dc6c3d72d": "Den här telefonen är inte konfigurerad för att godkänna ändringar på dina värdar. Godkänn från en enhet som redan är konfigurerad och försök sedan igen.",
   "21827046383a713a": "Kunde inte starta",
   "74365b5073f8469b": "Din värd nekade ändringen.",
   "88775e85f8c5debd": "Could not send your answer",
@@ -9512,7 +9513,20 @@
   "2a5599582c02a275": ["Tar bort ", ["host"]],
   "39ef1bf76e7c1a13": "Lägger till en värd",
   "164ac0c00b3b8801": "Ändrar hur uppdateringar rullas ut",
-  "dc2ef3a8722fe68f": ["Inloggad på ", ["count"], " värdar."],
+  "bd3fded408374d4c": [["host"], " är inloggad."],
+  "00d87df61d863873": [
+    "Inloggad på ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 värd",
+        "one": [["count"], " värd"],
+        "other": [["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
   "fdde8cb6ad3b32bf": [
     "Inloggad på ",
     ["succeeded"],
@@ -9526,6 +9540,7 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
+  "893f354963fac322": ["Logga in på ", ["host"], " under ”Värdar” nedan."],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
@@ -9638,8 +9653,8 @@
   ],
   "7c5e20af4d15e183": "Avstängd på alla värdar.",
   "38ac8d91f283b883": "Inte installerad på någon värd.",
-  "bc180ba81f137d59": "Uppdatering tillgänglig",
   "1a72bbbe42a2aaa1": "Kräver inloggning",
+  "51678ee5d2eb88be": [["state"], " · Uppdatering tillgänglig"],
   "e0ba31a8b02bd1a8": "Slå på",
   "84bdb37756fc85ee": "Uppdatera",
   "764970e991605739": [["state"], " · ", ["version"]],

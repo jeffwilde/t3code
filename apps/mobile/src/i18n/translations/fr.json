@@ -2914,6 +2914,7 @@
   "65dacd78e64ee408": "Ce navigateur ne peut pas décoder le flux de cet appareil (WebCodecs indisponible).",
   "d3136d981487784d": "Votre DNS ou votre pare-feu bloque peut-être T3 Connect. Essayez un autre réseau, comme un autre Wi-Fi ou les données mobiles.",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
+  "6d9a0e775daedb22": "Un agent",
   "0c4df6be72f9acb0": [["agent"], " n’est pas connecté sur ", ["host"]],
   "549e79da26f4c3c0": [
     ["agent"],
@@ -9622,17 +9623,17 @@
   "969c6dfdfacd5f51": "Needs attention",
   "ad5d7d2d843d64e5": ["Dernière version ", ["version"]],
   "eb11d444e2854f6e": ["Retirer ", ["host"], " ?"],
-  "679ca6159355699d": [
+  "a847424001103ce1": [
     "Vos autres hôtes ne font plus confiance à ",
     ["host"],
-    ", qui ne reçoit plus de nouveaux tokens Codex. ",
+    " et cessent de partager leurs connexions avec lui. ",
     ["host"],
-    " conserve les autres connexions qu’il possède déjà. Pour les révoquer, reconnectez-vous à chaque agent."
+    " conserve les connexions qu’il possède déjà. Pour les révoquer, reconnectez-vous à chaque agent."
   ],
   "8067df33df8d5fd4": "Cet hôte coordonne les autres et ne peut pas être retiré ici.",
   "bf83febf04eaa9a3": "Retirer l’hôte",
-  "4ad050ee03e9a185": "Not approved",
-  "5bf99508a451358c": "Ce téléphone n’est pas configuré pour approuver les modifications de vos hôtes.",
+  "d010ee8275be262a": "Impossible d’approuver depuis ce téléphone",
+  "a1cba47dc6c3d72d": "Ce téléphone n’est pas configuré pour approuver les modifications de vos hôtes. Approuvez depuis un appareil déjà configuré, puis réessayez.",
   "21827046383a713a": "Impossible de démarrer",
   "74365b5073f8469b": "Votre hôte a refusé la modification.",
   "88775e85f8c5debd": "Could not send your answer",
@@ -9641,7 +9642,20 @@
   "2a5599582c02a275": ["Retrait de ", ["host"]],
   "39ef1bf76e7c1a13": "Ajout d’un hôte",
   "164ac0c00b3b8801": "Modification du déploiement des mises à jour",
-  "dc2ef3a8722fe68f": ["Connecté sur ", ["count"], " hôtes."],
+  "bd3fded408374d4c": [["host"], " est connecté."],
+  "00d87df61d863873": [
+    "Connecté sur ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1 hôte",
+        "one": [["count"], " hôte"],
+        "other": [["count"], " hôtes"]
+      }
+    ],
+    "."
+  ],
   "fdde8cb6ad3b32bf": [
     "Connecté sur ",
     ["succeeded"],
@@ -9655,6 +9669,7 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
+  "893f354963fac322": ["Connectez-vous sur ", ["host"], " dans « Hôtes » ci-dessous."],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
@@ -9771,8 +9786,8 @@
   ],
   "7c5e20af4d15e183": "Désactivé sur tous les hôtes.",
   "38ac8d91f283b883": "Installé sur aucun hôte.",
-  "bc180ba81f137d59": "Mise à jour disponible",
   "1a72bbbe42a2aaa1": "Connexion requise",
+  "51678ee5d2eb88be": [["state"], " · Mise à jour disponible"],
   "e0ba31a8b02bd1a8": "Activer",
   "84bdb37756fc85ee": "Mettre à jour",
   "764970e991605739": [["state"], " · ", ["version"]],

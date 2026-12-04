@@ -2914,6 +2914,7 @@
   "65dacd78e64ee408": "Ce navigateur ne peut pas décoder le flux de cet appareil (WebCodecs indisponible).",
   "d3136d981487784d": "Votre DNS ou votre pare-feu bloque peut-être T3 Connect. Essayez un autre réseau, comme un autre Wi-Fi ou les données mobiles.",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
+  "6d9a0e775daedb22": "Un agent",
   "0c4df6be72f9acb0": [["agent"], " n’est pas connecté sur ", ["host"]],
   "549e79da26f4c3c0": [
     ["agent"],

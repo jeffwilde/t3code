@@ -2894,6 +2894,7 @@
   "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
   "d3136d981487784d": "Din DNS eller brandvägg kanske blockerar T3 Connect. Prova ett annat nätverk, till exempel ett annat wifi eller mobildata.",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
+  "6d9a0e775daedb22": "En agent",
   "0c4df6be72f9acb0": [["agent"], " är inte inloggad på ", ["host"]],
   "549e79da26f4c3c0": [
     ["agent"],

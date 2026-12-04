@@ -3529,6 +3529,7 @@
   "65dacd78e64ee408": "Ta przeglądarka nie może dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
   "d3136d981487784d": "Twoje DNS lub zapora sieciowa może blokować T3 Connect. Spróbuj innej sieci, na przykład innego Wi-Fi lub danych komórkowych.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
+  "6d9a0e775daedb22": "Agent",
   "0c4df6be72f9acb0": [["agent"], ": brak zalogowania na ", ["host"]],
   "549e79da26f4c3c0": [
     ["agent"],
