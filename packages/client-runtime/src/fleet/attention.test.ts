@@ -96,8 +96,9 @@ const records: FleetHostRecord[] = HOSTS.map((name) => ({
 const items = fleetAttention(fleetViewModel(members, records));
 const item = (driver: string, problem: FleetAttentionItem["problem"]) =>
   items.find((entry) => entry.driver === driver && entry.problem === problem)!;
+const APEX = EnvironmentId.make("apex");
 const copy = (entry: FleetAttentionItem, shares = true) =>
-  fleetAttentionCopy(entry, { shares, locale: "en" });
+  fleetAttentionCopy(entry, { shares, locale: "en", coordinator: APEX });
 
 describe("fleetAttention", () => {
   it("groups by agent and problem, never by host, and puts sign-ins first", () => {
@@ -133,7 +134,7 @@ describe("fleetAttention", () => {
       title: "OpenCode is not installed on 2 hosts",
       detail: "p1 and mack",
       action: "install",
-      actionLabel: "Install",
+      actionLabel: "Ask an agent to install",
     });
   });
 
@@ -142,7 +143,7 @@ describe("fleetAttention", () => {
       title: "Codex update available",
       detail: "0.172.0 → 0.174.0 on all 4 hosts",
       action: "update",
-      actionLabel: "Update",
+      actionLabel: "Ask an agent to update",
     });
   });
 
@@ -151,8 +152,36 @@ describe("fleetAttention", () => {
       title: "Claude versions differ between hosts",
       detail: "mack has 2.1.335; the others have 2.1.332. Latest is 2.1.336.",
       action: "update",
-      actionLabel: "Update all",
+      actionLabel: "Ask an agent to update",
     });
+  });
+
+  it("offers to share only a sign-in the coordinator holds", () => {
+    const p1 = EnvironmentId.make("p1");
+    const asked = fleetAttentionCopy(item("codex", "sign-in"), {
+      shares: true,
+      locale: "en",
+      coordinator: p1,
+    });
+    expect([asked.action, asked.actionLabel]).toEqual(["sign-in", "Sign in"]);
+  });
+
+  it("names a registry agent by its own name and opens it by its key", () => {
+    const registry = agent("acpRegistry", {
+      instanceId: ProviderInstanceId.make("kiro-acp"),
+      displayName: "Kiro",
+      auth: { status: "unauthenticated" },
+      repair: [repair("provider.auth", "acpRegistry", { auth: "unauthenticated" })],
+    });
+    const withRegistry = records.map((record) => ({
+      ...record,
+      providers: [...record.providers, registry],
+    }));
+    const found = fleetAttention(fleetViewModel(members, withRegistry)).find(
+      (entry) => entry.driver === "acpRegistry",
+    )!;
+    expect(found.agent).toBe("Kiro");
+    expect(found.agentKey).toBe("acpRegistry:kiro-acp");
   });
 
   it("signs in host by host when the agent cannot share its sign-in", () => {

@@ -291,6 +291,8 @@ export interface FleetViewModel {
     readonly record: FleetHostRecord | undefined;
   }>;
   readonly agents: ReadonlyArray<{
+    /** `fleetAgentKey`: the driver, or a registry agent's driver and instance. */
+    readonly key: string;
     readonly driver: ProviderDriverKind;
     readonly hosts: ReadonlyArray<{
       readonly environmentId: EnvironmentId;
@@ -299,6 +301,10 @@ export interface FleetViewModel {
   }>;
   readonly repairs: ReadonlyArray<RepairDescriptor>;
 }
+
+/** One agent as users see it: a driver, except registry agents, which differ by instance. */
+export const fleetAgentKey = (provider: { readonly driver: string; readonly instanceId: string }) =>
+  provider.driver === "acpRegistry" ? `acpRegistry:${provider.instanceId}` : provider.driver;
 
 /**
  * Agents come in the order their driver is first seen, with one cell per member. An agent no host
@@ -314,11 +320,12 @@ export function fleetViewModel(
   const running = providers.filter((provider) => provider.installed && provider.enabled);
   return {
     hosts,
-    agents: Array.from(new Set(running.map((provider) => provider.driver)), (driver) => ({
-      driver,
+    agents: Array.from(new Map(running.map((provider) => [fleetAgentKey(provider), provider])), ([key, first]) => ({
+      key,
+      driver: first.driver,
       hosts: hosts.map(({ member, record }) => ({
         environmentId: member.environmentId,
-        provider: record?.providers.find((provider) => provider.driver === driver),
+        provider: record?.providers.find((provider) => fleetAgentKey(provider) === key),
       })),
     })),
     repairs: providers.flatMap((provider) => provider.repair ?? []),
@@ -328,6 +335,7 @@ export function fleetViewModel(
 export * from "./attention.ts";
 export * from "./environmentFleetRpc.ts";
 export * from "./joinAttachedHosts.ts";
+export * from "./liveFleet.ts";
 export * from "./models.ts";
 export * from "./ownerApproval.ts";
 export * from "./runtimeFleetRpc.ts";

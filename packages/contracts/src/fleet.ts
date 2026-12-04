@@ -300,6 +300,8 @@ export type ClientBootstrap = typeof ClientBootstrap.Type;
 export const FleetHostProvider = Schema.Struct({
   instanceId: ProviderInstanceId,
   driver: ProviderDriverKind,
+  /** The instance's own name where it has one, such as a registry agent's. */
+  displayName: Schema.optionalKey(FleetText),
   enabled: Schema.Boolean,
   installed: Schema.Boolean,
   version: Schema.optionalKey(TrimmedNonEmptyString),

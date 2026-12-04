@@ -9,7 +9,7 @@ import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { formatConjunctionList } from "../listFormat.ts";
-import type { FleetViewModel } from "./index.ts";
+import { fleetAgentKey, type FleetViewModel } from "./index.ts";
 
 /**
  * "Needs attention": one item per agent and problem, never per host. The hosts are listed inside
@@ -27,6 +27,8 @@ export interface FleetAttentionHost {
 
 export interface FleetAttentionItem {
   readonly key: string;
+  /** The agent's `fleetAgentKey`: what its screen is opened by. */
+  readonly agentKey: string;
   readonly driver: ProviderDriverKind;
   /** The instance the fleet actions address: the one the most affected hosts run. */
   readonly instanceId: ProviderInstanceId | undefined;
@@ -34,8 +36,9 @@ export interface FleetAttentionItem {
   readonly problem: FleetAttentionProblem;
   /** The hosts with the problem, in fleet order. */
   readonly hosts: ReadonlyArray<FleetAttentionHost>;
-  /** For a sign-in: the hosts where the agent is already signed in. */
+  /** For a sign-in: the hosts where the agent is already signed in, by name and by id. */
   readonly signedIn: ReadonlyArray<string>;
+  readonly signedInIds: ReadonlyArray<EnvironmentId>;
   /** The newest version any affected host reports, for updates. */
   readonly latest: string | undefined;
   /** Every host that runs the agent has the problem. */
@@ -50,7 +53,12 @@ const PROBLEM_OF: Partial<Record<RepairDescriptor["kind"], FleetAttentionProblem
 };
 const ORDER: ReadonlyArray<FleetAttentionProblem> = ["sign-in", "missing", "version", "compat"];
 
-const agentName = (driver: ProviderDriverKind) => PROVIDER_DISPLAY_NAMES[driver] ?? driver;
+// A registry agent is named by its instance; every other agent by its driver.
+const agentName = (provider: { readonly driver: ProviderDriverKind; readonly displayName?: string }) =>
+  (provider.driver === "acpRegistry" ? provider.displayName : undefined) ??
+  PROVIDER_DISPLAY_NAMES[provider.driver] ??
+  provider.displayName ??
+  provider.driver;
 
 function mostCommon<T>(values: ReadonlyArray<T>): T | undefined {
   const counts = new Map<T, number>();
@@ -67,7 +75,8 @@ export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttenti
         const problem = PROBLEM_OF[descriptor.kind];
         if (problem === undefined) continue;
         const driver = descriptor.subject.driver ?? provider.driver;
-        const key = `${driver}:${problem}`;
+        const agentKey = fleetAgentKey(provider);
+        const key = `${agentKey}:${problem}`;
         const host = {
           environmentId: member.environmentId,
           name: member.name,
@@ -87,12 +96,14 @@ export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttenti
         }
         items.set(key, {
           key,
+          agentKey,
           driver,
           instanceId: undefined,
-          agent: agentName(driver),
+          agent: agentName(provider),
           problem,
           hosts: [host],
           signedIn: [],
+          signedInIds: [],
           latest: undefined,
           onEveryHost: false,
         });
@@ -101,9 +112,16 @@ export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttenti
   }
   return [...items.values()]
     .map((item) => {
-      const cells = view.agents.find((agent) => agent.driver === item.driver)?.hosts ?? [];
+      const cells = view.agents.find((agent) => agent.key === item.agentKey)?.hosts ?? [];
       const affected = new Set(item.hosts.map((host) => host.environmentId));
       const names = new Map(view.hosts.map(({ member }) => [member.environmentId, member.name]));
+      const signedIn = cells.filter(
+        ({ environmentId, provider }) =>
+          !affected.has(environmentId) &&
+          provider?.installed === true &&
+          provider.enabled &&
+          provider.auth.status === "authenticated",
+      );
       const latests = item.hosts.flatMap((host) => {
         const latest =
           host.descriptor.facts.latest ??
@@ -119,14 +137,8 @@ export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttenti
               : [host.descriptor.subject.instanceId],
           ),
         ),
-        signedIn: cells.flatMap(({ environmentId, provider }) =>
-          !affected.has(environmentId) &&
-          provider?.installed &&
-          provider.enabled &&
-          provider.auth.status === "authenticated"
-            ? [names.get(environmentId) ?? environmentId]
-            : [],
-        ),
+        signedInIds: signedIn.map(({ environmentId }) => environmentId),
+        signedIn: signedIn.map(({ environmentId }) => names.get(environmentId) ?? environmentId),
         latest: [...latests].sort(compareVersions).at(-1),
         onEveryHost: cells
           .filter(({ provider }) => provider?.installed && provider.enabled)
@@ -168,11 +180,16 @@ export interface FleetAttentionCopy {
 
 /**
  * The plain sentences for one item. `shares`: the agent's sign-in can be shared between hosts;
- * when it cannot, each host signs in on its own, starting with the first one listed.
+ * when it cannot, each host signs in on its own, starting with the first one listed. A sign-in is
+ * shared from `coordinator`, so it is offered only once the coordinator itself is signed in.
  */
 export function fleetAttentionCopy(
   item: FleetAttentionItem,
-  options: { readonly shares: boolean; readonly locale: string },
+  options: {
+    readonly shares: boolean;
+    readonly locale: string;
+    readonly coordinator?: EnvironmentId | null;
+  },
   resolve: M = mFallback,
 ): FleetAttentionCopy {
   const { agent } = item;
@@ -199,6 +216,10 @@ export function fleetAttentionCopy(
           actionLabel: resolve(msg`Sign in on ${{ host: first }}`),
         };
       }
+      const shareable =
+        options.coordinator !== undefined &&
+        options.coordinator !== null &&
+        item.signedInIds.includes(options.coordinator);
       if (item.signedIn.length === 0) {
         return {
           title: resolve(msg`${{ agent }} is not signed in`),
@@ -215,8 +236,12 @@ export function fleetAttentionCopy(
           )}`,
         ),
         detail: resolve(msg`${{ hosts }}. Signed in on ${{ signedIn: list(item.signedIn) }}.`),
-        action: "share-sign-in",
-        actionLabel: resolve(msg`Share sign-in`),
+        ...(shareable
+          ? { action: "share-sign-in" as const, actionLabel: resolve(msg`Share sign-in`) }
+          : {
+              action: "sign-in" as const,
+              actionLabel: resolve(msg({ context: "button" })`Sign in`),
+            }),
       };
     }
     case "missing":
@@ -229,7 +254,7 @@ export function fleetAttentionCopy(
         ),
         detail: hosts,
         action: "install",
-        actionLabel: resolve(msg({ context: "button, installs an agent" })`Install`),
+        actionLabel: resolve(msg`Ask an agent to install`),
       };
     case "version": {
       const versions = [...new Set(item.hosts.flatMap((host) => host.version ?? []))];
@@ -249,7 +274,7 @@ export function fleetAttentionCopy(
                 ? resolve(msg`Latest is ${{ latest }}.`)
                 : hosts,
           action: "update",
-          actionLabel: resolve(msg`Update all`),
+          actionLabel: resolve(msg`Ask an agent to update`),
         };
       }
       const installed = versions[0];
@@ -267,7 +292,7 @@ export function fleetAttentionCopy(
               : resolve(msg`${{ installed }} → ${{ latest }} on ${{ hosts }}`)
             : hosts,
         action: "update",
-        actionLabel: resolve(msg({ context: "button, updates an agent" })`Update`),
+        actionLabel: resolve(msg`Ask an agent to update`),
       };
     }
     case "compat": {
@@ -288,7 +313,7 @@ export function fleetAttentionCopy(
             ? resolve(msg`Installed ${{ installed }}. Needs ${{ needs }} or newer.`)
             : hosts,
         action: "update",
-        actionLabel: resolve(msg({ context: "button, updates an agent" })`Update`),
+        actionLabel: resolve(msg`Ask an agent to update`),
       };
     }
   }

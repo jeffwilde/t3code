@@ -17,6 +17,7 @@ export interface AgentCell {
 }
 
 export interface AgentRow {
+  readonly key: string;
   readonly driver: ProviderDriverKind;
   /** The instance the fleet actions address: the one the most hosts run. */
   readonly instanceId: ProviderInstanceId | undefined;
@@ -62,6 +63,7 @@ export function agentRows(view: FleetViewModel): ReadonlyArray<AgentRow> {
         provider?.auth.scope === "fleet-replicable" || provider?.auth.scope === "fleet-brokered",
     }));
     return {
+      key: agent.key,
       driver: agent.driver,
       instanceId: commonInstance(agent.hosts),
       cells,

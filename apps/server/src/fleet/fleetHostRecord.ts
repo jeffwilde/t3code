@@ -29,9 +29,11 @@ export function projectProvider(
   const repair = [provider.versionAdvisory?.repair, provider.auth.repair].filter(
     (descriptor): descriptor is RepairDescriptor => descriptor !== undefined,
   );
+  const displayName = provider.displayName?.trim().slice(0, MAX_LABEL);
   return {
     instanceId: provider.instanceId,
     driver: provider.driver,
+    ...(displayName ? { displayName } : {}),
     enabled: provider.enabled,
     installed: provider.installed,
     ...(version === undefined ? {} : { version }),

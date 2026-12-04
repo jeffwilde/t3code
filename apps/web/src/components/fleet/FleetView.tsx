@@ -98,7 +98,7 @@ function FleetViewWithClient({
             coordinator,
             instanceId: row.instanceId!,
             methods: Option.getOrUndefined(state)?.methods,
-            hosts: view.agents.find((agent) => agent.driver === row.driver)?.hosts ?? [],
+            hosts: view.agents.find((agent) => agent.key === row.key)?.hosts ?? [],
           }),
         ),
         Effect.flatMap((plan) =>
@@ -239,7 +239,7 @@ function FleetViewWithClient({
           <ul className="grid gap-2">
             {rows.map((row) => (
               <li
-                key={row.driver}
+                key={row.key}
                 className="grid gap-2 rounded-lg border border-border/70 px-3 py-2 text-sm"
                 aria-label={agentLabel(row.driver)}
               >
