@@ -5,7 +5,11 @@ import {
   publicJwk,
   signAccessToken,
 } from "../../../../packages/client-runtime/src/fleet/testJwtFixture.mjs";
-import { clearVerifiedFleetIdentity, currentFleetIdentity, rememberVerifiedFleetIdentity } from "./fleetRoboSession.ts";
+import {
+  clearVerifiedFleetIdentity,
+  currentFleetIdentity,
+  rememberVerifiedFleetIdentity,
+} from "./fleetRoboSession.ts";
 import {
   forgetFleetRoboSignIn,
   refreshFleetRoboAccess,
@@ -78,7 +82,9 @@ it("stores a verified Robo subject and keeps the authorization code out of the p
       const redirect = authorize.searchParams.get("redirect_uri");
       const state = authorize.searchParams.get("state");
       if (redirect === null || state === null) return false;
-      const response = await fetch(`${redirect}?code=synthetic-code&state=${encodeURIComponent(state)}`);
+      const response = await fetch(
+        `${redirect}?code=synthetic-code&state=${encodeURIComponent(state)}`,
+      );
       pageContainsCode = (await response.text()).includes("synthetic-code");
       return response.status === 200;
     },
@@ -182,9 +188,7 @@ it("drops an expired, mismatched, or unreadable sealed subject", async () => {
       expiresAtMs: now,
     }),
   );
-  expect(
-    await restoreFleetIdentity({ store, nowMs: now, audience: config.audience }),
-  ).toBeNull();
+  expect(await restoreFleetIdentity({ store, nowMs: now, audience: config.audience })).toBeNull();
   expect(currentFleetIdentity(now)).toBeNull();
 
   rememberVerifiedFleetIdentity({
@@ -201,15 +205,11 @@ it("drops an expired, mismatched, or unreadable sealed subject", async () => {
       expiresAtMs: now + 60_000,
     }),
   );
-  expect(
-    await restoreFleetIdentity({ store, nowMs: now, audience: config.audience }),
-  ).toBeNull();
+  expect(await restoreFleetIdentity({ store, nowMs: now, audience: config.audience })).toBeNull();
   expect(currentFleetIdentity(now)).toBeNull();
 
   await store.put("fleet-robo-identity", "not-a-sealed-subject");
-  expect(
-    await restoreFleetIdentity({ store, nowMs: now, audience: config.audience }),
-  ).toBeNull();
+  expect(await restoreFleetIdentity({ store, nowMs: now, audience: config.audience })).toBeNull();
 });
 
 it("replaces the refresh token before keeping a verified access token", async () => {
@@ -275,9 +275,7 @@ it("discards the session when refresh is rejected", async () => {
   await store.put("fleet-robo-refresh", "refresh-token-old");
   await store.put("fleet-robo-access", "access-token-old");
   const fetchImpl: typeof fetch = async () => new Response("no", { status: 400 });
-  expect(
-    await refreshFleetRoboAccess({ config, store, fetchImpl, now: () => now }),
-  ).toBeNull();
+  expect(await refreshFleetRoboAccess({ config, store, fetchImpl, now: () => now })).toBeNull();
   expect(store.saved.get("fleet-robo-refresh")).toBe("");
   expect(store.saved.get("fleet-robo-access")).toBe("");
   expect(currentFleetIdentity(now)).toBeNull();
