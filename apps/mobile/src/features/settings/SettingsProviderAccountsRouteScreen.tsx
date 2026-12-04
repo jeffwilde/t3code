@@ -14,7 +14,7 @@ import {
 } from "@t3tools/contracts";
 import type { TerminalOutputState } from "@t3tools/client-runtime/state/terminal";
 import { useAtomValue } from "@effect/atom-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,6 +46,7 @@ import { FleetOperationCard, useFleetOperationStarter } from "./FleetOperations"
 import { useFleet } from "../connection/useFleetView";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
+import { openSignInPageWhenReady, takeSignInPageAutoOpen } from "./signInPageAutoOpen";
 import {
   methodsCarryHints,
   PHONE_INTERACTION_KINDS,
@@ -344,6 +345,27 @@ export function ProviderAccount({
   });
   const loopback = signIn.step === "browser" && signIn.capture === "loopback";
   const disabled = pending || auth.error !== null || isDiscovering;
+  function openSignInPage(page: string) {
+    void (async () => {
+      if (
+        interaction?.type === "browser" &&
+        interaction.requiresConsent &&
+        !(await send({ type: "browser", action: "accept" }))
+      )
+        return;
+      if (!(await tryOpenExternalUrl(page, "provider-auth")))
+        setError(gt`Could not open the sign-in page.`);
+    })().catch(() => setError(gt`Could not open the sign-in page.`));
+  }
+  // A code to copy or type comes first, so only a plain sign-in page opens by itself.
+  const autoOpenUrl =
+    url && !loopback && interaction?.type !== "deviceCode" && interaction?.type !== "code"
+      ? url
+      : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the browser once the host returns the page of a sign-in this phone started
+  useEffect(() => {
+    if (autoOpenUrl !== null && takeSignInPageAutoOpen(state?.flowId)) openSignInPage(autoOpenUrl);
+  }, [autoOpenUrl, state?.flowId, openSignInPage]);
   async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
     if (pendingRef.current) return false;
     pendingRef.current = true;
@@ -571,7 +593,10 @@ export function ProviderAccount({
             interactionKinds: PHONE_INTERACTION_KINDS,
           },
         });
-        if (result._tag === "Success") flowId = result.value.flowId;
+        if (result._tag === "Success") {
+          flowId = result.value.flowId;
+          openSignInPageWhenReady(flowId);
+        }
         return result;
       }).then((started) => {
         if (started && advertised !== undefined && advertised === sharedMethodId) {
@@ -585,16 +610,18 @@ export function ProviderAccount({
     // different connection and must not fall through to another method.
     if (provider.driver === "mistral" && (!mistralVibe || advertised !== MISTRAL_VIBE_METHOD_ID))
       return;
-    void run(() =>
-      start({
+    void run(async () => {
+      const result = await start({
         environmentId,
         input: {
           instanceId,
           ...(advertised ? { methodId: advertised } : {}),
           interactionKinds: PHONE_INTERACTION_KINDS,
         },
-      }),
-    );
+      });
+      if (result._tag === "Success") openSignInPageWhenReady(result.value.flowId);
+      return result;
+    });
   }
   function signOut() {
     Dialog.alert(
@@ -918,18 +945,7 @@ export function ProviderAccount({
           icon="globe"
           label={gt`Open sign-in page`}
           disabled={disabled}
-          onPress={() => {
-            void (async () => {
-              if (
-                interaction?.type === "browser" &&
-                interaction.requiresConsent &&
-                !(await send({ type: "browser", action: "accept" }))
-              )
-                return;
-              if (!(await tryOpenExternalUrl(url, "provider-auth")))
-                setError(gt`Could not open the sign-in page.`);
-            })().catch(() => setError(gt`Could not open the sign-in page.`));
-          }}
+          onPress={() => openSignInPage(url)}
         />
       ) : null}
     </View>
