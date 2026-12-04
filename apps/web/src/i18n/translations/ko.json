@@ -2595,16 +2595,18 @@
   "a410892717904d60": ["최신 버전은 ", ["latest"], "입니다."],
   "7b98883ebd25457b": "에이전트에게 업데이트 요청",
   "823a371945938530": [["agent"], " 업데이트 가능"],
+  "f68fc112f835234d": [["installed"], " → ", ["latest"], " (두 호스트 모두)"],
   "1d95ef7f64a49ad3": [
     ["installed"],
     " → ",
     ["latest"],
-    ", ",
+    " on all ",
     [
       "count",
       "plural",
       {
-        "other": ["모든 호스트 ", ["count"], "개"]
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
       }
     ]
   ],

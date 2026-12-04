@@ -2971,17 +2971,18 @@
   "a410892717904d60": ["Neueste Version: ", ["latest"], "."],
   "7b98883ebd25457b": "Einen Agenten mit dem Update beauftragen",
   "823a371945938530": ["Update für ", ["agent"], " verfügbar"],
+  "f68fc112f835234d": [["installed"], " → ", ["latest"], " auf beiden Hosts"],
   "1d95ef7f64a49ad3": [
     ["installed"],
     " → ",
     ["latest"],
-    " auf ",
+    " on all ",
     [
       "count",
       "plural",
       {
-        "one": [["count"], " Host"],
-        "other": ["allen ", ["count"], " Hosts"]
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
       }
     ]
   ],

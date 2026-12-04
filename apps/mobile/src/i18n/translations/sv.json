@@ -2944,17 +2944,18 @@
   "a410892717904d60": ["Senaste är ", ["latest"], "."],
   "7b98883ebd25457b": "Be en agent att uppdatera",
   "823a371945938530": ["Uppdatering av ", ["agent"], " tillgänglig"],
+  "f68fc112f835234d": [["installed"], " → ", ["latest"], " på båda värdarna"],
   "1d95ef7f64a49ad3": [
     ["installed"],
     " → ",
     ["latest"],
-    " på ",
+    " on all ",
     [
       "count",
       "plural",
       {
-        "one": [["count"], " värd"],
-        "other": ["alla ", ["count"], " värdar"]
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
       }
     ]
   ],

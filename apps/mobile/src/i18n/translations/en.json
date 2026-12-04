@@ -2889,6 +2889,7 @@
   "a410892717904d60": ["Latest is ", ["latest"], "."],
   "7b98883ebd25457b": "Ask an agent to update",
   "823a371945938530": [["agent"], " update available"],
+  "f68fc112f835234d": [["installed"], " → ", ["latest"], " on both hosts"],
   "1d95ef7f64a49ad3": [
     ["installed"],
     " → ",

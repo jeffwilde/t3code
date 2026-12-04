@@ -2530,16 +2530,18 @@
   "a410892717904d60": ["最新版本为 ", ["latest"], "。"],
   "7b98883ebd25457b": "请智能体更新",
   "823a371945938530": [["agent"], " 有可用更新"],
+  "f68fc112f835234d": [["installed"], " → ", ["latest"], "(两台主机)"],
   "1d95ef7f64a49ad3": [
     ["installed"],
     " → ",
     ["latest"],
-    "，",
+    " on all ",
     [
       "count",
       "plural",
       {
-        "other": ["全部 ", ["count"], " 台主机"]
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
       }
     ]
   ],

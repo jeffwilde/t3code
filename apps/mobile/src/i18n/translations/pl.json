@@ -3540,19 +3540,18 @@
   "a410892717904d60": ["Najnowsza to ", ["latest"], "."],
   "7b98883ebd25457b": "Poproś agenta o aktualizację",
   "823a371945938530": ["Dostępna aktualizacja ", ["agent"]],
+  "f68fc112f835234d": [["installed"], " → ", ["latest"], " na obu hostach"],
   "1d95ef7f64a49ad3": [
     ["installed"],
     " → ",
     ["latest"],
-    " na ",
+    " on all ",
     [
       "count",
       "plural",
       {
-        "few": ["wszystkich ", ["count"], " hostach"],
-        "many": ["wszystkich ", ["count"], " hostach"],
-        "one": [["count"], " hoście"],
-        "other": ["wszystkich ", ["count"], " hosta"]
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
       }
     ]
   ],

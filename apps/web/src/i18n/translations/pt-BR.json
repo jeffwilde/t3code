@@ -2941,17 +2941,18 @@
   "a410892717904d60": ["A mais recente é ", ["latest"], "."],
   "7b98883ebd25457b": "Pedir a um agente para atualizar",
   "823a371945938530": ["Atualização do ", ["agent"], " disponível"],
+  "f68fc112f835234d": [["installed"], " → ", ["latest"], " nos dois hosts"],
   "1d95ef7f64a49ad3": [
     ["installed"],
     " → ",
     ["latest"],
-    " em ",
+    " on all ",
     [
       "count",
       "plural",
       {
         "one": [["count"], " host"],
-        "other": ["todos os ", ["count"], " hosts"]
+        "other": [["count"], " hosts"]
       }
     ]
   ],
