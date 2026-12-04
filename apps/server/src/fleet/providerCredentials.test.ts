@@ -12,6 +12,14 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import {
+  GROK_BROKERED_METHOD_ID,
+  GROK_DEVICE_METHOD_ID,
+  GrokBrokerClient,
+  GrokCustodian,
+  layerGrokCustodian,
+  type GrokBrokerReason,
+} from "@t3tools/provider-grok/server";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
@@ -174,6 +182,19 @@ it("routes each shared method to its provider's store by driver, never by method
     ProviderCredentials.providerMethodOf("codex", grant("env:OPENAI_API_KEY")),
     undefined,
   );
+  // Grok Build's xAI sign-in is only ever lent, never copied.
+  assert.strictEqual(
+    ProviderCredentials.providerMethodOf("grok", grant(GROK_DEVICE_METHOD_ID, "fleet-brokered")),
+    "grok-brokered",
+  );
+  assert.strictEqual(
+    ProviderCredentials.providerMethodOf("grok", grant(GROK_DEVICE_METHOD_ID)),
+    undefined,
+  );
+  assert.deepStrictEqual(ProviderCredentials.sharedSignInMethodOf("grok"), {
+    methodId: GROK_DEVICE_METHOD_ID,
+    mode: "fleet-brokered",
+  });
 });
 
 it.effect(
@@ -230,7 +251,7 @@ it.effect("the Codex driver's broker client reaches the custodian's own login ov
     const { owner, alpha, beta, all } = yield* twoHosts({
       alpha: {
         providerLayer: ProviderCredentials.layerCustodian.pipe(
-          Layer.provide(Layer.succeedContext(custodianContext)),
+          Layer.provide(Layer.merge(Layer.succeedContext(custodianContext), layerGrokCustodian)),
         ),
       },
       beta: { providerLayer: methodsRecording(betaInstalls) },
@@ -379,5 +400,76 @@ it.effect("W5's Grok renewal hook tells the fleet core which approved key was re
       methodId: "browser",
       predecessorFingerprint: credentialFingerprint("browser", '{"apiKey":"grok-1"}'),
     });
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a member's Grok Build borrows the custodian's xAI token over the fleet", () =>
+  Effect.gen(function* () {
+    const GROK = ProviderInstanceId.make("grok");
+    const TOKEN = { accessToken: "xai-access-token", expiresAtMs: 4_102_444_800_000 };
+    const grokContext = yield* Layer.build(layerGrokCustodian);
+    const custodian = Context.get(grokContext, GrokCustodian);
+    const reasons: Array<GrokBrokerReason> = [];
+    yield* custodian.register(GROK, (reason) => Effect.sync(() => (reasons.push(reason), TOKEN)));
+    const betaInstalls: Array<{ instanceId: string; methodId: string; secret: string }> = [];
+    const { owner, alpha, beta, all } = yield* twoHosts({
+      alpha: {
+        providerLayer: ProviderCredentials.layerCustodian.pipe(
+          Layer.provide(Layer.merge(CodexBroker.layerCustodian, Layer.succeedContext(grokContext))),
+        ),
+      },
+      beta: { providerLayer: methodsRecording(betaInstalls) },
+    });
+    const granted = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-grok", kind: "credential.propagate", targets: all },
+      {
+        credentialId: "grok-xai",
+        instanceId: GROK,
+        methodId: GROK_DEVICE_METHOD_ID,
+        mode: "fleet-brokered",
+        custodian: alpha.environmentId,
+      },
+    );
+    assert.deepStrictEqual(phases(granted, all), ["succeeded", "succeeded"]);
+    // The member's Grok instance is bound to the custodian; no token was copied to it.
+    assert.deepStrictEqual(
+      betaInstalls.map((entry) => [entry.methodId, JSON.parse(entry.secret)]),
+      [[GROK_BROKERED_METHOD_ID, { custodian: alpha.environmentId, credentialId: "grok-xai" }]],
+    );
+
+    const clientContext = yield* Layer.build(ProviderCredentials.layerGrokBrokerClient);
+    yield* Ref.set(
+      Context.get(clientContext, ProviderCredentials.FleetCredentialsRelay),
+      Option.some(Context.get(beta.context, FleetCredentials.FleetCredentials)),
+    );
+    const client = Context.get(clientContext, GrokBrokerClient);
+    const request = {
+      custodian: alpha.environmentId,
+      credentialId: "grok-xai",
+      instanceId: GROK,
+      reason: "initial" as const,
+    };
+    assert.deepStrictEqual(yield* client.fetch(request), TOKEN);
+    assert.deepStrictEqual(yield* client.fetch({ ...request, reason: "unauthorized" }), TOKEN);
+    assert.deepStrictEqual(reasons, ["initial", "unauthorized"]);
+    const other = yield* Effect.flip(
+      client.fetch({ ...request, custodian: EnvironmentId.make("host-elsewhere") }),
+    );
+    assert.strictEqual(other._tag, "ProviderSetupError");
+
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-remove-beta", kind: "host.remove", targets: all },
+      { environmentId: beta.environmentId },
+    );
+    yield* Effect.flip(client.fetch(request));
+    const direct = yield* Effect.flip(
+      custodian.issue({ instanceId: GROK, requester: beta.environmentId, reason: "initial" }),
+    );
+    assert.strictEqual(direct._tag, "ProviderSetupError");
+    assert.deepStrictEqual(reasons, ["initial", "unauthorized"]);
   }).pipe(Effect.scoped),
 );
