@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import {
   AcpRegistryManagedBinaryUninstallInput,
   AcpRegistryManagedBinaryUninstallResult,
+  isRegistryMistralVibeConfig,
   officialAcpRegistryIconUrlForAgentId,
   resolveOfficialAcpRegistryIconUrl,
 } from "./acpRegistry.ts";
@@ -12,6 +13,18 @@ const decodeUninstallInput = Schema.decodeUnknownSync(AcpRegistryManagedBinaryUn
 const decodeUninstallResult = Schema.decodeUnknownSync(AcpRegistryManagedBinaryUninstallResult);
 
 describe("ACP Registry contracts", () => {
+  it("knows a registry instance that runs Mistral Vibe, by id or by its local command", () => {
+    expect(isRegistryMistralVibeConfig({ agentId: "mistral-vibe" })).toBe(true);
+    expect(isRegistryMistralVibeConfig({ source: "local", commandPath: "/opt/bin/vibe-acp" })).toBe(
+      true,
+    );
+    expect(isRegistryMistralVibeConfig({ agentId: "kiro" })).toBe(false);
+    expect(isRegistryMistralVibeConfig({ source: "local", commandPath: "/opt/bin/kiro" })).toBe(
+      false,
+    );
+    expect(isRegistryMistralVibeConfig(undefined)).toBe(false);
+  });
+
   it("accepts only official Registry icon URLs and safe agent IDs", () => {
     expect(officialAcpRegistryIconUrlForAgentId("antigravity-acp")).toBe(
       "https://cdn.agentclientprotocol.com/registry/v1/latest/antigravity-acp.svg",

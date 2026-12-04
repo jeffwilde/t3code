@@ -2,6 +2,7 @@ import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/stat
 import {
   defaultInstanceIdForDriver,
   isManagedDriverAllowed,
+  isRegistryMistralVibeConfig,
   PROVIDER_DISPLAY_NAMES,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -44,12 +45,11 @@ export const agentKey = (provider: Pick<ServerProvider, "driver" | "instanceId">
 
 /** Mistral is the dedicated driver; the registry's Mistral Vibe instance is not a second agent. */
 function isRegistryMistralVibe(environment: SettingsTarget, provider: ServerProvider) {
-  if (provider.driver !== "acpRegistry") return false;
-  const config = environment.serverConfig.settings?.providerInstances[provider.instanceId]?.config;
   return (
-    typeof config === "object" &&
-    config !== null &&
-    (config as { agentId?: unknown }).agentId === "mistral-vibe"
+    provider.driver === "acpRegistry" &&
+    isRegistryMistralVibeConfig(
+      environment.serverConfig.settings?.providerInstances[provider.instanceId]?.config,
+    )
   );
 }
 

@@ -102,4 +102,60 @@ describe("liveFleetView", () => {
     );
     expect(live.agents.map((agent) => agent.key)).not.toContain("acpRegistry:vibe");
   });
+
+  it("shows Mistral Vibe once when a host it does not follow still lists the registry's copy", () => {
+    const mistral = (status: "authenticated" | "unauthenticated") => ({
+      instanceId: ProviderInstanceId.make("mistral"),
+      driver: ProviderDriverKind.make("mistral"),
+      displayName: "Mistral Vibe",
+      enabled: true,
+      installed: true,
+      auth: { status },
+      ...(status === "unauthenticated"
+        ? {
+            repair: [
+              {
+                kind: "provider.auth" as const,
+                subject: {
+                  driver: ProviderDriverKind.make("mistral"),
+                  instanceId: ProviderInstanceId.make("mistral"),
+                },
+                facts: {},
+                actions: ["sign-in" as const],
+              },
+            ],
+          }
+        : {}),
+    });
+    const registryVibe = {
+      instanceId: ProviderInstanceId.make("mistral-vibe"),
+      driver: ProviderDriverKind.make("acpRegistry"),
+      displayName: "Mistral Vibe",
+      enabled: true,
+      installed: true,
+      auth: { status: "unauthenticated" as const },
+      repair: [
+        {
+          kind: "provider.auth" as const,
+          subject: {
+            driver: ProviderDriverKind.make("acpRegistry"),
+            instanceId: ProviderInstanceId.make("mistral-vibe"),
+          },
+          facts: {},
+          actions: ["sign-in" as const],
+        },
+      ],
+    };
+    const records: FleetHostRecord[] = FAKE_FLEET_HOST_RECORDS.map((record) => ({
+      ...record,
+      providers:
+        record.environmentId === alpha
+          ? [mistral("authenticated")]
+          : [mistral("unauthenticated"), registryVibe],
+    }));
+    const view = liveFleetView(fleetViewModel(FAKE_FLEET_MEMBERS, records), () => undefined);
+    const titles = fleetAttention(view).map((item) => item.agent);
+    expect(titles.filter((title) => title === "Mistral Vibe")).toHaveLength(1);
+    expect(fleetAttention(view).map((item) => item.agentKey)).toEqual(["mistral"]);
+  });
 });
