@@ -14,7 +14,7 @@ import * as Stream from "effect/Stream";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
-import { fleetSignInRequest, sharedSignInMethod } from "@t3tools/client-runtime/fleet";
+import { fleetSignInPlan } from "@t3tools/client-runtime/fleet";
 
 import { Button } from "../ui/button";
 import { useFleetClient, type FleetClient } from "./fleetClient";
@@ -89,20 +89,27 @@ function FleetViewWithClient({
   const start = (request: FleetOperationRequest, hosts?: ReadonlyArray<EnvironmentId>) =>
     void act(startFleetOperation(client, coordinator, request, hosts));
 
-  // A sign-in the fleet can share is shared from the coordinator; any other is signed in per host.
-  const signIn = (instanceId: NonNullable<ReturnType<typeof agentRows>[number]["instanceId"]>) =>
+  // The phone's plan: shared from the coordinator to every host that runs the agent, else per host.
+  const signIn = (row: ReturnType<typeof agentRows>[number]) =>
     void act(
-      Stream.runHead(client.rpc.providerAuth.state(coordinator, instanceId)).pipe(
-        Effect.map((state) => sharedSignInMethod(Option.getOrUndefined(state)?.methods)),
-        Effect.flatMap((method) =>
-          method === undefined
+      Stream.runHead(client.rpc.providerAuth.state(coordinator, row.instanceId!)).pipe(
+        Effect.map((state) =>
+          fleetSignInPlan({
+            coordinator,
+            instanceId: row.instanceId!,
+            methods: Option.getOrUndefined(state)?.methods,
+            hosts: view.agents.find((agent) => agent.driver === row.driver)?.hosts ?? [],
+          }),
+        ),
+        Effect.flatMap((plan) =>
+          plan.kind === "per-host"
             ? Effect.fail(
                 new FleetError({
                   reason: "invalid",
                   detail: gt`This agent keeps its sign-in on each host. Sign in on each host in its provider settings.`,
                 }),
               )
-            : startFleetOperation(client, coordinator, fleetSignInRequest(instanceId, method)!),
+            : startFleetOperation(client, coordinator, plan.request, plan.targets),
         ),
       ),
     );
@@ -254,7 +261,7 @@ function FleetViewWithClient({
                         size="sm"
                         variant="outline"
                         disabled={pending}
-                        onClick={() => signIn(row.instanceId!)}
+                        onClick={() => signIn(row)}
                       >
                         <T>Sign in</T>
                       </Button>
