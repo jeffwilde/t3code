@@ -1,6 +1,7 @@
 import {
   AuthDiagnosticsReadScope,
   sessionGrantsScope,
+  isUsageAccessOn,
   type ServerConfig,
   type SessionGrantInput,
   type UsageAccessRequest,
@@ -8,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
+import { formatConjunctionList } from "../listFormat.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -70,6 +72,36 @@ export function unansweredUsageAccessRequests(input: {
         (provider) => provider.instanceId === request.instanceId && provider.enabled,
       ),
   );
+}
+
+/**
+ * Whether the host reads usage for any of its enabled agents. Null until its settings load.
+ * `defaultOn`: RoboCode hosts read an agent nobody has answered for.
+ */
+export function hostReadsUsage(
+  config: Pick<ServerConfig, "settings" | "providers"> | null,
+  defaultOn: boolean,
+): boolean | null {
+  if (config === null) return null;
+  return config.providers.some(
+    (provider) =>
+      provider.enabled &&
+      isUsageAccessOn(config.settings.providerInstances[provider.instanceId]?.usageAccess, defaultOn),
+  );
+}
+
+/** True when every host has loaded and none reads usage for any agent. */
+export function noUsageAccessOn(hosts: ReadonlyArray<{ readonly readsUsage: boolean | null }>) {
+  return hosts.length > 0 && hosts.every((host) => host.readsUsage === false);
+}
+
+/** The agents in "Usage is off for …", once each however many hosts have them. */
+export function usageOffAgentList(
+  names: ReadonlyArray<string>,
+  locale: string,
+  resolve: M = mFallback,
+): string {
+  return formatConjunctionList([...new Set(names)], locale, resolve);
 }
 
 /** What usage access lets T3 Code read for an agent, as the short note beside its switch. */

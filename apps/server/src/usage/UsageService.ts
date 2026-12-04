@@ -1,5 +1,6 @@
 import {
   defaultInstanceIdForDriver,
+  isUsageAccessOn,
   providerInstanceConfigEnabledFlag,
   ProviderInstanceId,
   resolveProviderInstanceEnabled,
@@ -31,6 +32,7 @@ import * as Semaphore from "effect/Semaphore";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { formatMalformedUsageWarning } from "@t3tools/shared/usageFormat";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -367,6 +369,9 @@ export const make = Effect.gen(function* () {
     ),
   );
 
+  // RoboCode hosts read their owner's own agents unless the owner turned an agent off.
+  const usageOnByDefault = fleetPrivateBuild;
+
   // Only enabled instances, and only those the user allowed; the rest are never read.
   const usageInstances = Effect.fn("UsageService.usageInstances")(function* <Config>(
     driver: ProviderDriver<Config, unknown, unknown>,
@@ -389,8 +394,8 @@ export const make = Effect.gen(function* () {
         ([, instance]) =>
           resolveProviderInstanceEnabled(instance) &&
           (access === "allowed"
-            ? instance.usageAccess === "allowed"
-            : instance.usageAccess === undefined),
+            ? isUsageAccessOn(instance.usageAccess, usageOnByDefault)
+            : !usageOnByDefault && instance.usageAccess === undefined),
       ),
       Effect.fnUntraced(function* ([id, instance]) {
         const instanceConfig: ProviderUsageInstance<Config> = {

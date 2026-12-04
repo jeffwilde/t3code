@@ -40,6 +40,7 @@ import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
+import { UsageAccessSection } from "./UsageAccessSection";
 import {
   methodsCarryHints,
   PHONE_INTERACTION_KINDS,
@@ -109,6 +110,7 @@ export function SettingsProviderAccountsRouteScreen() {
             ))}
           </>
         )}
+        <UsageAccessSection />
       </ScreenScrollView>
     </SettingsScreen>
   );

@@ -96,6 +96,15 @@ export const withProviderUsageAccess = (
   usageAccess: ProviderUsageAccess,
 ): ProviderInstanceConfig => ({ ...(instance ?? { driver }), usageAccess });
 
+/**
+ * Whether an agent's usage is read. RoboCode builds (`defaultOn`) read an agent nobody has answered
+ * for; other builds wait for the user to allow it. An explicit "denied" is off everywhere.
+ */
+export const isUsageAccessOn = (
+  usageAccess: ProviderUsageAccess | undefined,
+  defaultOn: boolean,
+): boolean => usageAccess === "allowed" || (usageAccess === undefined && defaultOn);
+
 export const ProviderInstanceMutation = Schema.Union([
   Schema.Struct({
     operation: Schema.Literal("create"),

@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { refreshUsage, usageSummaryInput } from "@t3tools/client-runtime/state/usage";
 import {
+  hostReadsUsage,
   resolveUsageAccess,
   unansweredUsageAccessRequests,
 } from "@t3tools/client-runtime/state/usage-access";
@@ -17,6 +18,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { mFallback, msg, useMessages } from "gt-react-native";
 import { use, useCallback, useMemo } from "react";
 
+import { isFleetBuild } from "../features/connection/fleetBuild";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { NativeWorkspaceTabActivityContext } from "../native/v5-workspace-context";
 import { appAtomRegistry } from "./atom-registry";
@@ -32,6 +34,8 @@ export interface EnvironmentUsageStatus {
   readonly canReadDiagnostics: boolean;
   /** Agents still waiting for a usage access answer that this session may save. */
   readonly accessRequests: readonly UsageAccessRequest[];
+  /** Whether any agent's usage is on here. Null until settings load or without diagnostics access. */
+  readonly readsUsage: boolean | null;
   readonly error: string | null;
   readonly summary: UsageSummary | null;
 }
@@ -60,6 +64,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           isConnected: presentation.connection.phase === "connected",
           ...access,
           accessRequests: [],
+          readsUsage: null,
           summary: null,
         });
         continue;
@@ -74,6 +79,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         }),
       );
       const summary = AsyncResult.getOrElse(result, () => null);
+      const config = get(serverEnvironment.configValueAtom(environmentId));
       statuses.push({
         environmentId,
         label: presentation.entry.target.label,
@@ -83,8 +89,9 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         accessRequests: unansweredUsageAccessRequests({
           canAnswer: sessionHasScope(sessionResult, AuthProvidersManageScope),
           summary,
-          config: get(serverEnvironment.configValueAtom(environmentId)),
+          config,
         }),
+        readsUsage: hostReadsUsage(config, isFleetBuild()),
         error: result._tag === "Failure" ? msg("This environment could not report usage.") : null,
         summary,
       });
@@ -102,6 +109,7 @@ const usageEnvironmentsAtom = Atom.make((get): readonly EnvironmentUsageStatus[]
     isConnected: presentation.connection.phase === "connected",
     canReadDiagnostics: false,
     accessRequests: [],
+    readsUsage: null,
     error: null,
     summary: null,
   })),

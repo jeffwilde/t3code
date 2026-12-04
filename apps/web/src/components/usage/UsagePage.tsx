@@ -10,7 +10,16 @@ import {
   type UsageProviderKind,
   type UsageSummaryInput,
 } from "@t3tools/contracts";
-import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  CircleAlertIcon,
+  ChevronDownIcon,
+  InfoIcon,
+  SlidersHorizontalIcon,
+  XIcon,
+} from "lucide-react";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import { noUsageAccessOn, usageOffAgentList } from "@t3tools/client-runtime/state/usage-access";
 import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
@@ -77,7 +86,11 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
-import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import {
+  useSaveUsageAccess,
+  type UsageAccessTarget,
+} from "./UsageAccessDialog";
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageProviderChart } from "./UsageProviderChart";
@@ -232,13 +245,15 @@ export function UsagePage() {
     reportFailure: false,
   });
 
-  const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
+  const unanswered: UsageAccessTarget[] = selectedEnvironments.flatMap((environment) =>
     environment.accessRequests.map((request) => ({
       environmentId: environment.environmentId,
-      environmentLabel: environment.label,
       instanceId: request.instanceId,
       driver: request.driver,
     })),
+  );
+  const usageOff = noUsageAccessOn(
+    selectedEnvironments.filter((environment) => environment.canReadDiagnostics),
   );
 
   const canReadDiagnostics = selectedEnvironments.some(
@@ -531,9 +546,7 @@ export function UsagePage() {
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <WorkspacePageContainer width="wide">
-            {accessPrompts.length > 0 ? (
-              <UsageAccessQuestion prompts={accessPrompts} />
-            ) : selectedEnvironments.length === 0 ? (
+            {selectedEnvironments.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {environments.length === 0
                   ? showingLimits
@@ -549,6 +562,8 @@ export function UsagePage() {
                 hiddenProviders={hiddenProviders}
                 now={limitsNow}
               />
+            ) : usageOff ? (
+              <UsageOffEmptyState />
             ) : shown === null ? (
               <UsageSkeleton />
             ) : !canReadDiagnostics ? (
@@ -562,20 +577,23 @@ export function UsagePage() {
                 ))}
               </div>
             ) : (
-              <UsageOverview
-                merged={merged}
-                shownWindow={shownWindow}
-                hour12={hour12}
-                days={days}
-                hours={hours}
-                showingKept={showingKept}
-                metric={metric === "tokens" ? "tokens" : "cost"}
-                selectedEnvironments={selectedEnvironments}
-                hiddenProviders={hiddenProviders}
-                refreshingUsage={refreshingUsage}
-                showChatGptSharing={showChatGptSharing}
-                onSelectModel={selectUsageModel}
-              />
+              <>
+                <UsageOffLine agents={unanswered} />
+                <UsageOverview
+                  merged={merged}
+                  shownWindow={shownWindow}
+                  hour12={hour12}
+                  days={days}
+                  hours={hours}
+                  showingKept={showingKept}
+                  metric={metric === "tokens" ? "tokens" : "cost"}
+                  selectedEnvironments={selectedEnvironments}
+                  hiddenProviders={hiddenProviders}
+                  refreshingUsage={refreshingUsage}
+                  showChatGptSharing={showChatGptSharing}
+                  onSelectModel={selectUsageModel}
+                />
+              </>
             )}
           </WorkspacePageContainer>
         </ScrollArea>
@@ -1401,6 +1419,72 @@ function UsageProviderFilter({
         ))}
       </MenuPopup>
     </Menu>
+  );
+}
+
+/** Agents nobody has answered for stay off; one line says so. Dismissing it keeps them off. */
+function UsageOffLine({ agents }: { readonly agents: readonly UsageAccessTarget[] }) {
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useLocale();
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const save = useSaveUsageAccess();
+  const [dismissing, setDismissing] = useState(false);
+  if (agents.length === 0) return null;
+  const names = agents.map((agent) => {
+    const snapshot = presentations
+      .get(agent.environmentId)
+      ?.serverConfig?.providers.find((provider) => provider.instanceId === agent.instanceId);
+    return resolveProviderInstanceDisplayName(
+      snapshot ?? { instanceId: agent.instanceId, driver: agent.driver },
+    );
+  });
+  const dismiss = async () => {
+    setDismissing(true);
+    await save(agents.map((target) => ({ target, access: "denied" })));
+    setDismissing(false);
+  };
+  return (
+    <div className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+      <p className="min-w-0 flex-1">
+        {gt`Usage is off for ${{ agents: usageOffAgentList(names, locale, m) }}.`}{" "}
+        <Link
+          to="/settings/providers"
+          className="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          {gt`Turn on in Settings`}
+        </Link>
+      </p>
+      <Button
+        size="icon-xs"
+        variant="ghost"
+        aria-label={gt`Dismiss`}
+        disabled={dismissing}
+        onClick={() => void dismiss()}
+      >
+        <XIcon aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
+function UsageOffEmptyState() {
+  return (
+    <Empty className="min-h-[min(34rem,70vh)]">
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>No usage to show</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>Turn on usage for an agent to see its tokens and cost.</T>
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button render={<Link to="/settings/providers" />} size="sm">
+          <T>Open agent settings</T>
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 

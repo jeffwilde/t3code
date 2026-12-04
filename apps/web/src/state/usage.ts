@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import { refreshUsage, usageSummaryInput } from "@t3tools/client-runtime/state/usage";
 import {
+  hostReadsUsage,
   resolveUsageAccess,
   unansweredUsageAccessRequests,
 } from "@t3tools/client-runtime/state/usage-access";
@@ -20,6 +21,7 @@ import { msg } from "gt-react";
 import { useState } from "react";
 
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
+import { fleetPrivateWeb } from "../fleetPrivate";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
@@ -33,6 +35,8 @@ export interface EnvironmentUsageStatus {
   readonly canReadDiagnostics: boolean;
   /** Agents still waiting for a usage access answer that this session may save. */
   readonly accessRequests: readonly UsageAccessRequest[];
+  /** Whether any agent's usage is on here. Null until settings load or without diagnostics access. */
+  readonly readsUsage: boolean | null;
   readonly isConnected: boolean;
   readonly error: string | null;
   readonly summary: UsageSummary | null;
@@ -62,6 +66,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           isConnected,
           ...access,
           accessRequests: [],
+          readsUsage: null,
           summary: null,
         });
         continue;
@@ -76,6 +81,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         }),
       );
       const summary = AsyncResult.getOrElse(result, () => null);
+      const config = get(serverEnvironment.configValueAtom(environmentId));
       statuses.push({
         environmentId,
         label: presentation.entry.target.label,
@@ -84,8 +90,9 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         accessRequests: unansweredUsageAccessRequests({
           canAnswer: sessionHasScope(sessionResult, AuthProvidersManageScope),
           summary,
-          config: get(serverEnvironment.configValueAtom(environmentId)),
+          config,
         }),
+        readsUsage: hostReadsUsage(config, fleetPrivateWeb),
         isConnected,
         error:
           result._tag === "Failure" ? m(msg("This environment could not report usage.")) : null,

@@ -20,7 +20,9 @@ import * as Result from "effect/Result";
 import { Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
+  AuthProvidersManageScope,
   isProviderDriverKind,
+  isUsageAccessOn,
   resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
@@ -68,7 +70,11 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
-import { UsageAccessReads } from "../usage/UsageAccessReads";
+import { useSaveUsageAccess } from "../usage/UsageAccessDialog";
+import { fleetPrivateWeb } from "~/fleetPrivate";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentPresentations } from "../../state/presentation";
+import { readEnvironmentScope } from "../../state/session";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
@@ -990,8 +996,22 @@ export function ProviderInstanceCard({
   const readsUsage = Object.values(PROVIDER_PRESENTATION).some(
     (presentation) => presentation.driverKind === instance.driver,
   );
-  const updateUsageAccess = (allowed: boolean) =>
-    onUpdate({ ...instance, usageAccess: allowed ? "allowed" : "denied" });
+  const saveUsageAccess = useSaveUsageAccess();
+  // One switch per agent: the answer also goes to every other host that has this agent.
+  const updateUsageAccess = (allowed: boolean) => {
+    const access = allowed ? "allowed" : "denied";
+    const otherHosts = [
+      ...appAtomRegistry.get(environmentPresentations.presentationsWithProvidersAtom),
+    ].flatMap(([hostId, presentation]) =>
+      hostId !== environmentId &&
+      presentation.serverConfig?.providers.some((provider) => provider.instanceId === instanceId) &&
+      readEnvironmentScope(hostId, AuthProvidersManageScope)
+        ? [{ target: { environmentId: hostId, instanceId, driver: instance.driver }, access }]
+        : [],
+    );
+    if (otherHosts.length > 0) void saveUsageAccess(otherHosts);
+    return onUpdate({ ...instance, usageAccess: access });
+  };
 
   const updateAccentColor = (value: string) => {
     const normalized = normalizeProviderAccentColor(value);
@@ -1450,14 +1470,14 @@ export function ProviderInstanceCard({
         />
         {readsUsage ? (
           <SettingsRow
-            title={gt`Usage access`}
-            description={<UsageAccessReads driver={instance.driver} />}
+            title={gt`Show usage for this agent`}
+            description={gt`T3 Code reads this agent's session history on your hosts to chart tokens and cost.`}
             control={
               <Switch
-                checked={instance.usageAccess === "allowed"}
+                checked={isUsageAccessOn(instance.usageAccess, fleetPrivateWeb)}
                 disabled={readOnly}
                 onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
-                aria-label={gt`Usage access for ${{ provider: displayName }}`}
+                aria-label={gt`Show usage for ${{ agent: displayName }}`}
               />
             }
           />

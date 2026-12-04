@@ -34,22 +34,79 @@ import {
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 
-export interface UsageAccessPrompt {
+export interface UsageAccessTarget {
   readonly environmentId: EnvironmentId;
-  /** Shown only when the prompt spans environments. */
-  readonly environmentLabel: string;
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind;
 }
 
-const promptKey = (prompt: UsageAccessPrompt) => `${prompt.environmentId}\0${prompt.instanceId}`;
+export interface UsageAccessPrompt extends UsageAccessTarget {
+  /** Shown only when the prompt spans environments. */
+  readonly environmentLabel: string;
+}
 
-/** Each environment keeps its own answer per agent; one choice here saves to every listed environment. */
-function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered: () => void) {
+const promptKey = (prompt: UsageAccessTarget) => `${prompt.environmentId}\0${prompt.instanceId}`;
+
+/**
+ * Each host keeps its own answer per agent. Saves each listed answer, reports a failure in a
+ * toast and resolves to whether every save landed.
+ */
+export function useSaveUsageAccess() {
   const gt = useGT();
   const mutateProviderInstance = useAtomCommand(serverEnvironment.mutateProviderInstance, {
     reportFailure: false,
   });
+  return async (
+    answers: ReadonlyArray<{
+      readonly target: UsageAccessTarget;
+      readonly access: ProviderUsageAccess;
+    }>,
+  ): Promise<boolean> => {
+    const configs = answers.map(({ target }) =>
+      appAtomRegistry.get(serverEnvironment.configValueAtom(target.environmentId)),
+    );
+    // A save rewrites the instance from its saved settings, so it waits until they have loaded.
+    if (configs.some((config) => config === null)) {
+      toastManager.add({ type: "error", title: gt`Could not save usage access` });
+      return false;
+    }
+    const results = await Promise.all(
+      answers.map(({ target, access }, index) =>
+        mutateProviderInstance({
+          environmentId: target.environmentId,
+          input: {
+            patch: {},
+            providerInstanceMutation: {
+              operation: "upsert",
+              instanceId: target.instanceId,
+              instance: withProviderUsageAccess(
+                configs[index]?.settings.providerInstances[target.instanceId],
+                target.driver,
+                access,
+              ),
+            },
+          },
+        }),
+      ),
+    );
+    const failure = results.find(
+      (result) => result._tag === "Failure" && !isAtomCommandInterrupted(result),
+    );
+    if (failure !== undefined && failure._tag === "Failure") {
+      const cause = squashAtomCommandFailure(failure);
+      toastManager.add({
+        type: "error",
+        title: gt`Could not save usage access`,
+        ...(cause instanceof Error ? { description: cause.message } : {}),
+      });
+      return false;
+    }
+    return true;
+  };
+}
+
+function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered: () => void) {
+  const save = useSaveUsageAccess();
   const [declined, setDeclined] = useState<ReadonlySet<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
 
@@ -62,51 +119,15 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
     });
 
   const answer = async (allowSelected: boolean) => {
-    const configs = prompts.map((prompt) =>
-      appAtomRegistry.get(serverEnvironment.configValueAtom(prompt.environmentId)),
-    );
-    // A save rewrites the instance from its saved settings, so it waits until they have loaded.
-    if (configs.some((config) => config === null)) {
-      toastManager.add({ type: "error", title: gt`Could not save usage access` });
-      return;
-    }
     setSaving(true);
-    const results = await Promise.all(
-      prompts.map((prompt, index) => {
-        const access: ProviderUsageAccess =
-          allowSelected && !declined.has(promptKey(prompt)) ? "allowed" : "denied";
-        const config = configs[index];
-        return mutateProviderInstance({
-          environmentId: prompt.environmentId,
-          input: {
-            patch: {},
-            providerInstanceMutation: {
-              operation: "upsert",
-              instanceId: prompt.instanceId,
-              instance: withProviderUsageAccess(
-                config?.settings.providerInstances[prompt.instanceId],
-                prompt.driver,
-                access,
-              ),
-            },
-          },
-        });
-      }),
+    const saved = await save(
+      prompts.map((prompt) => ({
+        target: prompt,
+        access: allowSelected && !declined.has(promptKey(prompt)) ? "allowed" : "denied",
+      })),
     );
     setSaving(false);
-    const failure = results.find(
-      (result) => result._tag === "Failure" && !isAtomCommandInterrupted(result),
-    );
-    if (failure !== undefined && failure._tag === "Failure") {
-      const cause = squashAtomCommandFailure(failure);
-      toastManager.add({
-        type: "error",
-        title: gt`Could not save usage access`,
-        ...(cause instanceof Error ? { description: cause.message } : {}),
-      });
-      return;
-    }
-    onAnswered();
+    if (saved) onAnswered();
   };
 
   return {
@@ -197,7 +218,7 @@ function UsageAccessTitle() {
 }
 
 function UsageAccessIntro() {
-  return <T>T3 Code reads these from each agent, system-wide. Pick which agents to allow.</T>;
+  return <T>T3 Code reads this agent's session history on your hosts to chart tokens and cost.</T>;
 }
 
 function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices }) {
@@ -217,39 +238,6 @@ function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices 
         <T>Allow</T>
       </Button>
     </>
-  );
-}
-
-/** The Usage page's own content until every listed agent has an answer. The rest of the app stays usable. */
-export function UsageAccessQuestion({
-  prompts,
-}: {
-  readonly prompts: readonly UsageAccessPrompt[];
-}) {
-  const choices = useUsageAccessChoices(prompts, () => {});
-  return (
-    <section
-      aria-labelledby="usage-access-title"
-      className="mx-auto flex min-h-[min(34rem,70vh)] w-full max-w-sm flex-col justify-center gap-5"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 id="usage-access-title" className="text-xl leading-snug font-semibold">
-          <UsageAccessTitle />
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          <UsageAccessIntro />
-        </p>
-      </div>
-      <UsageAccessRows
-        prompts={prompts}
-        declined={choices.declined}
-        disabled={choices.saving}
-        onToggle={choices.toggle}
-      />
-      <div className="flex justify-end gap-2">
-        <UsageAccessActions choices={choices} />
-      </div>
-    </section>
   );
 }
 

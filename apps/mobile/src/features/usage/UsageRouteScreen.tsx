@@ -2,7 +2,10 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EnvironmentId, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@t3tools/contracts";
-import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
+import { type RouteProp, useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
+import { useAtomValue } from "@effect/atom-react";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import { noUsageAccessOn, usageOffAgentList } from "@t3tools/client-runtime/state/usage-access";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
@@ -36,12 +39,19 @@ import {
   type Msg,
 } from "gt-react-native";
 import { use, useRef, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { environmentPresentations } from "../../state/presentation";
+import {
+  useSaveUsageAccess,
+  type UsageAccessTarget,
+} from "../settings/UsageAccessSection";
 import { useReduceMotionEnabled } from "../../lib/appState";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
@@ -52,7 +62,6 @@ import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-con
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
-import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
 import { UsageDailyChart } from "./UsageDailyChart";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
@@ -157,12 +166,15 @@ function UsageScreen(props: {
   const canReadDiagnostics = selectedEnvironments.some(
     (environment) => environment.canReadDiagnostics,
   );
-  const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
+  const unanswered: UsageAccessTarget[] = selectedEnvironments.flatMap((environment) =>
     environment.accessRequests.map((request) => ({
-      ...request,
       environmentId: environment.environmentId,
-      environmentLabel: environment.label,
+      instanceId: request.instanceId,
+      driver: request.driver,
     })),
+  );
+  const usageOff = noUsageAccessOn(
+    selectedEnvironments.filter((environment) => environment.canReadDiagnostics),
   );
 
   const days = enumerateDays(window.sinceDay, window.untilDay);
@@ -315,9 +327,7 @@ function UsageScreen(props: {
               entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
               className="gap-6"
             >
-              {accessPrompts.length > 0 ? (
-                <UsageAccessCard prompts={accessPrompts} />
-              ) : showingLimits ? (
+              {showingLimits ? (
                 <UsageLimitsSection
                   now={limits.now}
                   failedLabels={limits.failedLabels}
@@ -343,7 +353,9 @@ function UsageScreen(props: {
                       </T>
                     </Text>
                   ) : null}
-                  {isPending ? (
+                  {usageOff ? (
+                    <UsageOffEmptyState />
+                  ) : isPending ? (
                     <Text className="py-16 text-center text-base text-foreground-muted">
                       <T>Scanning provider transcripts…</T>
                     </Text>
@@ -367,6 +379,7 @@ function UsageScreen(props: {
                     </View>
                   ) : (
                     <>
+                      <UsageOffLine agents={unanswered} />
                       {sourceMessages.map((message) => (
                         <Text key={message} className="text-sm text-foreground-muted">
                           {message}
@@ -421,6 +434,74 @@ function UsageScreen(props: {
         </ScrollView>
       )}
     </SettingsScreen>
+  );
+}
+
+/** Agents nobody has answered for stay off; one line says so. Dismissing it keeps them off. */
+function UsageOffLine(props: { readonly agents: readonly UsageAccessTarget[] }) {
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useLocale();
+  const navigation = useNavigation();
+  const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
+  const save = useSaveUsageAccess();
+  const [dismissing, setDismissing] = useState(false);
+  if (props.agents.length === 0) return null;
+  const names = props.agents.map((agent) => {
+    const snapshot = providersByEnvironment
+      .get(agent.environmentId)
+      ?.find((provider) => provider.instanceId === agent.instanceId);
+    return resolveProviderInstanceDisplayName(
+      snapshot ?? { instanceId: agent.instanceId, driver: agent.driver },
+    );
+  });
+  const dismiss = async () => {
+    setDismissing(true);
+    await save(props.agents, "denied");
+    setDismissing(false);
+  };
+  return (
+    <View className="flex-row items-center gap-2">
+      <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
+        {gt`Usage is off for ${{ agents: usageOffAgentList(names, locale, m) }}.`}{" "}
+        <Text
+          accessibilityRole="link"
+          className="text-sm font-t3-medium text-primary"
+          onPress={() => navigation.navigate("SettingsProviderAccounts")}
+        >
+          {gt`Turn on in Settings`}
+        </Text>
+      </Text>
+      <Pressable
+        accessibilityLabel={gt`Dismiss`}
+        accessibilityRole="button"
+        disabled={dismissing}
+        hitSlop={12}
+        onPress={() => void dismiss()}
+        className="p-1 active:opacity-60"
+      >
+        <SymbolView
+          name="xmark"
+          size={14}
+          tintColorClassName="accent-icon-muted"
+          type="monochrome"
+        />
+      </Pressable>
+    </View>
+  );
+}
+
+function UsageOffEmptyState() {
+  const gt = useGT();
+  const navigation = useNavigation();
+  return (
+    <EmptyState
+      variant="plain"
+      title={gt`No usage to show`}
+      detail={gt`Turn on usage for an agent to see its tokens and cost.`}
+      actionLabel={gt`Open agent settings`}
+      onAction={() => navigation.navigate("SettingsProviderAccounts")}
+    />
   );
 }
 

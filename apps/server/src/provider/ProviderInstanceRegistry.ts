@@ -1,4 +1,5 @@
 import {
+  isUsageAccessOn,
   PROVIDER_DISPLAY_NAMES,
   providerInstanceConfigEnabledFlag,
   ProviderInstanceId,
@@ -27,6 +28,7 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
 import { buildUnavailableProviderSnapshot } from "./unavailableProviderSnapshot.ts";
@@ -378,7 +380,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   }
 
   const childScope = yield* Scope.fork(parentScope);
-  let usageAccess = entry.usageAccess === "allowed";
+  let usageAccess = isUsageAccessOn(entry.usageAccess, fleetPrivateBuild);
 
   const createResult = yield* driver
     .create({
@@ -429,7 +431,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   );
   const setLiveEntry = (next: ProviderInstanceConfig) => {
     setPresentation(next);
-    usageAccess = next.usageAccess === "allowed";
+    usageAccess = isUsageAccessOn(next.usageAccess, fleetPrivateBuild);
   };
   return {
     kind: "live" as const,

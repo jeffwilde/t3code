@@ -1,13 +1,20 @@
 import {
   AuthDiagnosticsReadScope,
   AuthOrchestrationReadScope,
+  isUsageAccessOn,
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerConfig,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveUsageAccess, unansweredUsageAccessRequests } from "./usageAccess.ts";
+import {
+  hostReadsUsage,
+  noUsageAccessOn,
+  resolveUsageAccess,
+  unansweredUsageAccessRequests,
+  usageOffAgentList,
+} from "./usageAccess.ts";
 
 describe("resolveUsageAccess", () => {
   it.each(["available", "offline", "error"] as const)(
@@ -119,5 +126,64 @@ describe("unansweredUsageAccessRequests", () => {
     expect(
       unansweredUsageAccessRequests({ canAnswer: false, summary, config: config({}, live) }),
     ).toEqual([]);
+  });
+});
+
+describe("isUsageAccessOn", () => {
+  it("turns an unanswered agent on only where usage defaults on", () => {
+    expect(isUsageAccessOn(undefined, true)).toBe(true);
+    expect(isUsageAccessOn(undefined, false)).toBe(false);
+  });
+
+  it("keeps the user's answer in every build", () => {
+    expect(isUsageAccessOn("denied", true)).toBe(false);
+    expect(isUsageAccessOn("allowed", false)).toBe(true);
+  });
+});
+
+describe("hostReadsUsage", () => {
+  const codex = ProviderInstanceId.make("codex");
+  const config = (usageAccess: "allowed" | "denied" | undefined, enabled = true) =>
+    ({
+      settings: {
+        providerInstances: {
+          codex: { driver: "codex", ...(usageAccess ? { usageAccess } : {}) },
+        },
+      },
+      providers: [{ instanceId: codex, enabled }],
+    }) as unknown as ServerConfig;
+
+  it("reads usage only for an enabled agent that was turned on", () => {
+    expect(hostReadsUsage(config("allowed"), false)).toBe(true);
+    expect(hostReadsUsage(config("allowed", false), false)).toBe(false);
+    expect(hostReadsUsage(config("denied"), false)).toBe(false);
+    expect(hostReadsUsage(config(undefined), false)).toBe(false);
+  });
+
+  it("reads an unanswered agent where usage defaults on, never a denied one", () => {
+    expect(hostReadsUsage(config(undefined), true)).toBe(true);
+    expect(hostReadsUsage(config("denied"), true)).toBe(false);
+  });
+
+  it("does not know before settings load", () => {
+    expect(hostReadsUsage(null, true)).toBeNull();
+  });
+});
+
+describe("noUsageAccessOn", () => {
+  it("is all off when no host reads usage", () => {
+    expect(noUsageAccessOn([{ readsUsage: false }, { readsUsage: false }])).toBe(true);
+    expect(noUsageAccessOn([{ readsUsage: false }, { readsUsage: true }])).toBe(false);
+  });
+
+  it("waits for every host's settings, and needs a host", () => {
+    expect(noUsageAccessOn([{ readsUsage: false }, { readsUsage: null }])).toBe(false);
+    expect(noUsageAccessOn([])).toBe(false);
+  });
+});
+
+describe("usageOffAgentList", () => {
+  it("names each agent once across hosts", () => {
+    expect(usageOffAgentList(["Pi", "OpenCode", "Pi"], "en")).toBe("Pi and OpenCode");
   });
 });
