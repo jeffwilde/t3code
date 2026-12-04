@@ -1,12 +1,11 @@
 import { useNavigation } from "@react-navigation/native";
-import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import type { LimitAccount } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { routeStateText } from "../settings/AgentRoutesSection";
+import { routeName, routeStateText } from "../settings/AgentRoutesSection";
 
 /** Subscriptions with more than one way to pay. */
 export function accountsWithRoutes(accounts: readonly LimitAccount[]): readonly LimitAccount[] {
@@ -41,14 +40,15 @@ export function SubscriptionRouteLines({
   const navigation = useNavigation();
   const paying =
     account.defaultRouteId ?? account.routes.find((route) => route.kind === "plan")?.id ?? "plan";
-  const agent = providerClients.get(account.driver)?.label ?? String(account.driver);
   return (
     <View className="gap-3 rounded-[24px] bg-grouped-card p-4">
       {account.routes.filter(isReportedExtraRoute).map((route) => {
         const used = route.windows[0]?.meter === "amount" ? route.windows[0].usedPercent : null;
         return (
           <View key={route.id} className="gap-1.5">
-            <Text className="text-sm font-t3-medium text-foreground">{route.label}</Text>
+            <Text className="text-sm font-t3-medium text-foreground">
+              {routeName(account.driver, route, gt)}
+            </Text>
             <Text className="text-sm text-foreground-muted">
               {routeStateText(route, route.id === paying, gt)}
             </Text>
@@ -69,7 +69,7 @@ export function SubscriptionRouteLines({
         className="min-h-11 flex-row items-center justify-between"
       >
         <Text className="text-sm font-t3-medium text-primary">
-          {gt`Change how ${{ agent }} pays`}
+          {gt`Choose plan allowance or API credit`}
         </Text>
         <SymbolView name="chevron.right" size={14} tintColorClassName="accent-icon" />
       </Pressable>

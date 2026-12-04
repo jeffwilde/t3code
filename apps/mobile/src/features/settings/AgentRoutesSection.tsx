@@ -19,6 +19,9 @@ import type { useFleet } from "../connection/useFleetView";
 import { runsOn, type Agent } from "./agents";
 import { SettingsSection } from "./components/SettingsSection";
 import type { useFleetOperationStarter } from "./FleetOperations";
+import { routeInUseText, routeName } from "./routeWording";
+
+export { routeName } from "./routeWording";
 import { ProviderAccount } from "./SettingsProviderAccountsRouteScreen";
 import { useAgentFleetSignIn } from "./useAgentFleetSignIn";
 
@@ -75,7 +78,7 @@ export function routeStateText(route: LimitRoute, paying: boolean, gt: Gt): stri
       : gt`Not set up yet.`;
   }
   if (ready.length === 0 && route.setup.state !== "ready") return gt`Not available`;
-  return [paying ? gt`Paying with this` : undefined, coverageText(route, gt), meterText(meter, gt)]
+  return [paying ? gt`In use` : undefined, coverageText(route, gt), meterText(meter, gt)]
     .filter((part): part is string => part !== undefined)
     .join(" · ");
 }
@@ -129,6 +132,7 @@ export function AgentRoutesSection({
   });
   if (main === undefined || routes.length < 2) return null;
   const paying = providerDefaultRouteId(main.provider);
+  const payingRoute = routes.find((route) => route.id === paying);
   const instanceId = main.provider.instanceId;
   const targets: EnvironmentId[] = [
     ...new Set([
@@ -152,7 +156,12 @@ export function AgentRoutesSection({
       .state === "ready";
   const console = KEY_CONSOLE[agent.driver];
   return (
-    <SettingsSection title={gt`How ${{ agent: agent.label }} pays`}>
+    <SettingsSection title={gt`Plan allowance or API credit`}>
+      {payingRoute !== undefined ? (
+        <Text className="px-4 pt-3 text-sm text-foreground-muted">
+          {routeInUseText(agent.driver, payingRoute, gt)}
+        </Text>
+      ) : null}
       {routes.map((route) => {
         const isPaying = route.id === paying;
         const choosable =
@@ -172,13 +181,9 @@ export function AgentRoutesSection({
             key={route.id}
             accessibilityRole="radio"
             accessibilityState={{ checked: isPaying, disabled: !choosable && !isPaying }}
-            accessibilityLabel={route.label}
+            accessibilityLabel={routeName(agent.driver, route, gt)}
             accessibilityHint={
-              choosable
-                ? gt`Pays with this on every host`
-                : setsUp
-                  ? gt`Set up API credits`
-                  : undefined
+              choosable ? gt`Uses this on every host` : setsUp ? gt`Set up API credits` : undefined
             }
             disabled={!choosable && !setsUp}
             onPress={() => (setsUp ? void ready?.signIn() : payWith(route))}
@@ -192,7 +197,9 @@ export function AgentRoutesSection({
               />
             </View>
             <View className="min-w-0 flex-1">
-              <Text className="text-base text-foreground">{route.label}</Text>
+              <Text className="text-base text-foreground">
+                {routeName(agent.driver, route, gt)}
+              </Text>
               <Text className="text-sm text-foreground-muted">
                 {routeStateText(route, isPaying, gt)}
               </Text>
