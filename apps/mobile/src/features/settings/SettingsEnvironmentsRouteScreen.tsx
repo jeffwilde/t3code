@@ -65,11 +65,6 @@ export function SettingsEnvironmentsRouteScreen() {
   );
   const [isRefreshingCloud, setIsRefreshingCloud] = useState(false);
   const cloudRefreshPendingRef = useRef(false);
-  const refreshHosts = () => {
-    requestFleetAttach();
-    fleet.refresh();
-    void refreshCloudEnvironments();
-  };
   async function refreshCloudEnvironments() {
     if (!relaySession || cloudRefreshPendingRef.current) return;
     cloudRefreshPendingRef.current = true;
@@ -78,6 +73,12 @@ export function SettingsEnvironmentsRouteScreen() {
     cloudRefreshPendingRef.current = false;
     setIsRefreshingCloud(false);
   }
+
+  const refreshHosts = () => {
+    requestFleetAttach();
+    fleet.refresh();
+    void refreshCloudEnvironments();
+  };
 
   const openEnvironment = (environmentId: EnvironmentId) => {
     navigation.navigate("SettingsEnvironmentDetail", { environmentId });
