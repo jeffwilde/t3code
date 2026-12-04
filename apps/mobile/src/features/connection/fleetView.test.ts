@@ -6,7 +6,7 @@ import {
 } from "@t3tools/shared/fleetFixtures";
 import { describe, expect, it } from "vite-plus/test";
 
-import { fleetAgentCellState, fleetCoordinator, fleetRepairRows, fleetView } from "./fleetView";
+import { fleetCoordinator, fleetView, hostsOnOtherVersions } from "./fleetView";
 
 describe("fleet view", () => {
   it("asks the first connected host that reports a fleet build", () => {
@@ -22,46 +22,23 @@ describe("fleet view", () => {
     expect(view.model.hosts.map((host) => host.member.name)).toEqual(
       FAKE_FLEET_MEMBERS.map((member) => member.name),
     );
-    for (const agent of view.model.agents) {
-      expect(agent.hosts).toHaveLength(FAKE_FLEET_MEMBERS.length);
-    }
   });
 
-  it("addresses each repair to the host that reported it", () => {
-    const rows = fleetRepairRows(FAKE_FLEET_HOST_RECORDS);
-    const reported = FAKE_FLEET_HOST_RECORDS.flatMap((record) =>
-      record.providers.flatMap((provider) => provider.repair ?? []),
-    );
-    expect(rows.map((row) => row.descriptor)).toEqual(reported);
-    expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length);
-    for (const row of rows) {
-      const record = FAKE_FLEET_HOST_RECORDS.find((entry) =>
-        entry.providers.some((provider) => provider.repair?.includes(row.descriptor)),
-      )!;
-      expect(row.environmentId).toBe(row.descriptor.subject.environmentId ?? record.environmentId);
-    }
-  });
-
-  it("names each agent cell's state", () => {
-    const provider = FAKE_FLEET_HOST_RECORDS[0]!.providers[0]!;
-    expect(fleetAgentCellState(undefined)).toBe("absent");
-    expect(fleetAgentCellState({ ...provider, installed: false })).toBe("missing");
-    expect(fleetAgentCellState({ ...provider, installed: true, enabled: false })).toBe("off");
-    expect(
-      fleetAgentCellState({
-        ...provider,
-        installed: true,
-        enabled: true,
-        auth: { status: "authenticated" },
-      }),
-    ).toBe("signed-in");
-    expect(
-      fleetAgentCellState({
-        ...provider,
-        installed: true,
-        enabled: true,
-        auth: { status: "unknown" },
-      }),
-    ).toBe("signed-out");
+  it("calls out the host on a different build than the others", () => {
+    const record = (name: string, serverVersion: string) => ({
+      environmentId: EnvironmentId.make(name),
+      serverVersion,
+    });
+    const current = "0.1.14-nightly.20261203.5637+fleet.0f68ccd15e";
+    expect([
+      ...hostsOnOtherVersions([
+        record("apex", current),
+        record("p1", current),
+        record("Macked", current),
+        record("mack", "0.1.14-nightly.20261203.5637+fleet.ef3c7ea765"),
+      ]),
+    ]).toEqual(["mack"]);
+    expect(hostsOnOtherVersions([record("a", "1"), record("b", "2")]).size).toBe(0);
+    expect(hostsOnOtherVersions([record("a", "1"), record("b", "1")]).size).toBe(0);
   });
 });

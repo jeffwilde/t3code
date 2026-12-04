@@ -45,6 +45,8 @@ import {
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
+import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
+import { FleetChangesSection } from "./FleetChangesSection";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
@@ -420,6 +422,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 )}
                 {projectSelected ? null : <IssueTrackerSection environments={selectedTargets} />}
+                {projectSelected ? null : <PullRequestRoutingSettings />}
                 <SettingsSection title={gt`Pull requests`}>
                   <SettingsSwitchRow
                     icon={PullRequestGlyph.merged}
@@ -517,6 +520,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
 
             {props.page === "maintenance" ? (
               <>
+                {!projectSelected ? <FleetChangesSection /> : null}
                 {!projectSelected ? (
                   <DatabaseStorageNotice
                     targets={selectedTargets.filter(

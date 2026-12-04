@@ -1,11 +1,5 @@
 import { fleetViewModel, type FleetViewModel } from "@t3tools/client-runtime/fleet";
-import type {
-  EnvironmentId,
-  FleetHostProvider,
-  FleetHostRecord,
-  FleetMember,
-  RepairDescriptor,
-} from "@t3tools/contracts";
+import type { EnvironmentId, FleetHostRecord, FleetMember } from "@t3tools/contracts";
 
 /** The connected host that answers for the fleet: the first one reporting a fleet build. */
 export function fleetCoordinator(
@@ -15,44 +9,33 @@ export function fleetCoordinator(
   return environmentIds.find(isFleetHost) ?? null;
 }
 
-export type FleetAgentCellState = "signed-in" | "signed-out" | "off" | "missing" | "absent";
-
-export function fleetAgentCellState(provider: FleetHostProvider | undefined): FleetAgentCellState {
-  if (provider === undefined) return "absent";
-  if (!provider.installed) return "missing";
-  if (!provider.enabled) return "off";
-  return provider.auth.status === "authenticated" ? "signed-in" : "signed-out";
-}
-
-export interface FleetRepairRow {
-  readonly key: string;
-  readonly environmentId: EnvironmentId;
-  readonly descriptor: RepairDescriptor;
-}
-
-/** Each repair once, addressed to the host that reported it. */
-export function fleetRepairRows(
-  records: ReadonlyArray<FleetHostRecord>,
-): ReadonlyArray<FleetRepairRow> {
-  return records.flatMap((record) =>
-    record.providers.flatMap((provider) =>
-      (provider.repair ?? []).map((descriptor, index) => ({
-        key: `${record.environmentId}:${provider.instanceId}:${descriptor.kind}:${index}`,
-        environmentId: descriptor.subject.environmentId ?? record.environmentId,
-        descriptor,
-      })),
-    ),
+/**
+ * Hosts whose RoboCode build differs from the one most hosts run. Nothing stands out while the
+ * hosts are split evenly, or fewer than two have reported.
+ */
+export function hostsOnOtherVersions(
+  records: ReadonlyArray<Pick<FleetHostRecord, "environmentId" | "serverVersion">>,
+): ReadonlySet<EnvironmentId> {
+  const counts = new Map<string, number>();
+  for (const record of records) {
+    counts.set(record.serverVersion, (counts.get(record.serverVersion) ?? 0) + 1);
+  }
+  const [first, second] = [...counts.entries()].toSorted((left, right) => right[1] - left[1]);
+  if (first === undefined || second === undefined || first[1] === second[1]) return new Set();
+  return new Set(
+    records
+      .filter((record) => record.serverVersion !== first[0])
+      .map((record) => record.environmentId),
   );
 }
 
 export interface FleetView {
   readonly model: FleetViewModel;
-  readonly repairs: ReadonlyArray<FleetRepairRow>;
 }
 
 export function fleetView(
   members: ReadonlyArray<FleetMember>,
   records: ReadonlyArray<FleetHostRecord>,
 ): FleetView {
-  return { model: fleetViewModel(members, records), repairs: fleetRepairRows(records) };
+  return { model: fleetViewModel(members, records) };
 }

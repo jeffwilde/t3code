@@ -3,13 +3,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, FleetHostRecord } from "@t3tools/contracts";
 import { useEffect, useRef, useState } from "react";
 
 import { m } from "../../i18n/messages";
-import { serverEnvironment } from "../../state/server";
+import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { fleetView, type FleetView } from "./fleetView";
+import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { fleetCoordinator, fleetView, type FleetView } from "./fleetView";
 
 export interface FleetViewState {
   readonly view: FleetView | null;
@@ -83,4 +85,15 @@ export function useFleetView(coordinator: EnvironmentId | null): FleetViewState 
       void load(coordinator);
     },
   };
+}
+
+/** The fleet as the first connected fleet host reports it; no coordinator when none is connected. */
+export function useFleet(): FleetViewState & { readonly coordinator: EnvironmentId | null } {
+  const { connectedEnvironments } = useRemoteConnections();
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+  const coordinator = fleetCoordinator(
+    connectedEnvironments.map((environment) => environment.environmentId),
+    (environmentId) => serverConfigs.get(environmentId)?.environment.capabilities.fleet === true,
+  );
+  return { coordinator, ...useFleetView(coordinator) };
 }

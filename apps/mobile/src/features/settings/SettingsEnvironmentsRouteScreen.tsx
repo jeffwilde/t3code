@@ -10,11 +10,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SettingsScreen } from "./components/SettingsScreen";
 import { FleetAccountSection } from "./FleetAccountSection";
-import { FleetSection } from "./FleetSection";
+import { useFleetOperationStarter } from "./FleetOperations";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
-import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
 import { splitEnvironmentSections } from "../connection/environmentSections";
+import { requestFleetAttach, useFleetAttachReport } from "../connection/fleetAttachKick";
+import { isFleetBuild } from "../connection/fleetBuild";
+import { useFleet } from "../connection/useFleetView";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { relayEnvironmentDiscovery } from "../../state/relay";
@@ -43,9 +45,15 @@ export function SettingsEnvironmentsRouteScreen() {
     connectedEnvironments,
     cloudEnvironments: null,
   });
-  const localEnvironments = SHOWCASE_ENABLED
-    ? applyShowcaseLocalEnvironmentDisplayUrls(environmentSections.localEnvironments)
-    : environmentSections.localEnvironments;
+  const fleet = useFleet();
+  const operations = useFleetOperationStarter(fleet.coordinator);
+  // A host the Robo account already lists is not listed again as a saved connection.
+  const roboHosts = new Set(useFleetAttachReport().hosts.map((host) => host.environmentId));
+  const localEnvironments = (
+    SHOWCASE_ENABLED
+      ? applyShowcaseLocalEnvironmentDisplayUrls(environmentSections.localEnvironments)
+      : environmentSections.localEnvironments
+  ).filter((environment) => !roboHosts.has(environment.environmentId));
   const connectedCloudEnvironments = SHOWCASE_ENABLED
     ? SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS
     : environmentSections.connectedCloudEnvironments;
@@ -57,6 +65,11 @@ export function SettingsEnvironmentsRouteScreen() {
   );
   const [isRefreshingCloud, setIsRefreshingCloud] = useState(false);
   const cloudRefreshPendingRef = useRef(false);
+  const refreshHosts = () => {
+    requestFleetAttach();
+    fleet.refresh();
+    void refreshCloudEnvironments();
+  };
   async function refreshCloudEnvironments() {
     if (!relaySession || cloudRefreshPendingRef.current) return;
     cloudRefreshPendingRef.current = true;
@@ -95,7 +108,7 @@ export function SettingsEnvironmentsRouteScreen() {
 
   return (
     <SettingsScreen
-      title={gt`Environments`}
+      title={isFleetBuild() ? gt`Robo account & hosts` : gt`Environments`}
       refresh={
         relaySession
           ? {
@@ -105,14 +118,19 @@ export function SettingsEnvironmentsRouteScreen() {
             }
           : undefined
       }
-      actions={[
-        {
-          accessibilityLabel: gt`Add environment`,
-          icon: "plus",
-          tintColor: headerIconColor,
-          onPress: () => navigation.navigate("SettingsEnvironmentNew"),
-        },
-      ]}
+      actions={
+        // Fleet builds add a host from the list itself.
+        isFleetBuild()
+          ? []
+          : [
+              {
+                accessibilityLabel: gt`Add environment`,
+                icon: "plus",
+                tintColor: headerIconColor,
+                onPress: () => navigation.navigate("SettingsEnvironmentNew"),
+              },
+            ]
+      }
     >
       <ScrollView
         alwaysBounceVertical
@@ -124,20 +142,15 @@ export function SettingsEnvironmentsRouteScreen() {
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
         refreshControl={
-          relaySession ? (
+          relaySession || isFleetBuild() ? (
             <RefreshControl
-              refreshing={isRefreshingCloud}
-              onRefresh={() => void refreshCloudEnvironments()}
+              refreshing={isRefreshingCloud || (fleet.loading && fleet.view !== null)}
+              onRefresh={refreshHosts}
             />
           ) : undefined
         }
       >
-        <FleetAccountSection />
-        <FleetSection
-          connectedEnvironmentIds={connectedEnvironments.map(
-            (environment) => environment.environmentId,
-          )}
-        />
+        <FleetAccountSection fleet={fleet} operations={operations} />
         {/* Its empty state would claim nothing is connected while saved T3 Connect rows are listed below. */}
         {localEnvironments.length > 0 || connectedCloudEnvironments.length === 0 ? (
           <LocalEnvironmentList
@@ -165,7 +178,6 @@ export function SettingsEnvironmentsRouteScreen() {
               }
             : {})}
         />
-        <PullRequestRoutingSettings />
       </ScrollView>
     </SettingsScreen>
   );
