@@ -368,3 +368,55 @@ export function agentLaunchSelection(input: {
   if (SPENDS_PLAN(routeOf(provider, asked)) || parentRoute === asked) return requested;
   return inherited === undefined ? withoutRoute : { ...withoutRoute, routeId: inherited };
 }
+
+/** What one route line says about its meter, before a client words it. */
+export type RouteMeter =
+  | {
+      readonly kind: "left";
+      readonly left: number;
+      readonly of?: number;
+      readonly currency?: string;
+    }
+  | { readonly kind: "percent-left"; readonly percent: number }
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "allowance"; readonly of: number; readonly currency?: string }
+  | { readonly kind: "unlimited" };
+
+/** The first window of a route that says how much is left, as plain facts. */
+export function routeMeter(windows: readonly ServerProviderUsageWindow[]): RouteMeter | undefined {
+  for (const window of windows) {
+    const currency = window.currency ? { currency: window.currency } : {};
+    if (window.meter === "unlimited") return { kind: "unlimited" };
+    if (window.meter === "amount" && typeof window.remainingAmount === "number")
+      return {
+        kind: "left",
+        left: window.remainingAmount,
+        ...(window.allowanceAmount === undefined ? {} : { of: window.allowanceAmount }),
+        ...currency,
+      };
+    if (window.meter === "amount" && typeof window.remainingAmount === "string")
+      return { kind: "text", text: window.remainingAmount };
+    if (window.meter === "unreported" && window.allowanceAmount !== undefined)
+      return { kind: "allowance", of: window.allowanceAmount, ...currency };
+    if (window.meter === undefined)
+      return { kind: "percent-left", percent: Math.max(0, 100 - Math.round(window.usedPercent)) };
+  }
+  return undefined;
+}
+
+/** The sign-in method that sets a route's key up, also when it is ready (to change the key). */
+export function routeKeyMethodId(
+  driver: ProviderDriverKind,
+  route: Pick<ProviderBurnRoute, "kind" | "setup">,
+): string | undefined {
+  if (route.setup.methodId !== undefined) return route.setup.methodId;
+  if (route.kind !== "included-api") return undefined;
+  if (driver === "codex" || driver === "claudeAgent") return "included-api-key";
+  if (driver === "mistral") return "studio-api-key";
+  return undefined;
+}
+
+/** The route an agent spends by default: the owner's choice, else its plan. */
+export function providerDefaultRouteId(provider: ServerProvider | undefined): string {
+  return provider?.defaultRouteId ?? planRouteId(provider?.usageLimits);
+}

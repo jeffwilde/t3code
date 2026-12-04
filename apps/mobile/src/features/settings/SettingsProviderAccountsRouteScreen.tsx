@@ -252,6 +252,7 @@ export function ProviderAccount({
   onSignInStarted,
   hideSignIn = false,
   stepsOnly = false,
+  showsSteps,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
@@ -267,6 +268,8 @@ export function ProviderAccount({
   readonly hideSignIn?: boolean;
   /** Only the steps of a running sign-in, under a button that started it elsewhere. */
   readonly stepsOnly?: boolean;
+  /** With `stepsOnly`: whether this place shows the running step, by its interaction id. */
+  readonly showsSteps?: (interactionId: string | undefined) => boolean;
 }) {
   const gt = useGT();
   const environmentId = environment.environmentId;
@@ -718,6 +721,8 @@ export function ProviderAccount({
       onPress={() => startSignIn()}
     />
   ) : null;
+  // Another place on this screen shows this step: a route's key form sits under its own row.
+  if (stepsOnly && showsSteps !== undefined && !showsSteps(interaction?.id)) return null;
   return (
     <View className={divider ? "border-t border-border-subtle" : undefined}>
       {stepsOnly ? (

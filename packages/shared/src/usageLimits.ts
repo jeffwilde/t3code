@@ -417,6 +417,8 @@ export interface LimitAccount {
   readonly limits: ServerProviderUsageLimits;
   /** The ways this subscription pays for usage, each with its own windows: lines in one card. */
   readonly routes: readonly LimitRoute[];
+  /** The route its agent spends by default, where a host reports one; else its plan. */
+  readonly defaultRouteId?: string | undefined;
 }
 
 export function collectHttpQuotaSources(presentations: Parameters<typeof collectLimitAccounts>[0]) {
@@ -501,6 +503,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           : displayName,
       plan: planSources.get(key)?.plan ?? previous.plan ?? next.plan,
       accentColor: previous.accentColor ?? next.accentColor,
+      defaultRouteId: previous.defaultRouteId ?? next.defaultRouteId,
       environments,
       sourceLabel: environments.length > 0 ? null : (previous.sourceLabel ?? next.sourceLabel),
       redeem:
@@ -531,6 +534,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         email: provider.auth.email,
         plan: provider.auth.label,
         accentColor: provider.accentColor,
+        defaultRouteId: provider.defaultRouteId,
         environments: [{ environmentId, label }],
         sourceLabel: null,
         redeem: { environmentId, input: { instanceId: provider.instanceId } },

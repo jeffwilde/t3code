@@ -189,6 +189,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       displayName,
       accentColor,
       continuationGroupKey,
+      defaultRouteId,
     });
 
     const scopedLimitNames = yield* makeClaudeScopedLimitNames;

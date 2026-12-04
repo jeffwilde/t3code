@@ -233,6 +233,7 @@ export const CodexDriver: ProviderDriver<
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
+      defaultRouteId,
     });
     yield* materializeCodexShadowHome(homeLayout).pipe(
       Effect.mapError(

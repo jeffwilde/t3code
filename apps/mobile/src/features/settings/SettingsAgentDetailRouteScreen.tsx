@@ -42,6 +42,10 @@ import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-en
 import { ProviderAccount } from "./SettingsProviderAccountsRouteScreen";
 import { AgentUsageSection } from "./UsageAccessSection";
 import { useAgentFleetSignIn } from "./useAgentFleetSignIn";
+import { AgentRoutesSection } from "./AgentRoutesSection";
+
+/** Route keys are entered under "Ways to pay", not under the agent's own sign-in. */
+const ROUTE_KEY_METHOD_IDS: ReadonlySet<string> = new Set(["included-api-key", "studio-api-key"]);
 import { canUpdateEnvironmentProvider } from "./environment-maintenance";
 
 export function SettingsAgentDetailRouteScreen({
@@ -339,6 +343,9 @@ export function AgentDetail({
               provider={coordinatorHost.provider}
               divider={false}
               stepsOnly
+              showsSteps={(interactionId) =>
+                interactionId === undefined || !ROUTE_KEY_METHOD_IDS.has(interactionId)
+              }
               sharedMethodId={shared.method.id}
               onSignInStarted={ready!.shareWhenDone}
             />
@@ -392,6 +399,7 @@ export function AgentDetail({
           ))}
         </SettingsSection>
       ) : null}
+      <AgentRoutesSection agent={agent} fleet={fleet} operations={operations} />
       <AgentUsageSection agent={agent} />
       {agent.driver === CLAUDE_DRIVER ? (
         <MoreClaudeAccounts

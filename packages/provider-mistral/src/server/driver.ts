@@ -108,6 +108,7 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
+      defaultRouteId,
     });
     const effectiveConfig = {
       ...config,
