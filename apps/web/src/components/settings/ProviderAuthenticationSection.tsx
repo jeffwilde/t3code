@@ -13,8 +13,8 @@ import type {
   ServerProvider,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { lazy, Suspense, useRef, useState } from "react";
-import { CopyIcon } from "lucide-react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { CopyIcon, EllipsisIcon } from "lucide-react";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { isWebUrl } from "../../browser/webUrl";
@@ -24,10 +24,12 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsRow } from "./settingsLayout";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { APP_INTERACTION_KINDS } from "../fleet/useAgentFleetSignIn";
 
 const ProviderAuthTerminal = lazy(() => import("./ProviderAuthTerminal"));
 
@@ -37,13 +39,26 @@ export function ProviderAuthenticationSection({
   instanceId,
   provider,
   readOnly,
+  title,
+  stepsOnly = false,
+  agentLabel,
 }: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly instanceId: ProviderInstanceId;
   readonly provider: ServerProvider;
   readonly readOnly: boolean;
+  /** What the row is called; "Account" by default. An agent's screen names the host. */
+  readonly title?: ReactNode;
+  /** Only the steps of a running sign-in, under a button that started it elsewhere. */
+  readonly stepsOnly?: boolean;
+  /**
+   * RoboCode's agent screen: the row is one host of `agentLabel`. It says its state in plain
+   * words, offers one Sign in, and keeps Change account and Sign out in a menu.
+   */
+  readonly agentLabel?: string;
 }) {
+  const onAgentScreen = agentLabel !== undefined;
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
   const query = useEnvironmentQuery(serverEnvironment.providerAuthState(target), useMessages());
@@ -81,6 +96,7 @@ export function ProviderAuthenticationSection({
   const usesCredentials =
     provider.driver === "antigravity" &&
     (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
+  const version = provider.installedVersion ?? provider.version;
   const accountDescription = active
     ? auth?.phase === "starting"
       ? (auth.message ?? (usesCredentials ? gt`Connecting…` : gt`Starting sign-in…`))
@@ -92,22 +108,41 @@ export function ProviderAuthenticationSection({
           ? gt`Complete sign-in in the terminal below.`
           : interaction?.type === "credentials"
             ? gt`Enter your credentials below.`
-            : gt`Finish signing in in your browser.`
-    : signedIn
-      ? gt`Signed in.`
-      : isDiscovering
-        ? gt`Discovering sign-in methods…`
-        : needsExternalSetup
-          ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
-          : usesCredentials
-            ? gt`Connect on ${{ environment: environmentLabel }} to load models.`
-            : gt`Sign in on ${{ environment: environmentLabel }}.`;
+            : interaction?.type === "code"
+              ? gt`Sign in in your browser, then enter the code it shows below.`
+              : gt`Finish signing in in your browser.`
+    : onAgentScreen
+      ? signedIn
+        ? version
+          ? gt`Signed in · ${{ version }}`
+          : gt`Signed in`
+        : isDiscovering
+          ? gt`Checking how this agent signs in…`
+          : needsExternalSetup
+            ? gt`This agent cannot be signed in from RoboCode. Follow its setup guide.`
+            : version
+              ? gt`Needs sign-in · ${{ version }}`
+              : gt`Needs sign-in`
+      : signedIn
+        ? gt`Signed in.`
+        : isDiscovering
+          ? gt`Discovering sign-in methods…`
+          : needsExternalSetup
+            ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
+            : usesCredentials
+              ? gt`Connect on ${{ environment: environmentLabel }} to load models.`
+              : gt`Sign in on ${{ environment: environmentLabel }}.`;
   const statusMessage = auth?.phase === "failed" ? auth.message : null;
+  const failedText = onAgentScreen
+    ? gt`Sign-in did not finish. Try again.`
+    : gt`Provider sign-in failed. Try again.`;
   const disabled = readOnly || pending || query.error !== null || isDiscovering;
   const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
   const values = draft.id === draftId ? draft.values : {};
   const url =
-    interaction?.type === "browser" || interaction?.type === "deviceCode"
+    interaction?.type === "browser" ||
+    interaction?.type === "deviceCode" ||
+    interaction?.type === "code"
       ? interaction.url
       : auth?.authorizationUrl;
 
@@ -125,11 +160,11 @@ export function ProviderAuthenticationSection({
         setError(
           failure instanceof Error
             ? (thrownErrorMessage(failure, m) ?? failure.message)
-            : gt`Provider sign-in failed. Try again.`,
+            : failedText,
         );
       }
     } catch {
-      setError(gt`Provider sign-in failed. Try again.`);
+      setError(failedText);
     }
     pendingRef.current = false;
     setPending(false);
@@ -170,13 +205,43 @@ export function ProviderAuthenticationSection({
     }
   }
 
+  const canSignOut = provider.auth.canLogout ?? provider.setup?.canAuthenticate;
+  function startSignIn() {
+    void run(() =>
+      start({
+        environmentId,
+        input: {
+          instanceId,
+          interactionKinds: APP_INTERACTION_KINDS,
+          ...(methodId && auth?.methods?.some((method) => method.id === methodId)
+            ? { methodId }
+            : {}),
+        },
+      }),
+    );
+  }
+  function signOut() {
+    void ensureLocalApi()
+      .dialogs.confirm(
+        onAgentScreen
+          ? gt`Sign out of ${{ agent: agentLabel }} on ${{ host: environmentLabel }}? Running ${{ agent: agentLabel }} threads on ${{ host: environmentLabel }} stop. History is kept.`
+          : gt`Sign out of ${{ provider: provider.displayName ?? provider.driver }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
+        onAgentScreen ? { variant: "destructive" } : undefined,
+      )
+      .then((confirmed) => {
+        if (confirmed) void run(() => logout(target));
+      });
+  }
+
   function updateDraft(name: string, value: string) {
     setDraft({ id: draftId, values: { ...values, [name]: value } });
   }
 
+  if (stepsOnly && !active && !error && !statusMessage) return null;
+
   return (
     <SettingsRow
-      title={gt`Account`}
+      title={title ?? gt`Account`}
       description={
         signedIn && !active && provider.auth.email?.trim() ? (
           <span>
@@ -205,7 +270,7 @@ export function ProviderAuthenticationSection({
       }
       control={
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {!active && (auth?.methods?.length ?? 0) > 1 ? (
+          {!stepsOnly && !onAgentScreen && !active && (auth?.methods?.length ?? 0) > 1 ? (
             <Select
               value={auth?.methods?.some((method) => method.id === methodId) ? methodId : ""}
               disabled={disabled}
@@ -237,7 +302,7 @@ export function ProviderAuthenticationSection({
                 disabled={disabled}
                 onClick={() => void openBrowser()}
               >
-                <T>Open browser</T>
+                {onAgentScreen ? gt`Open sign-in page` : <T>Open browser</T>}
               </Button>
               <SharedTooltipTrigger
                 render={
@@ -301,24 +366,16 @@ export function ProviderAuthenticationSection({
               >
                 <T>Cancel</T>
               </Button>
-            ) : !active && !needsExternalSetup && provider.setup?.canAuthenticate !== false ? (
+            ) : !stepsOnly &&
+              !active &&
+              !(onAgentScreen && signedIn) &&
+              !needsExternalSetup &&
+              provider.setup?.canAuthenticate !== false ? (
               <Button
                 size="sm"
                 variant="outline"
                 disabled={disabled || !provider.enabled || !provider.installed || !auth}
-                onClick={() =>
-                  void run(() =>
-                    start({
-                      environmentId,
-                      input: {
-                        instanceId,
-                        ...(methodId && auth?.methods?.some((method) => method.id === methodId)
-                          ? { methodId }
-                          : {}),
-                      },
-                    }),
-                  )
-                }
+                onClick={startSignIn}
               >
                 {signedIn
                   ? gt`Change account`
@@ -331,21 +388,33 @@ export function ProviderAuthenticationSection({
                       : gt`Sign in`}
               </Button>
             ) : null}
-            {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={disabled || !auth}
-                onClick={() => {
-                  void ensureLocalApi()
-                    .dialogs.confirm(
-                      gt`Sign out of ${{ provider: provider.displayName ?? provider.driver }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
-                    )
-                    .then((confirmed) => {
-                      if (confirmed) void run(() => logout(target));
-                    });
-                }}
-              >
+            {!stepsOnly && onAgentScreen && !active && signedIn ? (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost-muted"
+                      aria-label={gt`${{ agent: agentLabel }} account options on ${{ host: environmentLabel }}`}
+                    />
+                  }
+                >
+                  <EllipsisIcon className="size-4" />
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  <MenuItem disabled={disabled || !auth} onClick={startSignIn}>
+                    <T>Change account</T>
+                  </MenuItem>
+                  {canSignOut ? (
+                    <MenuItem variant="destructive" disabled={disabled || !auth} onClick={signOut}>
+                      <T>Sign out</T>
+                    </MenuItem>
+                  ) : null}
+                </MenuPopup>
+              </Menu>
+            ) : !stepsOnly && !active && signedIn && canSignOut ? (
+              <Button size="sm" variant="ghost" disabled={disabled || !auth} onClick={signOut}>
                 <T>Sign out</T>
               </Button>
             ) : null}
@@ -356,6 +425,7 @@ export function ProviderAuthenticationSection({
       {interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||
       interaction?.type === "deviceCode" ||
+      interaction?.type === "code" ||
       (url && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction)) ||
       error ||
       query.error ? (
@@ -410,14 +480,22 @@ export function ProviderAuthenticationSection({
                         if (result._tag !== "Success") {
                           terminalQueue.current = [];
                           if (!isAtomCommandInterrupted(result))
-                            setError(gt`The provider sign-in terminal is no longer available.`);
+                            setError(
+                              onAgentScreen
+                                ? gt`The sign-in window closed. Start sign-in again.`
+                                : gt`The provider sign-in terminal is no longer available.`,
+                            );
                           break;
                         }
                       }
                     })()
                       .catch(() => {
                         terminalQueue.current = [];
-                        setError(gt`Could not send input to the provider sign-in terminal.`);
+                        setError(
+                          onAgentScreen
+                            ? gt`The sign-in window closed. Start sign-in again.`
+                            : gt`Could not send input to the provider sign-in terminal.`,
+                        );
                       })
                       .finally(() => {
                         terminalSending.current = false;
@@ -426,6 +504,42 @@ export function ProviderAuthenticationSection({
                 />
               </Suspense>
             </div>
+          ) : null}
+          {interaction?.type === "code" ? (
+            <form
+              className="grid gap-2 py-2 text-sm leading-normal"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const value = values.code?.trim();
+                if (!value) return;
+                void send({ type: "code", value }).then((sent) => {
+                  if (sent) setDraft({ id: "", values: {} });
+                });
+              }}
+            >
+              <label className="grid gap-1">
+                {interaction.label}
+                <Input
+                  size="sm"
+                  autoComplete="one-time-code"
+                  spellCheck={false}
+                  placeholder={interaction.format}
+                  value={values.code ?? ""}
+                  disabled={disabled}
+                  maxLength={4_096}
+                  onChange={(event) => updateDraft("code", event.target.value)}
+                />
+              </label>
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                className="w-fit"
+                disabled={disabled || !values.code?.trim()}
+              >
+                <T>Continue</T>
+              </Button>
+            </form>
           ) : null}
           {interaction?.type === "credentials" ? (
             <form
@@ -479,7 +593,11 @@ export function ProviderAuthenticationSection({
               }}
             >
               <label className="grid gap-1">
-                <T>If the final localhost page does not load, paste its full URL here.</T>
+                {onAgentScreen ? (
+                  gt`If the last page does not load, paste its address here.`
+                ) : (
+                  <T>If the final localhost page does not load, paste its full URL here.</T>
+                )}
                 <Input
                   size="sm"
                   id={`provider-callback-${instanceId}`}

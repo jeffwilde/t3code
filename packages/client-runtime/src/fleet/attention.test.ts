@@ -7,7 +7,7 @@ import {
   type FleetMember,
   type RepairDescriptor,
 } from "@t3tools/contracts";
-import { FAKE_FLEET_HOST_RECORDS } from "@t3tools/shared/fleetFixtures";
+import { FAKE_FLEET_HOST_RECORDS, FAKE_FLEET_MEMBERS } from "@t3tools/shared/fleetFixtures";
 import { describe, expect, it } from "vite-plus/test";
 
 import { fleetAttention, fleetAttentionCopy, type FleetAttentionItem } from "./attention.ts";
@@ -110,6 +110,11 @@ describe("fleetAttention", () => {
       "claudeAgent:version",
     ]);
     expect(item("codex", "version").hosts.map((host) => host.name)).toEqual([...HOSTS]);
+    // A host reports a missing agent as `installed: "false"`, which is no version.
+    expect(item("opencode", "missing").hosts.map((host) => host.version)).toEqual([
+      undefined,
+      undefined,
+    ]);
     for (const entry of items) {
       for (const host of entry.hosts) {
         expect(host.descriptor.subject.environmentId).toBe(host.environmentId);
@@ -207,5 +212,11 @@ describe("fleetAttention", () => {
         expect(text).not.toContain(raw);
       }
     }
+  });
+
+  it("names the host when only one has the problem", () => {
+    const single = fleetAttention(fleetViewModel(FAKE_FLEET_MEMBERS, FAKE_FLEET_HOST_RECORDS));
+    const missing = single.find((entry) => entry.problem === "missing")!;
+    expect(copy(missing)).toMatchObject({ title: "Claude is not installed on gamma", detail: "" });
   });
 });

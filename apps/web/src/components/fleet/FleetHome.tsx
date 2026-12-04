@@ -8,7 +8,6 @@ import { completeOnboarding } from "../../onboarding/firstRun";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { FleetArea } from "./FleetArea";
 
 type Phase = "checking" | "signed-out" | "signing-in" | "ready";
 
@@ -75,7 +74,12 @@ export function FleetHome({
             </h1>
             {phase === "ready" ? (
               <>
-                <FleetArea />
+                <p className="text-sm text-muted-foreground">
+                  <T>
+                    You are signed in. RoboCode connects to your hosts. Settings lists them under
+                    Hosts, and their agents under Agents.
+                  </T>
+                </p>
                 <div>
                   <Button onClick={() => void completeOnboarding().then(() => onDone())}>
                     <T>Continue</T>

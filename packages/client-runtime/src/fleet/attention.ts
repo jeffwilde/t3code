@@ -83,7 +83,9 @@ export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttenti
         const host = {
           environmentId: member.environmentId,
           name: member.name,
-          version: descriptor.facts.installed ?? provider.version,
+          // A missing agent has no version; its `installed` fact says "false".
+          version:
+            problem === "missing" ? undefined : (descriptor.facts.installed ?? provider.version),
           descriptor: {
             ...descriptor,
             subject: { ...descriptor.subject, environmentId: member.environmentId },
@@ -232,6 +234,7 @@ export function fleetAttentionCopy(
         };
       }
       return {
+        // One host is named; more are counted, then listed.
         title:
           count === 1
             ? resolve(msg`${{ agent }} is not signed in on ${{ host: first }}`)
@@ -255,13 +258,16 @@ export function fleetAttentionCopy(
     }
     case "missing":
       return {
-        title: resolve(
-          msg`${{ agent }} is not installed on ${plural(
-            { count },
-            { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
-          )}`,
-        ),
-        detail: hosts,
+        title:
+          count === 1
+            ? resolve(msg`${{ agent }} is not installed on ${{ host: first }}`)
+            : resolve(
+                msg`${{ agent }} is not installed on ${plural(
+                  { count },
+                  { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+                )}`,
+              ),
+        detail: count === 1 ? "" : hosts,
         action: "install",
         actionLabel: resolve(msg`Ask an agent to install`),
       };

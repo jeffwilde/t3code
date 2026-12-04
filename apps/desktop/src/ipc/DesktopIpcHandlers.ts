@@ -107,6 +107,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handleSync(FleetTargetsIpc.getFleetTargets);
   yield* ipc.handle(FleetSignInIpc.getFleetSession);
   yield* ipc.handle(FleetSignInIpc.startFleetSignIn);
+  yield* ipc.handle(FleetSignInIpc.signOutOfFleet);
   yield* ipc.handle(AppActivationIpc.setReady);
   yield* ipc.handle(AppActivationIpc.complete);
   yield* ipc.handle(WebLinksIpc.setReady);

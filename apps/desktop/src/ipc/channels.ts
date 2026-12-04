@@ -24,6 +24,7 @@ export const SYNC_HTML_FULLSCREEN_CHANNEL = "desktop:sync-html-fullscreen";
 export const GET_FLEET_TARGETS_CHANNEL = "desktop:get-fleet-targets";
 export const GET_FLEET_SESSION_CHANNEL = "desktop:get-fleet-session";
 export const START_FLEET_SIGN_IN_CHANNEL = "desktop:start-fleet-sign-in";
+export const SIGN_OUT_FLEET_CHANNEL = "desktop:sign-out-fleet";
 export const DESKTOP_APP_ACTIVATION_READY_CHANNEL = "desktop:app-activation-ready";
 export const DESKTOP_APP_ACTIVATION_COMPLETE_CHANNEL = "desktop:app-activation-complete";
 export const DESKTOP_APP_ACTIVATION_REQUEST_CHANNEL = "desktop:app-activation-request";

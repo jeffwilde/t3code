@@ -1,6 +1,5 @@
 import { SettingsGroup } from "./SettingsGroup";
 import { fleetPrivateWeb } from "~/fleetPrivate";
-import { FleetArea } from "../fleet/FleetArea";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AuthSettingsWriteScope,
@@ -336,7 +335,6 @@ interface ProviderSettingsTarget {
 export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
   return (
     <SettingsPageContainer className="@container/providers gap-8">
-      {fleetPrivateWeb ? <FleetArea /> : null}
       <ProviderSettingsPanelContent
         key={`${target.environmentId ?? ""}:${target.instanceId ?? ""}`}
         {...target}
@@ -1424,6 +1422,8 @@ function ProviderInstanceRow({
           />
         ) : mode === "editor" &&
           !readOnly &&
+          // RoboCode signs an agent in on its own screen, once for every host.
+          !fleetPrivateWeb &&
           liveProvider &&
           (liveProvider.setup?.canAuthenticate ||
             (liveProvider.driver === "acpRegistry" && liveProvider.installed)) ? (

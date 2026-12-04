@@ -2936,6 +2936,7 @@
   "1f0a7658ff3aebaa": ["Connecté sur ", ["signedIn"], "."],
   "d2ce5c7fd47361ab": [["hosts"], ". Connecté sur ", ["signedIn"], "."],
   "19c060a306b92037": "Partager la connexion",
+  "481b2c4c0168d033": [["agent"], " n’est pas installé sur ", ["host"]],
   "b7b9ee4d3b50973d": [
     ["agent"],
     " n’est pas installé sur ",

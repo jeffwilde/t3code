@@ -2,7 +2,12 @@ import * as Electron from "electron";
 
 import { attachMissingFleetHosts } from "./fleetAutoAttach.ts";
 import { fleetRoboConfig } from "./fleetClientBootstrap.ts";
-import { fleetSecretStore, restoreFleetIdentity, startFleetRoboSignIn } from "./fleetRoboSignIn.ts";
+import {
+  fleetSecretStore,
+  forgetFleetRoboSignIn,
+  restoreFleetIdentity,
+  startFleetRoboSignIn,
+} from "./fleetRoboSignIn.ts";
 import { currentFleetIdentity } from "./fleetRoboSession.ts";
 
 /** Open the system browser. A capture file is for tests and receives only the authorization URL. */
@@ -61,4 +66,9 @@ export async function signInAndAttachFleet(input: {
     userId: input.userId,
   }).catch(() => undefined);
   return currentFleetIdentity(Date.now()) !== null;
+}
+
+/** Sign out of Robo on this app. Saved hosts and conversations stay. */
+export async function signOutOfFleet(stateDir: string): Promise<void> {
+  await forgetFleetRoboSignIn(await fleetSecretStore(stateDir));
 }

@@ -6,15 +6,14 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentStatus, fleetAgents, splitAgents } from "./agents";
-import type { SettingsTarget } from "./settings-environment-filter";
+import { agentStatus, fleetAgents, splitAgents, type AgentHostTarget } from "./agents.ts";
 
 const target = (name: string, providerInstances: Record<string, unknown> = {}) =>
   ({
     environmentId: EnvironmentId.make(name),
     label: name,
     serverConfig: { managedPolicy: undefined, settings: { providerInstances } },
-  }) as unknown as SettingsTarget;
+  }) as unknown as AgentHostTarget;
 
 const provider = (
   driver: string,
@@ -104,5 +103,23 @@ describe("fleet agents", () => {
       "Mistral Vibe",
       "OpenCode",
     ]);
+  });
+
+  it("counts the fleet hosts this client does not follow from their records", () => {
+    const codex = agentsOf((host) =>
+      host === "apex" ? [provider("codex")] : [provider("codex", { installed: false })],
+    )[0]!;
+    const unfollowed = [
+      { installed: true, enabled: true, auth: { status: "unauthenticated" } },
+      { installed: true, enabled: true, auth: { status: "authenticated" } },
+    ];
+    expect(agentStatus(codex, unfollowed)).toEqual({
+      kind: "partly-signed-in",
+      signedIn: 2,
+      hosts: 3,
+    });
+    const notHere = agentsOf(() => [provider("grokBuild", { installed: false })])[0]!;
+    expect(splitAgents([notHere]).notSetUp).toHaveLength(1);
+    expect(splitAgents([notHere], () => unfollowed).setUp).toHaveLength(1);
   });
 });

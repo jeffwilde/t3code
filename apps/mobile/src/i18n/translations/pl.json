@@ -3510,6 +3510,7 @@
   "1f0a7658ff3aebaa": ["Zalogowano na ", ["signedIn"], "."],
   "d2ce5c7fd47361ab": [["hosts"], ". Zalogowano na ", ["signedIn"], "."],
   "19c060a306b92037": "Udostępnij logowanie",
+  "481b2c4c0168d033": [["agent"], " nie jest zainstalowany na ", ["host"]],
   "b7b9ee4d3b50973d": [
     ["agent"],
     ": brak instalacji na ",
