@@ -86,7 +86,10 @@ export function hostReadsUsage(
   return config.providers.some(
     (provider) =>
       provider.enabled &&
-      isUsageAccessOn(config.settings.providerInstances[provider.instanceId]?.usageAccess, defaultOn),
+      isUsageAccessOn(
+        config.settings.providerInstances[provider.instanceId]?.usageAccess,
+        defaultOn,
+      ),
   );
 }
 

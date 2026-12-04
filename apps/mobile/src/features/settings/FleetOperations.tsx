@@ -186,7 +186,9 @@ export function FleetOperationCard({
                   onPress={() => void answer(environmentId, interaction.id, false)}
                 />
               </>
-            ) : signInHere || interaction?.type === "sign-in" || interaction?.type === "provider-auth" ? (
+            ) : signInHere ||
+              interaction?.type === "sign-in" ||
+              interaction?.type === "provider-auth" ? (
               <ListActionRow
                 icon="person.crop.circle"
                 label={gt`Sign in on ${{ host: name(environmentId) }}`}

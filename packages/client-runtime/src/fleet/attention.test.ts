@@ -167,7 +167,14 @@ describe("fleetAttention", () => {
   it("never shows contract keys, fact names or store paths", () => {
     for (const entry of items) {
       const text = Object.values(copy(entry)).join(" ");
-      for (const raw of ["provider.", "storePrefix", "readOnly", "/nix/store", "auth:", "method:"]) {
+      for (const raw of [
+        "provider.",
+        "storePrefix",
+        "readOnly",
+        "/nix/store",
+        "auth:",
+        "method:",
+      ]) {
         expect(text).not.toContain(raw);
       }
     }

@@ -69,7 +69,7 @@ export function FleetAccountSection({
   const drifted = hostsOnOtherVersions(records);
   const members = fleet.view?.model.hosts.map((host) => host.member) ?? [];
   const everyHost = members.map((member) => member.environmentId);
-  const hosts = report.hosts.toSorted((left, right) =>
+  const hosts = [...report.hosts].sort((left, right) =>
     left.label.localeCompare(right.label, undefined, { sensitivity: "base" }),
   );
   const signedIn = account.phase === "signed-in";

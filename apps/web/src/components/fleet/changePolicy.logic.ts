@@ -10,11 +10,7 @@ import {
  * Owner approvals, not agent changes (trust design 5.4): credentials, sign-ins and the policy
  * itself, so the policy has no say over them.
  */
-const OWNER_ONLY = new Set<string>([
-  "credential.propagate",
-  "credential.rotate",
-  "policy.change",
-]);
+const OWNER_ONLY = new Set<string>(["credential.propagate", "credential.rotate", "policy.change"]);
 
 /** Every kind of change an agent can propose, in the contracts' order, each listed once. */
 export const POLICY_KINDS: ReadonlyArray<string> = [

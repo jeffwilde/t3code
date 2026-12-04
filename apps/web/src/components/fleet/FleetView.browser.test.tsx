@@ -56,9 +56,7 @@ it("sends a sign-in it cannot share to each host, and starts a fix as a thread",
     .getByRole("listitem", { name: "codex" })
     .getByRole("button", { name: "Sign in" })
     .click();
-  await expect
-    .element(screen.getByText(/This agent keeps its sign-in on each host/))
-    .toBeVisible();
+  await expect.element(screen.getByText(/This agent keeps its sign-in on each host/)).toBeVisible();
   expect(approvals).toEqual([]);
 
   await screen

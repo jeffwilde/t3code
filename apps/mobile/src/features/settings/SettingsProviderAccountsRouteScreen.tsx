@@ -292,7 +292,10 @@ function SubscriptionCard({
           />
         );
         // The default Claude instance is the agent itself; only an extra account has its own row.
-        if (provider.driver === CLAUDE_DRIVER && provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID) {
+        if (
+          provider.driver === CLAUDE_DRIVER &&
+          provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID
+        ) {
           return (
             <View key={`${host.environmentId}:${host.instanceId}`}>
               <ClaudeAccount environment={environment} provider={provider} />
@@ -312,7 +315,11 @@ function SubscriptionCard({
 }
 
 /** Extra Claude accounts are an advanced choice: one collapsed row, then the host to add it on. */
-function MoreClaudeAccounts({ environments }: { readonly environments: readonly SettingsTarget[] }) {
+function MoreClaudeAccounts({
+  environments,
+}: {
+  readonly environments: readonly SettingsTarget[];
+}) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   return open ? (
@@ -986,7 +993,11 @@ function ProviderAccount({
             </>
           ) : null}
           {authRepair && !signedIn && !active && !canSignIn && !hideSignIn ? (
-            <RepairActions environmentId={environmentId} descriptor={authRepair} disabled={disabled} />
+            <RepairActions
+              environmentId={environmentId}
+              descriptor={authRepair}
+              disabled={disabled}
+            />
           ) : null}
           {interaction?.type === "terminal" ? (
             signIn.step === "browser" && signIn.capture === "external" ? (

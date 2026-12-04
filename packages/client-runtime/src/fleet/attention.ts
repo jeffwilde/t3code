@@ -55,7 +55,7 @@ const agentName = (driver: ProviderDriverKind) => PROVIDER_DISPLAY_NAMES[driver]
 function mostCommon<T>(values: ReadonlyArray<T>): T | undefined {
   const counts = new Map<T, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return [...counts.entries()].toSorted((left, right) => right[1] - left[1])[0]?.[0];
+  return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0];
 }
 
 /** Groups every host's agent repairs by (agent, problem). Sign-ins first, then installs, then updates. */
@@ -127,13 +127,13 @@ export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttenti
             ? [names.get(environmentId) ?? environmentId]
             : [],
         ),
-        latest: latests.toSorted(compareVersions).at(-1),
+        latest: [...latests].sort(compareVersions).at(-1),
         onEveryHost: cells
           .filter(({ provider }) => provider?.installed && provider.enabled)
           .every(({ environmentId }) => affected.has(environmentId)),
       };
     })
-    .toSorted((left, right) => ORDER.indexOf(left.problem) - ORDER.indexOf(right.problem));
+    .sort((left, right) => ORDER.indexOf(left.problem) - ORDER.indexOf(right.problem));
 }
 
 function compareVersions(left: string, right: string): number {
@@ -237,7 +237,7 @@ export function fleetAttentionCopy(
       if (versions.length > 1) {
         const [odd, others] = versions
           .map((version) => item.hosts.filter((host) => host.version === version))
-          .toSorted((left, right) => left.length - right.length);
+          .sort((left, right) => left.length - right.length);
         return {
           title: resolve(msg`${{ agent }} versions differ between hosts`),
           detail:

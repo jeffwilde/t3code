@@ -48,10 +48,7 @@ import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { environmentPresentations } from "../../state/presentation";
-import {
-  useSaveUsageAccess,
-  type UsageAccessTarget,
-} from "../settings/UsageAccessSection";
+import { useSaveUsageAccess, type UsageAccessTarget } from "../settings/UsageAccessSection";
 import { useReduceMotionEnabled } from "../../lib/appState";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";

@@ -35,9 +35,7 @@ export type FleetSignInPlan =
 export function sharedSignInMethod(
   methods: ReadonlyArray<ProviderAuthMethod> | undefined,
 ): ProviderAuthMethod | undefined {
-  const shared = (methods ?? []).filter((method) =>
-    isFleetWideScope(signInMethodScope(method)),
-  );
+  const shared = (methods ?? []).filter((method) => isFleetWideScope(signInMethodScope(method)));
   return shared.find((method) => method.preferred === true) ?? shared[0];
 }
 
@@ -62,7 +60,8 @@ export function fleetSignInPlan(input: {
     input.hosts.find((host) => host.environmentId === input.coordinator)?.provider,
   );
   const request = method === undefined ? undefined : fleetSignInRequest(input.instanceId, method);
-  if (method === undefined || request === undefined || !coordinatorRuns) return { kind: "per-host" };
+  if (method === undefined || request === undefined || !coordinatorRuns)
+    return { kind: "per-host" };
   return {
     kind: "shared",
     signInHost: input.coordinator,

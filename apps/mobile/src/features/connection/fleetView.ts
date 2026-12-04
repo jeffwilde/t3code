@@ -20,7 +20,7 @@ export function hostsOnOtherVersions(
   for (const record of records) {
     counts.set(record.serverVersion, (counts.get(record.serverVersion) ?? 0) + 1);
   }
-  const [first, second] = [...counts.entries()].toSorted((left, right) => right[1] - left[1]);
+  const [first, second] = [...counts.entries()].sort((left, right) => right[1] - left[1]);
   if (first === undefined || second === undefined || first[1] === second[1]) return new Set();
   return new Set(
     records

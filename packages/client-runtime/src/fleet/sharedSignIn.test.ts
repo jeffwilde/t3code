@@ -137,7 +137,9 @@ describe("shareWhenSignedIn", () => {
       });
       const operation = yield* Fiber.join(fiber);
 
-      expect(shared).toEqual([{ request: plan.request, hosts: [FAKE_FLEET_ALPHA, FAKE_FLEET_BETA] }]);
+      expect(shared).toEqual([
+        { request: plan.request, hosts: [FAKE_FLEET_ALPHA, FAKE_FLEET_BETA] },
+      ]);
       expect(Option.getOrThrow(operation).request.kind).toBe("credential.propagate");
       expect(Object.keys(Option.getOrThrow(operation).hosts).toSorted()).toEqual(
         [FAKE_FLEET_ALPHA, FAKE_FLEET_BETA].toSorted(),
