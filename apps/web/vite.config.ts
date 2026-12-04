@@ -1,5 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Vite config runs outside Effect; the build reads one public file.
 import * as NodeFS from "node:fs";
-import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
 import { vite as gtCompiler } from "@generaltranslation/compiler";
@@ -292,7 +292,7 @@ function bootstrapTitlePlugin(): Plugin {
     },
     generateBundle() {
       if (!fleetNoCloud || !publicDir) return;
-      const source = NodePath.join(publicDir, "manifest.webmanifest");
+      const source = `${publicDir}/manifest.webmanifest`;
       const manifest = JSON.parse(NodeFS.readFileSync(source, "utf8")) as {
         name: string;
         short_name: string;

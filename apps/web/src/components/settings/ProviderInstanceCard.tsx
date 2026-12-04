@@ -999,7 +999,7 @@ export function ProviderInstanceCard({
   const saveUsageAccess = useSaveUsageAccess();
   // One switch per agent: the answer also goes to every other host that has this agent.
   const updateUsageAccess = (allowed: boolean) => {
-    const access = allowed ? "allowed" : "denied";
+    const access = allowed ? ("allowed" as const) : ("denied" as const);
     const otherHosts = [
       ...appAtomRegistry.get(environmentPresentations.presentationsWithProvidersAtom),
     ].flatMap(([hostId, presentation]) =>
