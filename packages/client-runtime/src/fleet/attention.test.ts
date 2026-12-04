@@ -269,3 +269,21 @@ describe("one sign-in state for every screen", () => {
     expect(hostSignIn(agent("opencode", { enabled: false }), [])).toBe("off");
   });
 });
+
+describe("update wording", () => {
+  it("says both hosts for two and all N hosts for more", () => {
+    const pi = (): FleetHostProvider =>
+      agent("pi", {
+        version: "0.9.0",
+        repair: [repair("provider.version", "pi", { installed: "0.9.0", latest: "1.0.0" })],
+      });
+    const two = fleetViewModel(
+      members.slice(0, 2),
+      records.slice(0, 2).map((record) => ({ ...record, providers: [pi()] })),
+    );
+    const update = fleetAttention(two).find((entry) => entry.problem === "version")!;
+    expect(fleetAttentionCopy(update, { shares: true, locale: "en" }).detail).toBe(
+      "0.9.0 → 1.0.0 on both hosts",
+    );
+  });
+});

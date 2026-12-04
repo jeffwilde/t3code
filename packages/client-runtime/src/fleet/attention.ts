@@ -374,14 +374,16 @@ export function fleetAttentionCopy(
         title: resolve(msg`${{ agent }} update available`),
         detail:
           installed !== undefined && latest !== undefined
-            ? item.onEveryHost && count > 1
-              ? resolve(
-                  msg`${{ installed }} → ${{ latest }} on all ${plural(
-                    { count },
-                    { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
-                  )}`,
-                )
-              : resolve(msg`${{ installed }} → ${{ latest }} on ${{ hosts }}`)
+            ? item.onEveryHost && count === 2
+              ? resolve(msg`${{ installed }} → ${{ latest }} on both hosts`)
+              : item.onEveryHost && count > 2
+                ? resolve(
+                    msg`${{ installed }} → ${{ latest }} on all ${plural(
+                      { count },
+                      { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+                    )}`,
+                  )
+                : resolve(msg`${{ installed }} → ${{ latest }} on ${{ hosts }}`)
             : hosts,
         action: "update",
         actionLabel: resolve(msg`Ask an agent to update`),
