@@ -249,7 +249,8 @@ function feedFrameText(frame: string): string {
     }
   };
   visit(parsed);
-  return values.length === 0 ? frame : values.join("\n");
+  // A page's evidence repeats each record it proves; one value seen twice is still one value.
+  return values.length === 0 ? frame : [...new Set(values)].join("\n");
 }
 
 function decodeBase64Text(value: string): string | null {

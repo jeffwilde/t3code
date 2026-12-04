@@ -202,3 +202,40 @@ it("sends an enveloped request and reads the first streamed page's record value"
     }),
   ).toBeNull();
 });
+
+it("reads a page whose evidence repeats the record value", async () => {
+  const subscription = prepareFleetFeedSubscription({
+    ref,
+    bearer: "capability-token-value",
+    nowUnixMs: 1,
+  });
+  if (subscription === null) throw new Error("subscription");
+  const document = JSON.stringify([{ environmentId: "one", origin: "https://one.example" }]);
+  const record = { key: "t3.fleet.v1", canonicalValue: btoa(document) };
+  // The live FeedService proves each entry: the same record appears in the view and the evidence.
+  const page = {
+    page: {
+      view: { entries: [{ key: "t3.fleet.v1", record }] },
+      evidence: [{ record }],
+      last: true,
+    },
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(page));
+  const frame = new Uint8Array(5 + bytes.byteLength);
+  new DataView(frame.buffer).setUint32(1, bytes.byteLength);
+  frame.set(bytes, 5);
+  expect(
+    await readFleetFeedTargets({
+      subscription,
+      fetchImpl: async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(frame);
+            },
+          }),
+          { headers: { "content-type": "application/connect+json" } },
+        ),
+    }),
+  ).toBe(document);
+});
