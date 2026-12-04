@@ -8,6 +8,7 @@ const reactTests = [
   "src/features/settings/SubscriptionHostSignIn.test.tsx",
   "src/features/settings/AgentFleetSignIn.test.tsx",
   "src/features/settings/FleetOperations.test.tsx",
+  "src/features/settings/ShareLeftBehind.test.tsx",
   "src/features/usage/UsageSubscriptionSignIn.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/threads/LinkedThreadSheet.test.tsx",

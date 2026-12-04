@@ -1,3 +1,5 @@
+import { useFleetShares } from "./fleetShares";
+import { ShareLeftBehind } from "./ShareLeftBehind";
 import { useAtomValue } from "@effect/atom-react";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -206,6 +208,10 @@ export function AgentDetail({
         )
       : [];
   const members = fleet.view?.model.hosts.map((host) => host.member) ?? [];
+  const shares = useFleetShares();
+  const share = shares.find((entry) =>
+    agent.hosts.some((host) => host.provider.instanceId === entry.instanceId),
+  );
   const signOutEverywhere = () =>
     Dialog.alert(
       gt`Sign out of ${{ agent: agent.label }} everywhere?`,
@@ -269,6 +275,17 @@ export function AgentDetail({
       {running.length > 0 ? (
         <SettingsSection title={gt`Sign-in`}>
           <Text className="px-4 pt-3 text-sm text-foreground-muted">{sentence}</Text>
+          {/* While this page shows the share's own card, the card says it already. */}
+          {share !== undefined && !operations.operationIds.includes(share.operationId) ? (
+            <ShareLeftBehind
+              onAgentPage
+              share={share}
+              agent={agent.label}
+              driver={agent.driver}
+              members={members}
+              operations={operations}
+            />
+          ) : null}
           {fleetSignIn?.status === "error" ? (
             <ListActionRow
               icon="arrow.clockwise"

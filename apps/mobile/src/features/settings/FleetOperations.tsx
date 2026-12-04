@@ -31,6 +31,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ownerApproval, ownerApprovalOrReason } from "../connection/ownerApproval";
 import { recordFleetOperation, recordFleetOperationStart } from "../observability/roboDiagnostics";
 import { SettingsSection } from "./components/SettingsSection";
+import { rememberFleetShare } from "./fleetShares";
 
 const failureText = (failure: unknown) =>
   failure instanceof Error ? (errorDisplayMessage(failure, m) ?? failure.message) : null;
@@ -89,6 +90,9 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
     if (result._tag === "Success") {
       const id = result.value.id;
       recordFleetOperationStart(request.kind, "started", id);
+      if (request.kind === "credential.propagate") {
+        rememberFleetShare({ instanceId: request.instanceId, operationId: id, via });
+      }
       setStarted((entries) => [
         { id, request, via },
         ...entries.filter((entry) => entry.id !== id),
