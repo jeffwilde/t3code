@@ -505,17 +505,51 @@ export function xAiSubagentFinishedNotice(
   };
 }
 
+interface XAiTurnCompletedNotice {
+  readonly sessionId: string;
+  readonly promptId: string;
+  readonly status: "completed" | "failed" | "cancelled";
+}
+
+/**
+ * Any `turn_completed` frame that names a prompt, including `task-completed-*`.
+ * `xAiPromptCompleteFromSessionUpdate` refuses that prefix so it cannot settle the
+ * original prompt RPC. A follow-up correlates this id with the wake that started it.
+ */
+function xAiTurnCompletedNotice(
+  notification: XAiSessionUpdateNotification,
+): XAiTurnCompletedNotice | null {
+  const update = notification.update;
+  if (update.sessionUpdate !== "turn_completed") return null;
+  const promptId = nonEmptyString(update.prompt_id) ?? nonEmptyString(update.promptId);
+  if (promptId === undefined) return null;
+  const reason = nonEmptyString(update.stop_reason) ?? nonEmptyString(update.stopReason);
+  const status =
+    reason === "cancelled"
+      ? "cancelled"
+      : reason === undefined || reason === "end_turn"
+        ? "completed"
+        : "failed";
+  return { sessionId: notification.sessionId, promptId, status };
+}
+
 export const registerXAiSubagentFinished = (
   runtime: Pick<AcpSessionRuntime.AcpSessionRuntime["Service"], "handleExtNotification">,
   finish: (notice: XAiSubagentFinishedNotice) => Effect.Effect<void>,
+  reportTurnCompleted?: (notice: XAiTurnCompletedNotice) => Effect.Effect<void>,
 ): Effect.Effect<void> =>
   Effect.forEach(
     xAiSessionNotificationMethods,
     (method) =>
-      runtime.handleExtNotification(method, XAiSessionUpdateNotification, (notification) => {
-        const notice = xAiSubagentFinishedNotice(notification);
-        return notice === null ? Effect.void : finish(notice);
-      }),
+      runtime.handleExtNotification(method, XAiSessionUpdateNotification, (notification) =>
+        Effect.gen(function* () {
+          const notice = xAiSubagentFinishedNotice(notification);
+          if (notice !== null) yield* finish(notice);
+          if (reportTurnCompleted === undefined) return;
+          const completed = xAiTurnCompletedNotice(notification);
+          if (completed !== null) yield* reportTurnCompleted(completed);
+        }),
+      ),
     { discard: true },
   );
 

@@ -1740,13 +1740,12 @@ const program = Effect.gen(function* () {
             toolCallId: "tool-call-empty-success-1",
             title: "Terminal",
             kind: "execute",
-            status: "completed",
+            status: "in_progress",
             rawInput: { command: "true" },
-            rawOutput: { type: "Bash", exit_code: 0 },
+            rawOutput: { exit_code: 0 },
           },
         } as const;
         yield* agent.client.sessionUpdate(update);
-        yield* Effect.sleep("25 millis");
         yield* agent.client.sessionUpdate(update);
         return yield* finishPrompt(requestedSessionId, "end_turn");
       }

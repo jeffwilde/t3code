@@ -75,11 +75,22 @@ import {
   ACP_SESSION_MODE_OPTION_ID,
   acpProviderOptionDescriptors,
 } from "@t3tools/provider-acp/server/sessionConfig";
+import {
+  extractXAiAcpSubagentUpdate,
+  makeGrokAcpAdapterFlavor,
+  makeGrokAdapterV2,
+  makeXAiPromptCompletionRuntime,
+  normalizeXAiAcpToolCallState,
+  registerXAiBackgroundTaskTracking,
+  registerXAiSubagentFinished,
+} from "@t3tools/provider-grok/testing";
+import { GrokSettings } from "@t3tools/provider-grok/settings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { makeTurnInput } from "./AcpAdapterV2.testkit.ts";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
+  ACP_UNSIGNALED_BACKGROUND_HOLD_LIMIT,
   AcpProviderCapabilitiesV2,
   acpPerTurnPromptUsage,
   acpScopedNativeId,
@@ -101,6 +112,7 @@ import {
   registerMistralVibeAcpExtensions,
 } from "@t3tools/provider-acp-registry/testing";
 
+const DEFAULT_GROK_SETTINGS = Schema.decodeSync(GrokSettings)({});
 const DROID_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ agentId: "factory-droid" });
 const DEVIN_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ agentId: "devin" });
 const OMP_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
@@ -12306,6 +12318,395 @@ describe("AcpAdapterV2", () => {
         summary: 'Command "sleep b" finished',
       });
     }).pipe(Effect.provide(layerTest)),
+  );
+
+  // A finite monitor can outlive the prompt. Keep its row and wait for the native
+  // follow-up to finish, or for foreground work to go quiet.
+  const GROK_MONITOR_TASK_ID = "00000000-0000-4000-8000-0000000000aa";
+  const GROK_FOLLOW_UP_PROMPT_ID = `task-completed-${GROK_MONITOR_TASK_ID}`;
+
+  const startGrokMonitorHoldTurn = Effect.fnUntraced(function* (name: string) {
+    const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const path = yield* Path.Path;
+    const selfInvocation = yield* resolveSelfInvocation();
+    const mockAgentPath = yield* path.fromFileUrl(
+      new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
+    );
+    type RuntimeService = AcpSessionRuntime.AcpSessionRuntime["Service"];
+    let sessionUpdateHandler: Parameters<RuntimeService["handleSessionUpdate"]>[0] | undefined;
+    let taskCompleted:
+      | ((payload: unknown) => Effect.Effect<void, EffectAcpErrors.AcpError>)
+      | undefined;
+    let nativeCompleted:
+      | ((payload: unknown) => Effect.Effect<void, EffectAcpErrors.AcpError>)
+      | undefined;
+    const promptStarted = yield* Deferred.make<void>();
+    const promptGate = yield* Deferred.make<EffectAcpSchema.PromptResponse>();
+    const promptHeld = yield* Deferred.make<void>();
+    const instanceId = ProviderInstanceId.make("acp-test");
+    const continuationRequests: Array<ProviderContinuationRequests.ProviderContinuationRequest> =
+      [];
+    const grokFlavor = makeGrokAcpAdapterFlavor(
+      {
+        instanceId,
+        settings: DEFAULT_GROK_SETTINGS,
+        environment: {},
+        hostPlatform: yield* HostProcess.Platform,
+        selfInvocation,
+      },
+      yield* HostProcess.HomeDirectory,
+    );
+    const adapter = yield* makeAcpAdapterV2({
+      instanceId,
+      selfInvocation,
+      continuationRequests: {
+        offer: (request) =>
+          Effect.sync(() => {
+            continuationRequests.push(request);
+          }),
+      },
+      testHooks: {
+        afterPromptSettledWithBackgroundWork: () =>
+          Deferred.succeed(promptHeld, undefined).pipe(Effect.asVoid),
+      },
+      flavor: {
+        driver: ACP_TEST_DRIVER,
+        capabilities: AcpProviderCapabilitiesV2,
+        enablePostSettleContinuation: true,
+        deferFinalizeForBackgroundWork: grokFlavor.deferFinalizeForBackgroundWork!,
+        releaseSettledForegroundWithoutReplySignal: true,
+        normalizeToolCall: grokFlavor.normalizeToolCall!,
+        extractBackgroundTaskId: grokFlavor.extractBackgroundTaskId!,
+        isBackgroundCommandTool: grokFlavor.isBackgroundCommandTool!,
+        isPersistentBackgroundTool: grokFlavor.isPersistentBackgroundTool!,
+        isProviderWakeNotification: (notification) =>
+          grokFlavor.isProviderWakeNotification?.(notification) === true,
+        registerExtensions: ({
+          runtime,
+          applyBackgroundTaskMutation,
+          finishSubagent,
+          reportNativeTurnCompleted,
+        }) =>
+          registerXAiBackgroundTaskTracking(runtime, applyBackgroundTaskMutation).pipe(
+            Effect.andThen(
+              registerXAiSubagentFinished(runtime, finishSubagent, reportNativeTurnCompleted),
+            ),
+          ),
+        makeRuntime: makeMockRuntime({
+          childProcessSpawner,
+          mockAgentPath,
+          wrapRuntime: (runtime) => ({
+            ...runtime,
+            handleSessionUpdate: (handler) =>
+              Effect.sync(() => {
+                sessionUpdateHandler = handler;
+              }).pipe(Effect.andThen(runtime.handleSessionUpdate(handler))),
+            handleExtNotification: (method, schema, handler) =>
+              Effect.sync(() => {
+                if (method === "x.ai/task_completed") {
+                  taskCompleted = (payload) => handler(Schema.decodeUnknownSync(schema)(payload));
+                }
+                if (method === "_x.ai/session_notification") {
+                  nativeCompleted = (payload) => handler(Schema.decodeUnknownSync(schema)(payload));
+                }
+              }).pipe(Effect.andThen(runtime.handleExtNotification(method, schema, handler))),
+            prompt: () =>
+              Deferred.succeed(promptStarted, undefined).pipe(
+                Effect.andThen(Deferred.await(promptGate)),
+              ),
+          }),
+        }),
+      },
+    });
+    const threadId = ThreadId.make(`thread-acp-${name}`);
+    const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      cwd: process.cwd(),
+    });
+    const modelSelection = { instanceId, model: "default" } as const;
+    const runtime = yield* adapter.openSession({
+      threadId,
+      providerSessionId: ProviderSessionId.make(`provider-session-acp-${name}`),
+      modelSelection,
+      runtimePolicy,
+    });
+    const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+    yield* runtime.events.pipe(
+      Stream.runForEach((event) => Queue.offer(events, event)),
+      Effect.forkScoped,
+    );
+    const providerThread = yield* runtime.ensureThread({
+      threadId,
+      modelSelection,
+      runtimePolicy,
+    });
+    const turnInput = makeTurnInput({
+      threadId,
+      providerThread,
+      instanceId,
+      runtimePolicy,
+      now: yield* DateTime.now,
+    });
+    yield* runtime.startTurn(turnInput).pipe(Effect.forkScoped);
+    yield* Deferred.await(promptStarted);
+    assert.isDefined(sessionUpdateHandler);
+    assert.isDefined(taskCompleted);
+    assert.isDefined(nativeCompleted);
+    const notify = (
+      update: EffectAcpSchema.SessionUpdate,
+      meta?: EffectAcpSchema.SessionNotification["_meta"],
+    ) =>
+      sessionUpdateHandler!({
+        sessionId: "mock-session-1",
+        ...(meta === undefined ? {} : { _meta: meta }),
+        update,
+      });
+    const complete = (output: string) =>
+      taskCompleted!({
+        sessionId: "mock-session-1",
+        update: {
+          sessionUpdate: "task_completed",
+          task_id: GROK_MONITOR_TASK_ID,
+          task_snapshot: { output },
+        },
+      });
+    const finishFollowUp = (promptId: string) =>
+      nativeCompleted!({
+        sessionId: "mock-session-1",
+        update: { sessionUpdate: "turn_completed", prompt_id: promptId, stop_reason: "end_turn" },
+      });
+    const armHold = Effect.gen(function* () {
+      yield* notify({
+        sessionUpdate: "tool_call",
+        toolCallId: "call-foreground",
+        title: "run_terminal_command",
+        kind: "execute",
+        status: "in_progress",
+        rawInput: { command: "echo foreground" },
+      });
+      yield* notify({
+        sessionUpdate: "tool_call",
+        toolCallId: "call-monitor",
+        title: "monitor",
+        kind: "other",
+        status: "in_progress",
+        rawInput: {
+          variant: "Monitor",
+          persistent: false,
+          task_id: GROK_MONITOR_TASK_ID,
+          command: "echo poll",
+        },
+      });
+      yield* notify({
+        sessionUpdate: "tool_call_update",
+        toolCallId: "call-monitor",
+        status: "completed",
+        rawOutput: {
+          type: "Monitor",
+          taskId: GROK_MONITOR_TASK_ID,
+          persistent: false,
+          command: "echo poll",
+        },
+      });
+      yield* notify({
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "ROOT_DONE" },
+      });
+      yield* Deferred.succeed(promptGate, { stopReason: "end_turn" });
+      yield* Deferred.await(promptHeld);
+      yield* notify({
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "STILL_OPEN" },
+      });
+    });
+    const takeUntilUsage = (usedTokens: number) =>
+      Effect.gen(function* () {
+        yield* notify({ sessionUpdate: "usage_update", used: usedTokens, size: 100 });
+        const collected: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
+        while (true) {
+          const event = yield* Queue.take(events);
+          collected.push(event);
+          if (
+            event.type === "provider_thread.updated" &&
+            event.providerThread.contextUsage?.usedTokens === usedTokens
+          ) {
+            return collected;
+          }
+        }
+      });
+    return {
+      notify,
+      complete,
+      finishFollowUp,
+      armHold,
+      takeUntilUsage,
+      continuationRequests,
+      runId: turnInput.runId,
+    };
+  });
+
+  const latestTurnItem = (
+    collected: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>,
+    nativeId: string,
+  ) => {
+    let found: OrchestrationV2TurnItem | undefined;
+    for (const event of collected) {
+      if (
+        event.type === "turn_item.updated" &&
+        event.turnItem.nativeItemRef?.nativeId === nativeId
+      ) {
+        found = event.turnItem;
+      }
+    }
+    return found;
+  };
+
+  const assertNoTerminal = (collected: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) => {
+    assert.notInclude(
+      collected.map((event) => event.type),
+      "turn.terminal",
+    );
+  };
+
+  it.effect("settles a Grok foreground turn when a provider wake follows a live monitor", () =>
+    Effect.gen(function* () {
+      const harness = yield* startGrokMonitorHoldTurn("grok-monitor-wake");
+      yield* harness.armHold;
+      const held = yield* harness.takeUntilUsage(11);
+      assertNoTerminal(held);
+      assert.include(
+        held.flatMap((event) =>
+          event.type === "message.updated" && event.message.role === "assistant"
+            ? [event.message.text]
+            : [],
+        ),
+        "STILL_OPEN",
+      );
+      const foreground = latestTurnItem(held, "call-foreground");
+      const monitor = latestTurnItem(held, "call-monitor");
+      assert.equal(foreground?.status, "running");
+      assert.equal(monitor?.status, "running");
+      assert.equal(monitor?.runId, harness.runId);
+      assert.equal(monitor?.type === "command_execution" ? monitor.monitor : undefined, true);
+
+      yield* harness.notify(
+        {
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "FOLLOW_UP_DONE" },
+        },
+        { promptId: `task-completed-${GROK_MONITOR_TASK_ID}` },
+      );
+      const started = yield* harness.takeUntilUsage(12);
+      assertNoTerminal(started);
+      yield* harness.finishFollowUp("task-completed-unrelated");
+      assertNoTerminal(yield* harness.takeUntilUsage(15));
+      yield* TestClock.adjust("59 seconds");
+      yield* harness.notify({
+        sessionUpdate: "tool_call",
+        toolCallId: "call-follow-up",
+        title: "run_terminal_command",
+        kind: "execute",
+        status: "in_progress",
+        rawInput: { command: "echo follow-up" },
+      });
+      yield* TestClock.adjust("2 seconds");
+      assertNoTerminal(yield* harness.takeUntilUsage(16));
+      yield* harness.notify({
+        sessionUpdate: "tool_call_update",
+        toolCallId: "call-follow-up",
+        status: "completed",
+      });
+      yield* harness.finishFollowUp(GROK_FOLLOW_UP_PROMPT_ID);
+      const woken = yield* harness.takeUntilUsage(17);
+      const terminal = woken.find((event) => event.type === "turn.terminal");
+      assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "completed");
+      assert.equal(latestTurnItem(started, "call-foreground")?.status, "completed");
+      const liveMonitor = latestTurnItem(woken, "call-monitor") ?? monitor;
+      assert.equal(liveMonitor?.status, "running");
+      assert.equal(liveMonitor?.runId, harness.runId);
+      assert.lengthOf(harness.continuationRequests, 0);
+
+      yield* harness.notify({
+        sessionUpdate: "tool_call_update",
+        toolCallId: "call-monitor",
+        status: "in_progress",
+        content: [{ type: "content", content: { type: "text", text: "poll tick" } }],
+      });
+      const tick = latestTurnItem(yield* harness.takeUntilUsage(18), "call-monitor");
+      assert.equal(tick?.status, "running");
+      assert.equal(tick?.runId, harness.runId);
+      yield* harness.complete("MONITOR_DONE\n");
+      const finished = yield* harness.takeUntilUsage(13);
+      const monitorRow = latestTurnItem(finished, "call-monitor");
+      assert.equal(monitorRow?.status, "completed");
+      assert.equal(monitorRow?.runId, harness.runId);
+      assert.equal(
+        monitorRow?.type === "command_execution" ? monitorRow.output : undefined,
+        "MONITOR_DONE\n",
+      );
+      assert.equal(monitorRow?.type === "command_execution" ? monitorRow.monitor : undefined, true);
+      assert.lengthOf(harness.continuationRequests, 0);
+      yield* harness.notify(
+        {
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "The monitor finished." },
+        },
+        { promptId: GROK_FOLLOW_UP_PROMPT_ID },
+      );
+      yield* harness.takeUntilUsage(19);
+      assert.lengthOf(harness.continuationRequests, 1);
+    }).pipe(Effect.provide(layerTest), Effect.scoped),
+  );
+
+  it.effect(
+    "settles a Grok foreground turn when an unsignaled monitor hold reaches its bound",
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* startGrokMonitorHoldTurn("grok-monitor-bound");
+        yield* harness.armHold;
+        const held = yield* harness.takeUntilUsage(11);
+        assertNoTerminal(held);
+        const monitorBeforeExpiry = latestTurnItem(held, "call-monitor");
+        assert.equal(monitorBeforeExpiry?.status, "running");
+        assert.equal(monitorBeforeExpiry?.runId, harness.runId);
+
+        yield* TestClock.adjust(
+          Duration.millis(Duration.toMillis(ACP_UNSIGNALED_BACKGROUND_HOLD_LIMIT) - 1000),
+        );
+        yield* harness.notify(
+          {
+            sessionUpdate: "agent_thought_chunk",
+            content: { type: "text", text: "Background monitor tick." },
+          },
+          { promptId: `notifications-${GROK_MONITOR_TASK_ID}` },
+        );
+        const early = yield* harness.takeUntilUsage(59);
+        assertNoTerminal(early);
+        assert.equal(
+          latestTurnItem(early, "call-monitor")?.status ?? monitorBeforeExpiry?.status,
+          "running",
+        );
+
+        yield* TestClock.adjust("1 second");
+        const expired = yield* harness.takeUntilUsage(60);
+        const terminal = expired.find((event) => event.type === "turn.terminal");
+        assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "completed");
+        assert.equal(latestTurnItem(expired, "call-foreground")?.status, "completed");
+        const liveMonitor = latestTurnItem(expired, "call-monitor") ?? monitorBeforeExpiry;
+        assert.equal(liveMonitor?.status, "running");
+        assert.equal(liveMonitor?.runId, harness.runId);
+
+        yield* harness.complete("MONITOR_STILL_DONE\n");
+        const finished = yield* harness.takeUntilUsage(61);
+        const monitorRow = latestTurnItem(finished, "call-monitor");
+        assert.equal(monitorRow?.status, "completed");
+        assert.equal(monitorRow?.runId, harness.runId);
+        assert.equal(
+          monitorRow?.type === "command_execution" ? monitorRow.output : undefined,
+          "MONITOR_STILL_DONE\n",
+        );
+      }).pipe(Effect.provide(layerTest), Effect.scoped),
   );
 
   it.effect("persists context usage the agent reports after its prompt settles", () =>
