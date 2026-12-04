@@ -351,11 +351,13 @@ describe("codexUsageLimitResetAt", () => {
   });
 });
 
-describe("included API allowance", () => {
+// ChatGPT's Codex credits keep Codex running past the plan windows. OpenAI says they are not API
+// credits, so they are a line of the plan route; the API credit route is the instance's own.
+describe("Codex credits", () => {
   const included = {
-    id: "included-api",
+    id: "codex-credits",
     kind: "monthly" as const,
-    label: "Included API",
+    label: "Codex credits",
   };
 
   it("keeps a reported credit balance beside the monthly cap and the plan windows", () => {
@@ -400,14 +402,14 @@ describe("included API allowance", () => {
       },
     }).windows;
     expect(cap.find((window) => window.id === "individual")?.meter).toBeUndefined();
-    expect(cap.find((window) => window.id === "included-api")).toMatchObject({
+    expect(cap.find((window) => window.id === "codex-credits")).toMatchObject({
       remainingAmount: "62500",
       meter: "amount",
       usedPercent: 0,
     });
   });
 
-  it("reads unlimited, unreported, absent, and spent balances without inventing an amount", () => {
+  it("reads unlimited, absent, and spent balances without inventing an amount or a limit", () => {
     const row = (credits: {
       balance?: string | number | null;
       hasCredits?: boolean;
@@ -417,22 +419,19 @@ describe("included API allowance", () => {
       codexRateLimitsToLimits({
         checkedAt,
         snapshot: { primary: { usedPercent: 12, windowDurationMins: 300 }, credits },
-      }).windows.find((window) => window.id === "included-api");
+      }).windows.find((window) => window.id === "codex-credits");
 
     expect(withoutRoutes(row({ unlimited: true, balance: null, hasCredits: true }))).toEqual({
       ...included,
       usedPercent: 0,
       meter: "unlimited",
     });
-    expect(withoutRoutes(row({ hasCredits: true, balance: null }))).toEqual({
-      ...included,
-      usedPercent: 0,
-      meter: "unreported",
-    });
+    expect(row({ hasCredits: true, balance: null })).toBeUndefined();
     expect(row({ has_credits: false, balance: null })).toBeUndefined();
+    // A spent balance is not a spent plan: the plan windows say when the plan runs out.
     expect(withoutRoutes(row({ balance: "0.00", hasCredits: true }))).toEqual({
       ...included,
-      usedPercent: 100,
+      usedPercent: 0,
       meter: "amount",
       remainingAmount: "0.00",
     });
@@ -454,7 +453,7 @@ describe("included API allowance", () => {
         checkedAt,
         snapshot: { credits },
         rateLimitsByLimitId: { codex: { primary } },
-      }).windows.find((window) => window.id === "included-api")?.remainingAmount,
+      }).windows.find((window) => window.id === "codex-credits")?.remainingAmount,
     ).toBe("62500.00");
     expect(
       withoutRoutes(
@@ -479,7 +478,7 @@ describe("included API allowance", () => {
     expect(withoutRoutes(retained?.credits)).toEqual(previous.credits);
     expect(
       withoutRoutes(codexRateLimitsToUpdate(retained!)?.windows.map((window) => window.id)),
-    ).toEqual(["primary", "included-api"]);
+    ).toEqual(["primary", "codex-credits"]);
     expect(mergeCodexRateLimits(retained, { credits: null })?.credits).toBeNull();
     expect(
       withoutRoutes(
@@ -565,12 +564,12 @@ describe("burn routes", () => {
     credits: { balance: "62500.00" },
   };
 
-  it("puts plan windows and the monthly credit cap on the plan route, credits on included API", () => {
+  it("puts plan windows, the monthly credit cap and Codex credits on the plan route", () => {
     const limits = codexRateLimitsToLimits({ checkedAt, snapshot });
     expect(limits.windows.map((window) => [window.id, window.routeId])).toEqual([
       ["primary", "plan"],
       ["secondary", "plan"],
-      ["included-api", "included-api"],
+      ["codex-credits", "plan"],
       ["individual", "plan"],
     ]);
     expect(limits.routes).toEqual([
@@ -578,24 +577,15 @@ describe("burn routes", () => {
         id: "plan",
         kind: "plan",
         label: "Plan",
-        windowIds: ["primary", "secondary", "individual"],
+        windowIds: ["primary", "secondary", "individual", "codex-credits"],
         setup: { state: "ready" },
         credentialScope: "per-host",
-        selectable: false,
-      },
-      {
-        id: "included-api",
-        kind: "included-api",
-        label: "Included API",
-        windowIds: ["included-api"],
-        setup: { state: "unreported" },
-        credentialScope: "fleet-replicable",
         selectable: false,
       },
     ]);
   });
 
-  it("offers no included API route without credits until the instance sets one up", () => {
+  it("offers no API credit route until the instance reports one", () => {
     const { credits: _credits, ...planOnly } = snapshot;
     expect(
       codexRateLimitsToLimits({ checkedAt, snapshot: planOnly }).routes?.map((route) => route.id),
@@ -623,7 +613,7 @@ describe("burn routes", () => {
       "plan",
       "plan",
       "plan",
-      "included-api",
+      "plan",
     ]);
   });
 });

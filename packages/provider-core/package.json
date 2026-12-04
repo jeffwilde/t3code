@@ -35,6 +35,10 @@
       "types": "./src/server/burnRoutesResolver.ts",
       "import": "./src/server/burnRoutesResolver.ts"
     },
+    "./server/includedApiKey": {
+      "types": "./src/server/includedApiKey.ts",
+      "import": "./src/server/includedApiKey.ts"
+    },
     "./server/collectStreamText": {
       "types": "./src/server/collectStreamText.ts",
       "import": "./src/server/collectStreamText.ts"

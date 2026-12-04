@@ -82,6 +82,7 @@ import {
   resolveCodexHomeLayout,
 } from "./CodexHomeLayout.ts";
 import { makeManagedCodexProvider } from "./CodexManagedProvider.ts";
+import { makeIncludedApiRoute } from "../includedApiRoute.ts";
 import { codexUsageReader } from "./codexUsage.ts";
 import * as CodexInstallation from "../CodexInstallation.ts";
 import * as CodexManagedTokenBroker from "../CodexManagedTokenBroker.ts";
@@ -204,6 +205,7 @@ export const CodexDriver: ProviderDriver<
         config,
       });
     const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
+    const includedApi = yield* makeIncludedApiRoute({ driver: "codex", instanceId, environment });
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
     const fileSystem = yield* FileSystem.FileSystem;
@@ -312,12 +314,16 @@ export const CodexDriver: ProviderDriver<
         ...(Option.isSome(routeResolver)
           ? {
               resolveRoute: (routeId: string | undefined, threadId: ThreadId | undefined) =>
-                routeResolver.value.resolveRoute({
-                  instanceId,
-                  routeId: routeId ?? defaultRouteId,
-                  threadId,
-                  environment,
-                }),
+                includedApi.routeEnvironment.pipe(
+                  Effect.flatMap((routeEnvironment) =>
+                    routeResolver.value.resolveRoute({
+                      instanceId,
+                      routeId: routeId ?? defaultRouteId,
+                      threadId,
+                      environment: routeEnvironment,
+                    }),
+                  ),
+                ),
             }
           : {}),
       },
@@ -351,6 +357,7 @@ export const CodexDriver: ProviderDriver<
           { concurrent: true },
         ),
       ),
+      Effect.flatMap(includedApi.decorate),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, pathService),
@@ -395,7 +402,10 @@ export const CodexDriver: ProviderDriver<
       helper: codexHelper,
       codexSettings: effectiveConfig,
       environment: processEnv,
-    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+    }).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      Effect.flatMap(includedApi.decorateUsage),
+    );
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<CodexSettings>>({
       resolveMaintenance,
@@ -539,6 +549,8 @@ export const CodexDriver: ProviderDriver<
     delete deviceCodeEnvironment.OPENAI_API_KEY;
     const deviceCodeAuth = yield* makeCodexDeviceCodeAuth({
       instanceId,
+      includedApi: includedApi.store,
+      onIncludedApiChanged: snapshot.refresh.pipe(Effect.ignore),
       ...(brokerBindings ? { broker: brokerBindings } : {}),
       connect: withCodexAppServerClient({
         binaryPath: effectiveConfig.binaryPath,

@@ -7,13 +7,8 @@ export const MISTRAL_VIBE_ROUTE = "vibe";
 export const MISTRAL_API_ROUTE = "api";
 /** Same id as `STUDIO_API_KEY_METHOD`, kept here so routes do not import the auth flow. */
 const STUDIO_METHOD = "studio-api-key";
-/**
- * Whether a thread's own `routeId` reaches the Vibe spawn. False until provider-acp passes the
- * selection (change request w5-001): until then only the instance default applies, so W6's rule
- * (selectable only once the spawn applies the route) keeps both routes unselectable.
- */
-export const MISTRAL_THREAD_ROUTES_APPLIED = false;
-
+// A route is selectable once it is ready: the spawn applies the agent's default route
+// (`resolveMistralRoute`), which is how the app picks a route for an agent.
 export interface MistralRouteInput {
   readonly allowance: MistralSettings["allowance"];
   readonly vibeSignedIn: boolean;
@@ -35,7 +30,7 @@ export function mistralBurnRoutes(input: MistralRouteInput): ReadonlyArray<Provi
     windowIds: windows(MISTRAL_API_ROUTE),
     setup: input.studioKey ? { state: "ready" } : { state: "needs-setup", methodId: STUDIO_METHOD },
     credentialScope: "fleet-replicable",
-    selectable: MISTRAL_THREAD_ROUTES_APPLIED && input.allowance === "vibe" && input.studioKey,
+    selectable: input.allowance === "vibe" && input.studioKey,
   };
   if (input.allowance === "api") return [api];
   return [
@@ -48,7 +43,7 @@ export function mistralBurnRoutes(input: MistralRouteInput): ReadonlyArray<Provi
         ? { state: "ready" }
         : { state: "needs-setup", methodId: VIBE_DELEGATED_AUTH_METHOD },
       credentialScope: "fleet-replicable",
-      selectable: MISTRAL_THREAD_ROUTES_APPLIED && input.vibeSignedIn,
+      selectable: input.vibeSignedIn,
     },
     api,
   ];

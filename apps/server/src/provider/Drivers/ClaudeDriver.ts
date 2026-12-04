@@ -36,6 +36,7 @@ import {
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { makeClaudeAuth } from "../ClaudeAuth.ts";
+import { makeIncludedApiRoute } from "../includedApiRoute.ts";
 import {
   makeClaudeHostLoginConnection,
   offerClaudeHostLogin,
@@ -142,6 +143,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const catalogService = yield* ModelCatalog.ModelCatalog;
     const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
     const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
+    const includedApi = yield* makeIncludedApiRoute({
+      driver: "claudeAgent",
+      instanceId,
+      environment,
+    });
     const modelCatalog = catalogService
       .current(DRIVER_KIND)
       .pipe(Effect.map(resolveClaudeModelCatalog));
@@ -224,12 +230,16 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ...(Option.isSome(routeResolver)
           ? {
               resolveRoute: (routeId: string | undefined, threadId: ThreadId) =>
-                routeResolver.value.resolveRoute({
-                  instanceId,
-                  routeId: routeId ?? defaultRouteId,
-                  threadId,
-                  environment,
-                }),
+                includedApi.routeEnvironment.pipe(
+                  Effect.flatMap((routeEnvironment) =>
+                    routeResolver.value.resolveRoute({
+                      instanceId,
+                      routeId: routeId ?? defaultRouteId,
+                      threadId,
+                      environment: routeEnvironment,
+                    }),
+                  ),
+                ),
             }
           : {}),
       },
@@ -357,6 +367,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.map((provider) =>
             stampIdentity(offerClaudeHostLogin(provider, { canLogout: fleetPrivateBuild })),
           ),
+          Effect.flatMap(includedApi.decorate),
         ),
       ),
       // Disabled, failed version checks and interruption never reach the probe.
@@ -443,7 +454,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.map(stampIdentity),
         ),
       checkProvider,
-      checkUsageLimits,
+      checkUsageLimits: checkUsageLimits.pipe(Effect.flatMap(includedApi.decorateUsage)),
       invalidateUsageCache: Cache.invalidateAll(capabilitiesProbeCache),
       awaitEnrichmentOnRefresh: true,
       enrichSnapshot: ({ settings, snapshot, publishSnapshot }) =>
@@ -589,6 +600,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       consumeResetCredit,
       auth: yield* makeClaudeAuth({
         instanceId,
+        includedApi: includedApi.store,
+        onIncludedApiChanged: snapshot.refresh.pipe(Effect.ignore),
         connect: Effect.succeed(
           makeClaudeHostLoginConnection({
             instanceId,

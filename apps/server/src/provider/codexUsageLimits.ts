@@ -98,48 +98,24 @@ function reportedAmount(value: string | number | null | undefined): string | und
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-function reportedBalanceIsSpent(amount: string): boolean {
-  const numeric = Number(amount);
-  return Number.isFinite(numeric) && numeric <= 0;
-}
+/** ChatGPT's own Codex credits: bought to keep using Codex past the plan windows. Not API credit. */
+export const CODEX_CREDITS_WINDOW_ID = "codex-credits";
 
-function includedApiWindow(
+function codexCreditsWindow(
   credits: CodexCreditsSnapshot | null | undefined,
 ): ServerProviderUsageWindow | undefined {
   if (!credits) return undefined;
-  if (credits.unlimited === true) {
-    return {
-      id: INCLUDED_API_WINDOW_ID,
-      routeId: INCLUDED_API_WINDOW_ID,
-      kind: "monthly",
-      label: "Included API",
-      usedPercent: 0,
-      meter: "unlimited",
-    };
-  }
+  // A balance, not a limit: the plan windows say when the plan is spent, so it never reads as used up.
+  const base = {
+    id: CODEX_CREDITS_WINDOW_ID,
+    routeId: PLAN_ROUTE_ID,
+    kind: "monthly" as const,
+    label: "Codex credits",
+    usedPercent: 0,
+  };
+  if (credits.unlimited === true) return { ...base, meter: "unlimited" };
   const balance = reportedAmount(credits.balance);
-  if (balance !== undefined) {
-    return {
-      id: INCLUDED_API_WINDOW_ID,
-      routeId: INCLUDED_API_WINDOW_ID,
-      kind: "monthly",
-      label: "Included API",
-      usedPercent: reportedBalanceIsSpent(balance) ? 100 : 0,
-      meter: "amount",
-      remainingAmount: balance,
-    };
-  }
-  if (credits.hasCredits === true || credits.has_credits === true) {
-    return {
-      id: INCLUDED_API_WINDOW_ID,
-      routeId: INCLUDED_API_WINDOW_ID,
-      kind: "monthly",
-      label: "Included API",
-      usedPercent: 0,
-      meter: "unreported",
-    };
-  }
-  return undefined;
+  return balance === undefined ? undefined : { ...base, meter: "amount", remainingAmount: balance };
 }
 
 /** primary/secondary are positions; without windowDurationMins, paid plans use 5-hour/weekly windows and Free/Go use monthly. */
@@ -190,8 +166,8 @@ function codexRateLimitsToWindows(
       ...(resetsAt ? { resetsAt } : {}),
     });
   }
-  const included = includedApiWindow(snapshot.credits);
-  if (included) windows.push(included);
+  const credits = codexCreditsWindow(snapshot.credits);
+  if (credits) windows.push(credits);
   return windows;
 }
 
@@ -212,8 +188,8 @@ function codexResetCreditsToContract(
 }
 
 /**
- * The plan and, when the account reports included API credit or the instance has set it up, the
- * included API route. Without the instance's own states nothing is selectable.
+ * The plan and, when the plan bundles API credit or the instance has an API key for it, the API
+ * credit route. Without the instance's own states nothing is selectable.
  */
 function codexBurnRoutes(
   windows: ReadonlyArray<ServerProviderUsageWindow>,
@@ -235,11 +211,11 @@ function codexBurnRoutes(
       selectable: states?.plan?.selectable ?? false,
     });
   }
-  if (included.length > 0 || states?.includedApi) {
+  if (states?.includedApi) {
     routes.push({
       id: INCLUDED_API_WINDOW_ID,
       kind: "included-api",
-      label: "Included API",
+      label: "API credits",
       windowIds: included.map((window) => window.id),
       setup: states?.includedApi?.setup ?? { state: "unreported" },
       credentialScope: states?.includedApi?.credentialScope ?? "fleet-replicable",
@@ -258,6 +234,8 @@ export function codexRateLimitsToLimits(input: {
   readonly resetCredits?: CodexResetCreditsSummary | null | undefined;
   readonly checkedAt: string;
   readonly routes?: CodexRouteStates;
+  /** The API credit line, read with the route's admin key (`includedApiWindow`). */
+  readonly includedApi?: ServerProviderUsageWindow | undefined;
 }): ServerProviderUsageLimits {
   const resetCredits = codexResetCreditsToContract(input.resetCredits);
   const selected = input.rateLimitsByLimitId?.codex ?? input.snapshot;
@@ -267,7 +245,10 @@ export function codexRateLimitsToLimits(input: {
     selected !== input.snapshot
       ? { ...selected, credits: input.snapshot.credits }
       : selected;
-  const windows = codexRateLimitsToWindows(snapshot);
+  const windows = [
+    ...codexRateLimitsToWindows(snapshot),
+    ...(input.includedApi ? [input.includedApi] : []),
+  ];
   const routes = codexBurnRoutes(windows, input.routes);
   return {
     ...makeUsageLimits({

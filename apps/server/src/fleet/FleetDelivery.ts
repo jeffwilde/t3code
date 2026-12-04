@@ -15,6 +15,7 @@ import {
   ProviderInstanceMutation,
   ServerSettingsPatch,
   ServerSettingsPerHostKey,
+  TrimmedNonEmptyString,
   type FleetOperationHostReason,
   type FleetOperationKind,
 } from "@t3tools/contracts";
@@ -67,6 +68,20 @@ export const AgentEnableBody = Schema.Struct({
   instance: Schema.optionalKey(ProviderInstanceConfig),
 });
 const AgentDisableBody = Schema.Struct({ instanceId: ProviderInstanceId });
+/** The instance with `routeId` as its default; the plan is the default when none is set. */
+export function withDefaultRoute<T extends { readonly defaultRouteId?: string }>(
+  instance: T,
+  routeId: string,
+): T {
+  const { defaultRouteId: _previous, ...rest } = instance;
+  return (routeId === "plan" ? rest : { ...rest, defaultRouteId: routeId }) as T;
+}
+
+const RouteSetupBody = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  routeId: TrimmedNonEmptyString,
+  makeDefault: Schema.optionalKey(Schema.Boolean),
+});
 const AgentConfigureBody = Schema.Struct({
   instanceId: ProviderInstanceId,
   instance: ProviderInstanceConfig,
@@ -93,6 +108,7 @@ const PolicyChangeBody = Schema.Struct({ policy: ChangePolicy });
 const decodeAgentEnable = Schema.decodeUnknownEffect(AgentEnableBody);
 const decodeAgentDisable = Schema.decodeUnknownEffect(AgentDisableBody);
 const decodeAgentConfigure = Schema.decodeUnknownEffect(AgentConfigureBody);
+const decodeRouteSetup = Schema.decodeUnknownEffect(RouteSetupBody);
 const decodeSettingsChange = Schema.decodeUnknownEffect(SettingsChangeBody);
 const decodeHostAdd = Schema.decodeUnknownEffect(HostAddBody);
 const decodeHostRemove = Schema.decodeUnknownEffect(HostRemoveBody);
@@ -144,6 +160,7 @@ export function objectKeys(payload: FleetApprovalPayload): Option.Option<Readonl
       );
     case "agent.disable":
     case "agent.configure":
+    case "route.setup":
       return optionalAgentDisable(payload.body).pipe(
         Option.map((body) => [`provider-instance:${body.instanceId}`]),
       );
@@ -244,6 +261,16 @@ export const make = Effect.gen(function* () {
       case "agent.configure": {
         const body = yield* decodeAgentConfigure(payload.body);
         yield* upsertInstance(body.instanceId, () => body.instance);
+        return answer("succeeded");
+      }
+      case "route.setup": {
+        const body = yield* decodeRouteSetup(payload.body);
+        // A route's key arrives through its sign-in and the fleet's sharing; here only the choice.
+        if (body.makeDefault !== true)
+          return answer("skipped", "Set this route up with its sign-in.");
+        const current = (yield* settings.getSettings).providerInstances[body.instanceId];
+        if (current === undefined) return answer("failed", "This host does not run that agent.");
+        yield* upsertInstance(body.instanceId, () => withDefaultRoute(current, body.routeId));
         return answer("succeeded");
       }
       case "host.add": {
