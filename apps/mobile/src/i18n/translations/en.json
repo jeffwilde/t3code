@@ -9428,9 +9428,10 @@
   ],
   "8067df33df8d5fd4": "This host coordinates the others and cannot be removed here.",
   "bf83febf04eaa9a3": "Remove host",
+  "21827046383a713a": "Could not start",
+  "64ee12cdf0f53407": "No host is connected.",
   "d010ee8275be262a": "Can't approve from this phone",
   "a1cba47dc6c3d72d": "This phone is not set up to approve changes to your hosts. Approve from a device that is already set up, then try again.",
-  "21827046383a713a": "Could not start",
   "74365b5073f8469b": "Your host refused the change.",
   "88775e85f8c5debd": "Could not send your answer",
   "75dbe1014d4c034b": "The host refused it.",
@@ -10554,6 +10555,8 @@
   "fcb54082db0cc3b1": "privacy",
   "d6707b91ee1c9dbe": "terms",
   "580025218a9dbc7d": "open source licenses",
+  "7eb1224f0e21c438": "Sign-in did not finish",
+  "1753f4afcea60954": "Nothing was shared. Sign in again to share it with your hosts.",
   "3c030f8616bb13ba": "Could not share the sign-in",
   "bd2264b53acbf028": "The sign-in finished on one host only. Try sharing it again.",
   "5c0bb05e28929f67": "Sign-in did not finish.",
@@ -12722,7 +12725,6 @@
     ". It is copied. The server finishes signing in even if you leave the app."
   ],
   "b7dba7405298738a": "Could not start the sign-in",
-  "7eb1224f0e21c438": "Sign-in did not finish",
   "cfd279766f78330b": [
     "Signed in. ",
     ["host"],

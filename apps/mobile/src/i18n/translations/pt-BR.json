@@ -9583,9 +9583,10 @@
   ],
   "8067df33df8d5fd4": "Este host coordena os outros e não pode ser removido aqui.",
   "bf83febf04eaa9a3": "Remover host",
+  "21827046383a713a": "Não foi possível iniciar",
+  "64ee12cdf0f53407": "Nenhum host está conectado.",
   "d010ee8275be262a": "Não é possível aprovar por este telefone",
   "a1cba47dc6c3d72d": "Este telefone não está configurado para aprovar alterações nos seus hosts. Aprove em um dispositivo já configurado e tente novamente.",
-  "21827046383a713a": "Não foi possível iniciar",
   "74365b5073f8469b": "Seu host recusou a alteração.",
   "88775e85f8c5debd": "Could not send your answer",
   "75dbe1014d4c034b": "The host refused it.",
@@ -10739,6 +10740,8 @@
   "fcb54082db0cc3b1": "privacidade",
   "d6707b91ee1c9dbe": "termos",
   "580025218a9dbc7d": "licenças de código aberto",
+  "7eb1224f0e21c438": "O login não foi concluído",
+  "1753f4afcea60954": "Nada foi compartilhado. Faça login de novo para compartilhar com seus hosts.",
   "3c030f8616bb13ba": "Não foi possível compartilhar o login",
   "bd2264b53acbf028": "O login foi concluído em apenas um host. Tente compartilhá-lo novamente.",
   "5c0bb05e28929f67": "O login não foi concluído.",
@@ -12929,7 +12932,6 @@
     ". Ele já foi copiado. O servidor conclui o login mesmo se você sair do app."
   ],
   "b7dba7405298738a": "Não foi possível iniciar o login",
-  "7eb1224f0e21c438": "O login não foi concluído",
   "cfd279766f78330b": [
     "Conectado. As requisições ao ",
     ["host"],

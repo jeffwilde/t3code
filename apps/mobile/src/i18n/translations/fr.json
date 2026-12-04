@@ -9632,9 +9632,10 @@
   ],
   "8067df33df8d5fd4": "Cet hôte coordonne les autres et ne peut pas être retiré ici.",
   "bf83febf04eaa9a3": "Retirer l’hôte",
+  "21827046383a713a": "Impossible de démarrer",
+  "64ee12cdf0f53407": "Aucun hôte n’est connecté.",
   "d010ee8275be262a": "Impossible d’approuver depuis ce téléphone",
   "a1cba47dc6c3d72d": "Ce téléphone n’est pas configuré pour approuver les modifications de vos hôtes. Approuvez depuis un appareil déjà configuré, puis réessayez.",
-  "21827046383a713a": "Impossible de démarrer",
   "74365b5073f8469b": "Votre hôte a refusé la modification.",
   "88775e85f8c5debd": "Could not send your answer",
   "75dbe1014d4c034b": "The host refused it.",
@@ -10794,6 +10795,8 @@
   "fcb54082db0cc3b1": "confidentialité",
   "d6707b91ee1c9dbe": "conditions",
   "580025218a9dbc7d": "licences open source",
+  "7eb1224f0e21c438": "La connexion n’a pas abouti",
+  "1753f4afcea60954": "Rien n’a été partagé. Reconnectez-vous pour la partager avec vos hôtes.",
   "3c030f8616bb13ba": "Impossible de partager la connexion",
   "bd2264b53acbf028": "La connexion n’a abouti que sur un seul hôte. Réessayez de la partager.",
   "5c0bb05e28929f67": "La connexion n’a pas abouti.",
@@ -12987,7 +12990,6 @@
     ". Il est copié. Le serveur termine la connexion même si vous quittez l’app."
   ],
   "b7dba7405298738a": "Impossible de démarrer la connexion",
-  "7eb1224f0e21c438": "La connexion n’a pas abouti",
   "cfd279766f78330b": [
     "Connecté. Les requêtes vers ",
     ["host"],

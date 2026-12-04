@@ -10562,9 +10562,10 @@
   ],
   "8067df33df8d5fd4": "Ten host koordynuje pozostałe i nie można go tutaj usunąć.",
   "bf83febf04eaa9a3": "Usuń host",
+  "21827046383a713a": "Nie udało się uruchomić",
+  "64ee12cdf0f53407": "Żaden host nie jest połączony.",
   "d010ee8275be262a": "Nie można zatwierdzić z tego telefonu",
   "a1cba47dc6c3d72d": "Ten telefon nie jest skonfigurowany do zatwierdzania zmian na Twoich hostach. Zatwierdź na urządzeniu, które jest już skonfigurowane, i spróbuj ponownie.",
-  "21827046383a713a": "Nie udało się uruchomić",
   "74365b5073f8469b": "Twój host odrzucił zmianę.",
   "88775e85f8c5debd": "Could not send your answer",
   "75dbe1014d4c034b": "The host refused it.",
@@ -11745,6 +11746,8 @@
   "fcb54082db0cc3b1": "prywatność",
   "d6707b91ee1c9dbe": "warunki",
   "580025218a9dbc7d": "licencje open source",
+  "7eb1224f0e21c438": "Logowanie nie zostało ukończone",
+  "1753f4afcea60954": "Nic nie zostało udostępnione. Zaloguj się ponownie, aby udostępnić logowanie swoim hostom.",
   "3c030f8616bb13ba": "Nie udało się udostępnić logowania",
   "bd2264b53acbf028": "Logowanie zakończyło się tylko na jednym hoście. Spróbuj udostępnić je ponownie.",
   "5c0bb05e28929f67": "Logowanie nie zostało zakończone.",
@@ -13988,7 +13991,6 @@
     ". Jest skopiowany. Serwer dokończy logowanie, nawet jeśli wyjdziesz z aplikacji."
   ],
   "b7dba7405298738a": "Nie udało się rozpocząć logowania",
-  "7eb1224f0e21c438": "Logowanie nie zostało ukończone",
   "cfd279766f78330b": [
     "Zalogowano. Żądania do ",
     ["host"],

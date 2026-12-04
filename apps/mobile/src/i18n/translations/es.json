@@ -9585,9 +9585,10 @@
   ],
   "8067df33df8d5fd4": "Este host coordina a los demás y no se puede quitar desde aquí.",
   "bf83febf04eaa9a3": "Quitar host",
+  "21827046383a713a": "No se pudo iniciar",
+  "64ee12cdf0f53407": "No hay ningún host conectado.",
   "d010ee8275be262a": "No se puede aprobar desde este teléfono",
   "a1cba47dc6c3d72d": "Este teléfono no está configurado para aprobar cambios en tus hosts. Aprueba desde un dispositivo que ya esté configurado y vuelve a intentarlo.",
-  "21827046383a713a": "No se pudo iniciar",
   "74365b5073f8469b": "Tu host rechazó el cambio.",
   "88775e85f8c5debd": "Could not send your answer",
   "75dbe1014d4c034b": "The host refused it.",
@@ -10747,6 +10748,8 @@
   "fcb54082db0cc3b1": "privacidad",
   "d6707b91ee1c9dbe": "términos",
   "580025218a9dbc7d": "licencias de código abierto",
+  "7eb1224f0e21c438": "El inicio de sesión no terminó",
+  "1753f4afcea60954": "No se compartió nada. Inicia sesión de nuevo para compartirlo con tus hosts.",
   "3c030f8616bb13ba": "No se pudo compartir el inicio de sesión",
   "bd2264b53acbf028": "El inicio de sesión solo se completó en un host. Intenta compartirlo de nuevo.",
   "5c0bb05e28929f67": "El inicio de sesión no se completó.",
@@ -12936,7 +12939,6 @@
     ". Ya está copiado. El servidor termina de iniciar sesión aunque salgas de la app."
   ],
   "b7dba7405298738a": "No se pudo iniciar el inicio de sesión",
-  "7eb1224f0e21c438": "El inicio de sesión no terminó",
   "cfd279766f78330b": [
     "Sesión iniciada. Las solicitudes a ",
     ["host"],

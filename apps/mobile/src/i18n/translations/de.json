@@ -9610,9 +9610,10 @@
   ],
   "8067df33df8d5fd4": "Dieser Host koordiniert die anderen und kann hier nicht entfernt werden.",
   "bf83febf04eaa9a3": "Host entfernen",
+  "21827046383a713a": "Konnte nicht gestartet werden",
+  "64ee12cdf0f53407": "Kein Host ist verbunden.",
   "d010ee8275be262a": "Genehmigen von diesem Telefon nicht möglich",
   "a1cba47dc6c3d72d": "Dieses Telefon ist nicht dafür eingerichtet, Änderungen an deinen Hosts zu genehmigen. Genehmige sie auf einem bereits eingerichteten Gerät und versuche es dann erneut.",
-  "21827046383a713a": "Konnte nicht gestartet werden",
   "74365b5073f8469b": "Dein Host hat die Änderung abgelehnt.",
   "88775e85f8c5debd": "Could not send your answer",
   "75dbe1014d4c034b": "The host refused it.",
@@ -10771,6 +10772,8 @@
   "fcb54082db0cc3b1": "datenschutz",
   "d6707b91ee1c9dbe": "nutzungsbedingungen",
   "580025218a9dbc7d": "open-source-lizenzen",
+  "7eb1224f0e21c438": "Die Anmeldung wurde nicht abgeschlossen",
+  "1753f4afcea60954": "Es wurde nichts geteilt. Melde dich erneut an, um die Anmeldung mit deinen Hosts zu teilen.",
   "3c030f8616bb13ba": "Die Anmeldung konnte nicht geteilt werden",
   "bd2264b53acbf028": "Die Anmeldung wurde nur auf einem Host abgeschlossen. Versuche erneut, sie zu teilen.",
   "5c0bb05e28929f67": "Die Anmeldung wurde nicht abgeschlossen.",
@@ -12982,7 +12985,6 @@
     ". Er wurde kopiert. Der Server schließt die Anmeldung ab, auch wenn du die App verlässt."
   ],
   "b7dba7405298738a": "Die Anmeldung konnte nicht gestartet werden",
-  "7eb1224f0e21c438": "Die Anmeldung wurde nicht abgeschlossen",
   "cfd279766f78330b": [
     "Angemeldet. ",
     ["host"],

@@ -9503,9 +9503,10 @@
   ],
   "8067df33df8d5fd4": "Den här värden samordnar de andra och kan inte tas bort här.",
   "bf83febf04eaa9a3": "Ta bort värd",
+  "21827046383a713a": "Kunde inte starta",
+  "64ee12cdf0f53407": "Ingen värd är ansluten.",
   "d010ee8275be262a": "Kan inte godkänna från den här telefonen",
   "a1cba47dc6c3d72d": "Den här telefonen är inte konfigurerad för att godkänna ändringar på dina värdar. Godkänn från en enhet som redan är konfigurerad och försök sedan igen.",
-  "21827046383a713a": "Kunde inte starta",
   "74365b5073f8469b": "Din värd nekade ändringen.",
   "88775e85f8c5debd": "Could not send your answer",
   "75dbe1014d4c034b": "The host refused it.",
@@ -10653,6 +10654,8 @@
   "fcb54082db0cc3b1": "integritet",
   "d6707b91ee1c9dbe": "villkor",
   "580025218a9dbc7d": "licenser för öppen källkod",
+  "7eb1224f0e21c438": "Inloggningen slutfördes inte",
+  "1753f4afcea60954": "Inget delades. Logga in igen för att dela inloggningen med dina värdar.",
   "3c030f8616bb13ba": "Kunde inte dela inloggningen",
   "bd2264b53acbf028": "Inloggningen slutfördes bara på en värd. Försök dela den igen.",
   "5c0bb05e28929f67": "Inloggningen slutfördes inte.",
@@ -12801,7 +12804,6 @@
     ". Den är kopierad. Servern slutför inloggningen även om du lämnar appen."
   ],
   "b7dba7405298738a": "Kunde inte starta inloggningen",
-  "7eb1224f0e21c438": "Inloggningen slutfördes inte",
   "cfd279766f78330b": [
     "Inloggad. Begäranden till ",
     ["host"],
