@@ -30,6 +30,8 @@ export const VIBE_CANCEL_STOP_REASON = "cancelled";
 export const VIBE_SIGN_IN_EXPIRED = "Sign-in expired. Start again.";
 export const VIBE_SIGN_IN_CANCELLED = "Sign-in cancelled.";
 export const VIBE_SIGN_IN_FAILED = "Mistral Vibe could not finish sign-in.";
+export const VIBE_SIGN_IN_RATE_LIMITED =
+  "Mistral is limiting sign-in requests right now. Try again in a few minutes.";
 
 export const VIBE_CLIENT_CAPABILITIES_META = {
   "browser-auth-delegated": true,
@@ -163,11 +165,35 @@ export function parseDelegatedAuthComplete(payload: unknown): VibeSignInTerminal
  * finish, so the host asks again until the flow's deadline.
  */
 export function isTransientVibeStatusError(detail: string): boolean {
-  return /status could not be retrieved/i.test(detail);
+  return /status could not be retrieved/i.test(detail) || detail === VIBE_SIGN_IN_RATE_LIMITED;
+}
+
+/** Mistral answered 429: its sign-in endpoints are rate limited, so asking again later may work. */
+export function isVibeRateLimited(text: string): boolean {
+  return /\b429\b|too many requests|rate[ _-]?limit/i.test(text);
+}
+
+/**
+ * Vibe's wording when trading the approved browser sign-in for a key failed. Mistral rate limits
+ * that exchange, so a later try of the same attempt can still succeed.
+ */
+export function isVibeExchangeFailure(detail: string): boolean {
+  return /exchange browser sign-in/i.test(detail);
+}
+
+/** Whether the last lines of Vibe's own log show a 429 from Mistral (Vibe's error omits it). */
+export function vibeLogShowsRateLimit(log: string): boolean {
+  return log
+    .split("\n")
+    .slice(-20)
+    .some((line) => /status_code=429/.test(line) || /too many requests/i.test(line));
 }
 
 export function classifyVibeAuthError(message: string): VibeSignInTerminal {
   const text = message.trim();
+  if (isVibeRateLimited(text)) {
+    return { state: "failed", detail: VIBE_SIGN_IN_RATE_LIMITED };
+  }
   if (/expired|timed out/i.test(text)) {
     return { state: "expired", detail: VIBE_SIGN_IN_EXPIRED };
   }

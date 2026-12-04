@@ -30,21 +30,40 @@ import {
   VIBE_DELEGATED_AUTH_METHOD,
   VIBE_SIGN_IN_EXPIRED,
   VIBE_SIGN_IN_FAILED,
+  VIBE_SIGN_IN_RATE_LIMITED,
   classifyVibeAuthError,
   classifyVibeCredential,
   delegatedAuthCompleteParams,
   delegatedAuthStartParams,
   isTransientVibeStatusError,
+  isVibeExchangeFailure,
   parseDelegatedAuthComplete,
   parseDelegatedAuthStart,
   parseVibeAuthStatus,
+  vibeLogShowsRateLimit,
   vibeRuntimeEnvironment,
 } from "./vibeAuthContract.ts";
 import type { StudioKeyStore } from "./studioKey.ts";
-import { isPlausibleMistralKey, writeVibeKey, type VibeKeyLocation } from "./vibeKeyStore.ts";
+import {
+  isPlausibleMistralKey,
+  vibeHomeDirectory,
+  writeVibeKey,
+  type VibeKeyLocation,
+} from "./vibeKeyStore.ts";
 
 export const STUDIO_API_KEY_METHOD = "studio-api-key";
 const STUDIO_KEY_FIELD = "apiKey";
+
+/**
+ * Between sign-in polls: 5s, doubling to at most a minute. Each poll asks Mistral, which rate
+ * limits sign-in, so a fast fixed interval spent the limit and failed the exchange.
+ */
+export const VIBE_SIGN_IN_RETRY = Schedule.min([
+  Schedule.exponential("5 seconds"),
+  Schedule.spaced("1 minute"),
+]);
+/** A failed key exchange is retried this many times, since each try is another Mistral request. */
+const MAX_EXCHANGE_RETRIES = 2;
 
 const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
 const isSetupError = Schema.is(ProviderSetupError);
@@ -147,6 +166,20 @@ export const makeVibeSubscriptionAuth = Effect.fn("makeVibeSubscriptionAuth")(fu
       ),
     );
 
+  // Vibe's exchange error leaves out Mistral's status code; its own log has it.
+  const vibeLogRateLimited = fileSystem
+    .readFileString(
+      path.join(
+        vibeHomeDirectory(options.vibeHome.environment, options.vibeHome.homeDirectory, path),
+        "logs",
+        "vibe.log",
+      ),
+    )
+    .pipe(
+      Effect.map((log) => vibeLogShowsRateLimit(log.slice(-16_384))),
+      Effect.orElseSucceed(() => false),
+    );
+
   const studioFailure = (operation: string, detail: string) => (cause: unknown) =>
     failure(operation, detail, cause);
 
@@ -238,15 +271,32 @@ export const makeVibeSubscriptionAuth = Effect.fn("makeVibeSubscriptionAuth")(fu
     // Stay inside the flow deadline. A longer vendor expiry is cut by that deadline,
     // and Node would otherwise collapse a delay above 2^31-1 ms into 1 ms.
     const pollMs = Math.max(1, Math.floor(remaining));
+    let exchangeRetries = 0;
     const completed = yield* runtime
       .request("authenticate", delegatedAuthCompleteParams(started.attemptId))
       .pipe(
         Effect.mapError((cause) => failure("start", failureDetail(cause), cause)),
-        // One failed status poll is not the end of the attempt: ask again until the deadline.
+        // A failed status poll or a rate-limited answer is not the end of the attempt: ask again,
+        // backing off, until the deadline. A failed key exchange is tried again only a few times.
         Effect.retry({
-          schedule: Schedule.spaced("2 seconds"),
-          while: (error) => isTransientVibeStatusError(error.detail),
+          schedule: VIBE_SIGN_IN_RETRY,
+          while: (error) => {
+            if (isTransientVibeStatusError(error.detail)) return true;
+            if (!isVibeExchangeFailure(error.detail) || exchangeRetries >= MAX_EXCHANGE_RETRIES)
+              return false;
+            exchangeRetries += 1;
+            return true;
+          },
         }),
+        Effect.catchIf(
+          (error) => isVibeExchangeFailure(error.detail),
+          (error) =>
+            vibeLogRateLimited.pipe(
+              Effect.flatMap((limited) =>
+                Effect.fail(limited ? failure("start", VIBE_SIGN_IN_RATE_LIMITED, error) : error),
+              ),
+            ),
+        ),
         Effect.timeoutOrElse({
           duration: Duration.millis(pollMs),
           orElse: () => Effect.fail(failure("start", VIBE_SIGN_IN_EXPIRED)),

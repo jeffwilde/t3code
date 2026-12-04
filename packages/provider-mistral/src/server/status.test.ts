@@ -1,5 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, beforeEach, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
@@ -12,6 +12,7 @@ import * as Stream from "effect/Stream";
 import { MistralSettings } from "../settings.ts";
 import { API_SPEND_STATUS, VIBE_SPEND_STATUS } from "../testing.ts";
 import { checkMistralProviderStatus, VIBE_API_KEY_READ } from "./status.ts";
+import { forgetVibeAuthStatus } from "./vibeAuthProbe.ts";
 
 const decodeSettings = Schema.decodeUnknownSync(MistralSettings);
 
@@ -116,6 +117,34 @@ function versionSpawner(launches: string[], authStdout = "vibe-acp 3.1.5\n") {
 }
 
 describe("Mistral provider status", () => {
+  beforeEach(forgetVibeAuthStatus);
+
+  it.effect("reuses the Vibe sign-in status instead of asking Vibe on every refresh", () =>
+    Effect.gen(function* () {
+      const launches: string[] = [];
+      const check = checkMistralProviderStatus(
+        decodeSettings({ enabled: true, allowance: "vibe" }),
+        {},
+        undefined,
+      ).pipe(
+        Effect.provideService(HttpClient.HttpClient, accountClient()),
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          versionSpawner(launches, SIGNED_IN_AUTH),
+        ),
+        Effect.provide(NodeCrypto.layer),
+      );
+      yield* check;
+      yield* check;
+      yield* check;
+      // One --version per refresh, one status probe for all three.
+      assert.equal(launches.length, 4);
+      forgetVibeAuthStatus();
+      yield* check;
+      assert.equal(launches.length, 6);
+    }),
+  );
+
   it.effect("names the API pool and does not spawn vibe-acp", () =>
     Effect.gen(function* () {
       const snapshot = yield* checkMistralProviderStatus(

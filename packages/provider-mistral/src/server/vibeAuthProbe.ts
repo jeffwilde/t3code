@@ -1,4 +1,5 @@
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Option from "effect/Option";
@@ -50,11 +51,29 @@ export const probeVibeAuthStatus = Effect.fn("probeVibeAuthStatus")(function* (
   command: string,
   environment: NodeJS.ProcessEnv,
 ): Effect.fn.Return<VibeAuthProbeResult, never, ChildProcessSpawner.ChildProcessSpawner> {
-  return yield* probe(command, vibeRuntimeEnvironment(environment)).pipe(
+  const now = yield* Clock.currentTimeMillis;
+  const reused = recent.get(command);
+  if (reused !== undefined && now < reused.until) return reused.result;
+  const result = yield* probe(command, vibeRuntimeEnvironment(environment)).pipe(
     Effect.timeoutOption("12 seconds"),
-    Effect.map((result) => (Option.isSome(result) ? result.value : unreadable)),
+    Effect.map((answer) => (Option.isSome(answer) ? answer.value : unreadable)),
   );
+  recent.set(command, { result, until: now + (result.ok ? REUSE_MS : REUSE_FAILED_MS) });
+  return result;
 });
+
+/**
+ * Every provider refresh (each client that subscribes) would otherwise start Vibe and ask Mistral
+ * again, and Mistral rate limits sign-in. An answer is reused for a while; a sign-in or sign-out
+ * on this host forgets it.
+ */
+const REUSE_MS = 5 * 60_000;
+const REUSE_FAILED_MS = 60_000;
+const recent = new Map<string, { readonly result: VibeAuthProbeResult; readonly until: number }>();
+
+export function forgetVibeAuthStatus(): void {
+  recent.clear();
+}
 
 const probe = Effect.fn("probeVibeAuthStatus.exchange")(function* (
   command: string,
