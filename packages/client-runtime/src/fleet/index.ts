@@ -320,14 +320,17 @@ export function fleetViewModel(
   const running = providers.filter((provider) => provider.installed && provider.enabled);
   return {
     hosts,
-    agents: Array.from(new Map(running.map((provider) => [fleetAgentKey(provider), provider])), ([key, first]) => ({
-      key,
-      driver: first.driver,
-      hosts: hosts.map(({ member, record }) => ({
-        environmentId: member.environmentId,
-        provider: record?.providers.find((provider) => fleetAgentKey(provider) === key),
-      })),
-    })),
+    agents: Array.from(
+      new Map(running.map((provider) => [fleetAgentKey(provider), provider])),
+      ([key, first]) => ({
+        key,
+        driver: first.driver,
+        hosts: hosts.map(({ member, record }) => ({
+          environmentId: member.environmentId,
+          provider: record?.providers.find((provider) => fleetAgentKey(provider) === key),
+        })),
+      }),
+    ),
     repairs: providers.flatMap((provider) => provider.repair ?? []),
   };
 }

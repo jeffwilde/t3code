@@ -19,6 +19,7 @@ import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { m } from "../../i18n/messages";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 
 import type { MenuAction } from "@react-native-menu/menu";
 
@@ -26,6 +27,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
+import { RefreshControl } from "../../components/ui/RefreshControl";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
@@ -61,7 +63,6 @@ import {
   MISTRAL_VIBE_METHOD_ID,
   mistralSignInMethodId,
   subscriptionSignInStep,
-  type SubscriptionRestriction,
 } from "@t3tools/shared/subscriptionAccounts";
 
 /** Settings > Agents: what needs attention, then one row per agent, then the ones not set up. */
@@ -69,13 +70,29 @@ export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
   const navigation = useNavigation();
   const environmentMenu = useSettingsEnvironmentMenu();
-  const { selectedTargets } = useSettingsEnvironmentFilter();
+  const filter = useSettingsEnvironmentFilter();
+  // Fleet builds show every host's agents; the host filter is for upstream's many environments.
+  const selectedTargets = isFleetBuild() ? filter.availableTargets : filter.selectedTargets;
   const permittedEnvironments = useEnvironmentsWithScope(selectedTargets, AuthProvidersManageScope);
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const insets = useSafeAreaInsets();
   const fleet = useFleet();
   const operations = useFleetOperationStarter(fleet.coordinator);
   const [showNotSetUp, setShowNotSetUp] = useState(false);
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    fleet.refresh();
+    await Promise.all(
+      selectedTargets.map((environment) =>
+        refreshProviders({ environmentId: environment.environmentId, input: {} }),
+      ),
+    );
+    setRefreshing(false);
+  };
   const { setUp, notSetUp } = splitAgents(
     fleetAgents(
       selectedTargets.filter((environment) => permittedEnvironments.has(environment.environmentId)),
@@ -92,12 +109,13 @@ export function SettingsProviderAccountsRouteScreen() {
     />
   );
   return (
-    <SettingsScreen title={gt`Agents`} menus={[environmentMenu]}>
+    <SettingsScreen title={gt`Agents`} menus={isFleetBuild() ? [] : [environmentMenu]}>
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         {selectedTargets.length === 0 ? (
           <View className="gap-2">
@@ -121,6 +139,8 @@ export function SettingsProviderAccountsRouteScreen() {
                     coordinator={fleet.coordinator!}
                     operationId={operationId}
                     members={fleet.view?.model.hosts.map((host) => host.member) ?? []}
+                    operations={operations}
+                    onSettled={fleet.refresh}
                   />
                 ))
               : null}
@@ -178,24 +198,6 @@ export function agentStatusLabel(status: AgentStatus, gt: ReturnType<typeof useG
   }
 }
 
-function subscriptionRestrictionCopy(
-  restriction: SubscriptionRestriction,
-  gt: ReturnType<typeof useGT>,
-) {
-  switch (restriction) {
-    case "codex-host-session":
-      return gt`ChatGPT sign-in stays on this host. When this host offers a device code, open the provider page and enter the code there. Another host needs its own sign-in. The session is not copied.`;
-    case "claude-host-login":
-      return gt`Claude Code stores the subscription on this host. Sign in opens the provider page in the phone browser. A one-time code is typed into that same host prompt when this phone can show it. The app does not keep the code or the session. Another host needs its own sign-in.`;
-    case "mistral-vibe":
-      return gt`The phone opens this host's Mistral AI Studio page. The host checks that sign-in until it finishes. There is no callback, and the session is not copied. An API key is a different connection. Another host needs its own sign-in.`;
-    case "mistral-api-key":
-      return gt`This host holds a Mistral API key. That is not Vibe subscription sign-in, and the key is not copied.`;
-    case "api-key-fallback":
-      return gt`API key fallback. This is not a subscription account.`;
-  }
-}
-
 /** Static host-prompt text. Keystrokes stay out of this snapshot and go straight to the host. */
 function hostPromptOutput(output: string): TerminalOutputState {
   const retainedBytes = new TextEncoder().encode(output).byteLength;
@@ -249,6 +251,7 @@ export function ProviderAccount({
   sharedMethodId,
   onSignInStarted,
   hideSignIn = false,
+  stepsOnly = false,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
@@ -262,6 +265,8 @@ export function ProviderAccount({
   readonly onSignInStarted?: () => void;
   /** Another host's sign-in will be shared here, so this row offers none of its own. */
   readonly hideSignIn?: boolean;
+  /** Only the steps of a running sign-in, under a button that started it elsewhere. */
+  readonly stepsOnly?: boolean;
 }) {
   const gt = useGT();
   const environmentId = environment.environmentId;
@@ -710,21 +715,32 @@ export function ProviderAccount({
   ) : null;
   return (
     <View className={divider ? "border-t border-border-subtle" : undefined}>
-      <View
-        className={
-          stacked
-            ? "min-h-16 items-start gap-3 px-4 py-3"
-            : "min-h-16 flex-row items-center gap-3 px-4 py-3"
-        }
-      >
-        <ProviderAccountSummary
-          key={email}
-          name={label ?? name}
-          status={hostStatus}
-          email={email}
-        />
-        {trailing}
-      </View>
+      {stepsOnly ? (
+        active && state?.message ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            className="px-4 pt-3 text-sm text-foreground-muted"
+          >
+            {state.message}
+          </Text>
+        ) : null
+      ) : (
+        <View
+          className={
+            stacked
+              ? "min-h-16 items-start gap-3 px-4 py-3"
+              : "min-h-16 flex-row items-center gap-3 px-4 py-3"
+          }
+        >
+          <ProviderAccountSummary
+            key={email}
+            name={label ?? name}
+            status={hostStatus}
+            email={email}
+          />
+          {trailing}
+        </View>
+      )}
       {interaction?.type === "deviceCode" ||
       interaction?.type === "code" ||
       (authRepair && !signedIn && !active && !canSignIn && !hideSignIn) ||
@@ -735,11 +751,18 @@ export function ProviderAccount({
       auth.error ? (
         <View className="gap-2 px-4 pb-3">
           {interaction?.type === "deviceCode" ? (
-            <Text selectable className="text-foreground">
-              <T>
-                Enter code <Var>{interaction.userCode}</Var> on the sign-in page.
-              </T>
-            </Text>
+            <>
+              <Text selectable className="text-foreground">
+                <T>
+                  Enter code <Var>{interaction.userCode}</Var> on the sign-in page.
+                </T>
+              </Text>
+              <SettingsActionRow
+                icon="doc.on.doc"
+                label={gt`Copy code`}
+                onPress={() => copyTextWithHaptic(interaction.userCode)}
+              />
+            </>
           ) : null}
           {interaction?.type === "code" ? (
             <>
@@ -793,10 +816,7 @@ export function ProviderAccount({
               />
             ) : (
               <Text className="text-sm text-foreground-muted">
-                {subscriptionRestrictionCopy(
-                  signIn.step === "host-local" ? signIn.restriction : "codex-host-session",
-                  gt,
-                )}
+                {gt`Finish sign-in in the prompt below.`}
               </Text>
             )
           ) : null}
@@ -810,14 +830,14 @@ export function ProviderAccount({
               />
             ) : (
               <Text className="text-sm text-foreground-muted">
-                {gt`This phone cannot attach to the host prompt. Sign-in continues when that host finishes. A one-time code for this same attempt still has to be entered on the host prompt.`}
+                {gt`This phone can't show the sign-in prompt. Finish it on the host.`}
               </Text>
             )
           ) : null}
           {interaction?.type === "credentials" ? (
             <>
               <Text className="text-sm text-foreground-muted">
-                {subscriptionRestrictionCopy("api-key-fallback", gt)}
+                {gt`API key fallback. This is not a subscription account.`}
               </Text>
               {interaction.fields.map((entry) => (
                 <View key={entry.name}>{field(entry.name, entry.label, entry.secret)}</View>

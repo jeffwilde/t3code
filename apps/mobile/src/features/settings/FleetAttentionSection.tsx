@@ -57,31 +57,31 @@ function AttentionRow({
   const locale = useLocale();
   const navigation = useNavigation();
   const startRepair = useStartRepair();
-  // A sign-in's steps show on the host's row inside the agent's screen.
-  const openAgent = () => navigation.navigate("SettingsAgentDetail", { agentKey: item.driver });
+  // The agent's screen owns its sign-in, and shows the steps of one that is running.
+  const openAgent = () => navigation.navigate("SettingsAgentDetail", { agentKey: item.agentKey });
   const startSignIn = useAtomCommand(serverEnvironment.startProviderAuth, {
     reportFailure: false,
   });
   const fleetSignIn = useAgentFleetSignIn({
     fleet,
     operations,
-    driver: item.driver,
+    agentKey: item.agentKey,
     instanceId: item.instanceId,
   });
+  const ready = fleetSignIn?.status === "ready" ? fleetSignIn : undefined;
   const copy = fleetAttentionCopy(
     item,
-    { shares: fleetSignIn?.plan.kind === "shared", locale },
+    { shares: ready?.plan.kind === "shared", locale, coordinator: fleet.coordinator },
     messages,
   );
   const first = item.hosts[0]!;
   const act = () => {
     switch (copy.action) {
       case "sign-in":
-        void fleetSignIn?.signIn();
         openAgent();
         return;
       case "share-sign-in":
-        fleetSignIn?.shareNow();
+        ready?.shareNow();
         return;
       case "sign-in-on-host":
         if (item.instanceId === undefined) return;
@@ -103,7 +103,12 @@ function AttentionRow({
         leading={<ProviderIcon provider={item.driver} size={20} />}
         label={copy.title}
         description={copy.detail}
-        accessory={<ControlPill variant="pill" label={copy.actionLabel} onPress={act} />}
+        accessory={
+          // Until the coordinator says how this agent signs in, no sign-in is offered.
+          item.problem === "sign-in" && fleetSignIn?.status === "checking" ? null : (
+            <ControlPill variant="pill" label={copy.actionLabel} onPress={act} />
+          )
+        }
       />
       <RepairDetails
         facts={[

@@ -123,7 +123,7 @@ export function FleetAccountSection({
         ) : null}
         {signOutFailed ? (
           <Text accessibilityRole="alert" className="p-4 text-sm text-danger-foreground">
-            {gt`Sign-out did not finish. You can also sign out in Robo Auth.`}
+            {gt`Sign-out did not finish. Try again.`}
           </Text>
         ) : null}
       </SettingsSection>
@@ -189,6 +189,8 @@ export function FleetAccountSection({
               coordinator={fleet.coordinator!}
               operationId={operationId}
               members={members}
+              operations={operations}
+              onSettled={fleet.refresh}
             />
           ))
         : null}

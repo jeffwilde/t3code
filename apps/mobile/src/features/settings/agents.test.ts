@@ -60,7 +60,7 @@ describe("fleet agents", () => {
       ...(host === "mack" ? [provider("acpRegistry", { instanceId: "vibe" })] : []),
       provider("grok", { enabled: false, installed: false }),
     ]);
-    expect(agents.map((agent) => agent.label)).toEqual(["Claude", "Mistral"]);
+    expect(agents.map((agent) => agent.label)).toEqual(["Claude", "Mistral Vibe"]);
     const claude = agents[0]!;
     expect(claude.hosts[0]!.provider.instanceId).toBe("claudeAgent");
     expect(claude.hosts[0]!.extras.map((extra) => extra.instanceId)).toEqual(["claude-work"]);
@@ -101,7 +101,7 @@ describe("fleet agents", () => {
     const missing = agentsOf(() => [provider("opencode", { installed: false })])[0]!;
     expect(agentStatus(missing)).toEqual({ kind: "not-installed" });
     expect(splitAgents([off, missing, keyed]).notSetUp.map((agent) => agent.label)).toEqual([
-      "Mistral",
+      "Mistral Vibe",
       "OpenCode",
     ]);
   });

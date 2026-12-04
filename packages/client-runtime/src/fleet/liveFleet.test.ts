@@ -73,7 +73,9 @@ describe("liveFleetView", () => {
     const live = liveFleetView(stale, (environmentId) =>
       environmentId === alpha ? { providers: [snapshot()], providerInstances: {} } : undefined,
     );
-    const recorded = codexSignIns(stale).map((item) => item.hosts.map((host) => host.environmentId));
+    const recorded = codexSignIns(stale).map((item) =>
+      item.hosts.map((host) => host.environmentId),
+    );
     expect(recorded[0]).toContain(beta);
     expect(codexSignIns(live).map((item) => item.hosts.map((host) => host.environmentId))).toEqual(
       recorded,
@@ -90,7 +92,10 @@ describe("liveFleetView", () => {
         ? {
             providers: [snapshot(), vibe],
             providerInstances: {
-              vibe: { driver: ProviderDriverKind.make("acpRegistry"), config: { agentId: "mistral-vibe" } },
+              vibe: {
+                driver: ProviderDriverKind.make("acpRegistry"),
+                config: { agentId: "mistral-vibe" },
+              },
             },
           }
         : undefined,

@@ -54,7 +54,10 @@ const PROBLEM_OF: Partial<Record<RepairDescriptor["kind"], FleetAttentionProblem
 const ORDER: ReadonlyArray<FleetAttentionProblem> = ["sign-in", "missing", "version", "compat"];
 
 // A registry agent is named by its instance; every other agent by its driver.
-const agentName = (provider: { readonly driver: ProviderDriverKind; readonly displayName?: string }) =>
+const agentName = (provider: {
+  readonly driver: ProviderDriverKind;
+  readonly displayName?: string;
+}) =>
   (provider.driver === "acpRegistry" ? provider.displayName : undefined) ??
   PROVIDER_DISPLAY_NAMES[provider.driver] ??
   provider.displayName ??

@@ -4,6 +4,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
+import { liveFleetView } from "@t3tools/client-runtime/fleet";
 import type { EnvironmentId, FleetHostRecord } from "@t3tools/contracts";
 import { useEffect, useRef, useState } from "react";
 
@@ -87,7 +88,10 @@ export function useFleetView(coordinator: EnvironmentId | null): FleetViewState 
   };
 }
 
-/** The fleet as the first connected fleet host reports it; no coordinator when none is connected. */
+/**
+ * The fleet as the first connected fleet host reports it, with every connected host's agents taken
+ * from its live snapshot. No coordinator when none is connected.
+ */
 export function useFleet(): FleetViewState & { readonly coordinator: EnvironmentId | null } {
   const { connectedEnvironments } = useRemoteConnections();
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
@@ -95,5 +99,20 @@ export function useFleet(): FleetViewState & { readonly coordinator: Environment
     connectedEnvironments.map((environment) => environment.environmentId),
     (environmentId) => serverConfigs.get(environmentId)?.environment.capabilities.fleet === true,
   );
-  return { coordinator, ...useFleetView(coordinator) };
+  const fleet = useFleetView(coordinator);
+  const view =
+    fleet.view === null
+      ? null
+      : {
+          model: liveFleetView(fleet.view.model, (environmentId) => {
+            const config = serverConfigs.get(environmentId);
+            return config === undefined || config === null
+              ? undefined
+              : {
+                  providers: config.providers,
+                  providerInstances: config.settings.providerInstances,
+                };
+          }),
+        };
+  return { coordinator, ...fleet, view };
 }

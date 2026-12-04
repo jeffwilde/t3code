@@ -9,6 +9,8 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   EnvironmentId,
+  PROVIDER_DISPLAY_NAMES,
+  ProviderDriverKind,
   type FleetMember,
   type FleetOperation,
   type FleetOperationHost,
@@ -16,7 +18,7 @@ import {
 } from "@t3tools/contracts";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -45,7 +47,10 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
     if (coordinator === null) return;
     const proof = await ownerApproval({ type: "start", coordinator, request, targets });
     if (proof === null) {
-      Dialog.alert(gt`Not approved`, gt`This device cannot approve fleet changes yet.`);
+      Dialog.alert(
+        gt`Not approved`,
+        gt`This phone is not set up to approve changes to your hosts.`,
+      );
       return;
     }
     const result = await start({
@@ -56,8 +61,8 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
       setOperationIds((ids) => [result.value.id, ...ids.filter((id) => id !== result.value.id)]);
     } else if (!isAtomCommandInterrupted(result)) {
       Dialog.alert(
-        gt`Could not start the change`,
-        failureText(squashAtomCommandFailure(result)) ?? gt`The host refused it.`,
+        gt`Could not start`,
+        failureText(squashAtomCommandFailure(result)) ?? gt`Your host refused the change.`,
       );
     }
   }
@@ -86,10 +91,16 @@ export function FleetOperationCard({
   coordinator,
   operationId,
   members,
+  operations,
+  onSettled,
 }: {
   readonly coordinator: EnvironmentId;
   readonly operationId: string;
   readonly members: ReadonlyArray<FleetMember>;
+  /** Lets a host the change did not reach be retried on its own. */
+  readonly operations?: ReturnType<typeof useFleetOperationStarter>;
+  /** Called once when the change stops running, so the screen can read the fleet again. */
+  readonly onSettled?: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -102,6 +113,14 @@ export function FleetOperationCard({
   });
   const cancel = useAtomCommand(serverEnvironment.cancelFleetOperation, { reportFailure: false });
   const [pending, setPending] = useState(false);
+  const settled = operation !== null && operation !== undefined && operation.phase !== "running";
+  const reported = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the host's operation stream settling is external; the screen re-reads the fleet then
+  useEffect(() => {
+    if (!settled || reported.current) return;
+    reported.current = true;
+    onSettled?.();
+  }, [settled, onSettled]);
   if (!operation) return null;
   const request = operation.request;
   const name = (environmentId: EnvironmentId) =>
@@ -124,7 +143,10 @@ export function FleetOperationCard({
         })
       : null;
     if (approved && proof === null) {
-      Dialog.alert(gt`Not approved`, gt`This device cannot approve fleet changes yet.`);
+      Dialog.alert(
+        gt`Not approved`,
+        gt`This phone is not set up to approve changes to your hosts.`,
+      );
       return;
     }
     setPending(true);
@@ -141,8 +163,46 @@ export function FleetOperationCard({
     }
   }
 
+  const agentOf = (instanceId: string) =>
+    PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make(instanceId)] ?? instanceId;
+  const title =
+    request.kind === "credential.propagate"
+      ? gt`Sharing ${{ agent: agentOf(request.instanceId) }} sign-in`
+      : request.kind === "host.remove"
+        ? gt`Removing ${{ host: name(request.environmentId) }}`
+        : request.kind === "host.add"
+          ? gt`Adding a host`
+          : request.kind === "policy.change"
+            ? gt`Changing how updates roll out`
+            : fleetOperationKindLabel(operation.kind, messages);
+  const succeeded = hosts.filter(([, host]) => host.phase === "succeeded").length;
+  // A host that failed without saying why did not answer; one that refused gives its reason below.
+  const unanswered = hosts
+    .filter(([, host]) => host.phase === "failed" && host.reason === undefined)
+    .map(([id]) => name(id));
+  const summary =
+    request.kind !== "credential.propagate" || !settled
+      ? null
+      : succeeded === hosts.length
+        ? gt`Signed in on ${{ count: succeeded }} hosts.`
+        : unanswered.length > 0
+          ? gt`Signed in on ${{ succeeded }} of ${{ count: hosts.length }} hosts. ${{ hosts: unanswered.join(", ") }} did not answer.`
+          : gt`Signed in on ${{ succeeded }} of ${{ count: hosts.length }} hosts.`;
+  const retry = (environmentId: EnvironmentId) => {
+    if (operations === undefined || request.kind !== "credential.propagate") return;
+    // A fresh grant for the coordinator and this host; the others keep the one they took.
+    const { instanceId, methodId, mode } = request;
+    const targets = [coordinator, environmentId];
+    void operations.startOperation(
+      { kind: "credential.propagate", instanceId, methodId, ...(mode ? { mode } : {}) },
+      targets,
+      targets,
+    );
+  };
+
   return (
-    <SettingsSection title={fleetOperationKindLabel(operation.kind, messages)}>
+    <SettingsSection title={title}>
+      {summary ? <Text className="px-4 pt-3 text-sm text-foreground">{summary}</Text> : null}
       {hosts.map(([environmentId, host]) => {
         const interaction = host.interaction;
         // A host the shared sign-in could not reach signs in on its own.
@@ -189,11 +249,24 @@ export function FleetOperationCard({
             ) : signInHere ||
               interaction?.type === "sign-in" ||
               interaction?.type === "provider-auth" ? (
-              <ListActionRow
-                icon="person.crop.circle"
-                label={gt`Sign in on ${{ host: name(environmentId) }}`}
-                onPress={() => navigation.navigate("SettingsProviderAccounts")}
-              />
+              <>
+                {signInHere && operations !== undefined && host.phase === "failed" ? (
+                  <ListActionRow
+                    icon="arrow.clockwise"
+                    label={gt`Retry ${{ host: name(environmentId) }}`}
+                    onPress={() => retry(environmentId)}
+                  />
+                ) : null}
+                <ListActionRow
+                  icon="person.crop.circle"
+                  label={gt`Sign in on ${{ host: name(environmentId) }}`}
+                  onPress={() =>
+                    "instanceId" in request && request.instanceId !== undefined
+                      ? navigation.navigate("SettingsAgentDetail", { agentKey: request.instanceId })
+                      : navigation.navigate("SettingsProviderAccounts")
+                  }
+                />
+              </>
             ) : null}
           </View>
         );

@@ -27,6 +27,8 @@ export function FleetChangesSection() {
           coordinator={coordinator}
           operationId={operationId}
           members={members}
+          operations={operations}
+          onSettled={fleet.refresh}
         />
       ))}
     </>

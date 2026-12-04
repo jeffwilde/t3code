@@ -15,13 +15,19 @@ import { isApiKeyAuth } from "@t3tools/shared/subscriptionAccounts";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { FleetOperation } from "@t3tools/contracts";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { ControlPill } from "../../components/ui/ControlPill";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { Menu } from "../../components/ui/Menu";
+import { RefreshControl } from "../../components/ui/RefreshControl";
 import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { m } from "../../i18n/messages";
 import { environmentPresentations } from "../../state/presentation";
+import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -36,6 +42,7 @@ import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-en
 import { ProviderAccount } from "./SettingsProviderAccountsRouteScreen";
 import { AgentUsageSection } from "./UsageAccessSection";
 import { useAgentFleetSignIn } from "./useAgentFleetSignIn";
+import { canUpdateEnvironmentProvider } from "./environment-maintenance";
 
 export function SettingsAgentDetailRouteScreen({
   route,
@@ -45,10 +52,35 @@ export function SettingsAgentDetailRouteScreen({
   const permitted = useEnvironmentsWithScope(availableTargets, AuthProvidersManageScope);
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const insets = useSafeAreaInsets();
+  const fleet = useFleet();
+  const operations = useFleetOperationStarter(fleet.coordinator);
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+  const [refreshing, setRefreshing] = useState(false);
+  const key = route.params.agentKey;
+  // A card names an agent by its instance; any of the agent's instances opens it.
   const agent = fleetAgents(
     availableTargets.filter((environment) => permitted.has(environment.environmentId)),
     providersByEnvironment,
-  ).find((entry) => entry.key === route.params.agentKey);
+  ).find(
+    (entry) =>
+      entry.key === key ||
+      entry.hosts.some(
+        (host) =>
+          host.provider.instanceId === key || host.extras.some((extra) => extra.instanceId === key),
+      ),
+  );
+  const refresh = async () => {
+    setRefreshing(true);
+    fleet.refresh();
+    await Promise.all(
+      (agent?.hosts ?? []).map((host) =>
+        refreshProviders({ environmentId: host.environment.environmentId, input: {} }),
+      ),
+    );
+    setRefreshing(false);
+  };
   return (
     <SettingsScreen title={agent?.label ?? gt`Agent`}>
       <ScreenScrollView
@@ -56,50 +88,77 @@ export function SettingsAgentDetailRouteScreen({
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         {agent === undefined ? (
           <Text className="text-foreground-muted">{gt`No connected host has this agent.`}</Text>
         ) : (
-          <AgentDetail agent={agent} />
+          <AgentDetail agent={agent} fleet={fleet} operations={operations} />
         )}
       </ScreenScrollView>
     </SettingsScreen>
   );
 }
 
+/** "j•••@c•••.com": enough to tell accounts apart, tap to reveal the rest. */
+export function maskEmail(email: string): string {
+  const [user = "", domain = ""] = email.split("@");
+  const dot = domain.lastIndexOf(".");
+  const host = dot > 0 ? domain.slice(0, dot) : domain;
+  const tld = dot > 0 ? domain.slice(dot) : "";
+  return `${user.slice(0, 1)}•••@${host.slice(0, 1)}•••${tld}`;
+}
+
 /**
  * One agent: one sign-in for every host where the fleet shares it, each host's coverage, any API
- * key, the usage switch, Claude's extra accounts, and turning the agent on or off.
+ * key, the usage switch, Claude's extra accounts, and turning the agent on or off. Sign-in state
+ * is read from the same live host snapshots its rows draw.
  */
-export function AgentDetail({ agent }: { readonly agent: Agent }) {
+export function AgentDetail({
+  agent,
+  fleet,
+  operations,
+}: {
+  readonly agent: Agent;
+  readonly fleet: ReturnType<typeof useFleet>;
+  readonly operations: ReturnType<typeof useFleetOperationStarter>;
+}) {
   const gt = useGT();
-  const fleet = useFleet();
-  const operations = useFleetOperationStarter(fleet.coordinator);
+  const coordinator = fleet.coordinator;
   const fleetSignIn = useAgentFleetSignIn({
     fleet,
     operations,
-    driver: agent.driver,
+    agentKey: agent.key,
     instanceId: agent.hosts[0]?.provider.instanceId,
   });
+  const logout = useAtomCommand(serverEnvironment.logoutProviderAuth, { reportFailure: false });
+  const lastOperation = operations.operationIds[0];
+  const last = useEnvironmentQuery(
+    coordinator !== null && lastOperation !== undefined
+      ? serverEnvironment.fleetOperationState({
+          environmentId: coordinator,
+          input: { operationId: lastOperation },
+        })
+      : null,
+  ).data as FleetOperation | null | undefined;
   const running = agent.hosts.filter(runsOn);
-  const shared = fleetSignIn?.plan.kind === "shared" ? fleetSignIn.plan : undefined;
-  const signedIn = fleetSignIn?.signedIn ?? 0;
-  const count = fleetSignIn?.hosts ?? running.length;
+  const signedInHosts = running.filter((host) => host.provider.auth.status === "authenticated");
+  const count = running.length;
+  const signedIn = signedInHosts.length;
+  const ready = fleetSignIn?.status === "ready" ? fleetSignIn : undefined;
+  const shared = ready?.plan.kind === "shared" ? ready.plan : undefined;
+  const coordinatorHost = running.find((host) => host.environment.environmentId === coordinator);
+  const coordinatorSignedIn = coordinatorHost?.provider.auth.status === "authenticated";
   const remaining = count - signedIn;
-  // A shared sign-in is signed in once, on the coordinator; the other hosts wait for it, and keep
-  // their own sign-in only as the fallback once the coordinator has it.
-  const coordinatorSignedIn = shared !== undefined && signedIn > 0;
-  const subscription =
-    shared !== undefined
-      ? signedIn === 0
-        ? gt`Sign in once. RoboCode shares it with ${plural(
-            { count },
-            { "=1": "your host", other: part`all ${{ count }} hosts` },
-          )}.`
-        : remaining > 0
-          ? gt`Shared with ${{ signedIn }} of ${{ count }} hosts.`
-          : gt`Shared with ${plural({ count }, { "=1": "your host", other: part`${{ count }} hosts` })}.`
-      : gt`This agent keeps its sign-in on each host. Sign in on each host below.`;
+  // Each host signs in on its own only where the last share did not reach it.
+  const shareMissed = new Set(
+    last?.kind === "credential.propagate" && last.phase !== "running"
+      ? Object.entries(last.hosts)
+          .filter(([, host]) => host.phase !== "succeeded")
+          .map(([environmentId]) => environmentId)
+      : [],
+  );
+  const email = coordinatorHost?.provider.auth.email?.trim();
   const apiKeys = agent.hosts.flatMap((host) =>
     host.extras
       .filter((extra) => isApiKeyAuth(extra.auth.type))
@@ -114,52 +173,158 @@ export function AgentDetail({ agent }: { readonly agent: Agent }) {
         )
       : [];
   const members = fleet.view?.model.hosts.map((host) => host.member) ?? [];
+  const signOutEverywhere = () =>
+    Dialog.alert(
+      gt`Sign out of ${{ agent: agent.label }} everywhere?`,
+      gt`Running ${{ agent: agent.label }} threads stop on every host. History is kept.`,
+      [
+        { text: gt`Cancel`, style: "cancel" },
+        {
+          text: gt`Sign out`,
+          style: "destructive",
+          onPress: () =>
+            void Promise.all(
+              signedInHosts.map((host) =>
+                logout({
+                  environmentId: host.environment.environmentId,
+                  input: { instanceId: host.provider.instanceId },
+                }),
+              ),
+            ).then(() => fleet.refresh()),
+        },
+      ],
+    );
+  const perHost = fleetSignIn === null || ready?.plan.kind === "per-host";
+  const sentence =
+    fleetSignIn?.status === "checking"
+      ? gt`Checking sign-in…`
+      : fleetSignIn?.status === "error"
+        ? gt`Could not check your hosts.`
+        : perHost
+          ? gt`This agent keeps its sign-in on each host. Sign in on each host below.`
+          : signedIn === 0
+            ? gt`Sign in once. RoboCode shares it with ${plural(
+                { count },
+                { "=1": "your host", other: part`all ${{ count }} hosts` },
+              )}.`
+            : remaining > 0
+              ? gt`Signed in on ${{ signedIn }} of ${{ count }} hosts.`
+              : gt`Signed in on ${plural({ count }, { "=1": "your host", other: part`${{ count }} hosts` })}.`;
   return (
     <>
-      {fleet.coordinator !== null
+      {coordinator !== null
         ? operations.operationIds.map((operationId) => (
             <FleetOperationCard
               key={operationId}
-              coordinator={fleet.coordinator!}
+              coordinator={coordinator}
               operationId={operationId}
               members={members}
+              operations={operations}
+              onSettled={fleet.refresh}
             />
           ))
         : null}
       {running.length > 0 ? (
-        <SettingsSection title={gt`Subscription`}>
-          <Text className="px-4 pt-3 text-sm text-foreground-muted">{subscription}</Text>
-          {shared !== undefined && coordinatorSignedIn && remaining > 0 ? (
+        <SettingsSection title={gt`Sign-in`}>
+          <Text className="px-4 pt-3 text-sm text-foreground-muted">{sentence}</Text>
+          {fleetSignIn?.status === "error" ? (
+            <ListActionRow
+              icon="arrow.clockwise"
+              label={gt`Try again`}
+              onPress={fleetSignIn.retry}
+            />
+          ) : null}
+          {shared !== undefined && ready !== undefined && !coordinatorSignedIn ? (
+            ready.signingIn ? (
+              <ListActionRow
+                icon="xmark.circle.fill"
+                label={gt`Cancel sign-in`}
+                onPress={ready.cancel}
+              />
+            ) : (
+              <ListActionRow
+                icon="person.crop.circle"
+                label={gt`Sign in to ${{ agent: agent.label }}`}
+                onPress={() => void ready.signIn()}
+              />
+            )
+          ) : null}
+          {shared !== undefined && ready !== undefined && coordinatorSignedIn ? (
+            <ListRowLayout
+              icon="person.crop.circle"
+              label={email ? gt`Signed in as ${{ account: maskEmail(email) }}` : gt`Signed in`}
+              accessory={
+                <Menu
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`${{ agent: agent.label }} account options`}
+                  actions={[
+                    { id: "change", title: gt`Change account`, image: "person.crop.circle" },
+                    {
+                      id: "signOut",
+                      title: gt`Sign out everywhere`,
+                      image: "rectangle.portrait.and.arrow.right",
+                      attributes: { destructive: true },
+                    },
+                  ]}
+                  onPressAction={({ nativeEvent }) => {
+                    if (nativeEvent.event === "change") void ready.signIn();
+                    else if (nativeEvent.event === "signOut") signOutEverywhere();
+                  }}
+                >
+                  <ControlPill
+                    icon="ellipsis"
+                    accessibilityLabel={gt`${{ agent: agent.label }} account options`}
+                  />
+                </Menu>
+              }
+            />
+          ) : null}
+          {shared !== undefined && ready !== undefined && coordinatorSignedIn && remaining > 0 ? (
             <ListActionRow
               icon="person.2"
               label={gt`Share with the other ${plural(
                 { remaining },
                 { "=1": "host", other: part`${{ remaining }} hosts` },
               )}`}
-              onPress={fleetSignIn!.shareNow}
+              onPress={ready.shareNow}
             />
           ) : null}
-          {agent.hosts.map((host) => {
-            const onCoordinator = shared?.signInHost === host.environment.environmentId;
-            return (
-              <ProviderAccount
-                key={`${host.environment.environmentId}:${host.provider.instanceId}`}
-                environment={host.environment}
-                provider={host.provider}
-                divider={false}
-                label={host.environment.label}
-                {...(onCoordinator
-                  ? {
-                      sharedMethodId: shared.method.id,
-                      onSignInStarted: fleetSignIn!.shareWhenDone,
-                    }
-                  : {})}
-                hideSignIn={shared !== undefined && !onCoordinator && !coordinatorSignedIn}
-              />
-            );
-          })}
+          {shared !== undefined && coordinatorHost !== undefined ? (
+            // The steps of the sign-in the button above started, on the coordinator.
+            <ProviderAccount
+              environment={coordinatorHost.environment}
+              provider={coordinatorHost.provider}
+              divider={false}
+              stepsOnly
+              sharedMethodId={shared.method.id}
+              onSignInStarted={ready!.shareWhenDone}
+            />
+          ) : null}
         </SettingsSection>
-      ) : null}
+      ) : (
+        <Text className="px-2 text-sm text-foreground-muted">
+          {agent.hosts.some((host) => host.provider.installed)
+            ? gt`Turned off on all hosts.`
+            : gt`Not installed on any host.`}
+        </Text>
+      )}
+      <SettingsSection title={gt`Hosts`}>
+        {agent.hosts.map((host) =>
+          perHost || shareMissed.has(host.environment.environmentId) ? (
+            <ProviderAccount
+              key={`${host.environment.environmentId}:${host.provider.instanceId}`}
+              environment={host.environment}
+              provider={host.provider}
+              divider={false}
+              label={host.environment.label}
+              hideSignIn={fleetSignIn?.status === "checking"}
+            />
+          ) : (
+            <AgentHostRow key={host.environment.environmentId} host={host} />
+          ),
+        )}
+      </SettingsSection>
       {apiKeys.length > 0 ? (
         <SettingsSection title={gt`API key`}>
           {apiKeys.map(({ environment, provider }) => (
@@ -184,8 +349,84 @@ export function AgentDetail({ agent }: { readonly agent: Agent }) {
             )}
         />
       ) : null}
-      <TurnAgentOnOrOff agent={agent} />
+      {agent.hosts.some((host) => host.provider.installed) ? (
+        <TurnAgentOnOrOff agent={agent} />
+      ) : null}
     </>
+  );
+}
+
+/** One host's copy of the agent: its state, and the one thing that would fix it here. */
+function AgentHostRow({ host }: { readonly host: Agent["hosts"][number] }) {
+  const gt = useGT();
+  const mutate = useAtomCommand(serverEnvironment.mutateProviderInstance, { reportFailure: false });
+  const updateProvider = useAtomCommand(serverEnvironment.updateProvider, { reportFailure: false });
+  const [pending, setPending] = useState(false);
+  const { provider } = host;
+  const state = !provider.installed
+    ? gt`Not installed`
+    : !provider.enabled
+      ? gt`Turned off`
+      : canUpdateEnvironmentProvider(provider)
+        ? gt`Update available`
+        : provider.auth.status === "authenticated"
+          ? gt`Signed in`
+          : gt`Needs sign-in`;
+  const version = provider.installedVersion ?? provider.version;
+  const act = async (run: () => Promise<unknown>) => {
+    setPending(true);
+    await run();
+    setPending(false);
+  };
+  const action =
+    provider.installed && !provider.enabled ? (
+      <ControlPill
+        variant="pill"
+        label={gt`Turn on`}
+        disabled={pending}
+        onPress={() =>
+          void act(() =>
+            mutate({
+              environmentId: host.environment.environmentId,
+              input: {
+                patch: {},
+                providerInstanceMutation: {
+                  operation: "upsert",
+                  instanceId: provider.instanceId,
+                  instance: withEnabled(
+                    host.environment.serverConfig.settings.providerInstances[
+                      provider.instanceId
+                    ] ?? { driver: provider.driver },
+                    true,
+                  ),
+                },
+              },
+            }),
+          )
+        }
+      />
+    ) : provider.enabled && canUpdateEnvironmentProvider(provider) ? (
+      <ControlPill
+        variant="pill"
+        label={gt({ context: "button, updates an agent on one host" })`Update`}
+        disabled={pending}
+        onPress={() =>
+          void act(() =>
+            updateProvider({
+              environmentId: host.environment.environmentId,
+              input: { provider: provider.driver, instanceId: provider.instanceId },
+            }),
+          )
+        }
+      />
+    ) : null;
+  return (
+    <ListRowLayout
+      icon="server.rack"
+      label={host.environment.label}
+      description={version ? gt`${{ state }} · ${{ version }}` : state}
+      accessory={action}
+    />
   );
 }
 
@@ -321,7 +562,7 @@ function TurnAgentOnOrOff({ agent }: { readonly agent: Agent }) {
         />
       ) : (
         <ListActionRow
-          icon="slash.circle"
+          icon="checkmark.circle"
           label={gt`Turn on ${{ agent: name }}`}
           loading={pending}
           onPress={() => void setEnabled(true)}
