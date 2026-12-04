@@ -241,8 +241,9 @@ function roboStatusText(
     return gt`Not sending. Install Robo Apps on this phone.`;
   }
   if (status.lastDeliveryStatus === 200) return gt`Sending`;
+  // Robo Apps knows RoboCode's signer only from the catalog it receives once signed in.
   if (status.lastDeliveryStatus === 403) {
-    return gt`Not sending. Robo Apps does not trust this build of RoboCode.`;
+    return gt`Not sending. Sign in to Robo Apps, or it does not trust this build.`;
   }
   if (status.lastDeliveryStatus === 0) return gt`Nothing sent yet`;
   return gt`Last send failed. Retrying.`;
