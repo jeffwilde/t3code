@@ -48,9 +48,17 @@ describe("roboAccount", () => {
     const native = nativeModule(true);
     mocks.module = native;
     expect(await refreshRoboAccount(config)).toEqual({ phase: "signed-in", name: "owner@example" });
-    expect(native.roboSignedIn).toHaveBeenCalledWith("https://t3.example");
+    expect(native.roboSignedIn).toHaveBeenCalledWith(
+      "https://id.example",
+      "app",
+      "https://t3.example",
+    );
     expect(await roboAccessToken(config)).toBe("access-token-0123456789abcdef");
-    expect(native.roboAccessToken).toHaveBeenCalledWith("https://t3.example");
+    expect(native.roboAccessToken).toHaveBeenCalledWith(
+      "https://id.example",
+      "app",
+      "https://t3.example",
+    );
   });
 
   it("is unavailable off Android and in a build without the Robo client", async () => {
@@ -78,11 +86,36 @@ describe("roboAccount", () => {
     const native = nativeModule(true);
     mocks.module = native;
     await signInToRobo(config);
-    expect(native.roboSignIn).toHaveBeenCalledWith("https://t3.example");
+    expect(native.roboSignIn).toHaveBeenCalledWith(
+      "https://id.example",
+      "app",
+      "https://t3.example",
+    );
     expect(roboAccountState().phase).toBe("signed-in");
     native.roboSignedIn.mockResolvedValue(false);
     await signOutOfRobo(config);
-    expect(native.roboSignOut).toHaveBeenCalledWith("https://t3.example");
+    expect(native.roboSignOut).toHaveBeenCalledWith(
+      "https://id.example",
+      "app",
+      "https://t3.example",
+    );
     expect(roboAccountState()).toEqual({ phase: "signed-out", name: null });
+  });
+
+  it("hands the web login the bootstrap's issuer and client, and keeps the reason a sign-in failed", async () => {
+    const native = {
+      ...nativeModule(false),
+      roboSignIn: vi.fn(async () => {
+        throw new Error("Sign-in was cancelled.");
+      }),
+    };
+    mocks.module = native;
+    await expect(signInToRobo(config)).rejects.toThrow("Sign-in was cancelled.");
+    expect(native.roboSignIn).toHaveBeenCalledWith(
+      "https://id.example",
+      "app",
+      "https://t3.example",
+    );
+    expect(roboAccountState().phase).toBe("signed-out");
   });
 });
