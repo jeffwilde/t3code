@@ -52,6 +52,9 @@ export async function fileFleetSecretStore(stateDir: string): Promise<FleetSecre
   };
 }
 
+// What an older build left in plain text: printable ASCII. A sealed blob almost never is.
+const LEGACY_PLAINTEXT = /^[\x20-\x7e]*$/;
+
 /** Persist Robo tokens with Electron safeStorage. The plaintext is not written. */
 async function electronFleetSecretStore(stateDir: string): Promise<FleetSecretStore> {
   const { safeStorage } = await import("electron");
@@ -75,6 +78,13 @@ async function electronFleetSecretStore(stateDir: string): Promise<FleetSecretSt
       } catch {
         return null;
       }
+      // Left in plain text by an older build. The macOS keychain's decrypt hands back data
+      // without its "v10" prefix unchanged, so check first: seal it now and the plaintext is gone.
+      const text = sealed.toString("utf8");
+      if (LEGACY_PLAINTEXT.test(text)) {
+        await store.put(name, text).catch(() => undefined);
+        return text;
+      }
       try {
         return safeStorage.decryptString(sealed);
       } catch {
@@ -88,9 +98,6 @@ async function electronFleetSecretStore(stateDir: string): Promise<FleetSecretSt
   return store;
 }
 
-// What an older build left in plain text: printable ASCII. A sealed blob almost never is.
-const LEGACY_PLAINTEXT = /^[\x20-\x7e]*$/;
-
 /**
  * Robo tokens sealed with Electron safeStorage (the platform's protected store). A token an older
  * build left in plain text is sealed on first read, so nobody is signed out. Where the platform
@@ -98,20 +105,8 @@ const LEGACY_PLAINTEXT = /^[\x20-\x7e]*$/;
  */
 export async function fleetSecretStore(stateDir: string): Promise<FleetSecretStore> {
   const { safeStorage } = await import("electron");
-  const plain = await fileFleetSecretStore(stateDir);
-  if (!safeStorage.isEncryptionAvailable()) return plain;
-  const sealed = await electronFleetSecretStore(stateDir);
-  return {
-    put: sealed.put,
-    async get(name) {
-      const value = await sealed.get(name);
-      if (value !== null) return value;
-      const legacy = await plain.get(name);
-      if (legacy === null || !LEGACY_PLAINTEXT.test(legacy)) return null;
-      await sealed.put(name, legacy);
-      return legacy;
-    },
-  };
+  if (!safeStorage.isEncryptionAvailable()) return fileFleetSecretStore(stateDir);
+  return electronFleetSecretStore(stateDir);
 }
 
 /** Restore a sealed subject after restart. A missing or unreadable record leaves sign-in empty. */
