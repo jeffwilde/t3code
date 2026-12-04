@@ -7,7 +7,12 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { msg, type Msg } from "gt-react-native";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
+  runAtomCommand,
+} from "@t3tools/client-runtime/state/runtime";
+import { recordCommandFailure } from "../features/observability/roboDiagnostics";
 
 import { hasCloudPublicConfig } from "../features/cloud/publicConfig";
 import { m } from "../i18n/messages";
@@ -67,6 +72,14 @@ export async function pairEnvironment(
     return { ok: true, error: null };
   }
   const error = Cause.squash(result.cause);
+  // Pairing runs outside useAtomCommand, so its failure is reported here.
+  if (!isAtomCommandInterrupted(result)) {
+    recordCommandFailure({
+      label: connectPairingUrlCommand.label,
+      failure: error,
+      outcomeUnknown: isAtomCommandOutcomeUnknown(result),
+    });
+  }
   const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
   if (
     error !== null &&
