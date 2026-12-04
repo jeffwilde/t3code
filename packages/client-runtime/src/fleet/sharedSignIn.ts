@@ -45,6 +45,8 @@ export function fleetSignInPlan(input: {
   readonly instanceId: ProviderInstanceId;
   /** The sign-in methods the coordinator advertises for the instance. */
   readonly methods: ReadonlyArray<ProviderAuthMethod> | undefined;
+  /** A particular shareable method, such as a route's API key; else the preferred one. */
+  readonly methodId?: string | undefined;
   /** Each fleet host and its copy of the agent, as the fleet view lists them. */
   readonly hosts: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -56,7 +58,13 @@ export function fleetSignInPlan(input: {
     provider.instanceId === input.instanceId &&
     provider.installed &&
     provider.enabled;
-  const method = sharedSignInMethod(input.methods);
+  const method =
+    input.methodId === undefined
+      ? sharedSignInMethod(input.methods)
+      : input.methods?.find(
+          (candidate) =>
+            candidate.id === input.methodId && isFleetWideScope(signInMethodScope(candidate)),
+        );
   const coordinatorRuns = runs(
     input.hosts.find((host) => host.environmentId === input.coordinator)?.provider,
   );

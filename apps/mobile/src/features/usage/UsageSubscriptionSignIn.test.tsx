@@ -53,6 +53,11 @@ function format(strings: unknown, ...values: unknown[]) {
   return text;
 }
 
+vi.mock("./SubscriptionRoutes", () => ({
+  accountsWithRoutes: () => [],
+  cardRouteIds: () => new Set(),
+  SubscriptionRouteLines: () => null,
+}));
 vi.mock("gt-react-native", () => ({
   msg: (value: unknown) => value,
   plural: () => "",

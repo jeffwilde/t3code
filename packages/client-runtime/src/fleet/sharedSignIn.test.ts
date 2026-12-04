@@ -63,6 +63,33 @@ describe("fleetSignInPlan", () => {
     });
   });
 
+  it("shares a route's API key with the same hosts when that method is asked for", () => {
+    const apiKey = method("included-api-key", {
+      type: "credentials",
+      credentialScope: "fleet-replicable",
+    });
+    const plan = fleetSignInPlan({
+      coordinator: FAKE_FLEET_ALPHA,
+      instanceId: CLAUDE,
+      methods: [HOST_LOGIN, SETUP_TOKEN, apiKey],
+      methodId: "included-api-key",
+      hosts: hostsOf("claudeAgent"),
+    });
+    expect(plan.kind === "shared" && plan.method).toEqual(apiKey);
+    expect(plan.kind === "shared" && plan.request.methodId).toBe("included-api-key");
+    expect(plan.kind === "shared" && plan.targets).toEqual([FAKE_FLEET_ALPHA, FAKE_FLEET_BETA]);
+    // A method the host does not offer, or cannot share, is no plan.
+    expect(
+      fleetSignInPlan({
+        coordinator: FAKE_FLEET_ALPHA,
+        instanceId: CLAUDE,
+        methods: [HOST_LOGIN],
+        methodId: "claude-host-login",
+        hosts: hostsOf("claudeAgent"),
+      }),
+    ).toEqual({ kind: "per-host" });
+  });
+
   it("brokers Codex to all three hosts", () => {
     const plan = fleetSignInPlan({
       coordinator: FAKE_FLEET_ALPHA,

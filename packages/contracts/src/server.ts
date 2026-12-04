@@ -335,6 +335,8 @@ export const ServerProvider = Schema.Struct({
   usageLimits: Schema.optional(ServerProviderUsageLimits),
   /** Applies `ModelSelection.routeId` when a session starts; clients offer a route only where set. */
   burnRoutes: Schema.optionalKey(Schema.Boolean),
+  /** The route the agent spends unless a thread picks another (`ProviderInstanceConfig.defaultRouteId`). */
+  defaultRouteId: Schema.optionalKey(TrimmedNonEmptyString),
   versionAdvisory: Schema.optionalKey(ServerProviderVersionAdvisory),
   compatibilityAdvisory: Schema.optionalKey(ServerProviderCompatibilityAdvisory),
   /** Fleet builds: repairs for this provider beyond its version advisory and sign-in. */

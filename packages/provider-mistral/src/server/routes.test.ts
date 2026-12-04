@@ -30,7 +30,7 @@ describe("Mistral burn routes", () => {
     assert.deepEqual(
       routes.map((route) => [route.id, route.kind, route.windowIds, route.setup, route.selectable]),
       [
-        ["vibe", "plan", ["vibe"], { state: "ready" }, false],
+        ["vibe", "plan", ["vibe"], { state: "ready" }, true],
         [
           "api",
           "included-api",
@@ -52,8 +52,8 @@ describe("Mistral burn routes", () => {
       methodId: "browser-auth-delegated",
     });
     assert.deepEqual(ready[1]?.setup, { state: "ready" });
-    // Not selectable until provider-acp passes the thread's route (w5-001).
-    assert.isFalse(ready[1]?.selectable);
+    // Ready routes are selectable: the spawn applies the agent's default route.
+    assert.isTrue(ready[1]?.selectable);
   });
 
   it("leaves the choice to the harness on an API connection", () => {

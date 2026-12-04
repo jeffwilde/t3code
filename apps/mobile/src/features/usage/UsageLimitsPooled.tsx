@@ -48,6 +48,7 @@ import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-con
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { refillLabel, ResetCredits, resetLabels } from "./UsageLimitsSection";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
+import { accountsWithRoutes, cardRouteIds, SubscriptionRouteLines } from "./SubscriptionRoutes";
 
 function amountLabel(remainder: UsageRemainder, gt: ReturnType<typeof useGT>): string | null {
   switch (remainder.kind) {
@@ -550,7 +551,10 @@ export function UsageLimitsSection({
         </View>
       ))}
       {pools.map((pool) => {
-        const windows = displayLimitWindows(pool);
+        // A route beyond the plan, such as API credits, is a line of its subscription's card.
+        const inCard = cardRouteIds(pool.accounts);
+        const windows = displayLimitWindows(pool).filter((window) => !inCard.has(window.routeId));
+        const routed = accountsWithRoutes(pool.accounts);
         return (
           <Fragment key={pool.driver}>
             <View className="gap-3">
@@ -588,6 +592,17 @@ export function UsageLimitsSection({
                   />
                 );
               })}
+              {routed.map((account) => (
+                <SubscriptionRouteLines
+                  key={account.key}
+                  account={account}
+                  color={
+                    String(pool.driver) === "mistral"
+                      ? "#ff6b1a"
+                      : colors[usageProviderKind(pool.driver) ?? "codex"]
+                  }
+                />
+              ))}
             </View>
           </Fragment>
         );

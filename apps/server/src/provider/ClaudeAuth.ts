@@ -1,6 +1,10 @@
 import { ProviderSetupError, type ProviderInstanceId } from "@t3tools/contracts";
 import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
 import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
+import {
+  includedApiAuth,
+  type IncludedApiKeyStore,
+} from "@t3tools/provider-core/server/includedApiKey";
 import { CLAUDE_HOST_LOGIN_METHOD_ID } from "@t3tools/shared/subscriptionAccounts";
 import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
@@ -38,14 +42,22 @@ export const makeClaudeAuth = Effect.fn("makeClaudeAuth")(function* (options: {
   readonly shared?: ClaudeSharedSignIn;
   /** Signs this host's own Claude Code login out. */
   readonly hostLogout?: Effect.Effect<void, ProviderSetupError>;
+  /** The Anthropic API key that spends the plan's API credit. */
+  readonly includedApi?: IncludedApiKeyStore;
+  readonly onIncludedApiChanged?: Effect.Effect<void>;
 }) {
   const { instanceId, shared } = options;
+  const includedApi = includedApiAuth(options.includedApi, {
+    fail: (operation, detail) => new ProviderSetupError({ instanceId, operation, detail }),
+    ...(options.onIncludedApiChanged ? { onChanged: options.onIncludedApiChanged } : {}),
+  });
   const controller = yield* ProviderAuthFlow.make({
     instanceId,
     credentialBinding: { owner: "provider", key: `claude-host:${instanceId}` },
     defaultMethodId: shared ? CLAUDE_SETUP_TOKEN_METHOD_ID : CLAUDE_HOST_LOGIN_METHOD_ID,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    methods: Effect.succeed([
+    refreshMethodsAfterAuth: options.includedApi !== undefined,
+    methods: Effect.map(includedApi.methods, (apiMethods) => [
       ...(shared
         ? [
             {
@@ -70,8 +82,20 @@ export const makeClaudeAuth = Effect.fn("makeClaudeAuth")(function* (options: {
         remoteCapable: true,
         preferred: shared === undefined,
       },
+      ...apiMethods,
     ]),
+    removeMethod: (methodId) =>
+      includedApi.removeMethod(methodId) ??
+      Effect.fail(
+        new ProviderSetupError({
+          instanceId,
+          operation: "removeMethod",
+          detail: "This sign-in cannot be removed here.",
+        }),
+      ),
     authenticate: (method, context) => {
+      const apiKey = includedApi.authenticate(method, context);
+      if (apiKey) return apiKey;
       if (method === CLAUDE_HOST_LOGIN_METHOD_ID)
         return options.connect.pipe(
           Effect.flatMap((connection) =>
@@ -106,17 +130,20 @@ export const makeClaudeAuth = Effect.fn("makeClaudeAuth")(function* (options: {
   return {
     ...controller,
     credentialScope: shared ? "fleet-replicable" : "per-host",
-    ...(shared
+    ...(shared || options.includedApi
       ? {
-          // The fleet delivers another host's long-lived sign-in here; it replaces this host's.
+          // The fleet delivers another host's long-lived sign-in or API key here.
           installStaticCredential: (
             methodId: string,
             secret: Redacted.Redacted<string>,
             stopSessions: Effect.Effect<void, ProviderSetupError>,
-          ) =>
-            methodId === CLAUDE_SETUP_TOKEN_METHOD_ID
+          ) => {
+            const apiKey = includedApi.install(methodId, secret);
+            if (apiKey) return controller.adoptCredentials!(apiKey, stopSessions);
+            return methodId === CLAUDE_SETUP_TOKEN_METHOD_ID && shared
               ? controller.adoptCredentials!(shared.save(secret).pipe(Effect.asVoid), stopSessions)
-              : Effect.fail(unadvertised(instanceId)),
+              : Effect.fail(unadvertised(instanceId));
+          },
         }
       : {}),
   } satisfies ProviderAuthController;

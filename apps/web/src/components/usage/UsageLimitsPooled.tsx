@@ -44,6 +44,7 @@ import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import { accountsWithRoutes, cardRouteIds, SubscriptionRoutesCard } from "./SubscriptionRoutes";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -691,7 +692,10 @@ function PoolWindowCard({
 function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
   const color = barColor(pool.driver);
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
-  const windows = displayLimitWindows(pool);
+  // A route beyond the plan, such as API credits, is a line of its subscription's card.
+  const inCard = cardRouteIds(pool.accounts);
+  const windows = displayLimitWindows(pool).filter((window) => !inCard.has(window.routeId));
+  const routed = accountsWithRoutes(pool.accounts);
   const m = useMessages();
   return (
     <section className="flex flex-col gap-3">
@@ -722,6 +726,9 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
           />
         );
       })}
+      {routed.map((account) => (
+        <SubscriptionRoutesCard key={account.key} account={account} />
+      ))}
     </section>
   );
 }

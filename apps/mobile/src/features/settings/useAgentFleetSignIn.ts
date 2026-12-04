@@ -63,6 +63,8 @@ export function useAgentFleetSignIn(input: {
   readonly operations: ReturnType<typeof useFleetOperationStarter>;
   readonly agentKey: string;
   readonly instanceId: ProviderInstanceId | undefined;
+  /** Sign in with this method, such as a route's API key, instead of the agent's own sign-in. */
+  readonly methodId?: string | undefined;
 }): AgentFleetSignIn | null {
   const gt = useGT();
   const { coordinator, view } = input.fleet;
@@ -128,6 +130,7 @@ export function useAgentFleetSignIn(input: {
     coordinator: signInHost,
     instanceId,
     methods: auth.data.methods,
+    methodId: input.methodId,
     hosts,
   });
   const targets = plan.kind === "shared" ? plan.targets : [];

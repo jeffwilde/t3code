@@ -47,12 +47,28 @@ import {
   encodeCodexBrokerBinding,
   encodeCodexBrokeredTokens,
 } from "../provider/CodexChatGptBroker.ts";
-import { CLAUDE_SETUP_TOKEN_METHOD_ID, readClaudeOAuthToken } from "../provider/ClaudeSetupToken.ts";
+import {
+  CLAUDE_SETUP_TOKEN_METHOD_ID,
+  readClaudeOAuthToken,
+} from "../provider/ClaudeSetupToken.ts";
+import {
+  ANTHROPIC_INCLUDED_API,
+  INCLUDED_API_KEY_METHOD,
+  makeIncludedApiKeyStore,
+  OPENAI_INCLUDED_API,
+  sharedIncludedApiKeys,
+} from "@t3tools/provider-core/server/includedApiKey";
 import * as ServerSettings from "../serverSettings.ts";
 import { credentialFingerprint } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 
-type ProviderMethod = "claude" | "codex-brokered" | "cursor" | "mistral-vibe" | "mistral-studio";
+type ProviderMethod =
+  | "claude"
+  | "codex-brokered"
+  | "cursor"
+  | "mistral-vibe"
+  | "mistral-studio"
+  | "included-api";
 
 /**
  * The sign-in each driver shares with the fleet: the method its host prefers for it in fleet
@@ -82,6 +98,11 @@ export function providerMethodOf(
   grant: FleetCredentials.CredentialGrant,
 ): ProviderMethod | undefined {
   if (grant.mode === "fleet-brokered") return driver === "codex" ? "codex-brokered" : undefined;
+  if (
+    (driver === "claudeAgent" || driver === "codex") &&
+    grant.methodId === INCLUDED_API_KEY_METHOD
+  )
+    return "included-api";
   if (driver === "claudeAgent" && grant.methodId === CLAUDE_SETUP_TOKEN_METHOD_ID) return "claude";
   if (
     driver === "cursor" &&
@@ -172,6 +193,21 @@ export const layerMethods = Layer.effect(
               Effect.mapError(unreadable),
             );
             break;
+          case "included-api": {
+            const current = yield* settings.getSettings.pipe(Effect.mapError(asFleetError));
+            const instance = current.providerInstances[grant.instanceId];
+            const store = yield* makeIncludedApiKeyStore({
+              driver: instance?.driver ?? grant.instanceId,
+              instanceId: grant.instanceId,
+              environment: (instance?.environment ?? []).flatMap((variable) =>
+                typeof variable.value === "string" ? [{ ...variable, value: variable.value }] : [],
+              ),
+              provider: instance?.driver === "codex" ? OPENAI_INCLUDED_API : ANTHROPIC_INCLUDED_API,
+            }).pipe(Effect.provideContext(context));
+            // Keys from the installation's settings are its own to distribute, not the app's.
+            secret = store.configured ? undefined : yield* sharedIncludedApiKeys(store);
+            break;
+          }
           case "mistral-vibe": {
             const location = yield* vibeLocation(grant.instanceId);
             secret = yield* readMistralSharedVibeKey(location).pipe(
@@ -189,7 +225,8 @@ export const layerMethods = Layer.effect(
         return yield* install(grant.instanceId, grant.methodId, secret);
       }),
       bindBrokered: Effect.fn("FleetProviderCredentials.bindBrokered")(function* (grant) {
-        if (grant.custodian === undefined) return yield* failed("A brokered grant names its custodian.");
+        if (grant.custodian === undefined)
+          return yield* failed("A brokered grant names its custodian.");
         const binding = encodeCodexBrokerBinding({
           custodian: grant.custodian,
           credentialId: grant.credentialId,
@@ -208,7 +245,11 @@ export const layerCustodian = Layer.effect(
     return FleetCredentials.FleetBrokerCustodian.of({
       issue: Effect.fn("FleetBrokerCustodian.issue")(function* (input) {
         const tokens = yield* custodian
-          .issue({ instanceId: input.grant.instanceId, requester: input.requester, reason: input.reason })
+          .issue({
+            instanceId: input.grant.instanceId,
+            requester: input.requester,
+            reason: input.reason,
+          })
           .pipe(Effect.mapError(asFleetError));
         return { token: Redacted.make(encodeCodexBrokeredTokens(tokens)) };
       }),
@@ -257,13 +298,11 @@ const layerBrokerClientOverRelay = Layer.effect(
         }
         const answer = yield* credentials.value
           .fetchBrokered(request.credentialId, request.reason)
-          .pipe(
-            Effect.mapError((error) =>
-              notLinked(request.instanceId, error.detail),
-            ),
-          );
+          .pipe(Effect.mapError((error) => notLinked(request.instanceId, error.detail)));
         return yield* decodeCodexBrokeredTokens(Redacted.value(answer.token)).pipe(
-          Effect.mapError(() => notLinked(request.instanceId, "The custodian's answer was not valid.")),
+          Effect.mapError(() =>
+            notLinked(request.instanceId, "The custodian's answer was not valid."),
+          ),
         );
       }),
     });

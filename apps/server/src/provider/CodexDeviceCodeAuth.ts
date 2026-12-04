@@ -11,6 +11,10 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
+import {
+  includedApiAuth,
+  type IncludedApiKeyStore,
+} from "@t3tools/provider-core/server/includedApiKey";
 import type { ProviderAuthFlowContext } from "@t3tools/provider-core/server/providerAuthFlow";
 
 import {
@@ -121,14 +125,23 @@ export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(func
    * every other host's instance to it with `installStaticCredential(chatgpt-brokered, …)`.
    */
   readonly broker?: CodexBrokerBindingStore;
+  /** The OpenAI API key that spends the plan's API credit. */
+  readonly includedApi?: IncludedApiKeyStore;
+  readonly onIncludedApiChanged?: Effect.Effect<void>;
 }) {
   const scope: CredentialScope = options.broker ? "fleet-brokered" : "per-host";
+  const includedApi = includedApiAuth(options.includedApi, {
+    fail: (operation, detail) =>
+      new ProviderSetupError({ instanceId: options.instanceId, operation, detail }),
+    ...(options.onIncludedApiChanged ? { onChanged: options.onIncludedApiChanged } : {}),
+  });
   const controller = yield* ProviderAuthFlow.make({
     instanceId: options.instanceId,
     credentialBinding: { owner: "provider", key: `codex-device:${options.instanceId}` },
     defaultMethodId: CODEX_DEVICE_CODE_METHOD_ID,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    methods: Effect.succeed([
+    refreshMethodsAfterAuth: options.includedApi !== undefined,
+    methods: Effect.map(includedApi.methods, (apiMethods) => [
       {
         id: CODEX_DEVICE_CODE_METHOD_ID,
         name: "Sign in with device code",
@@ -140,9 +153,14 @@ export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(func
         remoteCapable: true,
         preferred: true,
       },
+      ...apiMethods,
     ]),
+    removeMethod: (methodId) =>
+      includedApi.removeMethod(methodId) ??
+      Effect.fail(setupError(options.instanceId, "This sign-in cannot be removed here.")),
     authenticate: (method, context) =>
-      method === CODEX_DEVICE_CODE_METHOD_ID
+      includedApi.authenticate(method, context) ??
+      (method === CODEX_DEVICE_CODE_METHOD_ID
         ? options.connect.pipe(
             Effect.flatMap((connection) =>
               runCodexDeviceCodeSignIn(options.instanceId, connection, context),
@@ -150,7 +168,7 @@ export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(func
           )
         : Effect.fail(
             setupError(options.instanceId, "This host does not advertise that sign-in method."),
-          ),
+          )),
     logout: Effect.gen(function* () {
       // A host on the fleet's shared sign-in leaves it first; its own login, if any, stays.
       if (options.broker && Option.isSome(yield* options.broker.read))
@@ -174,14 +192,20 @@ export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(func
   return {
     ...controller,
     credentialScope: scope,
-    ...(broker
+    ...(broker || options.includedApi
       ? {
           installStaticCredential: (
             methodId: string,
             secret: Redacted.Redacted<string>,
             stopSessions: Effect.Effect<void, ProviderSetupError>,
-          ) =>
-            Option.match(
+          ) => {
+            const apiKey = includedApi.install(methodId, secret);
+            if (apiKey) return controller.adoptCredentials!(apiKey, stopSessions);
+            if (!broker)
+              return Effect.fail(
+                setupError(options.instanceId, "This host does not accept that shared sign-in."),
+              );
+            return Option.match(
               methodId === CODEX_BROKERED_METHOD_ID
                 ? decodeBinding(Redacted.value(secret))
                 : Option.none(),
@@ -199,7 +223,8 @@ export const makeCodexDeviceCodeAuth = Effect.fn("makeCodexDeviceCodeAuth")(func
                     stopSessions,
                   ),
               },
-            ),
+            );
+          },
         }
       : {}),
   } satisfies ProviderAuthController;

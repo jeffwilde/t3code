@@ -65,6 +65,7 @@ const SETTINGS_KINDS: ReadonlySet<string> = new Set([
   "agent.enable",
   "agent.disable",
   "agent.configure",
+  "route.setup",
 ]);
 
 const storeFailure = (cause: FleetStore.FleetStoreError) =>
@@ -98,6 +99,7 @@ export function requestFromApproval(
     case "agent.disable":
     case "agent.configure":
     case "settings.change":
+    case "route.setup":
     case "host.remove":
     case "policy.change":
       return decodeRequest({ ...payload.body, kind: payload.kind });
@@ -392,6 +394,18 @@ export const make = Effect.gen(function* () {
           patch: {} as ServerSettingsPatch,
           mutation: upsert(request.instanceId, request.instance),
         };
+      case "route.setup": {
+        const existing = current.providerInstances[request.instanceId];
+        if (existing === undefined || request.makeDefault !== true) return undefined;
+        return {
+          current,
+          patch: {} as ServerSettingsPatch,
+          mutation: upsert(
+            request.instanceId,
+            FleetDelivery.withDefaultRoute(existing, request.routeId),
+          ),
+        };
+      }
       default:
         return undefined;
     }
@@ -421,7 +435,9 @@ export const make = Effect.gen(function* () {
     const subject =
       request.kind === "agent.enable"
         ? { environmentId: self, driver: request.driver }
-        : request.kind === "agent.disable" || request.kind === "agent.configure"
+        : request.kind === "agent.disable" ||
+            request.kind === "agent.configure" ||
+            request.kind === "route.setup"
           ? { environmentId: self, instanceId: request.instanceId }
           : { environmentId: self };
     return {

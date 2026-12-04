@@ -171,6 +171,54 @@ it.effect("agent.enable turns on an agent whose config was stored switched off",
   }).pipe(Effect.scoped),
 );
 
+// "Use by default" on a subscription's route line: every host's agent spends that route.
+it.effect("route.setup makes a route the agent's default on all three hosts, and back", () =>
+  Effect.gen(function* () {
+    const { alpha, all } = yield* threeHosts();
+    const owner = makeTestOwner();
+    yield* pairAll(owner, all);
+    const claude = ProviderInstanceId.make("claudeAgent");
+    for (const host of all) {
+      yield* onHost(
+        host,
+        Effect.flatMap(ServerSettings.ServerSettingsService, (settings) =>
+          settings.updateProviderInstance(
+            {
+              operation: "upsert",
+              instanceId: claude,
+              instance: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+            },
+            {},
+          ),
+        ),
+      );
+    }
+    const choose = Effect.fn(function* (id: string, routeId: string) {
+      const iat = yield* nowSeconds;
+      const body = { instanceId: claude, routeId, makeDefault: true };
+      const approval = owner.sign(
+        approvalPayload({ id, kind: "route.setup", targets: all, body, iat }),
+      );
+      return yield* settled(
+        alpha,
+        (yield* start(alpha, { kind: "route.setup", ...body } as never, approval)).id,
+      );
+    });
+    const toApi = yield* choose("op-route-api", "included-api");
+    assert.deepStrictEqual(hostPhases(toApi, all), ["succeeded", "succeeded", "succeeded"]);
+    for (const host of all) {
+      const instance = (yield* settingValue(host)).providerInstances[claude]!;
+      assert.strictEqual(instance.defaultRouteId, "included-api");
+      assert.strictEqual(instance.enabled, true);
+    }
+    const toPlan = yield* choose("op-route-plan", "plan");
+    assert.deepStrictEqual(hostPhases(toPlan, all), ["succeeded", "succeeded", "succeeded"]);
+    for (const host of all) {
+      assert.isUndefined((yield* settingValue(host)).providerInstances[claude]!.defaultRouteId);
+    }
+  }).pipe(Effect.scoped),
+);
+
 it.effect("a settings change lands on every host and a per-host key is never fanned out", () =>
   Effect.gen(function* () {
     const { alpha, beta, gamma, all } = yield* threeHosts();
