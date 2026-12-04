@@ -9692,6 +9692,7 @@
   ],
   "ffa62702bd034651": "Comprobando el inicio de sesión…",
   "1a8af101c95059e7": "No se pudieron comprobar tus hosts.",
+  "60f7c964f71844af": "Este agente no tiene un inicio de sesión que se pueda hacer desde este teléfono.",
   "058d0a123c0b1da8": "Este agente guarda un inicio de sesión propio en cada host. Inicia sesión en cada host a continuación.",
   "4e63c966644749b4": [
     "Inicia sesión una vez. RoboCode la comparte con ",
@@ -9739,6 +9740,8 @@
   ],
   "7c5e20af4d15e183": "Desactivado en todos los hosts.",
   "38ac8d91f283b883": "No está instalado en ningún host.",
+  "35ad11444ad1aa7b": "Sesión iniciada · No conectado a este teléfono",
+  "756d6382f24ce6f9": "Requiere inicio de sesión · No conectado a este teléfono",
   "1a72bbbe42a2aaa1": "Requiere iniciar sesión",
   "51678ee5d2eb88be": [["state"], " · Actualización disponible"],
   "e0ba31a8b02bd1a8": "Activar",

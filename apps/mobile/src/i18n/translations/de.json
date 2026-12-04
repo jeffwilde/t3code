@@ -9716,6 +9716,7 @@
   ],
   "ffa62702bd034651": "Anmeldung wird geprüft…",
   "1a8af101c95059e7": "Deine Hosts konnten nicht geprüft werden.",
+  "60f7c964f71844af": "Dieser Agent hat keine Anmeldung, die auf diesem Telefon laufen kann.",
   "058d0a123c0b1da8": "Dieser Agent hat auf jedem Host eine eigene Anmeldung. Melde dich unten auf jedem Host an.",
   "4e63c966644749b4": [
     "Melde dich einmal an. RoboCode teilt die Anmeldung mit ",
@@ -9764,6 +9765,8 @@
   ],
   "7c5e20af4d15e183": "Auf allen Hosts deaktiviert.",
   "38ac8d91f283b883": "Auf keinem Host installiert.",
+  "35ad11444ad1aa7b": "Angemeldet · Nicht mit diesem Telefon verbunden",
+  "756d6382f24ce6f9": "Anmeldung erforderlich · Nicht mit diesem Telefon verbunden",
   "1a72bbbe42a2aaa1": "Anmeldung erforderlich",
   "51678ee5d2eb88be": [["state"], " · Update verfügbar"],
   "e0ba31a8b02bd1a8": "Aktivieren",

@@ -9526,6 +9526,7 @@
   "ac974a6ee236c004": ["Running ", ["agent"], " threads stop on every host. History is kept."],
   "ffa62702bd034651": "Checking sign-in…",
   "1a8af101c95059e7": "Could not check your hosts.",
+  "60f7c964f71844af": "This agent has no sign-in to run from this phone.",
   "058d0a123c0b1da8": "This agent keeps its sign-in on each host. Sign in on each host below.",
   "4e63c966644749b4": [
     "Sign in once. RoboCode shares it with ",
@@ -9572,6 +9573,8 @@
   ],
   "7c5e20af4d15e183": "Turned off on all hosts.",
   "38ac8d91f283b883": "Not installed on any host.",
+  "35ad11444ad1aa7b": "Signed in · Not connected to this phone",
+  "756d6382f24ce6f9": "Needs sign-in · Not connected to this phone",
   "1a72bbbe42a2aaa1": "Needs sign-in",
   "51678ee5d2eb88be": [["state"], " · Update available"],
   "e0ba31a8b02bd1a8": "Turn on",

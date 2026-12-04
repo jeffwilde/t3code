@@ -10667,6 +10667,7 @@
   ],
   "ffa62702bd034651": "Sprawdzanie logowania…",
   "1a8af101c95059e7": "Nie udało się sprawdzić Twoich hostów.",
+  "60f7c964f71844af": "Ten agent nie ma logowania, które można uruchomić z tego telefonu.",
   "058d0a123c0b1da8": "Ten agent ma osobne logowanie na każdym hoście. Zaloguj się na każdym hoście poniżej.",
   "4e63c966644749b4": [
     "Zaloguj się raz. RoboCode udostępni logowanie ",
@@ -10722,6 +10723,8 @@
   ],
   "7c5e20af4d15e183": "Wyłączono na wszystkich hostach.",
   "38ac8d91f283b883": "Brak instalacji na żadnym hoście.",
+  "35ad11444ad1aa7b": "Zalogowano · Brak połączenia z tym telefonem",
+  "756d6382f24ce6f9": "Wymaga logowania · Brak połączenia z tym telefonem",
   "1a72bbbe42a2aaa1": "Wymaga zalogowania",
   "51678ee5d2eb88be": [["state"], " · Dostępna aktualizacja"],
   "e0ba31a8b02bd1a8": "Włącz",

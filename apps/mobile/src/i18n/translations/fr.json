@@ -9739,6 +9739,7 @@
   ],
   "ffa62702bd034651": "Vérification de la connexion…",
   "1a8af101c95059e7": "Impossible de vérifier vos hôtes.",
+  "60f7c964f71844af": "Cet agent n’a pas de connexion à lancer depuis ce téléphone.",
   "058d0a123c0b1da8": "Cet agent conserve une connexion distincte sur chaque hôte. Connectez-vous sur chaque hôte ci-dessous.",
   "4e63c966644749b4": [
     "Connectez-vous une seule fois. RoboCode partage la connexion avec ",
@@ -9786,6 +9787,8 @@
   ],
   "7c5e20af4d15e183": "Désactivé sur tous les hôtes.",
   "38ac8d91f283b883": "Installé sur aucun hôte.",
+  "35ad11444ad1aa7b": "Connecté · Non relié à ce téléphone",
+  "756d6382f24ce6f9": "Connexion requise · Non relié à ce téléphone",
   "1a72bbbe42a2aaa1": "Connexion requise",
   "51678ee5d2eb88be": [["state"], " · Mise à jour disponible"],
   "e0ba31a8b02bd1a8": "Activer",

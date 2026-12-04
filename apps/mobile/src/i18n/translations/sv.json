@@ -9606,6 +9606,7 @@
   ],
   "ffa62702bd034651": "Kontrollerar inloggning…",
   "1a8af101c95059e7": "Kunde inte kontrollera dina värdar.",
+  "60f7c964f71844af": "Den här agenten har ingen inloggning att köra från den här telefonen.",
   "058d0a123c0b1da8": "Den här agenten har en egen inloggning på varje värd. Logga in på varje värd nedan.",
   "4e63c966644749b4": [
     "Logga in en gång. RoboCode delar inloggningen med ",
@@ -9653,6 +9654,8 @@
   ],
   "7c5e20af4d15e183": "Avstängd på alla värdar.",
   "38ac8d91f283b883": "Inte installerad på någon värd.",
+  "35ad11444ad1aa7b": "Inloggad · Inte ansluten till den här telefonen",
+  "756d6382f24ce6f9": "Behöver inloggning · Inte ansluten till den här telefonen",
   "1a72bbbe42a2aaa1": "Kräver inloggning",
   "51678ee5d2eb88be": [["state"], " · Uppdatering tillgänglig"],
   "e0ba31a8b02bd1a8": "Slå på",

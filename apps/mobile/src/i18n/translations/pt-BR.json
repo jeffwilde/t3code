@@ -9690,6 +9690,7 @@
   ],
   "ffa62702bd034651": "Verificando o login…",
   "1a8af101c95059e7": "Não foi possível verificar seus hosts.",
+  "60f7c964f71844af": "Este agente não tem um login para fazer por este telefone.",
   "058d0a123c0b1da8": "Este agente mantém um login próprio em cada host. Entre em cada host abaixo.",
   "4e63c966644749b4": [
     "Entre uma vez. O RoboCode compartilha o login com ",
@@ -9737,6 +9738,8 @@
   ],
   "7c5e20af4d15e183": "Desativado em todos os hosts.",
   "38ac8d91f283b883": "Não instalado em nenhum host.",
+  "35ad11444ad1aa7b": "Conectado · Sem conexão com este telefone",
+  "756d6382f24ce6f9": "Precisa de login · Sem conexão com este telefone",
   "1a72bbbe42a2aaa1": "Requer login",
   "51678ee5d2eb88be": [["state"], " · Atualização disponível"],
   "e0ba31a8b02bd1a8": "Ativar",
