@@ -118,7 +118,7 @@ describe("shareWhenSignedIn", () => {
         methodId: plan.method.id,
       });
       const fiber = yield* Effect.forkChild(
-        shareWhenSignedIn(rpc, plan, (request, hosts) => {
+        shareWhenSignedIn(rpc, plan, started.flowId, (request, hosts) => {
           shared.push({ request, hosts });
           return rpc.startOperation(FAKE_FLEET_ALPHA, {
             request,
@@ -147,13 +147,36 @@ describe("shareWhenSignedIn", () => {
     }),
   );
 
+  // Live rc6: the phone left for the browser, came back, and its subscription first saw the flow
+  // it started already "succeeded". That state was taken for a leftover, so nothing was shared.
+  it.effect("shares a sign-in that finished while the phone was away", () =>
+    Effect.gen(function* () {
+      const rpc = yield* makeFakeFleetRpc;
+      let shares = 0;
+      const started = yield* rpc.providerAuth.start(FAKE_FLEET_ALPHA, {
+        instanceId: CLAUDE,
+        methodId: plan.method.id,
+      });
+      yield* rpc.providerAuth.complete(FAKE_FLEET_ALPHA, {
+        instanceId: CLAUDE,
+        flowId: started.flowId!,
+        callbackUrl: "http://127.0.0.1:1455/auth/callback?code=x",
+      });
+      const result = yield* shareWhenSignedIn(rpc, plan, started.flowId, () =>
+        Effect.sync(() => (shares += 1)),
+      ).pipe(Effect.timeout("1 second"));
+      expect(Option.isSome(result)).toBe(true);
+      expect(shares).toBe(1);
+    }),
+  );
+
   it.effect("shares nothing when the sign-in is cancelled", () =>
     Effect.gen(function* () {
       const rpc = yield* makeFakeFleetRpc;
       let shares = 0;
       const started = yield* rpc.providerAuth.start(FAKE_FLEET_ALPHA, { instanceId: CLAUDE });
       const fiber = yield* Effect.forkChild(
-        shareWhenSignedIn(rpc, plan, () => Effect.sync(() => (shares += 1))),
+        shareWhenSignedIn(rpc, plan, started.flowId, () => Effect.sync(() => (shares += 1))),
       );
       yield* Effect.yieldNow;
       yield* rpc.providerAuth.cancel(FAKE_FLEET_ALPHA, {

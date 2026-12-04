@@ -1,12 +1,13 @@
-import type {
-  EnvironmentId,
+import {
   FleetError,
-  FleetHostProvider,
-  FleetOperationRequest,
-  ProviderAuthMethod,
-  ProviderAuthState,
-  ProviderInstanceId,
+  type EnvironmentId,
+  type FleetHostProvider,
+  type FleetOperationRequest,
+  type ProviderAuthMethod,
+  type ProviderAuthState,
+  type ProviderInstanceId,
 } from "@t3tools/contracts";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -82,20 +83,50 @@ const SETTLED: ReadonlySet<ProviderAuthState["phase"]> = new Set([
   "cancelled",
 ]);
 
+/** How long a sign-in this device started may take before the share gives up and says so. */
+export const SIGN_IN_WAIT = Duration.minutes(15);
+
 /**
- * True once the sign-in running on `host` succeeds, false when it fails or is cancelled. A state
- * left over from an earlier sign-in is skipped: only the one now running counts.
+ * True once the sign-in `flowId` on `host` succeeds, false when it fails or is cancelled. Signing
+ * in usually sends the phone to a browser, so its subscription reconnects and first sees the state
+ * the flow already reached: that counts. When the flow is gone (its agent was rebuilt, or another
+ * sign-in replaced it), the host's own record says whether the agent is now signed in.
  */
 export const awaitSignIn = (
-  rpc: Pick<FleetRpc, "providerAuth">,
+  rpc: Pick<FleetRpc, "providerAuth" | "hostRecord">,
   host: EnvironmentId,
   instanceId: ProviderInstanceId,
+  flowId: string | null | undefined,
 ): Effect.Effect<boolean, FleetError> =>
   rpc.providerAuth.state(host, instanceId).pipe(
-    Stream.dropWhile((state) => SETTLED.has(state.phase) || state.phase === "idle"),
-    Stream.filter((state) => SETTLED.has(state.phase)),
+    Stream.filter((state) =>
+      flowId ? state.flowId !== flowId || SETTLED.has(state.phase) : SETTLED.has(state.phase),
+    ),
     Stream.runHead,
-    Effect.map((state) => Option.isSome(state) && state.value.phase === "succeeded"),
+    Effect.flatMap((state) => {
+      if (Option.isSome(state) && (!flowId || state.value.flowId === flowId)) {
+        return Effect.succeed(state.value.phase === "succeeded");
+      }
+      return rpc
+        .hostRecord(host, {})
+        .pipe(
+          Effect.map(
+            (record) =>
+              record.providers.find((provider) => provider.instanceId === instanceId)?.auth
+                .status === "authenticated",
+          ),
+        );
+    }),
+    Effect.timeoutOrElse({
+      duration: SIGN_IN_WAIT,
+      orElse: () =>
+        Effect.fail(
+          new FleetError({
+            reason: "failed",
+            detail: "The sign-in did not finish in time, so it was not shared.",
+          }),
+        ),
+    }),
   );
 
 /**
@@ -103,14 +134,16 @@ export const awaitSignIn = (
  * plan's `credential.propagate` for exactly the plan's targets. None when the sign-in did not finish.
  */
 export const shareWhenSignedIn = Effect.fn("FleetSignIn.shareWhenSignedIn")(function* <A, E>(
-  rpc: Pick<FleetRpc, "providerAuth">,
+  rpc: Pick<FleetRpc, "providerAuth" | "hostRecord">,
   plan: Extract<FleetSignInPlan, { kind: "shared" }>,
+  /** The sign-in this device started, as `start` returned it. */
+  flowId: string | null | undefined,
   share: (
     request: Extract<FleetOperationRequest, { kind: "credential.propagate" }>,
     targets: ReadonlyArray<EnvironmentId>,
   ) => Effect.Effect<A, E>,
 ) {
-  if (!(yield* awaitSignIn(rpc, plan.signInHost, plan.request.instanceId))) {
+  if (!(yield* awaitSignIn(rpc, plan.signInHost, plan.request.instanceId, flowId))) {
     return Option.none<A>();
   }
   return Option.some(yield* share(plan.request, plan.targets));
