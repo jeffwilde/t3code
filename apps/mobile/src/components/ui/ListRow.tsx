@@ -2,6 +2,7 @@ import { Platform, View } from "react-native";
 
 import { useResolveClassNames } from "uniwind";
 import { SymbolView } from "./AppSymbol";
+import { AppText } from "./AppText";
 import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
 import { RadioIndicator } from "./RadioIndicator";
 import { RowPressable } from "./RowPressable";
@@ -11,6 +12,8 @@ export function ListRow(
     readonly onPress: () => void;
     /** Marks the row as the chosen option while it still navigates. */
     readonly selected?: boolean;
+    /** How many things behind the row need the user, as a red count. */
+    readonly badge?: number;
   },
 ) {
   const rippleStyle = useResolveClassNames("bg-subtle-strong");
@@ -51,6 +54,13 @@ export function ListRow(
                 ) : null}
               </View>
             )}
+            {props.badge ? (
+              <View className="min-w-6 items-center rounded-full bg-danger px-2 py-0.5">
+                <AppText textRole="footnote" className="text-danger-foreground">
+                  {props.badge}
+                </AppText>
+              </View>
+            ) : null}
             <SymbolView
               name="chevron.right"
               size={16}

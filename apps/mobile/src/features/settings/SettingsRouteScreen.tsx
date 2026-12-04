@@ -36,6 +36,9 @@ import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilt
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections } from "./settings-search";
 import { isFleetBuild } from "../connection/fleetBuild";
+import { fleetAttention } from "@t3tools/client-runtime/fleet";
+import { useFleetAttachReport } from "../connection/fleetAttachKick";
+import { useFleet } from "../connection/useFleetView";
 import { usePaneRole } from "../../components/ui/Pane";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -152,12 +155,14 @@ function ConfiguredSettingsRouteScreen() {
 function LocalSettingsRouteScreen() {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
+  const roboHosts = useFleetAttachReport().hosts.length;
   return (
     <SettingsList
       connections={[
+        // Fleet builds count the Robo account's hosts, once the account has found them.
         environmentsRow(
           isFleetBuild() ? gt`Hosts` : gt`Environments`,
-          Object.keys(savedConnectionsById).length,
+          isFleetBuild() && roboHosts > 0 ? roboHosts : Object.keys(savedConnectionsById).length,
         ),
       ]}
     />
@@ -236,6 +241,8 @@ function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
+  const fleet = useFleet();
+  const attention = fleet.view ? fleetAttention(fleet.view.model).length : 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
   const scopedProjectMembers =
     selectedProject?.members
@@ -277,7 +284,11 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       title: gt`Agents`,
       rows: [
-        serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Agents`),
+        // Open with no hosts too: the page says how to connect one.
+        {
+          ...page("SettingsProviderAccounts", "person.crop.circle", gt`Agents`),
+          ...(attention > 0 ? { badge: attention } : {}),
+        },
         serverPage("SettingsThreads", "text.bubble", gt`Threads`),
         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
       ],

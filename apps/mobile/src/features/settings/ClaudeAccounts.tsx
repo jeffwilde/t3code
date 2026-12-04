@@ -184,8 +184,7 @@ export function AddClaudeAccount({ environment }: { readonly environment: Settin
       ) : (
         <ListActionRow
           icon="plus"
-          label={gt`Add ${{ provider: "Claude" }} account`}
-          description={gt`Use a ${{ provider: "Claude" }} config folder that is already signed in on this host. This does not copy a session from another host.`}
+          label={gt`Add a ${{ provider: "Claude" }} account on ${{ host: environment.label }}`}
           onPress={() => setAdding(true)}
         />
       )}
@@ -240,7 +239,7 @@ function ClaudeAccountForm({
   return (
     <View className="gap-2 px-4 py-3">
       <Text textRole="footnote" className="text-foreground-muted">
-        {gt`Point at a ${{ variable: "CLAUDE_CONFIG_DIR" }} folder on ${{ environment: environment.label }}. Sign in from this phone starts ${{ product: "Claude Code" }} there. A folder that is already signed in is not copied from another host.`}
+        {gt`Point at a ${{ variable: "CLAUDE_CONFIG_DIR" }} folder on ${{ environment: environment.label }}. Sign in from this phone starts ${{ product: "Claude Code" }} there.`}
       </Text>
       {field("name", gt`Account name`, gt`Name, e.g. Work`)}
       {field(

@@ -22,7 +22,7 @@ export function FleetHostRemoval({ environmentId }: { readonly environmentId: En
   const remove = () =>
     Dialog.alert(
       gt`Remove ${{ host }}?`,
-      gt`Your other hosts stop trusting ${{ host }}. Sign-ins it was given keep working there until you sign in again.`,
+      gt`Your other hosts stop trusting ${{ host }}, and it gets no new Codex tokens. ${{ host }} keeps the other sign-ins it already has. To cut them off, sign in to each agent again.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         {
@@ -45,6 +45,8 @@ export function FleetHostRemoval({ environmentId }: { readonly environmentId: En
           coordinator={coordinator}
           operationId={operationId}
           members={members}
+          operations={operations}
+          onSettled={fleet.refresh}
         />
       ))}
       <SettingsSection>

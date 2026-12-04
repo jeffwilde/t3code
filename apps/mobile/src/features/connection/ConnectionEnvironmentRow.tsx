@@ -1,3 +1,4 @@
+import { isFleetBuild } from "./fleetBuild";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -270,7 +271,9 @@ export function ConnectionEnvironmentRow(props: {
                 onPress={() => props.onReconnect(props.environment.environmentId)}
               />
               <IconButton
-                accessibilityLabel={gt`Remove environment`}
+                accessibilityLabel={
+                  isFleetBuild() ? gt`Forget on this phone` : gt`Remove environment`
+                }
                 icon="trash"
                 variant="danger"
                 onPress={() => props.onRemove(props.environment.environmentId)}

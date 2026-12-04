@@ -19,6 +19,7 @@ export function SettingsRow(props: {
   readonly target?: SettingsPageTarget;
   readonly fullScreenTarget?: SettingsLegalDocumentTarget;
   readonly onPress?: () => void;
+  readonly badge?: number;
 }) {
   const navigation = useNavigation();
   const sidebar = use(SettingsSidebarContext);
@@ -59,5 +60,7 @@ export function SettingsRow(props: {
       </RowPressable>
     );
   }
-  return <ListRow {...content} onPress={onPress} />;
+  return (
+    <ListRow {...content} onPress={onPress} {...(props.badge ? { badge: props.badge } : {})} />
+  );
 }

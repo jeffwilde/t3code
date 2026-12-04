@@ -354,7 +354,7 @@ function UsageScreen(props: {
                     <UsageOffEmptyState />
                   ) : isPending ? (
                     <Text className="py-16 text-center text-base text-foreground-muted">
-                      <T>Scanning provider transcripts…</T>
+                      <T>Reading usage…</T>
                     </Text>
                   ) : selectedEnvironments.length === 0 ? (
                     <Text className="py-16 text-center text-base text-foreground-muted">
@@ -464,7 +464,13 @@ function UsageOffLine(props: { readonly agents: readonly UsageAccessTarget[] }) 
         <Text
           accessibilityRole="link"
           className="text-sm font-t3-medium text-primary"
-          onPress={() => navigation.navigate("SettingsProviderAccounts")}
+          onPress={() => {
+            // One agent off opens that agent's screen, where its usage switch is.
+            const agents = new Set(props.agents.map((agent) => agent.driver));
+            if (agents.size === 1) {
+              navigation.navigate("SettingsAgentDetail", { agentKey: props.agents[0]!.instanceId });
+            } else navigation.navigate("SettingsProviderAccounts");
+          }}
         >
           {gt`Turn on in Settings`}
         </Text>

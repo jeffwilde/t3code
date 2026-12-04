@@ -18,6 +18,7 @@ import { useState } from "react";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
+import { brand } from "../../i18n/brandCopy";
 import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
@@ -123,7 +124,7 @@ export function AgentUsageSection({ agent }: { readonly agent: Agent }) {
       <SettingsSection title={gt({ context: "settings section title" })`Usage`}>
         <ListRowLayout
           label={gt`Show usage for this agent`}
-          description={gt`T3 Code reads this agent's session history on your hosts to chart tokens and cost.`}
+          description={gt`${{ product: brand("T3 Code") }} reads this agent's session history on your hosts to chart tokens and cost.`}
           disabled={saving}
           accessory={
             <ThemedSwitch

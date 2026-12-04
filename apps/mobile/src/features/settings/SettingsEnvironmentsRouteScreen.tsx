@@ -9,6 +9,7 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsSection } from "./components/SettingsSection";
 import { FleetAccountSection } from "./FleetAccountSection";
 import { useFleetOperationStarter } from "./FleetOperations";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
@@ -153,7 +154,23 @@ export function SettingsEnvironmentsRouteScreen() {
       >
         <FleetAccountSection fleet={fleet} operations={operations} />
         {/* Its empty state would claim nothing is connected while saved T3 Connect rows are listed below. */}
-        {localEnvironments.length > 0 || connectedCloudEnvironments.length === 0 ? (
+        {isFleetBuild() ? (
+          // The Robo account lists the hosts; only other saved connections show here.
+          localEnvironments.length > 0 ? (
+            <SettingsSection title={gt`Other saved hosts`}>
+              <LocalEnvironmentList
+                environments={localEnvironments}
+                expandedId={null}
+                onToggle={openEnvironment}
+                opensDetails
+                onReconnect={onReconnectEnvironment}
+                onRemove={onRemoveEnvironmentPress}
+                onSetEnabled={onSetEnvironmentEnabled}
+                onUpdate={handleUpdateEnvironment}
+              />
+            </SettingsSection>
+          ) : null
+        ) : localEnvironments.length > 0 || connectedCloudEnvironments.length === 0 ? (
           <LocalEnvironmentList
             environments={localEnvironments}
             expandedId={null}

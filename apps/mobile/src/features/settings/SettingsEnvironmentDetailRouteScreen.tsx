@@ -1,6 +1,6 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
-import { T, useGT, useMessages, Var } from "gt-react-native";
+import { T, useGT, useLocale, useMessages, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -35,6 +35,9 @@ import { useRemoteConnections } from "../../state/use-remote-environment-registr
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
 import { FleetHostRemoval } from "./FleetHostRemoval";
+import { readableVersion } from "./readableVersion";
+import { RepairDetails } from "../connection/RepairActions";
+import { isFleetBuild } from "../connection/fleetBuild";
 import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -102,6 +105,8 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const busy = !connected || pending !== null || running || providerBusy;
   const disabled = !allowed || busy;
   const version = config?.environment.serverVersion;
+  const fleet = isFleetBuild();
+  const locale = useLocale();
   const checkedRelease = release?.fromVersion === version ? release : null;
   const capabilities = config?.environment.capabilities;
   const managedPolicy = config?.managedPolicy;
@@ -187,7 +192,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   }
 
   return (
-    <SettingsScreen title={environment?.environmentLabel ?? gt`Environment`}>
+    <SettingsScreen title={environment?.environmentLabel ?? (fleet ? gt`Host` : gt`Environment`)}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="flex-1"
@@ -196,7 +201,11 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
       >
         {!environment ? (
           <Text className="text-base text-foreground-muted">
-            <T>This environment is no longer saved on this device.</T>
+            {fleet ? (
+              gt`This host is no longer saved on this phone.`
+            ) : (
+              <T>This environment is no longer saved on this device.</T>
+            )}
           </Text>
         ) : (
           <>
@@ -225,7 +234,11 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
               />
             ) : !connected ? (
               <Text className="px-2 text-sm text-foreground-muted">
-                <T>Connect this environment to manage it.</T>
+                {fleet ? (
+                  gt`Connect to this host to manage it.`
+                ) : (
+                  <T>Connect this environment to manage it.</T>
+                )}
               </Text>
             ) : !allowed ? (
               <Text className="px-2 text-sm text-foreground-muted">
@@ -239,7 +252,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       },
                       messages,
                     )
-                  : gt`This connection does not have permission to manage the environment.`}
+                  : fleet
+                    ? gt`This phone is not allowed to manage this host.`
+                    : gt`This connection does not have permission to manage the environment.`}
               </Text>
             ) : null}
             {error ? (
@@ -254,9 +269,12 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                   <View className="gap-1 p-4">
                     <Text className="text-base text-foreground">
                       <T>
-                        Version <Var>{version}</Var>
+                        Version <Var>{version ? readableVersion(version, locale) : version}</Var>
                       </T>
                     </Text>
+                    {version && readableVersion(version, locale) !== version ? (
+                      <RepairDetails facts={[version]} />
+                    ) : null}
                     {managedPolicy ? (
                       <Text className="text-sm text-foreground-muted">
                         <T>
@@ -331,100 +349,102 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                     />
                   ) : null}
                 </SettingsSection>
-                <SettingsSection title={gt`Providers`}>
-                  <SettingsActionRow
-                    icon="arrow.clockwise"
-                    label={gt`Refresh providers`}
-                    disabled={busy || !canRead}
-                    loading={pending === "refresh"}
-                    onPress={() => {
-                      if (busy || !canRead) return;
-                      void run("refresh", async () => {
-                        if (!readEnvironmentScope(environmentId, AuthOrchestrationReadScope))
-                          return;
-                        const result = await refreshProviders({
-                          environmentId,
-                          input: { refreshModels: true, reloadSecrets: true },
+                {fleet ? null : (
+                  <SettingsSection title={gt`Providers`}>
+                    <SettingsActionRow
+                      icon="arrow.clockwise"
+                      label={gt`Refresh providers`}
+                      disabled={busy || !canRead}
+                      loading={pending === "refresh"}
+                      onPress={() => {
+                        if (busy || !canRead) return;
+                        void run("refresh", async () => {
+                          if (!readEnvironmentScope(environmentId, AuthOrchestrationReadScope))
+                            return;
+                          const result = await refreshProviders({
+                            environmentId,
+                            input: { refreshModels: true, reloadSecrets: true },
+                          });
+                          if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
+                          setNotice(gt`Provider status refreshed.`);
                         });
-                        if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
-                        setNotice(gt`Provider status refreshed.`);
-                      });
-                    }}
-                  />
-                  {config.providers
-                    .filter((provider) => provider.enabled)
-                    .map((provider) => (
-                      <View key={provider.instanceId}>
-                        <View className="gap-1 p-4">
-                          <View className="flex-row items-center gap-2">
-                            <ProviderIcon
-                              provider={provider.driver}
-                              iconUrl={provider.iconUrl}
-                              size={18}
-                            />
-                            <Text className="min-w-0 flex-1 text-base font-t3-medium text-foreground">
-                              {provider.displayName ?? provider.driver}
-                            </Text>
-                          </View>
-                          <Text className="text-sm text-foreground-muted">
-                            {provider.versionAdvisory?.latestVersion
-                              ? gt`${{
-                                  version: provider.installed
-                                    ? (provider.version ?? gt`Version unknown`)
-                                    : gt`Not installed`,
-                                }} · Latest ${{ latest: provider.versionAdvisory.latestVersion }}`
-                              : provider.installed
-                                ? (provider.version ?? gt`Version unknown`)
-                                : gt`Not installed`}
-                          </Text>
-                          {provider.updateState && provider.updateState.status !== "idle" ? (
-                            <Text
-                              selectable
-                              className={
-                                provider.updateState.status === "failed"
-                                  ? "text-sm text-danger-foreground"
-                                  : "text-sm text-foreground-muted"
-                              }
-                            >
-                              {provider.updateState.message ??
-                                {
-                                  queued: gt`Update queued`,
-                                  running: gt`Update running`,
-                                  succeeded: gt`Update succeeded`,
-                                  failed: gt`Update failed`,
-                                  unchanged: gt`Update unchanged`,
-                                }[provider.updateState.status]}
-                            </Text>
-                          ) : null}
-                          {provider.compatibilityAdvisory?.message ? (
-                            <Text selectable className="text-sm text-foreground-muted">
-                              {provider.compatibilityAdvisory.message}
-                            </Text>
-                          ) : null}
-                          {provider.unavailableReason || provider.message ? (
-                            <Text selectable className="text-sm text-foreground-muted">
-                              {provider.unavailableReason ?? provider.message}
-                            </Text>
-                          ) : null}
-                          {provider.versionAdvisory?.status === "behind_latest" &&
-                          !provider.versionAdvisory.canUpdate ? (
+                      }}
+                    />
+                    {config.providers
+                      .filter((provider) => provider.enabled)
+                      .map((provider) => (
+                        <View key={provider.instanceId}>
+                          <View className="gap-1 p-4">
+                            <View className="flex-row items-center gap-2">
+                              <ProviderIcon
+                                provider={provider.driver}
+                                iconUrl={provider.iconUrl}
+                                size={18}
+                              />
+                              <Text className="min-w-0 flex-1 text-base font-t3-medium text-foreground">
+                                {provider.displayName ?? provider.driver}
+                              </Text>
+                            </View>
                             <Text className="text-sm text-foreground-muted">
-                              <T>Update this provider on the environment's machine.</T>
+                              {provider.versionAdvisory?.latestVersion
+                                ? gt`${{
+                                    version: provider.installed
+                                      ? (provider.version ?? gt`Version unknown`)
+                                      : gt`Not installed`,
+                                  }} · Latest ${{ latest: provider.versionAdvisory.latestVersion }}`
+                                : provider.installed
+                                  ? (provider.version ?? gt`Version unknown`)
+                                  : gt`Not installed`}
                             </Text>
+                            {provider.updateState && provider.updateState.status !== "idle" ? (
+                              <Text
+                                selectable
+                                className={
+                                  provider.updateState.status === "failed"
+                                    ? "text-sm text-danger-foreground"
+                                    : "text-sm text-foreground-muted"
+                                }
+                              >
+                                {provider.updateState.message ??
+                                  {
+                                    queued: gt`Update queued`,
+                                    running: gt`Update running`,
+                                    succeeded: gt`Update succeeded`,
+                                    failed: gt`Update failed`,
+                                    unchanged: gt`Update unchanged`,
+                                  }[provider.updateState.status]}
+                              </Text>
+                            ) : null}
+                            {provider.compatibilityAdvisory?.message ? (
+                              <Text selectable className="text-sm text-foreground-muted">
+                                {provider.compatibilityAdvisory.message}
+                              </Text>
+                            ) : null}
+                            {provider.unavailableReason || provider.message ? (
+                              <Text selectable className="text-sm text-foreground-muted">
+                                {provider.unavailableReason ?? provider.message}
+                              </Text>
+                            ) : null}
+                            {provider.versionAdvisory?.status === "behind_latest" &&
+                            !provider.versionAdvisory.canUpdate ? (
+                              <Text className="text-sm text-foreground-muted">
+                                <T>Update this provider on the environment's machine.</T>
+                              </Text>
+                            ) : null}
+                          </View>
+                          {canUpdateEnvironmentProvider(provider) ? (
+                            <SettingsActionRow
+                              icon="arrow.up.circle"
+                              label={gt`Update ${{ provider: provider.displayName ?? provider.driver }}`}
+                              disabled={busy || !canManageProviders}
+                              loading={pending === provider.instanceId}
+                              onPress={() => requestProviderUpdate(provider)}
+                            />
                           ) : null}
                         </View>
-                        {canUpdateEnvironmentProvider(provider) ? (
-                          <SettingsActionRow
-                            icon="arrow.up.circle"
-                            label={gt`Update ${{ provider: provider.displayName ?? provider.driver }}`}
-                            disabled={busy || !canManageProviders}
-                            loading={pending === provider.instanceId}
-                            onPress={() => requestProviderUpdate(provider)}
-                          />
-                        ) : null}
-                      </View>
-                    ))}
-                </SettingsSection>
+                      ))}
+                  </SettingsSection>
+                )}
               </>
             ) : null}
             <FleetHostRemoval environmentId={environmentId} />
