@@ -1,0 +1,295 @@
+import {
+  PROVIDER_DISPLAY_NAMES,
+  type EnvironmentId,
+  type ProviderDriverKind,
+  type ProviderInstanceId,
+  type RepairDescriptor,
+} from "@t3tools/contracts";
+import { mFallback, msg, part, plural } from "gt-i18n";
+import type { M } from "gt-i18n";
+
+import { formatConjunctionList } from "../listFormat.ts";
+import type { FleetViewModel } from "./index.ts";
+
+/**
+ * "Needs attention": one item per agent and problem, never per host. The hosts are listed inside
+ * the item, and the raw repair facts stay behind a Details disclosure.
+ */
+
+export type FleetAttentionProblem = "sign-in" | "missing" | "version" | "compat";
+
+export interface FleetAttentionHost {
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  readonly version: string | undefined;
+  readonly descriptor: RepairDescriptor;
+}
+
+export interface FleetAttentionItem {
+  readonly key: string;
+  readonly driver: ProviderDriverKind;
+  /** The instance the fleet actions address: the one the most affected hosts run. */
+  readonly instanceId: ProviderInstanceId | undefined;
+  readonly agent: string;
+  readonly problem: FleetAttentionProblem;
+  /** The hosts with the problem, in fleet order. */
+  readonly hosts: ReadonlyArray<FleetAttentionHost>;
+  /** For a sign-in: the hosts where the agent is already signed in. */
+  readonly signedIn: ReadonlyArray<string>;
+  /** The newest version any affected host reports, for updates. */
+  readonly latest: string | undefined;
+  /** Every host that runs the agent has the problem. */
+  readonly onEveryHost: boolean;
+}
+
+const PROBLEM_OF: Partial<Record<RepairDescriptor["kind"], FleetAttentionProblem>> = {
+  "provider.auth": "sign-in",
+  "provider.missing": "missing",
+  "provider.version": "version",
+  "provider.compat": "compat",
+};
+const ORDER: ReadonlyArray<FleetAttentionProblem> = ["sign-in", "missing", "version", "compat"];
+
+const agentName = (driver: ProviderDriverKind) => PROVIDER_DISPLAY_NAMES[driver] ?? driver;
+
+function mostCommon<T>(values: ReadonlyArray<T>): T | undefined {
+  const counts = new Map<T, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts.entries()].toSorted((left, right) => right[1] - left[1])[0]?.[0];
+}
+
+/** Groups every host's agent repairs by (agent, problem). Sign-ins first, then installs, then updates. */
+export function fleetAttention(view: FleetViewModel): ReadonlyArray<FleetAttentionItem> {
+  const items = new Map<string, FleetAttentionItem & { hosts: FleetAttentionHost[] }>();
+  for (const { member, record } of view.hosts) {
+    for (const provider of record?.providers ?? []) {
+      for (const descriptor of provider.repair ?? []) {
+        const problem = PROBLEM_OF[descriptor.kind];
+        if (problem === undefined) continue;
+        const driver = descriptor.subject.driver ?? provider.driver;
+        const key = `${driver}:${problem}`;
+        const host = {
+          environmentId: member.environmentId,
+          name: member.name,
+          version: descriptor.facts.installed ?? provider.version,
+          descriptor: {
+            ...descriptor,
+            subject: { ...descriptor.subject, environmentId: member.environmentId },
+          },
+        };
+        const existing = items.get(key);
+        if (existing) {
+          // One host can report the same problem twice (the auth slot and the repair list).
+          if (!existing.hosts.some((entry) => entry.environmentId === host.environmentId)) {
+            existing.hosts.push(host);
+          }
+          continue;
+        }
+        items.set(key, {
+          key,
+          driver,
+          instanceId: undefined,
+          agent: agentName(driver),
+          problem,
+          hosts: [host],
+          signedIn: [],
+          latest: undefined,
+          onEveryHost: false,
+        });
+      }
+    }
+  }
+  return [...items.values()]
+    .map((item) => {
+      const cells = view.agents.find((agent) => agent.driver === item.driver)?.hosts ?? [];
+      const affected = new Set(item.hosts.map((host) => host.environmentId));
+      const names = new Map(view.hosts.map(({ member }) => [member.environmentId, member.name]));
+      const latests = item.hosts.flatMap((host) => {
+        const latest =
+          host.descriptor.facts.latest ??
+          cells.find((cell) => cell.environmentId === host.environmentId)?.provider?.upstreamLatest;
+        return latest === undefined ? [] : [latest];
+      });
+      return {
+        ...item,
+        instanceId: mostCommon(
+          item.hosts.flatMap((host) =>
+            host.descriptor.subject.instanceId === undefined
+              ? []
+              : [host.descriptor.subject.instanceId],
+          ),
+        ),
+        signedIn: cells.flatMap(({ environmentId, provider }) =>
+          !affected.has(environmentId) &&
+          provider?.installed &&
+          provider.enabled &&
+          provider.auth.status === "authenticated"
+            ? [names.get(environmentId) ?? environmentId]
+            : [],
+        ),
+        latest: latests.toSorted(compareVersions).at(-1),
+        onEveryHost: cells
+          .filter(({ provider }) => provider?.installed && provider.enabled)
+          .every(({ environmentId }) => affected.has(environmentId)),
+      };
+    })
+    .toSorted((left, right) => ORDER.indexOf(left.problem) - ORDER.indexOf(right.problem));
+}
+
+function compareVersions(left: string, right: string): number {
+  const parts = (value: string) => value.split(/[.+-]/).map((piece) => Number.parseInt(piece, 10));
+  const a = parts(left);
+  const b = parts(right);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] || 0) - (b[index] || 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+/** What the item's one button does. */
+export type FleetAttentionAction =
+  /** Starts the agent's shared sign-in. */
+  | "sign-in"
+  /** Shares the sign-in a host already has with the hosts that miss it. */
+  | "share-sign-in"
+  /** Signs in on the first listed host: the agent keeps its sign-in on each host. */
+  | "sign-in-on-host"
+  /** Starts one repair covering every listed host. */
+  | "install"
+  | "update";
+
+export interface FleetAttentionCopy {
+  readonly title: string;
+  readonly detail: string;
+  readonly action: FleetAttentionAction;
+  readonly actionLabel: string;
+}
+
+/**
+ * The plain sentences for one item. `shares`: the agent's sign-in can be shared between hosts;
+ * when it cannot, each host signs in on its own, starting with the first one listed.
+ */
+export function fleetAttentionCopy(
+  item: FleetAttentionItem,
+  options: { readonly shares: boolean; readonly locale: string },
+  resolve: M = mFallback,
+): FleetAttentionCopy {
+  const { agent } = item;
+  const count = item.hosts.length;
+  const list = (names: ReadonlyArray<string>) =>
+    formatConjunctionList(names, options.locale, resolve);
+  const hosts = list(item.hosts.map((host) => host.name));
+  const first = item.hosts[0]?.name ?? "";
+  switch (item.problem) {
+    case "sign-in": {
+      if (!options.shares) {
+        return {
+          title:
+            count === 1
+              ? resolve(msg`${{ agent }} is not signed in on ${{ host: first }}`)
+              : resolve(
+                  msg`${{ agent }} is not signed in on ${plural(
+                    { count },
+                    { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+                  )}`,
+                ),
+          detail: resolve(msg`${{ agent }} keeps its sign-in on each host.`),
+          action: "sign-in-on-host",
+          actionLabel: resolve(msg`Sign in on ${{ host: first }}`),
+        };
+      }
+      if (item.signedIn.length === 0) {
+        return {
+          title: resolve(msg`${{ agent }} is not signed in`),
+          detail: resolve(msg`On ${{ hosts }}`),
+          action: "sign-in",
+          actionLabel: resolve(msg({ context: "button" })`Sign in`),
+        };
+      }
+      return {
+        title: resolve(
+          msg`${{ agent }} is not signed in on ${plural(
+            { count },
+            { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+          )}`,
+        ),
+        detail: resolve(msg`${{ hosts }}. Signed in on ${{ signedIn: list(item.signedIn) }}.`),
+        action: "share-sign-in",
+        actionLabel: resolve(msg`Share sign-in`),
+      };
+    }
+    case "missing":
+      return {
+        title: resolve(
+          msg`${{ agent }} is not installed on ${plural(
+            { count },
+            { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+          )}`,
+        ),
+        detail: hosts,
+        action: "install",
+        actionLabel: resolve(msg({ context: "button, installs an agent" })`Install`),
+      };
+    case "version": {
+      const versions = [...new Set(item.hosts.flatMap((host) => host.version ?? []))];
+      const latest = item.latest;
+      if (versions.length > 1) {
+        const [odd, others] = versions
+          .map((version) => item.hosts.filter((host) => host.version === version))
+          .toSorted((left, right) => left.length - right.length);
+        return {
+          title: resolve(msg`${{ agent }} versions differ between hosts`),
+          detail:
+            versions.length === 2 && odd!.length === 1 && latest !== undefined
+              ? resolve(
+                  msg`${{ host: odd![0]!.name }} has ${{ version: odd![0]!.version! }}; the others have ${{ others: others![0]!.version! }}. Latest is ${{ latest }}.`,
+                )
+              : latest !== undefined
+                ? resolve(msg`Latest is ${{ latest }}.`)
+                : hosts,
+          action: "update",
+          actionLabel: resolve(msg`Update all`),
+        };
+      }
+      const installed = versions[0];
+      return {
+        title: resolve(msg`${{ agent }} update available`),
+        detail:
+          installed !== undefined && latest !== undefined
+            ? item.onEveryHost && count > 1
+              ? resolve(
+                  msg`${{ installed }} → ${{ latest }} on all ${plural(
+                    { count },
+                    { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+                  )}`,
+                )
+              : resolve(msg`${{ installed }} → ${{ latest }} on ${{ hosts }}`)
+            : hosts,
+        action: "update",
+        actionLabel: resolve(msg({ context: "button, updates an agent" })`Update`),
+      };
+    }
+    case "compat": {
+      const needs = item.hosts[0]?.descriptor.facts.recommendedVersion;
+      const installed = item.hosts[0]?.version;
+      return {
+        title:
+          count === 1
+            ? resolve(msg`${{ agent }} on ${{ host: first }} is too old to run`)
+            : resolve(
+                msg`${{ agent }} is too old to run on ${plural(
+                  { count },
+                  { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+                )}`,
+              ),
+        detail:
+          count === 1 && installed !== undefined && needs !== undefined
+            ? resolve(msg`Installed ${{ installed }}. Needs ${{ needs }} or newer.`)
+            : hosts,
+        action: "update",
+        actionLabel: resolve(msg({ context: "button, updates an agent" })`Update`),
+      };
+    }
+  }
+}
