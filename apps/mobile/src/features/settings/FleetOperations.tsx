@@ -29,6 +29,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ownerApproval, ownerApprovalOrReason } from "../connection/ownerApproval";
+import { recordFleetOperation, recordFleetOperationStart } from "../observability/roboDiagnostics";
 import { SettingsSection } from "./components/SettingsSection";
 
 const failureText = (failure: unknown) =>
@@ -56,6 +57,7 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
     via: EnvironmentId | null = coordinator,
   ): Promise<boolean> {
     if (via === null) {
+      recordFleetOperationStart(request.kind, "no-host");
       Dialog.alert(gt`Could not start`, gt`No host is connected.`);
       return false;
     }
@@ -66,6 +68,10 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
       targets,
     });
     if (!("proof" in approval)) {
+      recordFleetOperationStart(
+        request.kind,
+        approval.reason === "no-key" ? "no-approval-key" : "refused",
+      );
       if (approval.reason === "no-key") {
         Dialog.alert(
           gt`Can't approve from this phone`,
@@ -82,12 +88,14 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
     });
     if (result._tag === "Success") {
       const id = result.value.id;
+      recordFleetOperationStart(request.kind, "started", id);
       setStarted((entries) => [
         { id, request, via },
         ...entries.filter((entry) => entry.id !== id),
       ]);
       return true;
     } else if (!isAtomCommandInterrupted(result)) {
+      recordFleetOperationStart(request.kind, "refused");
       Dialog.alert(
         gt`Could not start`,
         failureText(squashAtomCommandFailure(result)) ?? gt`Your host refused the change.`,
@@ -165,6 +173,10 @@ export function FleetOperationCard({
   const cancel = useAtomCommand(serverEnvironment.cancelFleetOperation, { reportFailure: false });
   const [pending, setPending] = useState(false);
   const settled = operation !== null && operation !== undefined && operation.phase !== "running";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- each step the host reports is sent on to Robo Shared Diagnostics
+  useEffect(() => {
+    if (operation) recordFleetOperation(operation);
+  }, [operation]);
   const reported = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the host's operation stream settling is external; the screen re-reads the fleet then
   useEffect(() => {

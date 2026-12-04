@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No network, location, screen, input or debugging permission is added by the SDK. -->
+    <queries><package android:name="ai.robo.apps" /></queries>
+    <application>
+        <provider android:name="ai.robo.diagnostics.DiagnosticsInitProvider"
+            android:authorities="${applicationId}.robo.diagnostics.init"
+            android:exported="false" android:directBootAware="true" android:initOrder="90" />
+        <provider android:name="ai.robo.diagnostics.DiagnosticEndpointProvider"
+            android:authorities="${applicationId}.robo.diagnostics.endpoint"
+            android:exported="true" android:directBootAware="true" />
+        <receiver android:name="ai.robo.diagnostics.DiagnosticsUnlockedReceiver" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.USER_UNLOCKED" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>

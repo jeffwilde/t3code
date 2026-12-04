@@ -2,6 +2,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { part, plural, T, useGT, Var } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Dialog from "../../components/ui/Dialog";
+import { recordSignInPhase } from "../observability/roboDiagnostics";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -14,7 +15,7 @@ import {
 } from "@t3tools/contracts";
 import type { TerminalOutputState } from "@t3tools/client-runtime/state/terminal";
 import { useAtomValue } from "@effect/atom-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -296,6 +297,13 @@ export function ProviderAccount({
   const [draft, setDraft] = useState({ id: "", values: {} as Record<string, string> });
   const state = auth.data;
   const interaction = state?.interaction;
+  const authPhase = state?.phase;
+  const authFlowId = state?.flowId ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- each step the host's sign-in takes is sent on to Robo Shared Diagnostics
+  useEffect(() => {
+    if (authPhase === undefined) return;
+    recordSignInPhase({ environmentId, instanceId, phase: authPhase, flowId: authFlowId });
+  }, [environmentId, instanceId, authPhase, authFlowId]);
   const draftId = `${state?.flowId ?? ""}:${interaction?.id ?? ""}`;
   const values = draft.id === draftId ? draft.values : {};
   const active =
