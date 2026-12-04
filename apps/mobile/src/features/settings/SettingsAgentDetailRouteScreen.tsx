@@ -406,8 +406,8 @@ export function AgentDetail({
             label={names.get(cell.environmentId) ?? cell.environmentId}
             description={
               cell.provider === undefined
-                ? gt`Not connected to this phone`
-                : gt`${{ state: signInLabel(hostSignIn(cell.provider, agentProviders), gt) }} · Not connected to this phone`
+                ? gt`Host not paired with this phone`
+                : gt`${{ state: signInLabel(hostSignIn(cell.provider, agentProviders), gt) }} · host not paired with this phone`
             }
           />
         ))}
@@ -456,7 +456,7 @@ function signInLabel(state: HostSignIn, gt: ReturnType<typeof useGT>): string {
     case "needs-sign-in":
       return gt`Needs sign-in`;
     case "unknown":
-      return gt`Sign-in not checked`;
+      return gt`Sign-in unknown`;
   }
 }
 

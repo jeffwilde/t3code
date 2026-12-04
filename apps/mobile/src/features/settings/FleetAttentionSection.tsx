@@ -137,8 +137,8 @@ function AttentionRow({
         }
       />
       <RepairDetails
-        showLabel={gt`Show each host's version`}
-        hideLabel={gt`Hide each host's version`}
+        showLabel={item.problem === "sign-in" ? gt`Show hosts` : gt`Show each host's version`}
+        hideLabel={item.problem === "sign-in" ? gt`Hide hosts` : gt`Hide each host's version`}
         facts={[
           ...item.hosts.map((host) =>
             [host.name, host.version, host.descriptor.facts.manager].filter(Boolean).join("  "),

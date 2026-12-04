@@ -129,6 +129,8 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
 function hostPhaseLabel(
   host: FleetOperationHost,
   sharing: boolean,
+  /** The host's own reason, for a host that waits on the person for anything else. */
+  reason: string | undefined,
   gt: ReturnType<typeof useGT>,
 ): string {
   switch (host.phase) {
@@ -145,9 +147,11 @@ function hostPhaseLabel(
     case "needs-user":
       return host.interaction?.type === "approval"
         ? gt`Needs your approval`
-        : sharing
+        : sharing ||
+            host.interaction?.type === "sign-in" ||
+            host.interaction?.type === "provider-auth"
           ? gt`Needs sign-in`
-          : gt`Needs your attention`;
+          : (reason ?? gt`Waiting on you`);
   }
 }
 
@@ -293,12 +297,13 @@ export function FleetOperationCard({
           interaction === undefined &&
           (host.phase === "failed" || host.phase === "needs-user" || host.phase === "skipped");
         const detail = host.reason ? fleetHostReasonLabel(host.reason, messages) : host.detail;
+        const phase = hostPhaseLabel(host, operation.kind === "credential.propagate", detail, gt);
         return (
           <View key={environmentId} className="gap-1 px-4 py-3">
-            <Text className="text-base text-foreground">
-              {`${name(environmentId)} · ${hostPhaseLabel(host, operation.kind === "credential.propagate", gt)}`}
-            </Text>
-            {detail ? <Text className="text-sm text-foreground-muted">{detail}</Text> : null}
+            <Text className="text-base text-foreground">{`${name(environmentId)} · ${phase}`}</Text>
+            {detail && detail !== phase ? (
+              <Text className="text-sm text-foreground-muted">{detail}</Text>
+            ) : null}
             {interaction?.type === "approval" ? (
               <>
                 <Text selectable className="text-sm text-foreground">
@@ -364,7 +369,11 @@ export function FleetOperationCard({
       {operation.phase === "running" ? (
         <ListActionRow
           icon="stop.fill"
-          label={operation.kind === "credential.propagate" ? gt`Stop sharing` : gt`Cancel`}
+          label={
+            operation.kind === "credential.propagate"
+              ? gt({ context: "button, stops sharing a sign-in with hosts" })`Cancel sharing`
+              : gt`Cancel`
+          }
           tone="danger"
           disabled={pending}
           onPress={() => void cancel({ environmentId: coordinator, input: { operationId } })}

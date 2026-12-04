@@ -64,8 +64,8 @@ export function RepairActions({
         />
       ) : null}
       <RepairDetails
-        showLabel={gt`Show what the host reported`}
-        hideLabel={gt`Hide what the host reported`}
+        showLabel={gt`Show host report`}
+        hideLabel={gt`Hide host report`}
         facts={repairFacts(descriptor)}
       />
     </View>

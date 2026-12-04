@@ -609,7 +609,9 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
     mocks.auth.set(claude.driver, authState(claude, "idle"));
     const screen = await renderScreen(claude.driver);
     expect(screen.container.textContent).toContain("Signed in on 2 of 4 hosts.");
-    expect(screen.container.textContent).toContain("Needs sign-in · Not connected to this phone");
+    expect(screen.container.textContent).toContain(
+      "Needs sign-in · host not paired with this phone",
+    );
     await act(async () => {
       button(screen.container, "Share with the other").dispatchEvent(
         new MouseEvent("click", { bubbles: true }),

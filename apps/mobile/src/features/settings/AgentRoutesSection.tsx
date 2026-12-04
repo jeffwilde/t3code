@@ -59,17 +59,17 @@ function meterText(meter: RouteMeter | undefined, gt: Gt): string | undefined {
   }
 }
 
-/** "On apex only", "On 3 of 5 hosts": said only where hosts differ. */
+/** Where the key is when only some hosts have it, and how to fix that: said only where hosts differ. */
 function coverageText(route: LimitRoute, gt: Gt): string | undefined {
   const { ready, missing } = routeCoverage(route);
   if (ready.length === 0 || missing.length === 0) return undefined;
   return ready.length <= 2
-    ? gt`On ${{ hosts: ready.join(" and ") }} only`
-    : gt`On ${{ ready: ready.length }} of ${{ hosts: route.hosts.length }} hosts`;
+    ? gt`Key on ${{ hosts: ready.join(" and ") }} only. Share it to switch.`
+    : gt`Key on ${{ ready: ready.length }} of ${{ hosts: route.hosts.length }} hosts. Share it to switch.`;
 }
 
-/** One line about a way to pay: in use, where it works, what is left; or that it is not set up. */
-export function routeStateText(route: LimitRoute, paying: boolean, gt: Gt): string {
+/** One line about a way to pay: where it works, what is left; or that it is not set up. */
+export function routeStateText(route: LimitRoute, gt: Gt): string {
   const meter = routeMeter(route.windows);
   const { ready } = routeCoverage(route);
   if (ready.length === 0 && route.setup.state === "needs-setup") {
@@ -78,7 +78,8 @@ export function routeStateText(route: LimitRoute, paying: boolean, gt: Gt): stri
       : gt`Not set up yet.`;
   }
   if (ready.length === 0 && route.setup.state !== "ready") return gt`Not available`;
-  return [paying ? gt`In use` : undefined, coverageText(route, gt), meterText(meter, gt)]
+  // The checkmark says which one is in use.
+  return [coverageText(route, gt), meterText(meter, gt)]
     .filter((part): part is string => part !== undefined)
     .join(" · ");
 }
@@ -156,7 +157,7 @@ export function AgentRoutesSection({
       .state === "ready";
   const console = KEY_CONSOLE[agent.driver];
   return (
-    <SettingsSection title={gt`Plan allowance or API credit`}>
+    <SettingsSection title={gt`Billing`}>
       {payingRoute !== undefined ? (
         <Text className="px-4 pt-3 text-sm text-foreground-muted">
           {routeInUseText(agent.driver, payingRoute, gt)}
@@ -183,7 +184,7 @@ export function AgentRoutesSection({
             accessibilityState={{ checked: isPaying, disabled: !choosable && !isPaying }}
             accessibilityLabel={routeName(agent.driver, route, gt)}
             accessibilityHint={
-              choosable ? gt`Uses this on every host` : setsUp ? gt`Set up API credits` : undefined
+              choosable ? gt`Uses this on every host` : setsUp ? gt`Set up API credit` : undefined
             }
             disabled={!choosable && !setsUp}
             onPress={() => (setsUp ? void ready?.signIn() : payWith(route))}
@@ -200,9 +201,7 @@ export function AgentRoutesSection({
               <Text className="text-base text-foreground">
                 {routeName(agent.driver, route, gt)}
               </Text>
-              <Text className="text-sm text-foreground-muted">
-                {routeStateText(route, isPaying, gt)}
-              </Text>
+              <Text className="text-sm text-foreground-muted">{routeStateText(route, gt)}</Text>
             </View>
           </Pressable>
         );
@@ -226,7 +225,7 @@ export function AgentRoutesSection({
       {shared !== undefined && ready !== undefined && !ready.signingIn ? (
         <ListActionRow
           icon={coverage?.ready.length ? "pencil" : "plus"}
-          label={coverage?.ready.length ? gt`Change API key` : gt`Set up API credits`}
+          label={coverage?.ready.length ? gt`Change API key` : gt`Set up API credit`}
           onPress={() => void ready.signIn()}
         />
       ) : null}

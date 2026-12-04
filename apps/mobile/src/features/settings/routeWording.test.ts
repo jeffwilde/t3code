@@ -13,12 +13,42 @@ const say = gt as never;
 
 describe("plan allowance or API credit", () => {
   it.each([
-    ["claudeAgent", "plan", "Claude plan allowance", "Uses your Claude plan allowance"],
-    ["codex", "plan", "ChatGPT plan allowance", "Uses your ChatGPT plan allowance"],
-    ["mistral", "vibe", "Vibe plan allowance", "Uses your Vibe plan allowance"],
-    ["claudeAgent", "included-api", "API credit", "Uses API credit"],
-    ["codex", "included-api", "API credit", "Uses API credit"],
-    ["mistral", "api", "API credit", "Uses API credit"],
+    [
+      "claudeAgent",
+      "plan",
+      "Claude plan allowance",
+      "Every host uses your Claude plan allowance. Tap API credit to switch.",
+    ],
+    [
+      "codex",
+      "plan",
+      "ChatGPT plan allowance",
+      "Every host uses your ChatGPT plan allowance. Tap API credit to switch.",
+    ],
+    [
+      "mistral",
+      "vibe",
+      "Mistral Vibe plan allowance",
+      "Every host uses your Mistral Vibe plan allowance. Tap API credit to switch.",
+    ],
+    [
+      "claudeAgent",
+      "included-api",
+      "API credit included with plan",
+      "Every host uses API credit. Tap Claude plan allowance to switch.",
+    ],
+    [
+      "codex",
+      "included-api",
+      "API credit included with plan",
+      "Every host uses API credit. Tap ChatGPT plan allowance to switch.",
+    ],
+    [
+      "mistral",
+      "api",
+      "API credit",
+      "Every host uses API credit. Tap Mistral Vibe plan allowance to switch.",
+    ],
   ])("%s %s reads %s", (driver, id, name, inUse) => {
     const route = { id, label: "host's own words" };
     expect(routeName(driver, route, say)).toBe(name);

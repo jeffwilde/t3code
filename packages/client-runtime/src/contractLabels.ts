@@ -339,7 +339,7 @@ export function fleetOperationPhaseLabel(
 }
 
 const FLEET_HOST_REASON_LABELS: Record<FleetOperationHostReason, string> = {
-  "unknown-approver": msg("This host doesn't recognize this phone yet."),
+  "unknown-approver": msg("This host doesn't recognize this phone. Pair it with this host."),
   "insufficient-scope": msg("This device is not allowed to make that change on this host."),
   expired: msg("The approval expired before this host acted on it."),
   superseded: msg("A newer change replaced this one."),

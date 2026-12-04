@@ -46,12 +46,20 @@ export function SubscriptionRouteLines({
         const used = route.windows[0]?.meter === "amount" ? route.windows[0].usedPercent : null;
         return (
           <View key={route.id} className="gap-1.5">
-            <Text className="text-sm font-t3-medium text-foreground">
-              {routeName(account.driver, route, gt)}
-            </Text>
-            <Text className="text-sm text-foreground-muted">
-              {routeStateText(route, route.id === paying, gt)}
-            </Text>
+            <View className="flex-row items-center gap-1.5">
+              {/* The checkmark marks the way every host pays now. */}
+              {route.id === paying ? (
+                <SymbolView
+                  name="checkmark.circle.fill"
+                  size={14}
+                  tintColorClassName="accent-icon"
+                />
+              ) : null}
+              <Text className="text-sm font-t3-medium text-foreground">
+                {routeName(account.driver, route, gt)}
+              </Text>
+            </View>
+            <Text className="text-sm text-foreground-muted">{routeStateText(route, gt)}</Text>
             {used !== null && typeof route.windows[0]?.remainingAmount === "number" ? (
               <View className="h-1.5 overflow-hidden rounded-full bg-subtle-strong">
                 <View
@@ -68,9 +76,7 @@ export function SubscriptionRouteLines({
         onPress={() => navigation.navigate("SettingsAgentDetail", { agentKey: account.driver })}
         className="min-h-11 flex-row items-center justify-between"
       >
-        <Text className="text-sm font-t3-medium text-primary">
-          {gt`Choose plan allowance or API credit`}
-        </Text>
+        <Text className="text-sm font-t3-medium text-primary">{gt`Change billing`}</Text>
         <SymbolView name="chevron.right" size={14} tintColorClassName="accent-icon" />
       </Pressable>
     </View>
