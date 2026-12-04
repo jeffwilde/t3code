@@ -144,7 +144,6 @@
   "02fea31fef65eab2": "Set up a usage route",
   "d7f0e0d216b6a744": "Share a sign-in",
   "b8d289361ee8124b": "Replace a shared sign-in",
-  "ccdb9f653fa14a6c": "Sign in on each host",
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
@@ -2892,6 +2891,83 @@
   "65dacd78e64ee408": "Este navegador não consegue decodificar o stream deste dispositivo (WebCodecs indisponível).",
   "d3136d981487784d": "Seu DNS ou firewall pode estar bloqueando o T3 Connect. Tente outra rede, como outro Wi-Fi ou dados móveis.",
   "6fe2a1d2cdd2b639": "Ele pode estar sobrecarregado, em repouso ou fora da rede.",
+  "0c4df6be72f9acb0": [["agent"], " não está conectado em ", ["host"]],
+  "549e79da26f4c3c0": [
+    ["agent"],
+    " não está conectado em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "4675ea48f3ef1e22": [["agent"], " mantém um login próprio em cada host."],
+  "9ebe1c50c1dc5436": ["Entrar em ", ["host"]],
+  "8ee2e862425d3ee4": [["agent"], " não está conectado"],
+  "17e4e943c7187d7c": ["Em ", ["hosts"]],
+  "ef6e6205d9c73535": "Entrar",
+  "d2ce5c7fd47361ab": [["hosts"], ". Conectado em ", ["signedIn"], "."],
+  "19c060a306b92037": "Compartilhar login",
+  "b7b9ee4d3b50973d": [
+    ["agent"],
+    " não está instalado em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "6c3ea6c46cc97f71": "Instalar",
+  "2f1366836ef31a07": ["As versões do ", ["agent"], " diferem entre os hosts"],
+  "e7c78e2098617412": [
+    ["host"],
+    " tem ",
+    ["version"],
+    "; os outros têm ",
+    ["others"],
+    ". A mais recente é ",
+    ["latest"],
+    "."
+  ],
+  "a410892717904d60": ["A mais recente é ", ["latest"], "."],
+  "4b615738deb70c94": "Atualizar tudo",
+  "823a371945938530": ["Atualização do ", ["agent"], " disponível"],
+  "1d95ef7f64a49ad3": [
+    ["installed"],
+    " → ",
+    ["latest"],
+    " em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " host"],
+        "other": ["todos os ", ["count"], " hosts"]
+      }
+    ]
+  ],
+  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " em ", ["hosts"]],
+  "9abdec496604c0f4": "Atualizar",
+  "73bce2c23be4f254": [["agent"], " em ", ["host"], " é antigo demais para ser executado"],
+  "a0b5f1b8733ea939": [
+    ["agent"],
+    " é antigo demais para ser executado em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "97a245c73b43208f": ["Instalado: ", ["installed"], ". Requer ", ["needs"], " ou mais recente."],
   "94bf1f38fc8b649e": [["host"], " não confirmou a mensagem em 60 segundos."],
   "43f8b64a91308514": "URL do Git",
   "6e7f53f8debf9323": "URL",
@@ -7630,7 +7706,6 @@
     ["servers"],
     "? Eles serão fechados e reabertos nessas máquinas."
   ],
-  "4b615738deb70c94": "Atualizar tudo",
   "fcd997c4fbc229c5": "Comando de atualização copiado",
   "8b21f11b7c0996f8": "Comando de reinício copiado",
   "9aebed060b7e8b35": [
@@ -12593,6 +12668,7 @@
   "2da10feda785e931": "Not signed in",
   "50528e41401a698f": "Método de login",
   "efe494823426a7f9": "Sign in again",
+  "b56139b45cec3c32": "Este agente mantém um login próprio em cada host. Entre em cada host nas configurações do provedor dele.",
   "4b58143cb0603b8f": "The fix could not start. Try again.",
   "5f2f4a72b619c610": "Not reporting",
   "df0efc81cb7bcfa1": ["Version ", ["version"]],
@@ -16056,6 +16132,14 @@
   ],
   "9fcba6ab75be131d": "Remover",
   "5a7141d30e272792": "Instalar",
+  "7062818115ae9e96": "Atualizações do app",
+  "55a645ad3498fcee": "Automático instala quando esta janela está ociosa e, enquanto você a usa, espera exibindo um aviso. Adiado espera um clique mesmo quando ociosa. Manual espera até você pedir o download. Uma versão que quebraria um servidor de sessões ainda em execução nesta frota não é instalada.",
+  "b127e5ba7edab3a2": "Adiado",
+  "a0d235e2e38f9a13": "Manual",
+  "7649181bd2173f19": "Automático",
+  "5f35cdb6701a255d": "Automático",
+  "56485a9b7c8a6c23": "Adiado",
+  "503855211a14e0ae": "Manual",
   "73076e4b1abe7154": "Modelo do OpenRouter",
   "3dd684fce2f7fd48": "Pesquisar modelos de transcrição",
   "d6a83a50104ff552": "Não foi possível salvar esta alteração. Verifique sua conexão e tente novamente.",
@@ -17316,7 +17400,6 @@
   "d4345c90894a3220": "Abrir keybindings.json",
   "e56a8d51219efaa0": "Nenhum atalho de teclado corresponde à sua pesquisa.",
   "67b629d0f2dcabdb": "Quando eu pedir",
-  "7649181bd2173f19": "Automático",
   "a0027242afc82925": "Os agentes não enviam feedback para a equipe do T3.",
   "a5660eb857f3a3e2": "Quando você pede, os agentes mostram um breve relatório sobre o T3 Code e o enviam para a equipe do T3 se você aprovar.",
   "f3bab99c3035d8e4": "Os agentes também relatam por conta própria os problemas que encontram no T3 Code, como uma ferramenta do T3 que falhou.",
@@ -17908,8 +17991,9 @@
   "2ae162803828606a": "Status",
   "c2beebce85252a36": "Nome de exibição",
   "502e1de56ce98af5": "Rótulo da instância",
-  "9cd256a649ccf009": "Acesso ao uso",
-  "8b47a54db7cec7b7": ["Acesso ao uso de ", ["provider"]],
+  "94649200cf2de9d2": "Mostrar uso deste agente",
+  "ed92c4fcb515e71f": "O T3 Code lê o histórico de sessões deste agente nos seus hosts para mostrar gráficos de tokens e custo.",
+  "a7f5f2ee808668f3": ["Mostrar uso do ", ["agent"]],
   "35ec87449559ba42": "Configuração",
   "7785b9c923092c58": "Runtime",
   "245c4473a9c5c88f": "Modelos",
@@ -18752,7 +18836,6 @@
   "bb3c7c70d30c7891": "Cada parágrafo ou bloco de código aparece assim que é concluído.",
   "83690272e2be1308": "Última mensagem do usuário",
   "a5c1aee697204304": "Data de criação",
-  "a0d235e2e38f9a13": "Manual",
   "cf75eca753221a56": "12 horas",
   "c9c17730fd1e34cc": "24 horas",
   "b20f155f055c7bce": "Empilhado",
@@ -20874,6 +20957,7 @@
   "d503b7b5c884e329": "títulos gerados de threads prompt estilo personalizado nomenclatura renomear gerar novamente",
   "4a586e2689f2d497": "sobre verificar atualizações baixar instalar atualizar versão",
   "44d8a71d6a8af6ff": "canal de versões estável latest nightly pré-lançamento",
+  "9968cde90e5b3e18": "automático adiado manual instalar ocioso atualizar reiniciar",
   "57e546f4a6e5972e": "Comando t3",
   "53950e7deed2d40e": "cli terminal shell path instalar linha de comando",
   "91b2507cf21becbe": "App móvel",
@@ -21641,14 +21725,9 @@
   "01196832b4596651": [["window"], ": ", ["left"]],
   "d882534a4bae8f80": "Needs setup",
   "8d802467f2a7f93b": "Mostrar o uso dos agentes?",
-  "7722abfa18e471c0": "O T3 Code lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
+  "4df2e13f35e55bb7": "O T3 Code lê o histórico de sessões deste agente nos seus hosts para mostrar gráficos de tokens e custo.",
   "d0eb90f0a42166b7": "Não permitir",
   "c23c1f8ee3808edb": "Permitir",
-  "bdce0ad68690fdc1": "Lê o histórico de sessões e o login para associar os limites à sua conta e consultar na Anthropic seus créditos de redefinição.",
-  "693a46777fff9c2c": "Lê o banco de dados de uso e a chave do Go para consultar na OpenCode seus limites do Go.",
-  "53e3445f40979e50": "Lê o histórico de conversas.",
-  "c28218a21b0c1bc4": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao T3 Code.",
-  "dd05e52097323d6a": "Lê o histórico de sessões.",
   "7c9ec5cf59c9dbda": "Acima do ritmo: consumindo mais rápido do que a janela passa",
   "5c8b7faca2aff2b3": "No ritmo da janela",
   "3ea87db0d6b77043": "Abaixo do ritmo: sobra margem para o resto da janela",
@@ -21841,6 +21920,8 @@
       }
     ]
   ],
+  "5136e7d7d517dcf1": ["O uso está desativado para ", ["agents"], "."],
+  "a47fdaff013a543b": "Ativar em Configurações",
   "19ace67a44293eba": "Uso",
   "5fce5b793c892c28": [
     "A estimativa da API exclui",
@@ -21865,6 +21946,9 @@
   "b11af3f3da3d494e": "Os totais são parciais enquanto os ambientes selecionados são verificados.",
   "8062808b87ce6032": "Preços dos modelos",
   "cf5409d12fc3f53b": "Todos os provedores",
+  "cb37c89b7b8c3c45": "Nenhum uso para mostrar",
+  "617e41726fef8416": "Ative o uso de um agente para ver os tokens e o custo dele.",
+  "b1a8a4fb43bf5aa4": "Abrir configurações do agente",
   "624edfb10567d447": "Preços não carregados",
   "2614b8d802282577": "Acesso somente leitura",
   "2ffd304d8c1d42b1": "Informe o ID de um modelo.",

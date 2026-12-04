@@ -129,7 +129,6 @@
   "02fea31fef65eab2": "Set up a usage route",
   "d7f0e0d216b6a744": "Share a sign-in",
   "b8d289361ee8124b": "Replace a shared sign-in",
-  "ccdb9f653fa14a6c": "Sign in on each host",
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
@@ -2546,6 +2545,82 @@
   "65dacd78e64ee408": "이 브라우저는 이 기기의 스트림을 디코딩할 수 없습니다(WebCodecs 사용 불가).",
   "d3136d981487784d": "DNS 또는 방화벽이 T3 Connect를 차단하고 있을 수 있습니다. 다른 Wi-Fi나 모바일 데이터 같은 다른 네트워크를 사용해 보세요.",
   "6fe2a1d2cdd2b639": "과부하 상태이거나, 절전 중이거나, 네트워크에 연결되어 있지 않을 수 있습니다.",
+  "0c4df6be72f9acb0": [["agent"], "이(가) ", ["host"], "에 로그인되어 있지 않습니다"],
+  "549e79da26f4c3c0": [
+    ["agent"],
+    "이(가) ",
+    [
+      "count",
+      "plural",
+      {
+        "other": ["호스트 ", ["count"], "개"]
+      }
+    ],
+    "에 로그인되어 있지 않습니다"
+  ],
+  "4675ea48f3ef1e22": [["agent"], "은(는) 호스트마다 로그인을 따로 유지합니다."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
+  "8ee2e862425d3ee4": [["agent"], "이(가) 로그인되어 있지 않습니다"],
+  "17e4e943c7187d7c": ["대상: ", ["hosts"]],
+  "ef6e6205d9c73535": "로그인",
+  "d2ce5c7fd47361ab": [["hosts"], ". 로그인됨: ", ["signedIn"], "."],
+  "19c060a306b92037": "로그인 공유",
+  "b7b9ee4d3b50973d": [
+    ["agent"],
+    "이(가) ",
+    [
+      "count",
+      "plural",
+      {
+        "other": ["호스트 ", ["count"], "개"]
+      }
+    ],
+    "에 설치되어 있지 않습니다"
+  ],
+  "6c3ea6c46cc97f71": "설치",
+  "2f1366836ef31a07": ["호스트마다 ", ["agent"], " 버전이 다릅니다"],
+  "e7c78e2098617412": [
+    ["host"],
+    "에는 ",
+    ["version"],
+    ", 다른 호스트에는 ",
+    ["others"],
+    "이(가) 있습니다. 최신 버전은 ",
+    ["latest"],
+    "입니다."
+  ],
+  "a410892717904d60": ["최신 버전은 ", ["latest"], "입니다."],
+  "4b615738deb70c94": "모두 업데이트",
+  "823a371945938530": [["agent"], " 업데이트 가능"],
+  "1d95ef7f64a49ad3": [
+    ["installed"],
+    " → ",
+    ["latest"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "other": ["모든 호스트 ", ["count"], "개"]
+      }
+    ]
+  ],
+  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], ", ", ["hosts"]],
+  "9abdec496604c0f4": "업데이트",
+  "73bce2c23be4f254": [["host"], "의 ", ["agent"], "이(가) 너무 오래되어 실행할 수 없습니다"],
+  "a0b5f1b8733ea939": [
+    ["agent"],
+    "이(가) 너무 오래되어 ",
+    [
+      "count",
+      "plural",
+      {
+        "other": ["호스트 ", ["count"], "개"]
+      }
+    ],
+    "에서 실행할 수 없습니다"
+  ],
+  "97a245c73b43208f": ["설치됨: ", ["installed"], ". ", ["needs"], " 이상이 필요합니다."],
   "94bf1f38fc8b649e": [["host"], "이(가) 60초 안에 메시지를 확인하지 않았습니다."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -6656,8 +6731,8 @@
   "f7b7925a1f069786": "이 화면을 나가기 전에 다시 시도하세요.",
   "126e9cbfa92cec84": "PR 데이터를 공유하고 서로의 소스 제어 액세스를 사용할 신뢰하는 환경을 선택하세요. 두 환경 모두에서 사용하도록 설정하세요. 이 클라이언트에만 적용됩니다.",
   "d2c60c72dce56502": "로그인",
-  "3091c49599294498": "Fix",
-  "947d610799142ba5": "An agent on the host makes the change.",
+  "8efac3406fb5d631": "에이전트에게 수정 요청",
+  "88520f583bd9918c": "세부 정보 숨기기",
   "97ed055d2ecca1c8": [["os"], "의 ", ["browser"]],
   "a9e030bdffdd83ec": "새 기기",
   "c67b083a9ea9c9d8": "이 기기를 승인할까요?",
@@ -8817,21 +8892,32 @@
   "ebecc712208e02ad": [["address"], " · 자동으로 찾음"],
   "369d06ab8037283f": "사용 중으로 표시된 경로에 적용됩니다. 다른 경로는 권한이 다를 수 있으며 확인하지 않았습니다.",
   "c01bebf4f1e1c3cd": "Sign out of Robo?",
-  "9de5a16b21f36740": "This removes the Robo account from this device. Saved hosts and conversations stay.",
+  "144bc18ca0dd35d7": "이 기기에서 Robo 계정이 제거됩니다. 호스트와 대화는 그대로 유지됩니다.",
   "505a2a9deaa8fa0e": "로그아웃",
   "923433741e1c10a2": "Connected",
-  "81637e5d81ca080e": "Connecting",
+  "2972f2817ea47c52": "연결 중…",
   "6bcf6692e0565d08": "Waiting for the host",
-  "3c0e2ef798d5001f": "Offline. This device will retry.",
+  "8f265ed40356add2": "오프라인입니다. 다시 시도하는 중입니다.",
   "a41805151a6b0023": "Could not connect",
-  "62c9d6db6c1fa562": "Fleet account",
+  "edfb6210bf136d93": "Robo 계정",
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
-  "f2bfcfb066a792c6": "Robo account. Tap to sign out.",
-  "ab97631840defdb0": "Connects this device to every host in your fleet.",
+  "31b88ef5939ea4a2": "Robo 계정 옵션",
+  "e5e50e2a05f24cde": "호스트를 찾아 모두에 연결합니다.",
   "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
-  "ad404e9f9ee9c681": "The fleet directory did not answer, so this list is the installation's pinned hosts.",
-  "a3a4dfdb1f7aabb0": "Some hosts did not connect. Saved connections on this device are unchanged.",
-  "e9ef7c30d171f515": "Reconnect hosts",
+  "8d4d8703385830cb": "호스트",
+  "a86d90a58468e910": "Robo 디렉터리에 연결할 수 없습니다. 이 기기가 이미 알고 있는 호스트를 표시합니다.",
+  "4a1e2623ff0716fb": [["state"], " · 다른 호스트와 버전이 다름"],
+  "02d7f14b3412ad09": "다른 머신에 RoboCode를 설치하고 여기에 추가하세요.",
+  "969c6dfdfacd5f51": "Needs attention",
+  "ad5d7d2d843d64e5": ["최신 ", ["version"]],
+  "eb11d444e2854f6e": [["host"], "을(를) 제거할까요?"],
+  "b0a6e8d5ed1173ba": [
+    "다른 호스트가 더 이상 ",
+    ["host"],
+    "을(를) 신뢰하지 않습니다. 이 호스트에 전달된 로그인은 다시 로그인할 때까지 그곳에서 계속 작동합니다."
+  ],
+  "8067df33df8d5fd4": "이 호스트는 다른 호스트를 조율하므로 여기서 제거할 수 없습니다.",
+  "bf83febf04eaa9a3": "호스트 제거",
   "4ad050ee03e9a185": "Not approved",
   "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
   "ff3fa0ff9028819e": "Could not start the change",
@@ -8840,24 +8926,9 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
-  "9b42d71847d756c8": ["Remove ", ["host"], " from the fleet?"],
-  "40552d4684c6d3df": "The other hosts stop trusting it, and credentials it held are marked exposed.",
-  "2da10feda785e931": "로그인하지 않음",
-  "aac13e88a6b87131": "Fleet",
-  "82dd45bfc6541906": ["Version ", ["version"], ["route"]],
-  "57c47a2fb1d40322": "Has not reported yet",
-  "dbb2c1f251c81aa0": ["Remove ", ["host"]],
-  "610f00a5501e1d4e": "The installation sets up the new host.",
-  "91d4bb5c268624f3": "새로 고침",
-  "ee4d104c54e60bd3": "에이전트",
-  "f72852b42b977ac7": "Sign in on every host",
-  "6acd5055561fc1c8": "One sign-in, shared with the hosts where the provider allows it.",
-  "bc87d92009f5890d": "Sign in to agents",
-  "969c6dfdfacd5f51": "Needs attention",
   "27466aeeff56956a": [["environment"], "을(를) 업데이트할까요?"],
   "c3e3275eb18a9258": [
     ["product"],
@@ -8978,6 +9049,7 @@
     "에서 관리"
   ],
   "d3284a7eb4a66f1b": "환경의 머신에서 이 제공자를 업데이트하세요.",
+  "747940238c2fc286": "Robo 계정 및 호스트",
   "8a8ff278f0e01f14": "클라우드 환경 새로 고침",
   "0dba4d3b48f689c8": "대기열",
   "956651298f452ba0": "메시지가 대기했다가 현재 턴이 끝난 뒤 실행됩니다.",
@@ -9151,9 +9223,51 @@
     ["environment"],
     "의 제공자를 볼 수 있지만 설정을 변경할 수는 없습니다."
   ],
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
   "7b09352f3267f212": "Subscriptions",
   "0a9da88de55937b9": "API keys",
+  "4e63c966644749b4": [
+    "한 번만 로그인하세요. RoboCode가 ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "내 호스트",
+        "other": ["모든 호스트 ", ["count"], "개"]
+      }
+    ],
+    "와 공유합니다."
+  ],
+  "0e81d63da3b2f3fa": ["호스트 ", ["count"], "개 중 ", ["signedIn"], "개와 공유됨."],
+  "b91a302de743939b": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "내 호스트",
+        "other": ["호스트 ", ["count"], "개"]
+      }
+    ],
+    "와 공유됨."
+  ],
+  "058d0a123c0b1da8": "이 에이전트는 호스트마다 로그인을 따로 유지합니다. 아래에서 각 호스트에 로그인하세요.",
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "9aabce176577c41e": [
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "다른 호스트",
+        "other": ["나머지 호스트 ", ["remaining"], "개"]
+      }
+    ],
+    "와 공유"
+  ],
+  "c4656fded679d0ac": [
+    "첫 번째 계정과 함께 두 번째 ",
+    ["provider"],
+    " 계정을 사용합니다. 계정을 둘 호스트를 선택하세요."
+  ],
+  "e9e160f51c99f025": "추가 계정",
   "caa7d94f4b91f896": "제공자 로그인을 업데이트할 수 없습니다.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "로그인 방법 찾는 중…",
@@ -9164,6 +9278,7 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "앱 내 로그인을 지원하지 않습니다. 제공자 문서에 따라 설정을 완료하세요.",
   "e127a4080352792f": "모델을 불러오려면 연결",
+  "2da10feda785e931": "로그인하지 않음",
   "4a5edce8eacf5f5a": "불완전한 연결 제거",
   "5f8eaa146e285169": "로그아웃할까요?",
   "8f1fce0f4909c836": [
@@ -9210,6 +9325,7 @@
   "b35682794f0edef1": "연결",
   "a2e7c3bdcb180f43": ["‘", ["query"], "’에 해당하는 설정이 없습니다."],
   "3a062e698b951ddc": "사용할 수 없는 프로젝트",
+  "ee4d104c54e60bd3": "에이전트",
   "6eefc4a4a2fea182": "코드",
   "3da73251e71a30f9": "보관",
   "e0aa6fd386bfdbbc": "실행할 때마다 새 스레드",
@@ -9558,6 +9674,10 @@
   "bd1801b4c1402c9f": "자동 정리 기본값이 서로 다릅니다",
   "a39859173ceced06": "작업 중이거나 모니터링 중인 스레드를 작업 중 섹션으로 접어 둡니다. 응답이 필요해지면 목록 맨 위로 다시 올라옵니다. 켜져 있는 동안 활성 스레드는 시간순으로 정렬되며 이동할 수 없습니다.",
   "3a260203f2c67208": "보고서는 T3 팀에 전송됩니다. 요청한 보고서는 최근 턴의 개요와 함께 먼저 카드로 표시됩니다. 보고서와 관련된 턴의 메시지 본문을 추가하려면 카드에서 '대화 포함'을 켜세요.",
+  "1f8486f9b5a75976": "사용량 접근 설정을 저장할 수 없습니다",
+  "1840a3aa1d438dd9": "사용량",
+  "ed92c4fcb515e71f": "T3 Code는 토큰과 비용을 차트로 표시하기 위해 호스트에 있는 이 에이전트의 세션 기록을 읽습니다.",
+  "a7f5f2ee808668f3": [["agent"], " 사용량 표시"],
   "dd96626316161779": [["model"], "을(를) 다운로드할까요?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -9839,6 +9959,9 @@
   "fcb54082db0cc3b1": "개인정보",
   "d6707b91ee1c9dbe": "약관",
   "580025218a9dbc7d": "오픈 소스 라이선스",
+  "3c030f8616bb13ba": "로그인을 공유할 수 없습니다",
+  "bd2264b53acbf028": "로그인이 호스트 한 곳에서만 완료되었습니다. 다시 공유해 보세요.",
+  "5c0bb05e28929f67": "로그인이 완료되지 않았습니다.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "설정을 저장할 수 없습니다",
   "ccebb91c05069165": "공유된 콘텐츠를 가져올 수 없습니다.",
@@ -10192,6 +10315,7 @@
   "08ace06c89b1257e": "로그인 완료",
   "8aecbd38f1facf71": "브라우저에서 액세스를 승인하세요. 그러면 로드되지 않을 수 있는 페이지가 열립니다. 그 페이지의 주소를 복사해 여기에 붙여넣으세요.",
   "84b2622c626d0b01": "서브에이전트 작업",
+  "91d4bb5c268624f3": "새로 고침",
   "4740c38b2edd194d": "읽기 전용입니다. 이 서브에이전트는 메시지를 받을 수 없습니다.",
   "5a0125dd9241cdec": "불러오는 중…",
   "292cccd1075abd6e": "제공자에 이 호출이 시작한 서브에이전트 기록이 없습니다.",
@@ -11282,13 +11406,6 @@
     },
     ". 연결한 계정으로 ChatGPT를 여세요."
   ],
-  "1f8486f9b5a75976": "사용량 접근 설정을 저장할 수 없습니다",
-  "411d9136c9e0dae3": "에이전트 사용량을 표시할까요?",
-  "b8621dc367f22530": "T3 Code는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
-  "16d1331d666983ae": "웹 또는 데스크톱의 설정 → 제공자에서 에이전트별로 변경할 수 있습니다.",
-  "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
-  "a4620bf76d66be52": "허용",
-  "25c7d7571a5d3ccf": "허용 안 함",
   "b00acc791a8e0a29": "예상보다 빠름",
   "552e139c0166cffe": "예상대로",
   "e9a32d3bc6c4b17d": "예상보다 느림",
@@ -11466,6 +11583,11 @@
   "68fe54fc4a6d82fb": "시간별 처리 토큰",
   "49d64133cd934a93": "일별 비용",
   "0c581a229e4b9f18": "일별 처리 토큰",
+  "5136e7d7d517dcf1": [["agents"], "의 사용량이 꺼져 있습니다."],
+  "a47fdaff013a543b": "설정에서 켜기",
+  "585305b08eec41e2": "표시할 사용량이 없습니다",
+  "be9a91f190e3c5a8": "에이전트의 사용량을 켜면 토큰과 비용을 볼 수 있습니다.",
+  "3405455954d6cdc8": "에이전트 설정 열기",
   "7b93ae1a94cbf801": "원시 토큰 비용",
   "1970dd579f8318a4": "처리된 토큰",
   "5adf08393a398d50": "* 전체 API 요율로 청구되는 경우",

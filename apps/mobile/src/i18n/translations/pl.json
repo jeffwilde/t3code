@@ -153,7 +153,6 @@
   "02fea31fef65eab2": "Set up a usage route",
   "d7f0e0d216b6a744": "Share a sign-in",
   "b8d289361ee8124b": "Replace a shared sign-in",
-  "ccdb9f653fa14a6c": "Sign in on each host",
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
@@ -3487,6 +3486,91 @@
   "65dacd78e64ee408": "Ta przeglądarka nie potrafi dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
   "d3136d981487784d": "Twój DNS lub firewall może blokować T3 Connect. Spróbuj innej sieci, np. innego Wi-Fi lub danych komórkowych.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
+  "0c4df6be72f9acb0": [["agent"], ": brak zalogowania na ", ["host"]],
+  "549e79da26f4c3c0": [
+    ["agent"],
+    ": brak zalogowania na ",
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " hostach"],
+        "many": [["count"], " hostach"],
+        "one": [["count"], " hoście"],
+        "other": [["count"], " hosta"]
+      }
+    ]
+  ],
+  "4675ea48f3ef1e22": [["agent"], " ma osobne logowanie na każdym hoście."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
+  "8ee2e862425d3ee4": [["agent"], ": brak zalogowania"],
+  "17e4e943c7187d7c": ["Na ", ["hosts"]],
+  "ef6e6205d9c73535": "Zaloguj się",
+  "d2ce5c7fd47361ab": [["hosts"], ". Zalogowano na ", ["signedIn"], "."],
+  "19c060a306b92037": "Udostępnij logowanie",
+  "b7b9ee4d3b50973d": [
+    ["agent"],
+    ": brak instalacji na ",
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " hostach"],
+        "many": [["count"], " hostach"],
+        "one": [["count"], " hoście"],
+        "other": [["count"], " hosta"]
+      }
+    ]
+  ],
+  "6c3ea6c46cc97f71": "Zainstaluj",
+  "2f1366836ef31a07": ["Wersje ", ["agent"], " różnią się między hostami"],
+  "e7c78e2098617412": [
+    ["host"],
+    " ma ",
+    ["version"],
+    "; pozostałe mają ",
+    ["others"],
+    ". Najnowsza to ",
+    ["latest"],
+    "."
+  ],
+  "a410892717904d60": ["Najnowsza to ", ["latest"], "."],
+  "4b615738deb70c94": "Zaktualizuj wszystkie",
+  "823a371945938530": ["Dostępna aktualizacja ", ["agent"]],
+  "1d95ef7f64a49ad3": [
+    ["installed"],
+    " → ",
+    ["latest"],
+    " na ",
+    [
+      "count",
+      "plural",
+      {
+        "few": ["wszystkich ", ["count"], " hostach"],
+        "many": ["wszystkich ", ["count"], " hostach"],
+        "one": [["count"], " hoście"],
+        "other": ["wszystkich ", ["count"], " hosta"]
+      }
+    ]
+  ],
+  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " na ", ["hosts"]],
+  "9abdec496604c0f4": "Zaktualizuj",
+  "73bce2c23be4f254": [["agent"], " na ", ["host"], ": wersja jest zbyt stara, by działać"],
+  "a0b5f1b8733ea939": [
+    ["agent"],
+    ": wersja jest zbyt stara, by działać na ",
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " hostach"],
+        "many": [["count"], " hostach"],
+        "one": [["count"], " hoście"],
+        "other": [["count"], " hosta"]
+      }
+    ]
+  ],
+  "97a245c73b43208f": ["Zainstalowano ", ["installed"], ". Wymagana ", ["needs"], " lub nowsza."],
   "94bf1f38fc8b649e": [["host"], " nie potwierdził wiadomości w ciągu 60 sekund."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -8076,8 +8160,8 @@
   "f7b7925a1f069786": "Spróbuj ponownie przed opuszczeniem tego ekranu.",
   "126e9cbfa92cec84": "Wybieraj środowiska, którym ufasz, aby udostępniać dane PR i korzystać z dostępu do kontroli wersji drugiej strony. Włącz oba środowiska. Dotyczy to tylko tego klienta.",
   "d2c60c72dce56502": "Zaloguj się",
-  "3091c49599294498": "Fix",
-  "947d610799142ba5": "An agent on the host makes the change.",
+  "8efac3406fb5d631": "Poproś agenta o naprawę",
+  "88520f583bd9918c": "Ukryj szczegóły",
   "97ed055d2ecca1c8": [["browser"], " na ", ["os"]],
   "a9e030bdffdd83ec": "Nowe urządzenie",
   "c67b083a9ea9c9d8": "Zatwierdzić to urządzenie?",
@@ -10454,21 +10538,32 @@
   "ebecc712208e02ad": [["address"], " · znaleziono automatycznie"],
   "369d06ab8037283f": "Dotyczy trasy oznaczonej W użyciu. Inne trasy mogą mieć inne uprawnienia i nie zostały sprawdzone.",
   "c01bebf4f1e1c3cd": "Sign out of Robo?",
-  "9de5a16b21f36740": "This removes the Robo account from this device. Saved hosts and conversations stay.",
+  "144bc18ca0dd35d7": "Konto Robo zostanie usunięte z tego urządzenia. Twoje hosty i rozmowy pozostaną.",
   "505a2a9deaa8fa0e": "Wyloguj się",
   "923433741e1c10a2": "Connected",
-  "81637e5d81ca080e": "Connecting",
+  "2972f2817ea47c52": "Łączenie…",
   "6bcf6692e0565d08": "Waiting for the host",
-  "3c0e2ef798d5001f": "Offline. This device will retry.",
+  "8f265ed40356add2": "Offline. Ponawianie.",
   "a41805151a6b0023": "Could not connect",
-  "62c9d6db6c1fa562": "Fleet account",
+  "edfb6210bf136d93": "Konto Robo",
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
-  "f2bfcfb066a792c6": "Robo account. Tap to sign out.",
-  "ab97631840defdb0": "Connects this device to every host in your fleet.",
+  "31b88ef5939ea4a2": "Opcje konta Robo",
+  "e5e50e2a05f24cde": "Wyszukuje Twoje hosty i łączy się z nimi wszystkimi.",
   "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
-  "ad404e9f9ee9c681": "The fleet directory did not answer, so this list is the installation's pinned hosts.",
-  "a3a4dfdb1f7aabb0": "Some hosts did not connect. Saved connections on this device are unchanged.",
-  "e9ef7c30d171f515": "Reconnect hosts",
+  "8d4d8703385830cb": "Hosty",
+  "a86d90a58468e910": "Nie udało się połączyć z katalogiem Robo. Wyświetlane są hosty, które to urządzenie już zna.",
+  "4a1e2623ff0716fb": [["state"], " · Inna wersja niż na pozostałych hostach"],
+  "02d7f14b3412ad09": "Zainstaluj RoboCode na innym komputerze i dodaj go tutaj.",
+  "969c6dfdfacd5f51": "Needs attention",
+  "ad5d7d2d843d64e5": ["Najnowsza ", ["version"]],
+  "eb11d444e2854f6e": ["Usunąć ", ["host"], "?"],
+  "b0a6e8d5ed1173ba": [
+    "Twoje pozostałe hosty przestaną ufać ",
+    ["host"],
+    ". Przekazane mu logowania będą tam działać, dopóki nie zalogujesz się ponownie."
+  ],
+  "8067df33df8d5fd4": "Ten host koordynuje pozostałe i nie można go tutaj usunąć.",
+  "bf83febf04eaa9a3": "Usuń host",
   "4ad050ee03e9a185": "Not approved",
   "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
   "ff3fa0ff9028819e": "Could not start the change",
@@ -10477,24 +10572,9 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
-  "9b42d71847d756c8": ["Remove ", ["host"], " from the fleet?"],
-  "40552d4684c6d3df": "The other hosts stop trusting it, and credentials it held are marked exposed.",
-  "2da10feda785e931": "Nie zalogowano",
-  "aac13e88a6b87131": "Fleet",
-  "82dd45bfc6541906": ["Version ", ["version"], ["route"]],
-  "57c47a2fb1d40322": "Has not reported yet",
-  "dbb2c1f251c81aa0": ["Remove ", ["host"]],
-  "610f00a5501e1d4e": "The installation sets up the new host.",
-  "91d4bb5c268624f3": "Odśwież",
-  "ee4d104c54e60bd3": "Agenci",
-  "f72852b42b977ac7": "Sign in on every host",
-  "6acd5055561fc1c8": "One sign-in, shared with the hosts where the provider allows it.",
-  "bc87d92009f5890d": "Sign in to agents",
-  "969c6dfdfacd5f51": "Needs attention",
   "27466aeeff56956a": ["Zaktualizować ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Instaluje ",
@@ -10614,6 +10694,7 @@
     }
   ],
   "d3284a7eb4a66f1b": "Zaktualizuj tego dostawcę na maszynie środowiska.",
+  "747940238c2fc286": "Konto Robo i hosty",
   "8a8ff278f0e01f14": "Odśwież środowiska chmurowe",
   "0dba4d3b48f689c8": "Kolejka",
   "956651298f452ba0": "Twoja wiadomość czeka i zostanie uruchomiona po zakończeniu bieżącej tury.",
@@ -10799,9 +10880,61 @@
     ["environment"],
     ", ale nie może zmieniać ich ustawień."
   ],
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
   "7b09352f3267f212": "Subscriptions",
   "0a9da88de55937b9": "API keys",
+  "4e63c966644749b4": [
+    "Zaloguj się raz. RoboCode udostępni logowanie ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Twojemu hostowi",
+        "few": ["wszystkim ", ["count"], " hostom"],
+        "many": ["wszystkim ", ["count"], " hostom"],
+        "one": ["wszystkim ", ["count"], " hostom"],
+        "other": ["wszystkim ", ["count"], " hosta"]
+      }
+    ],
+    "."
+  ],
+  "0e81d63da3b2f3fa": ["Udostępniono hostom: ", ["signedIn"], " z ", ["count"], "."],
+  "b91a302de743939b": [
+    "Udostępniono ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Twojemu hostowi",
+        "few": [["count"], " hostom"],
+        "many": [["count"], " hostom"],
+        "one": [["count"], " hostowi"],
+        "other": [["count"], " hosta"]
+      }
+    ],
+    "."
+  ],
+  "058d0a123c0b1da8": "Ten agent ma osobne logowanie na każdym hoście. Zaloguj się na każdym hoście poniżej.",
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "9aabce176577c41e": [
+    "Udostępnij ",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "drugiemu hostowi",
+        "few": ["pozostałym ", ["remaining"], " hostom"],
+        "many": ["pozostałym ", ["remaining"], " hostom"],
+        "one": ["pozostałym ", ["remaining"], " hostom"],
+        "other": ["pozostałym ", ["remaining"], " hosta"]
+      }
+    ]
+  ],
+  "c4656fded679d0ac": [
+    "Użyj drugiego konta ",
+    ["provider"],
+    " obok pierwszego. Wybierz host, na którym będzie działać."
+  ],
+  "e9e160f51c99f025": "Więcej kont",
   "caa7d94f4b91f896": "Nie udało się zaktualizować logowania dostawcy.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Wykrywanie metod logowania…",
@@ -10812,6 +10945,7 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "Brak obsługi logowania w aplikacji. Skorzystaj z dokumentacji dostawcy, aby dokończyć konfigurację.",
   "e127a4080352792f": "Połącz, aby wczytać modele",
+  "2da10feda785e931": "Nie zalogowano",
   "4a5edce8eacf5f5a": "Usuń niekompletne połączenie",
   "5f8eaa146e285169": "Wylogować się?",
   "8f1fce0f4909c836": [
@@ -10859,6 +10993,7 @@
   "b35682794f0edef1": "Połączenia",
   "a2e7c3bdcb180f43": ["Żadne ustawienia nie pasują do “", ["query"], "”."],
   "3a062e698b951ddc": "Niedostępny projekt",
+  "ee4d104c54e60bd3": "Agenci",
   "6eefc4a4a2fea182": "Kod",
   "3da73251e71a30f9": "Archiwum",
   "e0aa6fd386bfdbbc": "Nowy wątek przy każdym uruchomieniu",
@@ -11209,6 +11344,10 @@
   "bd1801b4c1402c9f": "Domyślne automatyczne dokańczanie różni się",
   "a39859173ceced06": "Składaj wątki robocze i monitorujące do Sekcji roboczej. Wracają na górę listy, gdy Cię potrzebują. Gdy to jest włączone, aktywne wątki są uporządkowane według czasu i nie można ich przenosić.",
   "3a260203f2c67208": "Raporty trafiają do zespołu T3. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
+  "1f8486f9b5a75976": "Nie udało się zapisać dostępu do użycia",
+  "1840a3aa1d438dd9": "Użycie",
+  "ed92c4fcb515e71f": "T3 Code odczytuje historię sesji tego agenta na Twoich hostach, aby pokazać wykresy tokenów i kosztów.",
+  "a7f5f2ee808668f3": ["Pokaż użycie dla ", ["agent"]],
   "dd96626316161779": ["Pobrać ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -11515,6 +11654,9 @@
   "fcb54082db0cc3b1": "prywatność",
   "d6707b91ee1c9dbe": "warunki",
   "580025218a9dbc7d": "licencje open source",
+  "3c030f8616bb13ba": "Nie udało się udostępnić logowania",
+  "bd2264b53acbf028": "Logowanie zakończyło się tylko na jednym hoście. Spróbuj udostępnić je ponownie.",
+  "5c0bb05e28929f67": "Logowanie nie zostało zakończone.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Nie udało się zapisać ustawień",
   "ccebb91c05069165": "Nie udało się zaimportować udostępnionej treści.",
@@ -11879,6 +12021,7 @@
   "08ace06c89b1257e": "Dokończ logowanie",
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
   "84b2622c626d0b01": "Praca subagenta",
+  "91d4bb5c268624f3": "Odśwież",
   "4740c38b2edd194d": "Tylko do odczytu. Te subagenty nie mogą odbierać wiadomości.",
   "5a0125dd9241cdec": "Ładowanie…",
   "292cccd1075abd6e": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
@@ -13051,13 +13194,6 @@
     },
     ". Otwórz ChatGPT na połączonym koncie."
   ],
-  "1f8486f9b5a75976": "Nie udało się zapisać dostępu do użycia",
-  "411d9136c9e0dae3": "Pokazać użycie agentów?",
-  "b8621dc367f22530": "T3 Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
-  "16d1331d666983ae": "Możesz to zmienić dla każdego agenta w wersji webowej lub desktopowej: Ustawienia → Dostawcy.",
-  "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
-  "a4620bf76d66be52": "Zezwól",
-  "25c7d7571a5d3ccf": "Nie zezwalaj",
   "b00acc791a8e0a29": "Powyżej tempa",
   "552e139c0166cffe": "W tempie",
   "e9a32d3bc6c4b17d": "Poniżej tempa",
@@ -13249,6 +13385,11 @@
   "68fe54fc4a6d82fb": "Przetworzone tokeny godzinne",
   "49d64133cd934a93": "Koszt dzienny",
   "0c581a229e4b9f18": "Przetworzone tokeny dzienne",
+  "5136e7d7d517dcf1": ["Śledzenie użycia jest wyłączone dla ", ["agents"], "."],
+  "a47fdaff013a543b": "Włącz w Ustawieniach",
+  "585305b08eec41e2": "Brak danych o użyciu",
+  "be9a91f190e3c5a8": "Włącz śledzenie użycia dla agenta, aby zobaczyć jego tokeny i koszty.",
+  "3405455954d6cdc8": "Otwórz ustawienia agenta",
   "7b93ae1a94cbf801": "Koszt surowych tokenów",
   "1970dd579f8318a4": "Przetworzone tokeny",
   "5adf08393a398d50": "* przy rozliczaniu w pełnej stawce API",

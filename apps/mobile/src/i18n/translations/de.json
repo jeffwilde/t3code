@@ -153,7 +153,6 @@
   "02fea31fef65eab2": "Set up a usage route",
   "d7f0e0d216b6a744": "Share a sign-in",
   "b8d289361ee8124b": "Replace a shared sign-in",
-  "ccdb9f653fa14a6c": "Sign in on each host",
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
@@ -2920,6 +2919,91 @@
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
+  "0c4df6be72f9acb0": [["agent"], " ist auf ", ["host"], " nicht angemeldet"],
+  "549e79da26f4c3c0": [
+    ["agent"],
+    " ist auf ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Host"],
+        "other": [["count"], " Hosts"]
+      }
+    ],
+    " nicht angemeldet"
+  ],
+  "4675ea48f3ef1e22": [["agent"], " hat auf jedem Host eine eigene Anmeldung."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
+  "8ee2e862425d3ee4": [["agent"], " ist nicht angemeldet"],
+  "17e4e943c7187d7c": ["Auf ", ["hosts"]],
+  "ef6e6205d9c73535": "Anmelden",
+  "d2ce5c7fd47361ab": [["hosts"], ". Angemeldet auf ", ["signedIn"], "."],
+  "19c060a306b92037": "Anmeldung teilen",
+  "b7b9ee4d3b50973d": [
+    ["agent"],
+    " ist auf ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Host"],
+        "other": [["count"], " Hosts"]
+      }
+    ],
+    " nicht installiert"
+  ],
+  "6c3ea6c46cc97f71": "Installieren",
+  "2f1366836ef31a07": ["Die Versionen von ", ["agent"], " unterscheiden sich zwischen den Hosts"],
+  "e7c78e2098617412": [
+    ["host"],
+    " hat ",
+    ["version"],
+    ", die anderen haben ",
+    ["others"],
+    ". Neueste Version: ",
+    ["latest"],
+    "."
+  ],
+  "a410892717904d60": ["Neueste Version: ", ["latest"], "."],
+  "4b615738deb70c94": "Alle aktualisieren",
+  "823a371945938530": ["Update für ", ["agent"], " verfügbar"],
+  "1d95ef7f64a49ad3": [
+    ["installed"],
+    " → ",
+    ["latest"],
+    " auf ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Host"],
+        "other": ["allen ", ["count"], " Hosts"]
+      }
+    ]
+  ],
+  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " auf ", ["hosts"]],
+  "9abdec496604c0f4": "Aktualisieren",
+  "73bce2c23be4f254": [
+    ["agent"],
+    " auf ",
+    ["host"],
+    " ist zu alt und kann nicht ausgeführt werden"
+  ],
+  "a0b5f1b8733ea939": [
+    ["agent"],
+    " ist auf ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Host"],
+        "other": [["count"], " Hosts"]
+      }
+    ],
+    " zu alt und kann nicht ausgeführt werden"
+  ],
+  "97a245c73b43208f": ["Installiert: ", ["installed"], ". Benötigt ", ["needs"], " oder neuer."],
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
@@ -7286,8 +7370,8 @@
   "f7b7925a1f069786": "Versuch es erneut, bevor du diese Ansicht verlässt.",
   "126e9cbfa92cec84": "Wähle Umgebungen, denen du vertraust, um PR-Daten zu teilen und den Versionskontrollzugriff der jeweils anderen zu nutzen. Aktiviere es in beiden Umgebungen. Gilt nur für diesen Client.",
   "d2c60c72dce56502": "Anmelden",
-  "3091c49599294498": "Fix",
-  "947d610799142ba5": "An agent on the host makes the change.",
+  "8efac3406fb5d631": "Von einem Agenten beheben lassen",
+  "88520f583bd9918c": "Details ausblenden",
   "97ed055d2ecca1c8": [["browser"], " unter ", ["os"]],
   "a9e030bdffdd83ec": "Ein neues Gerät",
   "c67b083a9ea9c9d8": "Dieses Gerät genehmigen?",
@@ -9502,21 +9586,32 @@
   "ebecc712208e02ad": [["address"], " · automatisch gefunden"],
   "369d06ab8037283f": "Gilt für die als „In Verwendung“ markierte Route. Andere Routen können andere Berechtigungen haben und wurden nicht geprüft.",
   "c01bebf4f1e1c3cd": "Sign out of Robo?",
-  "9de5a16b21f36740": "This removes the Robo account from this device. Saved hosts and conversations stay.",
+  "144bc18ca0dd35d7": "Dadurch wird das Robo-Konto von diesem Gerät entfernt. Deine Hosts und Unterhaltungen bleiben erhalten.",
   "505a2a9deaa8fa0e": "Abmelden",
   "923433741e1c10a2": "Connected",
-  "81637e5d81ca080e": "Connecting",
+  "2972f2817ea47c52": "Verbindung wird hergestellt…",
   "6bcf6692e0565d08": "Waiting for the host",
-  "3c0e2ef798d5001f": "Offline. This device will retry.",
+  "8f265ed40356add2": "Offline. Neuer Versuch läuft.",
   "a41805151a6b0023": "Could not connect",
-  "62c9d6db6c1fa562": "Fleet account",
+  "edfb6210bf136d93": "Robo-Konto",
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
-  "f2bfcfb066a792c6": "Robo account. Tap to sign out.",
-  "ab97631840defdb0": "Connects this device to every host in your fleet.",
+  "31b88ef5939ea4a2": "Optionen für das Robo-Konto",
+  "e5e50e2a05f24cde": "Findet deine Hosts und verbindet sich mit allen.",
   "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
-  "ad404e9f9ee9c681": "The fleet directory did not answer, so this list is the installation's pinned hosts.",
-  "a3a4dfdb1f7aabb0": "Some hosts did not connect. Saved connections on this device are unchanged.",
-  "e9ef7c30d171f515": "Reconnect hosts",
+  "8d4d8703385830cb": "Hosts",
+  "a86d90a58468e910": "Das Robo-Verzeichnis war nicht erreichbar. Es werden die Hosts angezeigt, die dieses Gerät bereits kennt.",
+  "4a1e2623ff0716fb": [["state"], " · Andere Version als die übrigen Hosts"],
+  "02d7f14b3412ad09": "Installiere RoboCode auf einem anderen Rechner und füge ihn hier hinzu.",
+  "969c6dfdfacd5f51": "Needs attention",
+  "ad5d7d2d843d64e5": ["Neueste Version ", ["version"]],
+  "eb11d444e2854f6e": [["host"], " entfernen?"],
+  "b0a6e8d5ed1173ba": [
+    "Deine anderen Hosts vertrauen ",
+    ["host"],
+    " nicht mehr. Anmeldungen, die er erhalten hat, funktionieren dort weiter, bis du dich erneut anmeldest."
+  ],
+  "8067df33df8d5fd4": "Dieser Host koordiniert die anderen und kann hier nicht entfernt werden.",
+  "bf83febf04eaa9a3": "Host entfernen",
   "4ad050ee03e9a185": "Not approved",
   "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
   "ff3fa0ff9028819e": "Could not start the change",
@@ -9525,24 +9620,9 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
-  "9b42d71847d756c8": ["Remove ", ["host"], " from the fleet?"],
-  "40552d4684c6d3df": "The other hosts stop trusting it, and credentials it held are marked exposed.",
-  "2da10feda785e931": "Nicht angemeldet",
-  "aac13e88a6b87131": "Fleet",
-  "82dd45bfc6541906": ["Version ", ["version"], ["route"]],
-  "57c47a2fb1d40322": "Has not reported yet",
-  "dbb2c1f251c81aa0": ["Remove ", ["host"]],
-  "610f00a5501e1d4e": "The installation sets up the new host.",
-  "91d4bb5c268624f3": "Aktualisieren",
-  "ee4d104c54e60bd3": "Agenten",
-  "f72852b42b977ac7": "Sign in on every host",
-  "6acd5055561fc1c8": "One sign-in, shared with the hosts where the provider allows it.",
-  "bc87d92009f5890d": "Sign in to agents",
-  "969c6dfdfacd5f51": "Needs attention",
   "27466aeeff56956a": [["environment"], " aktualisieren?"],
   "c3e3275eb18a9258": [
     ["product"],
@@ -9663,6 +9743,7 @@
     }
   ],
   "d3284a7eb4a66f1b": "Aktualisiere diesen Anbieter auf dem Rechner der Umgebung.",
+  "747940238c2fc286": "Robo-Konto & Hosts",
   "8a8ff278f0e01f14": "Cloud-Umgebungen aktualisieren",
   "0dba4d3b48f689c8": "Einreihen",
   "956651298f452ba0": "Deine Nachricht wartet und wird nach der aktuellen Runde ausgeführt.",
@@ -9846,9 +9927,53 @@
     ["environment"],
     " anzeigen, aber ihre Einstellungen nicht ändern."
   ],
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
   "7b09352f3267f212": "Subscriptions",
   "0a9da88de55937b9": "API keys",
+  "4e63c966644749b4": [
+    "Melde dich einmal an. RoboCode teilt die Anmeldung mit ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "deinem Host",
+        "other": ["allen ", ["count"], " Hosts"]
+      }
+    ],
+    "."
+  ],
+  "0e81d63da3b2f3fa": ["Geteilt mit ", ["signedIn"], " von ", ["count"], " Hosts."],
+  "b91a302de743939b": [
+    "Geteilt mit ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "deinem Host",
+        "other": [["count"], " Hosts"]
+      }
+    ],
+    "."
+  ],
+  "058d0a123c0b1da8": "Dieser Agent hat auf jedem Host eine eigene Anmeldung. Melde dich unten auf jedem Host an.",
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "9aabce176577c41e": [
+    "Mit ",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "dem anderen Host",
+        "other": ["den anderen ", ["remaining"], " Hosts"]
+      }
+    ],
+    " teilen"
+  ],
+  "c4656fded679d0ac": [
+    "Nutze ein zweites ",
+    ["provider"],
+    "-Konto neben dem ersten. Wähle den Host, auf dem es liegt."
+  ],
+  "e9e160f51c99f025": "Weitere Konten",
   "caa7d94f4b91f896": "Anbieter-Anmeldung konnte nicht aktualisiert werden.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Anmeldemethoden werden ermittelt…",
@@ -9859,6 +9984,7 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "Keine In-App-Anmeldung angeboten. Folge der Dokumentation des Anbieters, um die Einrichtung abzuschließen.",
   "e127a4080352792f": "Verbinden, um Modelle zu laden",
+  "2da10feda785e931": "Nicht angemeldet",
   "4a5edce8eacf5f5a": "Unvollständige Verbindung entfernen",
   "5f8eaa146e285169": "Abmelden?",
   "8f1fce0f4909c836": [
@@ -9906,6 +10032,7 @@
   "b35682794f0edef1": "Verbindungen",
   "a2e7c3bdcb180f43": ["Keine Einstellungen für „", ["query"], "“ gefunden."],
   "3a062e698b951ddc": "Projekt nicht verfügbar",
+  "ee4d104c54e60bd3": "Agenten",
   "6eefc4a4a2fea182": "Code",
   "3da73251e71a30f9": "Archivieren",
   "e0aa6fd386bfdbbc": "Neuer Thread bei jeder Ausführung",
@@ -10259,6 +10386,10 @@
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
   "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
   "3a260203f2c67208": "Berichte gehen an das T3-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
+  "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
+  "1840a3aa1d438dd9": "Nutzung",
+  "ed92c4fcb515e71f": "T3 Code liest den Sitzungsverlauf dieses Agenten auf deinen Hosts, um Tokens und Kosten darzustellen.",
+  "a7f5f2ee808668f3": ["Nutzung für ", ["agent"], " anzeigen"],
   "dd96626316161779": [["model"], " herunterladen?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -10556,6 +10687,9 @@
   "fcb54082db0cc3b1": "datenschutz",
   "d6707b91ee1c9dbe": "nutzungsbedingungen",
   "580025218a9dbc7d": "open-source-lizenzen",
+  "3c030f8616bb13ba": "Die Anmeldung konnte nicht geteilt werden",
+  "bd2264b53acbf028": "Die Anmeldung wurde nur auf einem Host abgeschlossen. Versuche erneut, sie zu teilen.",
+  "5c0bb05e28929f67": "Die Anmeldung wurde nicht abgeschlossen.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Einstellungen konnten nicht gespeichert werden",
   "ccebb91c05069165": "Geteilte Inhalte konnten nicht importiert werden.",
@@ -10922,6 +11056,7 @@
   "08ace06c89b1257e": "Anmeldung abschließen",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "84b2622c626d0b01": "Arbeit der Subagenten",
+  "91d4bb5c268624f3": "Aktualisieren",
   "4740c38b2edd194d": "Nur lesen. Diese Subagenten können keine Nachrichten annehmen.",
   "5a0125dd9241cdec": "Wird geladen…",
   "292cccd1075abd6e": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
@@ -12068,13 +12203,6 @@
     },
     ". Öffne ChatGPT mit dem verbundenen Konto."
   ],
-  "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
-  "411d9136c9e0dae3": "Agenten-Nutzung anzeigen?",
-  "b8621dc367f22530": "T3 Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
-  "16d1331d666983ae": "Du kannst das für jeden Agenten in den Web- oder Desktop-Einstellungen unter Anbieter ändern.",
-  "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
-  "a4620bf76d66be52": "Erlauben",
-  "25c7d7571a5d3ccf": "Nicht erlauben",
   "b00acc791a8e0a29": "Über dem Tempo",
   "552e139c0166cffe": "Im Tempo",
   "e9a32d3bc6c4b17d": "Unter dem Tempo",
@@ -12254,6 +12382,11 @@
   "68fe54fc4a6d82fb": "Verarbeitete Tokens pro Stunde",
   "49d64133cd934a93": "Kosten pro Tag",
   "0c581a229e4b9f18": "Verarbeitete Tokens pro Tag",
+  "5136e7d7d517dcf1": ["Die Nutzung ist für ", ["agents"], " deaktiviert."],
+  "a47fdaff013a543b": "In den Einstellungen aktivieren",
+  "585305b08eec41e2": "Keine Nutzung vorhanden",
+  "be9a91f190e3c5a8": "Aktiviere die Nutzung für einen Agenten, um seine Tokens und Kosten zu sehen.",
+  "3405455954d6cdc8": "Agenteneinstellungen öffnen",
   "7b93ae1a94cbf801": "Rohe Token-Kosten",
   "1970dd579f8318a4": "Verarbeitete Tokens",
   "5adf08393a398d50": "* bei Abrechnung zum vollen API-Preis",

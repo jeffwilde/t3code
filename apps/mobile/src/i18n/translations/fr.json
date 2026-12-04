@@ -153,7 +153,6 @@
   "02fea31fef65eab2": "Set up a usage route",
   "d7f0e0d216b6a744": "Share a sign-in",
   "b8d289361ee8124b": "Replace a shared sign-in",
-  "ccdb9f653fa14a6c": "Sign in on each host",
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
@@ -2915,6 +2914,89 @@
   "65dacd78e64ee408": "Ce navigateur ne peut pas décoder le flux de cet appareil (WebCodecs indisponible).",
   "d3136d981487784d": "Votre DNS ou votre pare-feu bloque peut-être T3 Connect. Essayez un autre réseau, comme un autre Wi-Fi ou les données mobiles.",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
+  "0c4df6be72f9acb0": [["agent"], " n’est pas connecté sur ", ["host"]],
+  "549e79da26f4c3c0": [
+    ["agent"],
+    " n’est pas connecté sur ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hôte"],
+        "other": [["count"], " hôtes"]
+      }
+    ]
+  ],
+  "4675ea48f3ef1e22": [["agent"], " conserve une connexion distincte sur chaque hôte."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
+  "8ee2e862425d3ee4": [["agent"], " n’est pas connecté"],
+  "17e4e943c7187d7c": ["Sur ", ["hosts"]],
+  "ef6e6205d9c73535": "Se connecter",
+  "d2ce5c7fd47361ab": [["hosts"], ". Connecté sur ", ["signedIn"], "."],
+  "19c060a306b92037": "Partager la connexion",
+  "b7b9ee4d3b50973d": [
+    ["agent"],
+    " n’est pas installé sur ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hôte"],
+        "other": [["count"], " hôtes"]
+      }
+    ]
+  ],
+  "6c3ea6c46cc97f71": "Installer",
+  "2f1366836ef31a07": ["Les versions de ", ["agent"], " diffèrent entre les hôtes"],
+  "e7c78e2098617412": [
+    ["host"],
+    " a ",
+    ["version"],
+    " ; les autres ont ",
+    ["others"],
+    ". La plus récente est ",
+    ["latest"],
+    "."
+  ],
+  "a410892717904d60": ["La plus récente est ", ["latest"], "."],
+  "4b615738deb70c94": "Tout mettre à jour",
+  "823a371945938530": ["Mise à jour de ", ["agent"], " disponible"],
+  "1d95ef7f64a49ad3": [
+    ["installed"],
+    " → ",
+    ["latest"],
+    " sur ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hôte"],
+        "other": ["les ", ["count"], " hôtes"]
+      }
+    ]
+  ],
+  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " sur ", ["hosts"]],
+  "9abdec496604c0f4": "Mettre à jour",
+  "73bce2c23be4f254": [["agent"], " sur ", ["host"], " est trop ancien pour fonctionner"],
+  "a0b5f1b8733ea939": [
+    ["agent"],
+    " est trop ancien pour fonctionner sur ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hôte"],
+        "other": [["count"], " hôtes"]
+      }
+    ]
+  ],
+  "97a245c73b43208f": [
+    "Version installée : ",
+    ["installed"],
+    ". Nécessite ",
+    ["needs"],
+    " ou plus récent."
+  ],
   "94bf1f38fc8b649e": [["host"], " n’a pas confirmé le message dans les 60 secondes."],
   "43f8b64a91308514": "URL Git",
   "6e7f53f8debf9323": "URL",
@@ -7265,8 +7347,8 @@
   "f7b7925a1f069786": "Réessayez avant de quitter cet écran.",
   "126e9cbfa92cec84": "Choisissez les environnements auxquels vous faites confiance pour partager les données des PR et utiliser l’accès à la gestion de versions des uns et des autres. Activez les deux environnements. Ne s’applique qu’à ce client.",
   "d2c60c72dce56502": "Se connecter",
-  "3091c49599294498": "Fix",
-  "947d610799142ba5": "An agent on the host makes the change.",
+  "8efac3406fb5d631": "Demander à un agent de corriger",
+  "88520f583bd9918c": "Masquer les détails",
   "97ed055d2ecca1c8": [["browser"], " sur ", ["os"]],
   "a9e030bdffdd83ec": "Un nouvel appareil",
   "c67b083a9ea9c9d8": "Approuver cet appareil ?",
@@ -9526,21 +9608,32 @@
   "ebecc712208e02ad": [["address"], " · trouvée automatiquement"],
   "369d06ab8037283f": "S’applique à la route marquée Utilisée. Les autres routes peuvent avoir des autorisations différentes et n’ont pas été vérifiées.",
   "c01bebf4f1e1c3cd": "Sign out of Robo?",
-  "9de5a16b21f36740": "This removes the Robo account from this device. Saved hosts and conversations stay.",
+  "144bc18ca0dd35d7": "Le compte Robo sera retiré de cet appareil. Vos hôtes et conversations sont conservés.",
   "505a2a9deaa8fa0e": "Se déconnecter",
   "923433741e1c10a2": "Connected",
-  "81637e5d81ca080e": "Connecting",
+  "2972f2817ea47c52": "Connexion…",
   "6bcf6692e0565d08": "Waiting for the host",
-  "3c0e2ef798d5001f": "Offline. This device will retry.",
+  "8f265ed40356add2": "Hors ligne. Nouvelle tentative.",
   "a41805151a6b0023": "Could not connect",
-  "62c9d6db6c1fa562": "Fleet account",
+  "edfb6210bf136d93": "Compte Robo",
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
-  "f2bfcfb066a792c6": "Robo account. Tap to sign out.",
-  "ab97631840defdb0": "Connects this device to every host in your fleet.",
+  "31b88ef5939ea4a2": "Options du compte Robo",
+  "e5e50e2a05f24cde": "Trouve vos hôtes et se connecte à chacun d’eux.",
   "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
-  "ad404e9f9ee9c681": "The fleet directory did not answer, so this list is the installation's pinned hosts.",
-  "a3a4dfdb1f7aabb0": "Some hosts did not connect. Saved connections on this device are unchanged.",
-  "e9ef7c30d171f515": "Reconnect hosts",
+  "8d4d8703385830cb": "Hôtes",
+  "a86d90a58468e910": "Impossible de joindre l’annuaire Robo. Affichage des hôtes que cet appareil connaît déjà.",
+  "4a1e2623ff0716fb": [["state"], " · Version différente des autres hôtes"],
+  "02d7f14b3412ad09": "Installez RoboCode sur une autre machine et ajoutez-la ici.",
+  "969c6dfdfacd5f51": "Needs attention",
+  "ad5d7d2d843d64e5": ["Dernière version ", ["version"]],
+  "eb11d444e2854f6e": ["Retirer ", ["host"], " ?"],
+  "b0a6e8d5ed1173ba": [
+    "Vos autres hôtes ne feront plus confiance à ",
+    ["host"],
+    ". Les connexions qui lui ont été transmises y restent valides jusqu’à ce que vous vous reconnectiez."
+  ],
+  "8067df33df8d5fd4": "Cet hôte coordonne les autres et ne peut pas être retiré ici.",
+  "bf83febf04eaa9a3": "Retirer l’hôte",
   "4ad050ee03e9a185": "Not approved",
   "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
   "ff3fa0ff9028819e": "Could not start the change",
@@ -9549,24 +9642,9 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
-  "9b42d71847d756c8": ["Remove ", ["host"], " from the fleet?"],
-  "40552d4684c6d3df": "The other hosts stop trusting it, and credentials it held are marked exposed.",
-  "2da10feda785e931": "Non connecté",
-  "aac13e88a6b87131": "Fleet",
-  "82dd45bfc6541906": ["Version ", ["version"], ["route"]],
-  "57c47a2fb1d40322": "Has not reported yet",
-  "dbb2c1f251c81aa0": ["Remove ", ["host"]],
-  "610f00a5501e1d4e": "The installation sets up the new host.",
-  "91d4bb5c268624f3": "Actualiser",
-  "ee4d104c54e60bd3": "Agents",
-  "f72852b42b977ac7": "Sign in on every host",
-  "6acd5055561fc1c8": "One sign-in, shared with the hosts where the provider allows it.",
-  "bc87d92009f5890d": "Sign in to agents",
-  "969c6dfdfacd5f51": "Needs attention",
   "27466aeeff56956a": ["Mettre à jour ", ["environment"], " ?"],
   "c3e3275eb18a9258": [
     "Installer ",
@@ -9690,6 +9768,7 @@
     }
   ],
   "d3284a7eb4a66f1b": "Mettez à jour ce fournisseur sur la machine de l’environnement.",
+  "747940238c2fc286": "Compte Robo et hôtes",
   "8a8ff278f0e01f14": "Actualiser les environnements cloud",
   "0dba4d3b48f689c8": "Mettre en file d’attente",
   "956651298f452ba0": "Votre message attend et s’exécute une fois le tour actuel terminé.",
@@ -9873,9 +9952,52 @@
     ["environment"],
     " mais pas modifier leurs paramètres."
   ],
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
   "7b09352f3267f212": "Subscriptions",
   "0a9da88de55937b9": "API keys",
+  "4e63c966644749b4": [
+    "Connectez-vous une seule fois. RoboCode partage la connexion avec ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "votre hôte",
+        "other": ["vos ", ["count"], " hôtes"]
+      }
+    ],
+    "."
+  ],
+  "0e81d63da3b2f3fa": ["Partagé avec ", ["signedIn"], " hôtes sur ", ["count"], "."],
+  "b91a302de743939b": [
+    "Partagé avec ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "votre hôte",
+        "other": [["count"], " hôtes"]
+      }
+    ],
+    "."
+  ],
+  "058d0a123c0b1da8": "Cet agent conserve une connexion distincte sur chaque hôte. Connectez-vous sur chaque hôte ci-dessous.",
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "9aabce176577c41e": [
+    "Partager avec ",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "l’autre hôte",
+        "other": ["les ", ["remaining"], " autres hôtes"]
+      }
+    ]
+  ],
+  "c4656fded679d0ac": [
+    "Utilisez un second compte ",
+    ["provider"],
+    " en plus du premier. Choisissez l’hôte qui l’héberge."
+  ],
+  "e9e160f51c99f025": "Autres comptes",
   "caa7d94f4b91f896": "Impossible de mettre à jour la connexion au fournisseur.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Recherche des méthodes de connexion…",
@@ -9886,6 +10008,7 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "Aucune connexion dans l’app proposée. Suivez la documentation du fournisseur pour terminer la configuration.",
   "e127a4080352792f": "Connectez-vous pour charger les modèles",
+  "2da10feda785e931": "Non connecté",
   "4a5edce8eacf5f5a": "Supprimer la connexion incomplète",
   "5f8eaa146e285169": "Se déconnecter ?",
   "8f1fce0f4909c836": [
@@ -9933,6 +10056,7 @@
   "b35682794f0edef1": "Connexions",
   "a2e7c3bdcb180f43": ["Aucun paramètre ne correspond à « ", ["query"], " »."],
   "3a062e698b951ddc": "Projet indisponible",
+  "ee4d104c54e60bd3": "Agents",
   "6eefc4a4a2fea182": "Code",
   "3da73251e71a30f9": "Archives",
   "e0aa6fd386bfdbbc": "Nouveau fil à chaque exécution",
@@ -10290,6 +10414,10 @@
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
   "3a260203f2c67208": "Les rapports sont envoyés à l'équipe T3. Un rapport demandé vous est d'abord présenté dans une carte, avec un résumé des derniers tours. Activez « Inclure la conversation » dans cette carte pour ajouter les messages des tours concernés par le rapport.",
+  "1f8486f9b5a75976": "Impossible d'enregistrer l'accès à l'utilisation",
+  "1840a3aa1d438dd9": "Utilisation",
+  "ed92c4fcb515e71f": "T3 Code lit l’historique des sessions de cet agent sur vos hôtes pour afficher les tokens et le coût.",
+  "a7f5f2ee808668f3": ["Afficher l’utilisation de ", ["agent"]],
   "dd96626316161779": ["Télécharger ", ["model"], " ?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -10582,6 +10710,9 @@
   "fcb54082db0cc3b1": "confidentialité",
   "d6707b91ee1c9dbe": "conditions",
   "580025218a9dbc7d": "licences open source",
+  "3c030f8616bb13ba": "Impossible de partager la connexion",
+  "bd2264b53acbf028": "La connexion n’a abouti que sur un seul hôte. Réessayez de la partager.",
+  "5c0bb05e28929f67": "La connexion n’a pas abouti.",
   "451292eabe8e5d5a": [["environment"], " : ", ["error"]],
   "2766377be360c044": "Impossible d’enregistrer les paramètres",
   "ccebb91c05069165": "Impossible d’importer le contenu partagé.",
@@ -10947,6 +11078,7 @@
   "08ace06c89b1257e": "Terminer la connexion",
   "8aecbd38f1facf71": "Autorisez l’accès dans votre navigateur. Il ouvre ensuite une page qui peut ne pas se charger : copiez l’adresse de cette page et collez-la ici.",
   "84b2622c626d0b01": "Travail des sous-agents",
+  "91d4bb5c268624f3": "Actualiser",
   "4740c38b2edd194d": "Lecture seule. Ces sous-agents ne peuvent pas recevoir de messages.",
   "5a0125dd9241cdec": "Chargement…",
   "292cccd1075abd6e": "Le fournisseur n’a aucune trace des sous-agents lancés par cet appel.",
@@ -12075,13 +12207,6 @@
     },
     ". Ouvrez ChatGPT avec le compte que vous avez connecté."
   ],
-  "1f8486f9b5a75976": "Impossible d'enregistrer l'accès à l'utilisation",
-  "411d9136c9e0dae3": "Afficher l’utilisation des agents ?",
-  "b8621dc367f22530": "T3 Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
-  "16d1331d666983ae": "Vous pouvez modifier ce choix pour chaque agent dans Réglages → Fournisseurs, sur le web ou l'ordinateur.",
-  "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
-  "a4620bf76d66be52": "Autoriser",
-  "25c7d7571a5d3ccf": "Ne pas autoriser",
   "b00acc791a8e0a29": "En avance sur le rythme",
   "552e139c0166cffe": "Dans le rythme",
   "e9a32d3bc6c4b17d": "En dessous du rythme",
@@ -12261,6 +12386,11 @@
   "68fe54fc4a6d82fb": "Tokens traités par heure",
   "49d64133cd934a93": "Coût par jour",
   "0c581a229e4b9f18": "Tokens traités par jour",
+  "5136e7d7d517dcf1": ["L’utilisation est désactivée pour ", ["agents"], "."],
+  "a47fdaff013a543b": "Activer dans les Paramètres",
+  "585305b08eec41e2": "Aucune utilisation à afficher",
+  "be9a91f190e3c5a8": "Activez l’utilisation d’un agent pour voir ses tokens et son coût.",
+  "3405455954d6cdc8": "Ouvrir les paramètres de l’agent",
   "7b93ae1a94cbf801": "Coût brut des tokens",
   "1970dd579f8318a4": "Tokens traités",
   "5adf08393a398d50": "* si facturé au tarif API complet",

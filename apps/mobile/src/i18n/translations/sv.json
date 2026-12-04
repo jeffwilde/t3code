@@ -149,7 +149,6 @@
   "02fea31fef65eab2": "Set up a usage route",
   "d7f0e0d216b6a744": "Share a sign-in",
   "b8d289361ee8124b": "Replace a shared sign-in",
-  "ccdb9f653fa14a6c": "Sign in on each host",
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
@@ -2895,6 +2894,83 @@
   "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
   "d3136d981487784d": "Din DNS eller brandvägg kanske blockerar T3 Connect. Prova ett annat nätverk, till exempel ett annat wifi eller mobildata.",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
+  "0c4df6be72f9acb0": [["agent"], " är inte inloggad på ", ["host"]],
+  "549e79da26f4c3c0": [
+    ["agent"],
+    " är inte inloggad på ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " värd"],
+        "other": [["count"], " värdar"]
+      }
+    ]
+  ],
+  "4675ea48f3ef1e22": [["agent"], " har en egen inloggning på varje värd."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
+  "8ee2e862425d3ee4": [["agent"], " är inte inloggad"],
+  "17e4e943c7187d7c": ["På ", ["hosts"]],
+  "ef6e6205d9c73535": "Logga in",
+  "d2ce5c7fd47361ab": [["hosts"], ". Inloggad på ", ["signedIn"], "."],
+  "19c060a306b92037": "Dela inloggning",
+  "b7b9ee4d3b50973d": [
+    ["agent"],
+    " är inte installerad på ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " värd"],
+        "other": [["count"], " värdar"]
+      }
+    ]
+  ],
+  "6c3ea6c46cc97f71": "Installera",
+  "2f1366836ef31a07": ["Versionerna av ", ["agent"], " skiljer sig mellan värdarna"],
+  "e7c78e2098617412": [
+    ["host"],
+    " har ",
+    ["version"],
+    "; de andra har ",
+    ["others"],
+    ". Senaste är ",
+    ["latest"],
+    "."
+  ],
+  "a410892717904d60": ["Senaste är ", ["latest"], "."],
+  "4b615738deb70c94": "Uppdatera alla",
+  "823a371945938530": ["Uppdatering av ", ["agent"], " tillgänglig"],
+  "1d95ef7f64a49ad3": [
+    ["installed"],
+    " → ",
+    ["latest"],
+    " på ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " värd"],
+        "other": ["alla ", ["count"], " värdar"]
+      }
+    ]
+  ],
+  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " på ", ["hosts"]],
+  "9abdec496604c0f4": "Uppdatera",
+  "73bce2c23be4f254": [["agent"], " på ", ["host"], " är för gammal för att köras"],
+  "a0b5f1b8733ea939": [
+    ["agent"],
+    " är för gammal för att köras på ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " värd"],
+        "other": [["count"], " värdar"]
+      }
+    ]
+  ],
+  "97a245c73b43208f": ["Installerad: ", ["installed"], ". Kräver ", ["needs"], " eller senare."],
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
@@ -7167,8 +7243,8 @@
   "f7b7925a1f069786": "Försök igen innan du lämnar den här skärmen.",
   "126e9cbfa92cec84": "Välj miljöer du litar på för att dela PR-data och använda varandras åtkomst till versionshantering. Aktivera båda miljöerna. Gäller bara den här klienten.",
   "d2c60c72dce56502": "Logga in",
-  "3091c49599294498": "Fix",
-  "947d610799142ba5": "An agent on the host makes the change.",
+  "8efac3406fb5d631": "Be en agent att åtgärda",
+  "88520f583bd9918c": "Dölj detaljer",
   "97ed055d2ecca1c8": [["browser"], " på ", ["os"]],
   "a9e030bdffdd83ec": "En ny enhet",
   "c67b083a9ea9c9d8": "Godkänna den här enheten?",
@@ -9403,21 +9479,32 @@
   "ebecc712208e02ad": [["address"], " · hittad automatiskt"],
   "369d06ab8037283f": "Gäller rutten som är markerad Används. Andra rutter kan ha andra behörigheter och har inte kontrollerats.",
   "c01bebf4f1e1c3cd": "Sign out of Robo?",
-  "9de5a16b21f36740": "This removes the Robo account from this device. Saved hosts and conversations stay.",
+  "144bc18ca0dd35d7": "Detta tar bort Robo-kontot från den här enheten. Dina värdar och konversationer finns kvar.",
   "505a2a9deaa8fa0e": "Logga ut",
   "923433741e1c10a2": "Connected",
-  "81637e5d81ca080e": "Connecting",
+  "2972f2817ea47c52": "Ansluter…",
   "6bcf6692e0565d08": "Waiting for the host",
-  "3c0e2ef798d5001f": "Offline. This device will retry.",
+  "8f265ed40356add2": "Offline. Försöker igen.",
   "a41805151a6b0023": "Could not connect",
-  "62c9d6db6c1fa562": "Fleet account",
+  "edfb6210bf136d93": "Robo-konto",
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
-  "f2bfcfb066a792c6": "Robo account. Tap to sign out.",
-  "ab97631840defdb0": "Connects this device to every host in your fleet.",
+  "31b88ef5939ea4a2": "Alternativ för Robo-konto",
+  "e5e50e2a05f24cde": "Hittar dina värdar och ansluter till alla.",
   "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
-  "ad404e9f9ee9c681": "The fleet directory did not answer, so this list is the installation's pinned hosts.",
-  "a3a4dfdb1f7aabb0": "Some hosts did not connect. Saved connections on this device are unchanged.",
-  "e9ef7c30d171f515": "Reconnect hosts",
+  "8d4d8703385830cb": "Värdar",
+  "a86d90a58468e910": "Kunde inte nå Robo-katalogen. Visar de värdar som den här enheten redan känner till.",
+  "4a1e2623ff0716fb": [["state"], " · Annan version än övriga värdar"],
+  "02d7f14b3412ad09": "Installera RoboCode på en annan dator och lägg till den här.",
+  "969c6dfdfacd5f51": "Needs attention",
+  "ad5d7d2d843d64e5": ["Senaste ", ["version"]],
+  "eb11d444e2854f6e": ["Ta bort ", ["host"], "?"],
+  "b0a6e8d5ed1173ba": [
+    "Dina andra värdar slutar lita på ",
+    ["host"],
+    ". Inloggningar som den fick fortsätter att fungera där tills du loggar in igen."
+  ],
+  "8067df33df8d5fd4": "Den här värden samordnar de andra och kan inte tas bort här.",
+  "bf83febf04eaa9a3": "Ta bort värd",
   "4ad050ee03e9a185": "Not approved",
   "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
   "ff3fa0ff9028819e": "Could not start the change",
@@ -9426,24 +9513,9 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
-  "9b42d71847d756c8": ["Remove ", ["host"], " from the fleet?"],
-  "40552d4684c6d3df": "The other hosts stop trusting it, and credentials it held are marked exposed.",
-  "2da10feda785e931": "Inte inloggad",
-  "aac13e88a6b87131": "Fleet",
-  "82dd45bfc6541906": ["Version ", ["version"], ["route"]],
-  "57c47a2fb1d40322": "Has not reported yet",
-  "dbb2c1f251c81aa0": ["Remove ", ["host"]],
-  "610f00a5501e1d4e": "The installation sets up the new host.",
-  "91d4bb5c268624f3": "Uppdatera",
-  "ee4d104c54e60bd3": "Agenter",
-  "f72852b42b977ac7": "Sign in on every host",
-  "6acd5055561fc1c8": "One sign-in, shared with the hosts where the provider allows it.",
-  "bc87d92009f5890d": "Sign in to agents",
-  "969c6dfdfacd5f51": "Needs attention",
   "27466aeeff56956a": ["Uppdatera ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Installera ",
@@ -9563,6 +9635,7 @@
     }
   ],
   "d3284a7eb4a66f1b": "Uppdatera leverantören på miljöns dator.",
+  "747940238c2fc286": "Robo-konto och värdar",
   "8a8ff278f0e01f14": "Uppdatera molnmiljöer",
   "0dba4d3b48f689c8": "Köa",
   "956651298f452ba0": "Ditt meddelande väntar och körs när den aktuella omgången är klar.",
@@ -9746,9 +9819,52 @@
     ["environment"],
     " men inte ändra deras inställningar."
   ],
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
   "7b09352f3267f212": "Subscriptions",
   "0a9da88de55937b9": "API keys",
+  "4e63c966644749b4": [
+    "Logga in en gång. RoboCode delar inloggningen med ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "din värd",
+        "other": ["alla ", ["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
+  "0e81d63da3b2f3fa": ["Delad med ", ["signedIn"], " av ", ["count"], " värdar."],
+  "b91a302de743939b": [
+    "Delad med ",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "din värd",
+        "other": [["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
+  "058d0a123c0b1da8": "Den här agenten har en egen inloggning på varje värd. Logga in på varje värd nedan.",
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "9aabce176577c41e": [
+    "Dela med ",
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "den andra värden",
+        "other": ["de ", ["remaining"], " andra värdarna"]
+      }
+    ]
+  ],
+  "c4656fded679d0ac": [
+    "Använd ett andra ",
+    ["provider"],
+    "-konto vid sidan av det första. Välj värden där det ska finnas."
+  ],
+  "e9e160f51c99f025": "Fler konton",
   "caa7d94f4b91f896": "Kunde inte uppdatera leverantörsinloggningen.",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Söker efter inloggningsmetoder…",
@@ -9759,6 +9875,7 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "Ingen inloggning i appen erbjuds. Följ leverantörens dokumentation för att slutföra konfigurationen.",
   "e127a4080352792f": "Anslut för att läsa in modeller",
+  "2da10feda785e931": "Inte inloggad",
   "4a5edce8eacf5f5a": "Ta bort ofullständig anslutning",
   "5f8eaa146e285169": "Logga ut?",
   "8f1fce0f4909c836": [
@@ -9806,6 +9923,7 @@
   "b35682794f0edef1": "Anslutningar",
   "a2e7c3bdcb180f43": ["Inga inställningar matchar ”", ["query"], "”."],
   "3a062e698b951ddc": "Projektet är inte tillgängligt",
+  "ee4d104c54e60bd3": "Agenter",
   "6eefc4a4a2fea182": "Kod",
   "3da73251e71a30f9": "Arkiv",
   "e0aa6fd386bfdbbc": "Ny tråd vid varje körning",
@@ -10159,6 +10277,10 @@
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
   "3a260203f2c67208": "Rapporter skickas till T3-teamet. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
+  "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
+  "1840a3aa1d438dd9": "Användning",
+  "ed92c4fcb515e71f": "T3 Code läser den här agentens sessionshistorik på dina värdar för att visa token och kostnad i diagram.",
+  "a7f5f2ee808668f3": ["Visa användning för ", ["agent"]],
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -10447,6 +10569,9 @@
   "fcb54082db0cc3b1": "integritet",
   "d6707b91ee1c9dbe": "villkor",
   "580025218a9dbc7d": "licenser för öppen källkod",
+  "3c030f8616bb13ba": "Kunde inte dela inloggningen",
+  "bd2264b53acbf028": "Inloggningen slutfördes bara på en värd. Försök dela den igen.",
+  "5c0bb05e28929f67": "Inloggningen slutfördes inte.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Kunde inte spara inställningarna",
   "ccebb91c05069165": "Kunde inte importera delat innehåll.",
@@ -10808,6 +10933,7 @@
   "08ace06c89b1257e": "Slutför inloggningen",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "84b2622c626d0b01": "Subagentarbete",
+  "91d4bb5c268624f3": "Uppdatera",
   "4740c38b2edd194d": "Endast läsning. De här subagenterna kan inte ta emot meddelanden.",
   "5a0125dd9241cdec": "Läser in…",
   "292cccd1075abd6e": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
@@ -11928,13 +12054,6 @@
     },
     ". Öppna ChatGPT med kontot du anslöt."
   ],
-  "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
-  "411d9136c9e0dae3": "Visa agenternas användning?",
-  "b8621dc367f22530": "T3 Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
-  "16d1331d666983ae": "Du kan ändra detta för varje agent under Inställningar → Leverantörer på webben eller i skrivbordsappen.",
-  "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
-  "a4620bf76d66be52": "Tillåt",
-  "25c7d7571a5d3ccf": "Tillåt inte",
   "b00acc791a8e0a29": "Före takten",
   "552e139c0166cffe": "I takt",
   "e9a32d3bc6c4b17d": "Under takten",
@@ -12114,6 +12233,11 @@
   "68fe54fc4a6d82fb": "Bearbetade token per timme",
   "49d64133cd934a93": "Kostnad per dag",
   "0c581a229e4b9f18": "Bearbetade token per dag",
+  "5136e7d7d517dcf1": ["Användning är avstängd för ", ["agents"], "."],
+  "a47fdaff013a543b": "Slå på i Inställningar",
+  "585305b08eec41e2": "Ingen användning att visa",
+  "be9a91f190e3c5a8": "Slå på användning för en agent för att se dess token och kostnad.",
+  "3405455954d6cdc8": "Öppna agentinställningar",
   "7b93ae1a94cbf801": "Rå tokenkostnad",
   "1970dd579f8318a4": "Bearbetade token",
   "5adf08393a398d50": "* om det debiterades till fullt API-pris",

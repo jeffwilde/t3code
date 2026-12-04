@@ -134,7 +134,6 @@
   "02fea31fef65eab2": "Set up a usage route",
   "d7f0e0d216b6a744": "Share a sign-in",
   "b8d289361ee8124b": "Replace a shared sign-in",
-  "ccdb9f653fa14a6c": "Sign in on each host",
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
@@ -2840,6 +2839,83 @@
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
   "d3136d981487784d": "Your DNS or firewall may be blocking T3 Connect. Try another network, such as a different Wi-Fi or mobile data.",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
+  "0c4df6be72f9acb0": [["agent"], " is not signed in on ", ["host"]],
+  "549e79da26f4c3c0": [
+    ["agent"],
+    " is not signed in on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "4675ea48f3ef1e22": [["agent"], " keeps its sign-in on each host."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
+  "8ee2e862425d3ee4": [["agent"], " is not signed in"],
+  "17e4e943c7187d7c": ["On ", ["hosts"]],
+  "ef6e6205d9c73535": "Sign in",
+  "d2ce5c7fd47361ab": [["hosts"], ". Signed in on ", ["signedIn"], "."],
+  "19c060a306b92037": "Share sign-in",
+  "b7b9ee4d3b50973d": [
+    ["agent"],
+    " is not installed on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "6c3ea6c46cc97f71": "Install",
+  "2f1366836ef31a07": [["agent"], " versions differ between hosts"],
+  "e7c78e2098617412": [
+    ["host"],
+    " has ",
+    ["version"],
+    "; the others have ",
+    ["others"],
+    ". Latest is ",
+    ["latest"],
+    "."
+  ],
+  "a410892717904d60": ["Latest is ", ["latest"], "."],
+  "4b615738deb70c94": "Update all",
+  "823a371945938530": [["agent"], " update available"],
+  "1d95ef7f64a49ad3": [
+    ["installed"],
+    " → ",
+    ["latest"],
+    " on all ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " on ", ["hosts"]],
+  "9abdec496604c0f4": "Update",
+  "73bce2c23be4f254": [["agent"], " on ", ["host"], " is too old to run"],
+  "a0b5f1b8733ea939": [
+    ["agent"],
+    " is too old to run on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " host"],
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "97a245c73b43208f": ["Installed ", ["installed"], ". Needs ", ["needs"], " or newer."],
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -7491,7 +7567,6 @@
     ["servers"],
     "? They will close and relaunch on those machines."
   ],
-  "4b615738deb70c94": "Update all",
   "fcd997c4fbc229c5": "Update command copied",
   "8b21f11b7c0996f8": "Relaunch command copied",
   "9aebed060b7e8b35": [
@@ -12358,6 +12433,7 @@
   "2da10feda785e931": "Not signed in",
   "50528e41401a698f": "Sign-in method",
   "efe494823426a7f9": "Sign in again",
+  "b56139b45cec3c32": "This agent keeps its sign-in on each host. Sign in on each host in its provider settings.",
   "4b58143cb0603b8f": "The fix could not start. Try again.",
   "5f2f4a72b619c610": "Not reporting",
   "df0efc81cb7bcfa1": ["Version ", ["version"]],
@@ -15832,6 +15908,14 @@
   ],
   "9fcba6ab75be131d": "Remove",
   "5a7141d30e272792": "Install",
+  "7062818115ae9e96": "App updates",
+  "55a645ad3498fcee": "Automatic installs when this window is idle, and waits with a notice while you are using it. Delayed waits for a click even when idle. Manual waits until you ask to download. A version that would break a session server still running on this fleet stays uninstalled.",
+  "b127e5ba7edab3a2": "Delayed",
+  "a0d235e2e38f9a13": "Manual",
+  "7649181bd2173f19": "Automatic",
+  "5f35cdb6701a255d": "Automatic",
+  "56485a9b7c8a6c23": "Delayed",
+  "503855211a14e0ae": "Manual",
   "73076e4b1abe7154": "OpenRouter model",
   "3dd684fce2f7fd48": "Search transcription models",
   "d6a83a50104ff552": "Couldn’t save this change. Check your connection and try again.",
@@ -17079,7 +17163,6 @@
   "d4345c90894a3220": "Open keybindings.json",
   "e56a8d51219efaa0": "No keybindings match your search.",
   "67b629d0f2dcabdb": "When I ask",
-  "7649181bd2173f19": "Automatic",
   "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "a5660eb857f3a3e2": "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
   "f3bab99c3035d8e4": "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
@@ -17659,8 +17742,9 @@
   "2ae162803828606a": "Status",
   "c2beebce85252a36": "Display name",
   "502e1de56ce98af5": "Instance label",
-  "9cd256a649ccf009": "Usage access",
-  "8b47a54db7cec7b7": ["Usage access for ", ["provider"]],
+  "94649200cf2de9d2": "Show usage for this agent",
+  "ed92c4fcb515e71f": "T3 Code reads this agent's session history on your hosts to chart tokens and cost.",
+  "a7f5f2ee808668f3": ["Show usage for ", ["agent"]],
   "35ec87449559ba42": "Setup",
   "7785b9c923092c58": "Runtime",
   "245c4473a9c5c88f": "Models",
@@ -18504,7 +18588,6 @@
   "bb3c7c70d30c7891": "Each paragraph or code block appears as soon as it is complete.",
   "83690272e2be1308": "Last user message",
   "a5c1aee697204304": "Created at",
-  "a0d235e2e38f9a13": "Manual",
   "cf75eca753221a56": "12-hour",
   "c9c17730fd1e34cc": "24-hour",
   "b20f155f055c7bce": "Stacked",
@@ -20592,6 +20675,7 @@
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "4a586e2689f2d497": "about check for updates download install upgrade release",
   "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
+  "9968cde90e5b3e18": "automatic delayed manual install idle upgrade restart",
   "57e546f4a6e5972e": "t3 command",
   "53950e7deed2d40e": "cli terminal shell path install command line",
   "91b2507cf21becbe": "Mobile app",
@@ -21346,14 +21430,9 @@
   "01196832b4596651": [["window"], ": ", ["left"]],
   "d882534a4bae8f80": "Needs setup",
   "8d802467f2a7f93b": "Show agent usage?",
-  "7722abfa18e471c0": "T3 Code reads these from each agent, system-wide. Pick which agents to allow.",
+  "4df2e13f35e55bb7": "T3 Code reads this agent's session history on your hosts to chart tokens and cost.",
   "d0eb90f0a42166b7": "Don't allow",
   "c23c1f8ee3808edb": "Allow",
-  "bdce0ad68690fdc1": "Reads its session history, and its sign-in to match limits to your account and ask Anthropic for your reset credits.",
-  "693a46777fff9c2c": "Reads its usage database, and its Go key to ask OpenCode for your Go limits.",
-  "53e3445f40979e50": "Reads its conversation history.",
-  "c28218a21b0c1bc4": "Asks Grok Build for your account's usage, using the API key you gave T3 Code.",
-  "dd05e52097323d6a": "Reads its session history.",
   "7c9ec5cf59c9dbda": "Ahead of pace: spending faster than the window elapses",
   "5c8b7faca2aff2b3": "On pace with the window",
   "3ea87db0d6b77043": "Under pace: headroom left for the rest of the window",
@@ -21546,6 +21625,8 @@
       }
     ]
   ],
+  "5136e7d7d517dcf1": ["Usage is off for ", ["agents"], "."],
+  "a47fdaff013a543b": "Turn on in Settings",
   "19ace67a44293eba": "Usage",
   "5fce5b793c892c28": [
     "API estimate excludes",
@@ -21570,6 +21651,9 @@
   "b11af3f3da3d494e": "Totals are partial while selected environments scan.",
   "8062808b87ce6032": "Model prices",
   "cf5409d12fc3f53b": "All providers",
+  "cb37c89b7b8c3c45": "No usage to show",
+  "617e41726fef8416": "Turn on usage for an agent to see its tokens and cost.",
+  "b1a8a4fb43bf5aa4": "Open agent settings",
   "624edfb10567d447": "Prices not loaded",
   "2614b8d802282577": "Read-only access",
   "2ffd304d8c1d42b1": "Enter a model ID.",

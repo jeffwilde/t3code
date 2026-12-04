@@ -155,7 +155,6 @@
   "02fea31fef65eab2": "Set up a usage route",
   "d7f0e0d216b6a744": "Share a sign-in",
   "b8d289361ee8124b": "Replace a shared sign-in",
-  "ccdb9f653fa14a6c": "Sign in on each host",
   "7acb88c3c5abeb75": "Propose a configuration change",
   "8617aba3bf3f6adb": "Add a host",
   "8a9bdecdee2310f4": "Remove a host",
@@ -2615,6 +2614,83 @@
   "65dacd78e64ee408": "このブラウザーはこのデバイスのストリームをデコードできません (WebCodecs が利用できません)。",
   "d3136d981487784d": "DNS またはファイアウォールが T3 Connect をブロックしている可能性があります。別の Wi-Fi やモバイルデータなど、別のネットワークをお試しください。",
   "6fe2a1d2cdd2b639": "過負荷、スリープ中、またはネットワークから切断されている可能性があります。",
+  "0c4df6be72f9acb0": [["agent"], " は ", ["host"], " でサインインしていません"],
+  "549e79da26f4c3c0": [
+    ["agent"],
+    " は ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 台のホスト"]
+      }
+    ],
+    "でサインインしていません"
+  ],
+  "4675ea48f3ef1e22": [["agent"], " はホストごとにサインイン情報を保持します。"],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
+  "8ee2e862425d3ee4": [["agent"], " はサインインしていません"],
+  "17e4e943c7187d7c": ["対象: ", ["hosts"]],
+  "ef6e6205d9c73535": "サインイン",
+  "d2ce5c7fd47361ab": [["hosts"], "。サインイン済み: ", ["signedIn"], "。"],
+  "19c060a306b92037": "サインインを共有",
+  "b7b9ee4d3b50973d": [
+    ["agent"],
+    " は ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 台のホスト"]
+      }
+    ],
+    "にインストールされていません"
+  ],
+  "6c3ea6c46cc97f71": "インストール",
+  "2f1366836ef31a07": [["agent"], " のバージョンがホスト間で異なります"],
+  "e7c78e2098617412": [
+    ["host"],
+    " は ",
+    ["version"],
+    "、ほかのホストは ",
+    ["others"],
+    " です。最新は ",
+    ["latest"],
+    " です。"
+  ],
+  "a410892717904d60": ["最新は ", ["latest"], " です。"],
+  "4b615738deb70c94": "すべて更新",
+  "823a371945938530": [["agent"], " のアップデートがあります"],
+  "1d95ef7f64a49ad3": [
+    ["installed"],
+    " → ",
+    ["latest"],
+    "（",
+    [
+      "count",
+      "plural",
+      {
+        "other": ["全 ", ["count"], " 台のホスト"]
+      }
+    ],
+    "）"
+  ],
+  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], "（", ["hosts"], "）"],
+  "9abdec496604c0f4": "アップデート",
+  "73bce2c23be4f254": [["host"], " の ", ["agent"], " は古すぎて実行できません"],
+  "a0b5f1b8733ea939": [
+    ["agent"],
+    " は古すぎて ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 台のホスト"]
+      }
+    ],
+    "で実行できません"
+  ],
+  "97a245c73b43208f": ["インストール済み: ", ["installed"], "。", ["needs"], " 以降が必要です。"],
   "94bf1f38fc8b649e": [["host"], " は 60 秒以内にメッセージを確認しませんでした。"],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -6773,8 +6849,8 @@
   "f7b7925a1f069786": "この画面を離れる前にもう一度お試しください。",
   "126e9cbfa92cec84": "PR のデータを共有し、互いのソース管理のアクセス権を使用することを信頼する環境を選択してください。両方の環境で有効にしてください。この設定はこのクライアントにのみ適用されます。",
   "d2c60c72dce56502": "サインイン",
-  "3091c49599294498": "Fix",
-  "947d610799142ba5": "An agent on the host makes the change.",
+  "8efac3406fb5d631": "エージェントに修正を依頼",
+  "88520f583bd9918c": "詳細を非表示",
   "97ed055d2ecca1c8": [["os"], " の ", ["browser"]],
   "a9e030bdffdd83ec": "新しいデバイス",
   "c67b083a9ea9c9d8": "このデバイスを承認しますか？",
@@ -8882,21 +8958,34 @@
   "ebecc712208e02ad": [["address"], " · 自動検出"],
   "369d06ab8037283f": "「使用中」と表示されたルートに適用されます。他のルートでは権限が異なる場合があり、確認されていません。",
   "c01bebf4f1e1c3cd": "Sign out of Robo?",
-  "9de5a16b21f36740": "This removes the Robo account from this device. Saved hosts and conversations stay.",
+  "144bc18ca0dd35d7": "このデバイスから Robo アカウントを削除します。ホストと会話はそのまま残ります。",
   "505a2a9deaa8fa0e": "サインアウト",
   "923433741e1c10a2": "Connected",
-  "81637e5d81ca080e": "Connecting",
+  "2972f2817ea47c52": "接続中…",
   "6bcf6692e0565d08": "Waiting for the host",
-  "3c0e2ef798d5001f": "Offline. This device will retry.",
+  "8f265ed40356add2": "オフラインです。再試行しています。",
   "a41805151a6b0023": "Could not connect",
-  "62c9d6db6c1fa562": "Fleet account",
+  "edfb6210bf136d93": "Robo アカウント",
   "e465b984a84e0b9e": "This build cannot sign in with Robo.",
-  "f2bfcfb066a792c6": "Robo account. Tap to sign out.",
-  "ab97631840defdb0": "Connects this device to every host in your fleet.",
+  "31b88ef5939ea4a2": "Robo アカウントのオプション",
+  "e5e50e2a05f24cde": "ホストを見つけて、すべてに接続します。",
   "e1facaad580b90b5": "Sign-out did not finish. You can also sign out in Robo Auth.",
-  "ad404e9f9ee9c681": "The fleet directory did not answer, so this list is the installation's pinned hosts.",
-  "a3a4dfdb1f7aabb0": "Some hosts did not connect. Saved connections on this device are unchanged.",
-  "e9ef7c30d171f515": "Reconnect hosts",
+  "8d4d8703385830cb": "ホスト",
+  "a86d90a58468e910": "Robo ディレクトリに接続できませんでした。このデバイスが既に把握しているホストを表示しています。",
+  "4a1e2623ff0716fb": [["state"], " · ほかのホストとバージョンが異なります"],
+  "02d7f14b3412ad09": "別のマシンに RoboCode をインストールして、ここに追加してください。",
+  "969c6dfdfacd5f51": "Needs attention",
+  "ad5d7d2d843d64e5": ["最新 ", ["version"]],
+  "eb11d444e2854f6e": [["host"], " を削除しますか？"],
+  "b0a6e8d5ed1173ba": [
+    "ほかのホストは ",
+    ["host"],
+    " を信頼しなくなります。",
+    ["host"],
+    " に渡されたサインインは、再度サインインするまでそこで引き続き有効です。"
+  ],
+  "8067df33df8d5fd4": "このホストはほかのホストを統括しているため、ここでは削除できません。",
+  "bf83febf04eaa9a3": "ホストを削除",
   "4ad050ee03e9a185": "Not approved",
   "e96777a8ce6e3aee": "This device cannot approve fleet changes yet.",
   "ff3fa0ff9028819e": "Could not start the change",
@@ -8905,24 +8994,9 @@
   "aa31d7b96c666fd6": ["Revision ", ["revision"]],
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "4b4347a583a51a97": "Needs you",
-  "9b42d71847d756c8": ["Remove ", ["host"], " from the fleet?"],
-  "40552d4684c6d3df": "The other hosts stop trusting it, and credentials it held are marked exposed.",
-  "2da10feda785e931": "サインインしていません",
-  "aac13e88a6b87131": "Fleet",
-  "82dd45bfc6541906": ["Version ", ["version"], ["route"]],
-  "57c47a2fb1d40322": "Has not reported yet",
-  "dbb2c1f251c81aa0": ["Remove ", ["host"]],
-  "610f00a5501e1d4e": "The installation sets up the new host.",
-  "91d4bb5c268624f3": "更新",
-  "ee4d104c54e60bd3": "エージェント",
-  "f72852b42b977ac7": "Sign in on every host",
-  "6acd5055561fc1c8": "One sign-in, shared with the hosts where the provider allows it.",
-  "bc87d92009f5890d": "Sign in to agents",
-  "969c6dfdfacd5f51": "Needs attention",
   "27466aeeff56956a": [["environment"], " を更新しますか？"],
   "c3e3275eb18a9258": [
     ["product"],
@@ -9043,6 +9117,7 @@
     }
   ],
   "d3284a7eb4a66f1b": "環境のマシンでこのプロバイダーを更新してください。",
+  "747940238c2fc286": "Robo アカウントとホスト",
   "8a8ff278f0e01f14": "クラウド環境を更新",
   "0dba4d3b48f689c8": "キューに追加",
   "956651298f452ba0": "メッセージは待機し、現在のターンが終わった後に実行されます。",
@@ -9211,9 +9286,51 @@
     ["environment"],
     " のプロバイダーを表示できますが、設定は変更できません。"
   ],
-  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
   "7b09352f3267f212": "Subscriptions",
   "0a9da88de55937b9": "API keys",
+  "4e63c966644749b4": [
+    "一度サインインするだけで、RoboCode が",
+    [
+      "count",
+      "plural",
+      {
+        "=1": "お使いのホスト",
+        "other": ["全 ", ["count"], " 台のホスト"]
+      }
+    ],
+    "と共有します。"
+  ],
+  "0e81d63da3b2f3fa": [["count"], " 台中 ", ["signedIn"], " 台のホストと共有済みです。"],
+  "b91a302de743939b": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "お使いのホスト",
+        "other": [["count"], " 台のホスト"]
+      }
+    ],
+    "と共有済みです。"
+  ],
+  "058d0a123c0b1da8": "このエージェントはホストごとにサインイン情報を保持します。以下で各ホストにサインインしてください。",
+  "9d7a15f8e39eb7a7": [["provider"], " · ", ["account"]],
+  "9aabce176577c41e": [
+    [
+      "remaining",
+      "plural",
+      {
+        "=1": "もう 1 台のホスト",
+        "other": ["ほかの ", ["remaining"], " 台のホスト"]
+      }
+    ],
+    "と共有"
+  ],
+  "c4656fded679d0ac": [
+    "1 つ目に加えて 2 つ目の ",
+    ["provider"],
+    " アカウントを使います。アカウントを置くホストを選んでください。"
+  ],
+  "e9e160f51c99f025": "その他のアカウント",
   "caa7d94f4b91f896": "プロバイダーのサインインを更新できませんでした。",
   "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "サインイン方法を検出しています…",
@@ -9224,6 +9341,7 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "アプリ内でのサインイン方法は提供されていません。プロバイダーのドキュメントに従ってセットアップを完了してください。",
   "e127a4080352792f": "モデルを読み込むには接続してください",
+  "2da10feda785e931": "サインインしていません",
   "4a5edce8eacf5f5a": "未完了の接続を削除",
   "5f8eaa146e285169": "サインアウトしますか？",
   "8f1fce0f4909c836": [
@@ -9270,6 +9388,7 @@
   "b35682794f0edef1": "接続",
   "a2e7c3bdcb180f43": ["「", ["query"], "」に一致する設定はありません。"],
   "3a062e698b951ddc": "利用できないプロジェクト",
+  "ee4d104c54e60bd3": "エージェント",
   "6eefc4a4a2fea182": "コード",
   "3da73251e71a30f9": "アーカイブ",
   "e0aa6fd386bfdbbc": "実行ごとに新しいスレッド",
@@ -9626,6 +9745,10 @@
   "bd1801b4c1402c9f": "自動で対応済みにするデフォルトが異なります",
   "a39859173ceced06": "作業中と監視中のスレッドを「作業中」セクションにまとめます。対応が必要になると一覧の先頭に戻ります。オンの間、アクティブなスレッドは時刻順に並び、移動できません。",
   "3a260203f2c67208": "レポートは T3 チームに送信されます。依頼したレポートは、最近のターンの概要とともに、まずカードで表示されます。レポートの対象となるターンのメッセージ本文を加えるには、そこで「会話を含める」をオンにします。",
+  "1f8486f9b5a75976": "使用状況へのアクセスを保存できませんでした",
+  "1840a3aa1d438dd9": "使用量",
+  "ed92c4fcb515e71f": "T3 Code は、トークンとコストをグラフ化するために、ホスト上のこのエージェントのセッション履歴を読み取ります。",
+  "a7f5f2ee808668f3": [["agent"], " の使用量を表示"],
   "dd96626316161779": [["model"], " をダウンロードしますか？"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -9915,6 +10038,9 @@
   "fcb54082db0cc3b1": "プライバシー",
   "d6707b91ee1c9dbe": "利用規約",
   "580025218a9dbc7d": "オープンソースライセンス",
+  "3c030f8616bb13ba": "サインインを共有できませんでした",
+  "bd2264b53acbf028": "サインインは 1 台のホストでのみ完了しました。もう一度共有してください。",
+  "5c0bb05e28929f67": "サインインが完了しませんでした。",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "設定を保存できませんでした",
   "ccebb91c05069165": "共有されたコンテンツをインポートできませんでした。",
@@ -10272,6 +10398,7 @@
   "08ace06c89b1257e": "サインインを完了",
   "8aecbd38f1facf71": "ブラウザーでアクセスを許可してください。その後、読み込まれない場合があるページが開きます。そのページのアドレスをコピーして、ここに貼り付けてください。",
   "84b2622c626d0b01": "サブエージェントの作業",
+  "91d4bb5c268624f3": "更新",
   "4740c38b2edd194d": "読み取り専用です。これらのサブエージェントはメッセージを受け付けません。",
   "5a0125dd9241cdec": "読み込んでいます…",
   "292cccd1075abd6e": "この呼び出しで開始されたサブエージェントの記録がプロバイダーにありません。",
@@ -11366,13 +11493,6 @@
     },
     "。接続したアカウントで ChatGPT を開いてください。"
   ],
-  "1f8486f9b5a75976": "使用状況へのアクセスを保存できませんでした",
-  "411d9136c9e0dae3": "エージェントの使用状況を表示しますか？",
-  "b8621dc367f22530": "T3 Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
-  "16d1331d666983ae": "エージェントごとに、Web 版またはデスクトップ版の「設定」→「プロバイダー」で変更できます。",
-  "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
-  "a4620bf76d66be52": "許可",
-  "25c7d7571a5d3ccf": "許可しない",
   "b00acc791a8e0a29": "ペースより速い",
   "552e139c0166cffe": "ペースどおり",
   "e9a32d3bc6c4b17d": "ペースより遅い",
@@ -11551,6 +11671,11 @@
   "68fe54fc4a6d82fb": "1 時間ごとの処理トークン",
   "49d64133cd934a93": "1 日ごとのコスト",
   "0c581a229e4b9f18": "1 日ごとの処理トークン",
+  "5136e7d7d517dcf1": [["agents"], " の使用量はオフになっています。"],
+  "a47fdaff013a543b": "設定でオンにする",
+  "585305b08eec41e2": "表示する使用量はありません",
+  "be9a91f190e3c5a8": "エージェントの使用量をオンにすると、トークンとコストを確認できます。",
+  "3405455954d6cdc8": "エージェント設定を開く",
   "7b93ae1a94cbf801": "トークンの素のコスト",
   "1970dd579f8318a4": "処理トークン",
   "5adf08393a398d50": "* API の正規料金で請求された場合",
