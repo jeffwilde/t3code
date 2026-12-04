@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import * as Stream from "effect/Stream";
 
+import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { provideCommandPermissionGuard } from "../state/runtime.ts";
 import type { FleetRpc } from "./index.ts";
 import { makeEnvironmentFleetRpc, toFleetError } from "./environmentFleetRpc.ts";
 
@@ -37,10 +39,15 @@ export function makeRuntimeFleetRpc<R, ER>(options: {
     ),
     Effect.mapError(toFleetError),
   );
+  // A guarded call checks the addressed host's session scopes, as the app's own commands do.
+  const guarded = provideCommandPermissionGuard(
+    runtime as unknown as Atom.AtomRuntime<EnvironmentRegistry, ER>,
+    registry,
+  );
   const call = <A, E>(use: (rpc: FleetRpc) => Effect.Effect<A, E>) =>
-    Effect.scoped(Effect.flatMap(scoped, use));
+    guarded.effect(Effect.scoped(Effect.flatMap(scoped, use)));
   const follow = <A, E>(use: (rpc: FleetRpc) => Stream.Stream<A, E>) =>
-    Stream.unwrap(Effect.map(scoped, use));
+    guarded.stream(Stream.unwrap(Effect.map(scoped, use)));
 
   return {
     members: (environmentId) => call((rpc) => rpc.members(environmentId)),

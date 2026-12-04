@@ -706,6 +706,26 @@ function environmentConnectionAtoms<R, ER>(
   return family;
 }
 
+/**
+ * Installs the session-scope guard that environment commands use, for guarded RPCs a caller sends
+ * outside a command atom (the fleet RPC). Without it the default guard refuses every guarded method.
+ */
+export function provideCommandPermissionGuard<R, ER>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, ER>,
+  registry: AtomRegistry.AtomRegistry,
+) {
+  const guard = {
+    authorize: (environmentId: EnvironmentIdType, method: string, payload: unknown) =>
+      createCommandPermissions(runtime, method).authorize(registry, environmentId, payload),
+  };
+  return {
+    effect: <A, E, RE>(self: Effect.Effect<A, E, RE>) =>
+      Effect.provideService(self, RpcPermissionGuard, guard),
+    stream: <A, E, RE>(self: Stream.Stream<A, E, RE>) =>
+      Stream.provideService(self, RpcPermissionGuard, guard),
+  };
+}
+
 export function environmentConnectionAtom<R, ER>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, ER>,
   environmentId: EnvironmentIdType,
