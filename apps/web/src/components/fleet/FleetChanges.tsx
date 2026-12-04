@@ -17,7 +17,7 @@ function useChangeTitle(members: ReadonlyArray<FleetMember>, agentLabel: string 
   const gt = useGT();
   const messages = useMessages();
   const hostName = (environmentId: string) =>
-    members.find((member) => member.environmentId === environmentId)?.name ?? environmentId;
+    members.find((member) => member.environmentId === environmentId)?.name ?? gt`A host`;
   return (request: FleetOperationRequest) => {
     switch (request.kind) {
       case "credential.propagate":
@@ -25,7 +25,7 @@ function useChangeTitle(members: ReadonlyArray<FleetMember>, agentLabel: string 
           agent:
             agentLabel ??
             PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make(request.instanceId)] ??
-            request.instanceId,
+            gt`An agent`,
         }} sign-in`;
       case "host.remove":
         return gt`Removing ${{ host: hostName(request.environmentId) }}`;

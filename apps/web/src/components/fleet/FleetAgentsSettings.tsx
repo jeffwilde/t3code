@@ -265,6 +265,26 @@ function AgentLinkRow({
 }) {
   const gt = useGT();
   const status = agentStatus(agent, elsewhere);
+  const icon = (
+    <ProviderInstanceIcon
+      driverKind={agent.driver}
+      displayName={agent.label}
+      acpRegistryIconUrl={agent.iconUrl}
+      iconClassName="size-5 shrink-0"
+    />
+  );
+  // An agent no host has leaves nothing to do on its own screen.
+  if (status.kind === "not-installed") {
+    return (
+      <div data-slot="settings-row" className="flex items-center gap-3 px-3 py-3 sm:px-4">
+        {icon}
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="truncate text-sm font-medium text-foreground">{agent.label}</span>
+          <span className="text-xs text-muted-foreground">{agentStatusLabel(status, gt)}</span>
+        </span>
+      </div>
+    );
+  }
   return (
     <Link
       to="/settings/providers"
@@ -272,12 +292,7 @@ function AgentLinkRow({
       data-slot="settings-row"
       className="flex items-center gap-3 px-3 py-3 outline-none hover:bg-accent/40 focus-visible:bg-accent/40 sm:px-4"
     >
-      <ProviderInstanceIcon
-        driverKind={agent.driver}
-        displayName={agent.label}
-        acpRegistryIconUrl={agent.iconUrl}
-        iconClassName="size-5 shrink-0"
-      />
+      {icon}
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="truncate text-sm font-medium text-foreground">{agent.label}</span>
         <span
@@ -496,10 +511,11 @@ function AgentDetail({
                   gt`Signed in`
                 )
               ) : (
-                agent.label
+                sentence
               )
             }
-            description={sentence}
+            // Signed in, the account is the title and the sentence says where it reaches.
+            description={shared !== undefined && signInHostSignedIn ? sentence : undefined}
             control={
               <div className="flex flex-wrap items-center gap-1.5">
                 {fleetSignIn?.status === "error" ? (
@@ -567,6 +583,7 @@ function AgentDetail({
               provider={signInHost.provider}
               readOnly={false}
               title={gt`Finish signing in`}
+              agentLabel={agent.label}
               stepsOnly
             />
           ) : null}
@@ -592,6 +609,7 @@ function AgentDetail({
               provider={host.provider}
               readOnly={false}
               title={host.environment.label}
+              agentLabel={agent.label}
             />
           ) : (
             <AgentHostRow key={host.environment.environmentId} host={host} />
@@ -620,6 +638,7 @@ function AgentDetail({
               provider={provider}
               readOnly={false}
               title={environment.label}
+              agentLabel={agent.label}
             />
           ))}
         </SettingsSection>
@@ -636,6 +655,7 @@ function AgentDetail({
               provider={provider}
               readOnly={false}
               title={gt`${{ account: provider.displayName ?? provider.instanceId }} on ${{ host: environment.label }}`}
+              agentLabel={agent.label}
             />
           ))}
         </SettingsSection>

@@ -3,12 +3,13 @@ import {
   fleetAttentionCopy,
   type FleetAttentionItem,
 } from "@t3tools/client-runtime/fleet";
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 
-import { serverEnvironment } from "../../state/server";
+import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
@@ -27,7 +28,7 @@ export function FleetAttentionBadge() {
   if (count === 0) return null;
   return (
     <span
-      className="ms-auto rounded-full bg-destructive px-1.5 text-[10px] leading-4 font-medium text-white tabular-nums"
+      className="ms-auto rounded-full bg-destructive px-1.5 text-3xs leading-4 font-medium text-white tabular-nums"
       aria-label={gt`${plural({ count }, { one: part`${{ count }} item needs attention`, other: part`${{ count }} items need attention` })}`}
     >
       {count}
@@ -89,6 +90,9 @@ function AttentionRow({
     messages,
   );
   const first = item.hosts[0]!;
+  // A host this app does not reach cannot run a sign-in from here.
+  const reachable = useAtomValue(environmentServerConfigsAtom).has(first.environmentId);
+  const unreachableSignIn = copy.action === "sign-in-on-host" && !reachable;
   // The agent's screen owns its sign-in, and shows the steps of one that is running.
   const openAgent = () =>
     void navigate({ to: "/settings/providers", search: { agent: item.agentKey } });
@@ -135,14 +139,25 @@ function AttentionRow({
         repair();
     }
   };
-  const facts = [
-    ...item.hosts.map((host) =>
-      [host.name, host.version, host.descriptor.facts.manager].filter(Boolean).join("  "),
-    ),
-    ...(item.latest === undefined ? [] : [gt`Latest ${{ version: item.latest }}`]),
-  ];
-  const canAct =
-    copy.action === "install" || copy.action === "update"
+  // Versions per host, and the newest; nothing for a problem that has no versions to show.
+  const facts =
+    item.hosts.some((host) => host.version !== undefined) || item.latest !== undefined
+      ? [
+          ...item.hosts.map((host) =>
+            [
+              host.name,
+              host.version,
+              host.descriptor.facts.manager === "nix-store" ? gt`managed by Nix` : undefined,
+            ]
+              .filter(Boolean)
+              .join("  "),
+          ),
+          ...(item.latest === undefined ? [] : [gt`Latest ${{ version: item.latest }}`]),
+        ]
+      : [];
+  const canAct = unreachableSignIn
+    ? false
+    : copy.action === "install" || copy.action === "update"
       ? fleet.fleetClient?.launchRepair !== undefined
       : true;
   return (
@@ -157,7 +172,9 @@ function AttentionRow({
           <span className="min-w-0">{copy.title}</span>
         </span>
       }
-      description={copy.detail}
+      description={
+        unreachableSignIn ? gt`${{ host: first.name }} is not connected to this app.` : copy.detail
+      }
       status={
         error ? (
           <p role="alert" className="text-destructive">
@@ -169,14 +186,16 @@ function AttentionRow({
         // Until the host says how this agent signs in, no sign-in is offered.
         item.problem === "sign-in" && fleetSignIn?.status === "checking" ? null : (
           <div className="flex items-center gap-1.5">
-            <Button
-              size="sm"
-              variant="ghost-muted"
-              aria-expanded={details}
-              onClick={() => setDetails((open) => !open)}
-            >
-              <T>Details</T>
-            </Button>
+            {facts.length > 0 ? (
+              <Button
+                size="sm"
+                variant="ghost-muted"
+                aria-expanded={details}
+                onClick={() => setDetails((open) => !open)}
+              >
+                <T>Details</T>
+              </Button>
+            ) : null}
             {canAct ? (
               <Button size="sm" variant="outline" disabled={pending} onClick={act}>
                 {copy.actionLabel}

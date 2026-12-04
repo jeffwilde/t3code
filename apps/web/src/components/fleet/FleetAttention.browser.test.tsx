@@ -34,13 +34,14 @@ it("says what is wrong in plain sentences, one button each, with the facts behin
     </FleetClientContext>,
   );
 
-  await expect.element(screen.getByText("Claude is not installed on 1 host")).toBeVisible();
+  // One host is named, not counted.
+  await expect.element(screen.getByText("Claude is not installed on gamma")).toBeVisible();
   await expect.element(screen.getByText("Grok Build update available")).toBeVisible();
   // No contract keys or raw facts on screen until Details opens them.
   expect(screen.container.textContent).not.toMatch(/provider\.|installed:|nix-store/);
   const update = screen.getByRole("button", { name: "Ask an agent to update" });
   await screen.getByRole("button", { name: "Details" }).last().click();
-  await expect.element(screen.getByText(/nix-store/)).toBeVisible();
+  await expect.element(screen.getByText(/1\.0\.92 {2}managed by Nix/)).toBeVisible();
 
   await update.click();
   await expect.poll(() => launched.length).toBe(1);

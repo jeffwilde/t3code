@@ -1,4 +1,5 @@
 import { SettingsGroup } from "./SettingsGroup";
+import { fleetPrivateWeb } from "~/fleetPrivate";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AuthSettingsWriteScope,
@@ -1421,6 +1422,8 @@ function ProviderInstanceRow({
           />
         ) : mode === "editor" &&
           !readOnly &&
+          // RoboCode signs an agent in on its own screen, once for every host.
+          !fleetPrivateWeb &&
           liveProvider &&
           (liveProvider.setup?.canAuthenticate ||
             (liveProvider.driver === "acpRegistry" && liveProvider.installed)) ? (

@@ -1468,7 +1468,8 @@ export function ProviderInstanceCard({
             </div>
           }
         />
-        {readsUsage ? (
+        {/* RoboCode keeps one usage switch per agent, on the agent's own screen. */}
+        {readsUsage && !fleetPrivateWeb ? (
           <SettingsRow
             title={gt`Show usage for this agent`}
             description={gt`T3 Code reads this agent's session history on your hosts to chart tokens and cost.`}

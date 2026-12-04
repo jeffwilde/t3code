@@ -24,6 +24,8 @@ const FLEET_SENTENCES = new Map<string, string>([
     "Connect an execution environment before configuring providers.",
     "Add a host before setting up agents.",
   ],
+  ["All environments", "All hosts"],
+  ["All providers", "All agents"],
 ]);
 
 const FLEET_PHRASES: ReadonlyArray<readonly [RegExp, string]> = [[/ \(Local\)/g, ""]];

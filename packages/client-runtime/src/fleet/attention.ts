@@ -234,13 +234,20 @@ export function fleetAttentionCopy(
         };
       }
       return {
-        title: resolve(
-          msg`${{ agent }} is not signed in on ${plural(
-            { count },
-            { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
-          )}`,
-        ),
-        detail: resolve(msg`${{ hosts }}. Signed in on ${{ signedIn: list(item.signedIn) }}.`),
+        // One host is named; more are counted, then listed.
+        title:
+          count === 1
+            ? resolve(msg`${{ agent }} is not signed in on ${{ host: first }}`)
+            : resolve(
+                msg`${{ agent }} is not signed in on ${plural(
+                  { count },
+                  { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+                )}`,
+              ),
+        detail:
+          count === 1
+            ? resolve(msg`Signed in on ${{ signedIn: list(item.signedIn) }}.`)
+            : resolve(msg`${{ hosts }}. Signed in on ${{ signedIn: list(item.signedIn) }}.`),
         ...(shareable
           ? { action: "share-sign-in" as const, actionLabel: resolve(msg`Share sign-in`) }
           : {
@@ -251,13 +258,16 @@ export function fleetAttentionCopy(
     }
     case "missing":
       return {
-        title: resolve(
-          msg`${{ agent }} is not installed on ${plural(
-            { count },
-            { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
-          )}`,
-        ),
-        detail: hosts,
+        title:
+          count === 1
+            ? resolve(msg`${{ agent }} is not installed on ${{ host: first }}`)
+            : resolve(
+                msg`${{ agent }} is not installed on ${plural(
+                  { count },
+                  { one: part`${{ count }} host`, other: part`${{ count }} hosts` },
+                )}`,
+              ),
+        detail: count === 1 ? "" : hosts,
         action: "install",
         actionLabel: resolve(msg`Ask an agent to install`),
       };

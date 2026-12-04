@@ -6,7 +6,9 @@ import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon } from "lucide-react";
 import { T, useGT, useLocale } from "gt-react";
 import { useEffect, useState } from "react";
 
+import { environmentCatalog } from "../../connection/catalog";
 import { ensureLocalApi } from "../../localApi";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
@@ -230,6 +232,7 @@ function HostList({
           (environment) =>
             !members.some((member) => member.environmentId === environment.environmentId),
         );
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const [pending, setPending] = useState(false);
   const start = (request: Parameters<FleetOperations["start"]>[0]) => {
     setPending(true);
@@ -259,24 +262,45 @@ function HostList({
             (entry) => entry.environmentId === member.environmentId,
           );
           const state = connectionLabel(environment?.connection.phase, gt);
+          const failed =
+            environment?.connection.phase === "error" ||
+            environment?.connection.phase === "unsupported";
           return (
-            <Link
+            <div
               key={member.environmentId}
-              to="/settings/connections"
-              search={{ host: member.environmentId }}
               data-slot="settings-row"
-              className="flex items-center gap-3 px-3 py-3 outline-none hover:bg-accent/40 focus-visible:bg-accent/40 sm:px-4"
+              className="flex items-center gap-2 pe-3 sm:pe-4"
             >
-              <span className="grid min-w-0 flex-1 gap-0.5">
-                <span className="truncate text-sm font-medium text-foreground">{member.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {drifted.has(member.environmentId)
-                    ? gt`${{ state }} · Different version from other hosts`
-                    : state}
+              <Link
+                to="/settings/connections"
+                search={{ host: member.environmentId }}
+                className="flex min-w-0 flex-1 items-center gap-3 py-3 ps-3 outline-none hover:bg-accent/40 focus-visible:bg-accent/40 sm:ps-4"
+              >
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="truncate text-sm font-medium text-foreground">
+                    {member.name}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {drifted.has(member.environmentId)
+                      ? gt`${{ state }} · Different version from other hosts`
+                      : state}
+                  </span>
                 </span>
-              </span>
-              <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
-            </Link>
+                {failed ? null : (
+                  <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                )}
+              </Link>
+              {failed ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={gt`Retry ${{ host: member.name }}`}
+                  onClick={() => void retryNow(member.environmentId)}
+                >
+                  <T>Retry</T>
+                </Button>
+              ) : null}
+            </div>
           );
         })}
         {fleet.fleetClient !== null && fleet.coordinator !== null ? (
@@ -290,7 +314,7 @@ function HostList({
                 disabled={pending}
                 onClick={() => start({ kind: "host.add" })}
               >
-                <T>Add a host</T>
+                {gt({ context: "button, adds a host" })`Add`}
               </Button>
             }
           />
@@ -308,7 +332,7 @@ function HostList({
         ) : null}
       </SettingsSection>
       {others.length > 0 ? (
-        <SettingsSection id="other-hosts" title={gt`Other saved hosts`}>
+        <SettingsSection id="other-hosts" title={gt`Not in your Robo account`}>
           {others.map((environment) => (
             <SettingsRow
               key={environment.environmentId}
@@ -356,6 +380,7 @@ function HostDetail({
   const gt = useGT();
   const locale = useLocale();
   const [details, setDetails] = useState(false);
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const host = fleet.view?.hosts.find(({ member }) => member.environmentId === hostId);
   const name = host?.member.name ?? environment?.label ?? hostId;
   const version = host?.record?.serverVersion;
@@ -378,6 +403,17 @@ function HostDetail({
         <SettingsRow
           title={gt`Status`}
           description={connectionLabel(environment?.connection.phase, gt)}
+          control={
+            environment !== undefined && environment.connection.phase !== "connected" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void retryNow(environment.environmentId)}
+              >
+                <T>Reconnect</T>
+              </Button>
+            ) : undefined
+          }
         />
         {version !== undefined ? (
           <SettingsRow

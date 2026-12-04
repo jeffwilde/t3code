@@ -84,7 +84,7 @@ function OperationWithClient({
     setError(null);
     const result = await runFleet(effect);
     setPending(false);
-    if (!result.ok) setError(result.message ?? gt`The fleet did not take that answer. Try again.`);
+    if (!result.ok) setError(result.message ?? gt`That did not go through. Try again.`);
   };
 
   const answerSignIn =
@@ -244,17 +244,16 @@ function HostStatus({
 function reasonText(gt: ReturnType<typeof useGT>, reason: FleetOperationHostReason): string {
   switch (reason) {
     case "unknown-approver":
-      return gt`this host does not know this device's approval key yet`;
     case "insufficient-scope":
-      return gt`this device's session on this host cannot make this change`;
+      return gt`this device is not set up to approve changes on this host`;
     case "expired":
       return gt`the approval expired before this host applied it`;
     case "superseded":
       return gt`a newer change replaced this one`;
     case "identity-changed":
-      return gt`this host's identity changed since it joined the fleet`;
+      return gt`this host changed since it was added`;
     case "credential-locked-by-policy":
-      return gt`this host's policy locks this credential`;
+      return gt`this host's configuration does not allow shared sign-ins`;
   }
 }
 
