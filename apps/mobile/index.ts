@@ -1,4 +1,6 @@
-// Must stay first: the render counter and behavior probe wrap the DevTools hook before any React commit.
+// Must stay first: shared code calls globalThis.crypto, which Hermes does not provide.
+import "./src/lib/crypto-polyfill";
+// Next: the render counter and behavior probe wrap the DevTools hook before any React commit.
 import "./src/features/development/render-counter-entry";
 import "./src/features/development/behavior-probe-entry";
 // Crash reporting loads preferences, which can load GT and capture Hermes's Intl constructors.
