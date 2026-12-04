@@ -133,13 +133,13 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
   ) {
     const target = entry.target;
     const profile = yield* Effect.fromOption(entry.profile, () =>
-      profileMissingError(target.connectionId),
+      profileMissingError(target.label),
     );
     if (!isBearerProfile(profile)) {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
         ...translatableDetail(
-          msg`Connection profile ${{ connectionId: target.connectionId }} is not a bearer connection.`,
+          msg`The saved connection to ${{ host: target.label }} is the wrong kind. Add the host again.`,
         ),
       });
     }
@@ -159,7 +159,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
     const credential = yield* credentials.get(credentialConnectionId(target.connectionId)).pipe(
       Effect.flatMap(
         Option.match({
-          onNone: () => Effect.fail(credentialMissingError(target.connectionId)),
+          onNone: () => Effect.fail(credentialMissingError(target.label)),
           onSome: Effect.succeed,
         }),
       ),
@@ -215,13 +215,13 @@ const makeSshBroker = Effect.fn("clientRuntime.connection.broker.makeSsh")(funct
   ) {
     const target = entry.target;
     const profile = yield* Effect.fromOption(entry.profile, () =>
-      profileMissingError(target.connectionId),
+      profileMissingError(target.label),
     );
     if (!isSshProfile(profile)) {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
         ...translatableDetail(
-          msg`Connection profile ${{ connectionId: target.connectionId }} is not an SSH connection.`,
+          msg`The saved connection to ${{ host: target.label }} is the wrong kind. Add the host again.`,
         ),
       });
     }

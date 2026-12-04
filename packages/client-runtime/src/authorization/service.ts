@@ -588,7 +588,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
       Effect.gen(function* () {
         const stored = yield* credentials.get(connection.connectionId);
         if (Option.isNone(stored) || stored.value._tag !== "DpopConnectionCredential") {
-          return yield* credentialMissingError(connection.connectionId);
+          return yield* credentialMissingError();
         }
         const current = stored.value;
         const now = yield* Clock.currentTimeMillis;

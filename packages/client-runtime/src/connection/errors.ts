@@ -17,18 +17,27 @@ import {
   ConnectionTransientError,
 } from "./model.ts";
 
-export function profileMissingError(connectionId: string): ConnectionBlockedError {
+/** Never names the internal profile id; the host's label when the caller knows it. */
+export function profileMissingError(host?: string): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "configuration",
-    ...translatableDetail(msg`Connection profile ${{ connectionId }} is unavailable.`),
+    ...translatableDetail(
+      host
+        ? msg`The saved connection to ${{ host }} is incomplete. Add the host again.`
+        : msg`A saved connection is incomplete. Add the host again.`,
+    ),
     hop: "device",
   });
 }
 
-export function credentialMissingError(connectionId: string): ConnectionBlockedError {
+export function credentialMissingError(host?: string): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "authentication",
-    ...translatableDetail(msg`Connection credential ${{ connectionId }} is unavailable.`),
+    ...translatableDetail(
+      host
+        ? msg`The saved sign-in for ${{ host }} is missing. Add the host again.`
+        : msg`A saved sign-in is missing. Add the host again.`,
+    ),
     hop: "device",
   });
 }

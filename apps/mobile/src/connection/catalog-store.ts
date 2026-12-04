@@ -107,7 +107,8 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
     const raw = yield* getItem(CONNECTION_CATALOG_KEY);
     let catalog: ConnectionCatalogDocumentType;
     if (raw !== null && raw.trim() !== "") {
-      catalog = yield* decodeCatalog(raw).pipe(
+      // A fleet names its hosts as they report themselves, including labels saved before that.
+      catalog = yield* decodeCatalog(isFleetBuild() ? withFleetHostLabels(raw) : raw).pipe(
         Effect.catch((error) =>
           Effect.logWarning("Discarding corrupt mobile connection catalog", error).pipe(
             Effect.andThen(deleteItem(CONNECTION_CATALOG_KEY)),
@@ -118,8 +119,6 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
     } else {
       catalog = yield* loadLegacyCatalog();
     }
-    // A fleet names its hosts as they report themselves, including labels saved before that.
-    if (isFleetBuild()) catalog = withFleetHostLabels(catalog);
     yield* Ref.set(state, Option.some(catalog));
     return catalog;
   });

@@ -3,36 +3,31 @@ import { describe, expect, it } from "vite-plus/test";
 import { withFleetHostLabels } from "./fleetHostLabels";
 
 describe("withFleetHostLabels", () => {
-  it("names saved hosts as they report themselves, lowercase, and changes nothing else", () => {
-    const saved = {
-      version: 1,
-      environments: [
-        {
-          environmentId: "f6d739a4",
-          target: {
-            _tag: "BearerConnectionTarget",
-            label: "Macked",
-            httpBaseUrl: "https://Macked.x",
-          },
-          routes: [{ target: { label: "Macked", connectionId: "Conn-1" } }],
-        },
-        { environmentId: "apex", target: { label: "apex" } },
+  it("lowercases only saved targets' labels and leaves profiles and credentials byte for byte", () => {
+    const profile = { connectionId: "bearer:1ecbaeec", kind: "bearer", label: "Macked Profile" };
+    const credential = { connectionId: "bearer:1ecbaeec", credential: { token: "Secret-Token" } };
+    const saved = JSON.stringify({
+      schemaVersion: 1,
+      targets: [
+        { _tag: "BearerConnectionTarget", connectionId: "bearer:1ecbaeec", label: "Macked" },
+        { _tag: "BearerConnectionTarget", connectionId: "bearer:apex", label: "apex" },
       ],
-    };
-    expect(withFleetHostLabels(saved)).toEqual({
-      version: 1,
-      environments: [
-        {
-          environmentId: "f6d739a4",
-          target: {
-            _tag: "BearerConnectionTarget",
-            label: "macked",
-            httpBaseUrl: "https://Macked.x",
-          },
-          routes: [{ target: { label: "macked", connectionId: "Conn-1" } }],
-        },
-        { environmentId: "apex", target: { label: "apex" } },
-      ],
+      profiles: [profile],
+      credentials: [credential],
+      remoteDpopTokens: [],
     });
+    const next = JSON.parse(withFleetHostLabels(saved));
+    expect(next.targets.map((target: { label: string }) => target.label)).toEqual([
+      "macked",
+      "apex",
+    ]);
+    expect(next.profiles).toEqual([profile]);
+    expect(next.credentials).toEqual([credential]);
+  });
+
+  it("leaves a document it cannot read, or one already lowercase, exactly as stored", () => {
+    expect(withFleetHostLabels("{not json")).toBe("{not json");
+    const lower = JSON.stringify({ targets: [{ label: "apex" }] });
+    expect(withFleetHostLabels(lower)).toBe(lower);
   });
 });
