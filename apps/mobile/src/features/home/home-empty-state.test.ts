@@ -101,4 +101,22 @@ describe("home empty state", () => {
     const { title, loading, showsAddEnvironment } = deriveHomeEmptyState(state, projectCount);
     expect({ title, loading, showsAddEnvironment }).toEqual(expected);
   });
+
+  it.each([
+    ["robo", "Sign in once to connect every host in your fleet."],
+    ["hosts", "Add a host to load projects and start coding sessions."],
+  ] as const)("talks about hosts in a fleet build that signs in with %s", (fleet, detail) => {
+    const state = workspaceState({
+      hasConnections: false,
+      hasLoadedShellSnapshot: false,
+      hasReadyEnvironment: false,
+      connectionState: "available",
+    });
+    expect(deriveHomeEmptyState(state, 0, undefined, fleet)).toMatchObject({
+      title: "No hosts connected",
+      detail,
+      showsAddEnvironment: true,
+    });
+    expect(deriveHomeEmptyState(state, 0, undefined, null).title).toBe("No environments connected");
+  });
 });

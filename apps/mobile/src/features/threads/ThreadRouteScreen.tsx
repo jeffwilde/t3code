@@ -1,3 +1,4 @@
+import { isFleetBuild } from "../connection/fleetBuild";
 import * as Dialog from "../../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -296,7 +297,7 @@ function ThreadUnavailableScreen(props: {
       >
         <ThreadRouteButton
           tone="primary"
-          label={gt`Add environment`}
+          label={isFleetBuild() ? gt`Add host` : gt`Add environment`}
           onPress={props.onAddEnvironment}
         />
       </ThreadRouteMessage>

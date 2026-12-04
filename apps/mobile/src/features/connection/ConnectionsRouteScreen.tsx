@@ -1,3 +1,4 @@
+import { isFleetBuild } from "./fleetBuild";
 import { useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 
@@ -38,7 +39,7 @@ export function ConnectionsRouteScreen() {
         closeAccessibilityLabel={gt`Close environments`}
         actions={[
           {
-            accessibilityLabel: gt`Add environment`,
+            accessibilityLabel: isFleetBuild() ? gt`Add host` : gt`Add environment`,
             icon: "plus",
             onPress: () => navigation.navigate("ConnectionsNew"),
           },

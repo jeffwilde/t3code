@@ -1,3 +1,4 @@
+import { isFleetBuild } from "../connection/fleetBuild";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
@@ -612,7 +613,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         {catalogState.isLoadingConnections
           ? gt`Loading threads…`
           : showAddEnvironment
-            ? gt`No environments connected`
+            ? isFleetBuild()
+              ? gt`No hosts connected`
+              : gt`No environments connected`
             : props.searchQuery.trim().length > 0
               ? threadSearch.isPending
                 ? gt`Searching thread messages…`
@@ -629,7 +632,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             tone="primary"
             size="compact"
             icon="plus"
-            label={gt`Add environment`}
+            label={isFleetBuild() ? gt`Add host` : gt`Add environment`}
             onPress={props.onOpenEnvironmentSettings}
           />
         </View>

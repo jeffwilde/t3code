@@ -1,3 +1,4 @@
+import { isFleetBuild } from "../connection/fleetBuild";
 import { isDraftThreadRoute } from "./thread-route-state";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
@@ -79,11 +80,17 @@ function deriveProjectEmptyState(
   }
 
   if (!catalogState.hasConnections) {
-    return {
-      title: resolve(msg("No environments connected")),
-      detail: resolve(msg("Add an environment before creating a task.")),
-      loading: false,
-    };
+    return isFleetBuild()
+      ? {
+          title: resolve(msg("No hosts connected")),
+          detail: resolve(msg("Connect a host before creating a task.")),
+          loading: false,
+        }
+      : {
+          title: resolve(msg("No environments connected")),
+          detail: resolve(msg("Add an environment before creating a task.")),
+          loading: false,
+        };
   }
 
   if (
@@ -474,7 +481,11 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                   <View>
                     <Button
                       label={
-                        catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add environment`
+                        catalogState.hasReadyEnvironment
+                          ? gt`Add new project`
+                          : isFleetBuild()
+                            ? gt`Add host`
+                            : gt`Add environment`
                       }
                       tone="primary"
                       onPress={() =>
@@ -497,7 +508,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               ) : !catalogState.hasReadyEnvironment ? (
                 <View className="mt-1">
                   <Button
-                    label={gt`Add environment`}
+                    label={isFleetBuild() ? gt`Add host` : gt`Add environment`}
                     tone="primary"
                     onPress={() => navigation.navigate("ConnectionsNew")}
                   />
