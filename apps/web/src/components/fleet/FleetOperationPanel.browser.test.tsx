@@ -53,16 +53,6 @@ it("signs in once on the coordinator while every other host waits to receive the
   expect(screen.container.querySelectorAll('[data-host-status="signed-in"]')).toHaveLength(3);
 });
 
-it("walks the hosts one by one when a sign-in cannot be shared", async () => {
-  const { client, operationId } = await setup({ kind: "signin.walkthrough", instanceId: codex });
-  await using screen = await render(panel(client, operationId));
-
-  await expect.element(screen.getByText("Needs sign-in").nth(2)).toBeVisible();
-  for (const host of ["alpha", "beta", "gamma"]) {
-    await expect.element(screen.getByText(`Codex on ${host}`)).toBeVisible();
-  }
-});
-
 it("asks first: shows the change and its hosts, and approves with this device's signature", async () => {
   const request: FleetOperationRequest = { kind: "host.add", name: "delta" };
   const { client, approvals, operationId } = await setup(request);

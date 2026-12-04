@@ -30,7 +30,6 @@ export interface OperationHostRow {
 }
 
 const SIGN_IN_KINDS = new Set<FleetOperation["kind"]>([
-  "signin.walkthrough",
   "credential.propagate",
   "credential.rotate",
 ]);
@@ -46,11 +45,7 @@ function rowStatus(kind: FleetOperation["kind"], host: FleetOperationHost): Host
     case "pending":
       return RECEIVING_KINDS.has(kind) ? "receiving" : "waiting";
     case "running":
-      return RECEIVING_KINDS.has(kind)
-        ? "receiving"
-        : kind === "signin.walkthrough"
-          ? "signing-in"
-          : "working";
+      return RECEIVING_KINDS.has(kind) ? "receiving" : "working";
     case "needs-user":
       return host.interaction?.type === "sign-in"
         ? "needs-sign-in"

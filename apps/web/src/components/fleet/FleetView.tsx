@@ -1,12 +1,12 @@
 import { useAtomRefresh } from "@effect/atom-react";
-import type {
-  EnvironmentId,
+import {
   FleetError,
-  FleetMember,
-  FleetOperation,
-  FleetOperationRequest,
-  ProviderDriverKind,
-  RepairDescriptor,
+  type EnvironmentId,
+  type FleetMember,
+  type FleetOperation,
+  type FleetOperationRequest,
+  type ProviderDriverKind,
+  type RepairDescriptor,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -14,12 +14,14 @@ import * as Stream from "effect/Stream";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
+import { fleetSignInRequest, sharedSignInMethod } from "@t3tools/client-runtime/fleet";
+
 import { Button } from "../ui/button";
 import { useFleetClient, type FleetClient } from "./fleetClient";
 import { fleetViewAtom, startFleetOperation } from "./fleetModels";
 import { FleetOperationPanel } from "./FleetOperationPanel";
 import { runFleet, useFleetAtom } from "./fleetRun";
-import { agentRows, sharedSignInMethod, type AgentCellStatus } from "./fleetView.logic";
+import { agentRows, type AgentCellStatus } from "./fleetView.logic";
 
 export interface ConnectedHost {
   readonly environmentId: EnvironmentId;
@@ -87,19 +89,20 @@ function FleetViewWithClient({
   const start = (request: FleetOperationRequest, hosts?: ReadonlyArray<EnvironmentId>) =>
     void act(startFleetOperation(client, coordinator, request, hosts));
 
-  // A sign-in the fleet can share runs once on the coordinator; otherwise host by host.
+  // A sign-in the fleet can share is shared from the coordinator; any other is signed in per host.
   const signIn = (instanceId: NonNullable<ReturnType<typeof agentRows>[number]["instanceId"]>) =>
     void act(
       Stream.runHead(client.rpc.providerAuth.state(coordinator, instanceId)).pipe(
         Effect.map((state) => sharedSignInMethod(Option.getOrUndefined(state)?.methods)),
         Effect.flatMap((method) =>
-          startFleetOperation(
-            client,
-            coordinator,
-            method === undefined
-              ? { kind: "signin.walkthrough", instanceId }
-              : { kind: "credential.propagate", instanceId, methodId: method.id },
-          ),
+          method === undefined
+            ? Effect.fail(
+                new FleetError({
+                  reason: "invalid",
+                  detail: gt`This agent keeps its sign-in on each host. Sign in on each host in its provider settings.`,
+                }),
+              )
+            : startFleetOperation(client, coordinator, fleetSignInRequest(instanceId, method)!),
         ),
       ),
     );

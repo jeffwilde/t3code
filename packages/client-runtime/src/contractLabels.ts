@@ -304,7 +304,6 @@ const FLEET_OPERATION_KIND_LABELS: Record<FleetOperationKind, string> = {
   "route.setup": msg("Set up a usage route"),
   "credential.propagate": msg("Share a sign-in"),
   "credential.rotate": msg("Replace a shared sign-in"),
-  "signin.walkthrough": msg("Sign in on each host"),
   "config.change-request": msg("Propose a configuration change"),
   "host.add": msg("Add a host"),
   "host.remove": msg("Remove a host"),

@@ -13,7 +13,6 @@ import {
 const OWNER_ONLY = new Set<string>([
   "credential.propagate",
   "credential.rotate",
-  "signin.walkthrough",
   "policy.change",
 ]);
 

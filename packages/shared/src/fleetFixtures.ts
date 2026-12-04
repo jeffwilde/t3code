@@ -322,12 +322,7 @@ export function startFakeFleetOperation(
   const kind = request.kind;
   const hosts: Record<EnvironmentId, FleetOperationHost> = {};
   for (const host of targets) {
-    if (request.kind === "signin.walkthrough") {
-      hosts[host] = {
-        phase: "needs-user",
-        interaction: { type: "sign-in", id: `sign-in-${host}`, instanceId: request.instanceId },
-      };
-    } else if (kind === "credential.propagate" || kind === "credential.rotate") {
+    if (kind === "credential.propagate" || kind === "credential.rotate") {
       hosts[host] = host === FAKE_FLEET_ALPHA ? signInStep(0) : { phase: "pending" };
     } else if (ASK_FIRST.has(kind) && host === FAKE_FLEET_ALPHA) {
       hosts[host] = {

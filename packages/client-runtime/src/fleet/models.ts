@@ -44,15 +44,17 @@ export const usageProviders = <Provider extends Pick<ServerProvider, "enabled" |
 
 /**
  * What "Sign in" asks of the fleet for one method: a credential the hosts share is signed in once and
- * propagated; otherwise the walkthrough runs each host's own sign-in, one row per host.
+ * propagated. A per-host method asks nothing of the fleet: each host is signed in on its own.
  */
 export function fleetSignInRequest(
   instanceId: ProviderInstanceId,
   method: Pick<ProviderAuthMethod, "id" | "credentialScope">,
-): FleetOperationRequest {
-  return isFleetWideScope(signInMethodScope(method))
-    ? { kind: "credential.propagate", instanceId, methodId: method.id }
-    : { kind: "signin.walkthrough", instanceId, methodId: method.id };
+): Extract<FleetOperationRequest, { kind: "credential.propagate" }> | undefined {
+  const mode = signInMethodScope(method);
+  // The method's scope rides along: host records do not publish it, and the grant needs it.
+  return isFleetWideScope(mode)
+    ? { kind: "credential.propagate", instanceId, methodId: method.id, mode }
+    : undefined;
 }
 
 export interface FleetOperationRow {

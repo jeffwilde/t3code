@@ -45,20 +45,18 @@ const usageWindow = (id: string, routeId?: string) =>
   }) as ServerProviderUsageWindow;
 
 describe("fleet models", () => {
-  it("signs a shared credential in once and walks a per-host one host by host", () => {
+  it("shares a fleet-wide sign-in once and asks nothing of the fleet for a per-host one", () => {
     expect(fleetSignInRequest(INSTANCE, { id: "k", credentialScope: "fleet-replicable" })).toEqual({
       kind: "credential.propagate",
       instanceId: INSTANCE,
       methodId: "k",
+      mode: "fleet-replicable",
     });
-    expect(fleetSignInRequest(INSTANCE, { id: "k", credentialScope: "fleet-brokered" }).kind).toBe(
-      "credential.propagate",
+    expect(fleetSignInRequest(INSTANCE, { id: "k", credentialScope: "fleet-brokered" })?.mode).toBe(
+      "fleet-brokered",
     );
-    expect(fleetSignInRequest(INSTANCE, { id: "b" })).toEqual({
-      kind: "signin.walkthrough",
-      instanceId: INSTANCE,
-      methodId: "b",
-    });
+    expect(fleetSignInRequest(INSTANCE, { id: "b" })).toBeUndefined();
+    expect(fleetSignInRequest(INSTANCE, { id: "b", credentialScope: "per-host" })).toBeUndefined();
   });
 
   it("gives an operation one row per host in fleet order, with what each waits on", () => {

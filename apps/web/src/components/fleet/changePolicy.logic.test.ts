@@ -13,7 +13,7 @@ describe("change policy", () => {
   it("never lets the policy govern credentials, sign-ins or itself", () => {
     expect(POLICY_KINDS).toContain("provider.version");
     expect(POLICY_KINDS).toContain("host.add");
-    for (const ownerOnly of ["credential.propagate", "signin.walkthrough", "policy.change"]) {
+    for (const ownerOnly of ["credential.propagate", "policy.change"]) {
       expect(POLICY_KINDS).not.toContain(ownerOnly);
     }
   });

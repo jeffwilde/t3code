@@ -2,7 +2,6 @@ import type { FleetViewModel } from "@t3tools/client-runtime/fleet";
 import type {
   EnvironmentId,
   FleetHostProvider,
-  ProviderAuthMethod,
   ProviderDriverKind,
   ProviderInstanceId,
   RepairDescriptor,
@@ -73,18 +72,4 @@ export function agentRows(view: FleetViewModel): ReadonlyArray<AgentRow> {
       ),
     };
   });
-}
-
-/**
- * A sign-in the fleet can share runs once on the coordinator and reaches every host; anything
- * else is signed in host by host.
- */
-export function sharedSignInMethod(
-  methods: ReadonlyArray<ProviderAuthMethod> | undefined,
-): ProviderAuthMethod | undefined {
-  const shared = (methods ?? []).filter(
-    (method) =>
-      method.credentialScope === "fleet-replicable" || method.credentialScope === "fleet-brokered",
-  );
-  return shared.find((method) => method.preferred === true) ?? shared[0];
 }

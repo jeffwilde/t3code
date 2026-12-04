@@ -68,7 +68,6 @@ export const FleetOperationKind = Schema.Literals([
   "route.setup",
   "credential.propagate",
   "credential.rotate",
-  "signin.walkthrough",
   "config.change-request",
   "host.add",
   "host.remove",
@@ -445,11 +444,6 @@ export const FleetOperationRequest = Schema.Union([
     ...FleetCredentialGrantRequestFields,
   }),
   Schema.Struct({
-    kind: Schema.Literal("signin.walkthrough"),
-    instanceId: ProviderInstanceId,
-    methodId: Schema.optionalKey(TrimmedNonEmptyString),
-  }),
-  Schema.Struct({
     kind: Schema.Literal("config.change-request"),
     repair: RepairDescriptor,
     summary: FleetText,
@@ -746,7 +740,6 @@ export const FLEET_OPERATION_REQUIRED_SCOPES: {
   "settings.change": [AuthSettingsWriteScope, AuthProvidersManageScope],
   "credential.propagate": [AuthProvidersManageScope],
   "credential.rotate": [AuthProvidersManageScope],
-  "signin.walkthrough": [AuthProvidersManageScope],
   "config.change-request": [AuthEnvironmentMaintainScope, AuthAccessWriteScope],
   // A member receives the fleet's credentials, so adding one takes an owner-grade session.
   "host.add": AuthStandardClientScopes,

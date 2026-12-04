@@ -48,7 +48,7 @@ it("shows every host and each agent on them, and enables a missing agent on the 
   expect(makeDefault).toHaveBeenCalledOnce();
 });
 
-it("signs in host by host when no shared sign-in is offered, and starts a fix as a thread", async () => {
+it("sends a sign-in it cannot share to each host, and starts a fix as a thread", async () => {
   const { screen, launched, approvals } = await renderFleet();
   await using _screen = screen;
 
@@ -56,8 +56,10 @@ it("signs in host by host when no shared sign-in is offered, and starts a fix as
     .getByRole("listitem", { name: "codex" })
     .getByRole("button", { name: "Sign in" })
     .click();
-  await expect.element(screen.getByText("Needs sign-in").first()).toBeVisible();
-  expect(approvals[0]?.request).toMatchObject({ kind: "signin.walkthrough" });
+  await expect
+    .element(screen.getByText(/This agent keeps its sign-in on each host/))
+    .toBeVisible();
+  expect(approvals).toEqual([]);
 
   await screen
     .getByRole("listitem", { name: "cursor" })
