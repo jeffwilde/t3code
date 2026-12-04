@@ -158,6 +158,14 @@ export function parseDelegatedAuthComplete(payload: unknown): VibeSignInTerminal
     : { state: "failed", detail: VIBE_SIGN_IN_FAILED };
 }
 
+/**
+ * Vibe's own wording when one poll of its sign-in status failed: the attempt itself may still
+ * finish, so the host asks again until the flow's deadline.
+ */
+export function isTransientVibeStatusError(detail: string): boolean {
+  return /status could not be retrieved/i.test(detail);
+}
+
 export function classifyVibeAuthError(message: string): VibeSignInTerminal {
   const text = message.trim();
   if (/expired|timed out/i.test(text)) {

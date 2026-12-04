@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -33,6 +34,7 @@ import {
   classifyVibeCredential,
   delegatedAuthCompleteParams,
   delegatedAuthStartParams,
+  isTransientVibeStatusError,
   parseDelegatedAuthComplete,
   parseDelegatedAuthStart,
   parseVibeAuthStatus,
@@ -239,13 +241,16 @@ export const makeVibeSubscriptionAuth = Effect.fn("makeVibeSubscriptionAuth")(fu
     const completed = yield* runtime
       .request("authenticate", delegatedAuthCompleteParams(started.attemptId))
       .pipe(
+        Effect.mapError((cause) => failure("start", failureDetail(cause), cause)),
+        // One failed status poll is not the end of the attempt: ask again until the deadline.
+        Effect.retry({
+          schedule: Schedule.spaced("2 seconds"),
+          while: (error) => isTransientVibeStatusError(error.detail),
+        }),
         Effect.timeoutOrElse({
           duration: Duration.millis(pollMs),
           orElse: () => Effect.fail(failure("start", VIBE_SIGN_IN_EXPIRED)),
         }),
-        Effect.mapError((cause) =>
-          isSetupError(cause) ? cause : failure("start", failureDetail(cause), cause),
-        ),
       );
     const outcome = parseDelegatedAuthComplete(completed);
     if (outcome.state !== "succeeded") {

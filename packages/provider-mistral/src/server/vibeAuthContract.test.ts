@@ -10,6 +10,7 @@ import {
   classifyVibeCredential,
   delegatedAuthCompleteParams,
   delegatedAuthStartParams,
+  isTransientVibeStatusError,
   parseDelegatedAuthComplete,
   parseDelegatedAuthStart,
   parseVibeAuthStatus,
@@ -140,5 +141,14 @@ describe("Mistral Vibe sign-in contract", () => {
     expect(vibeAuthMethodsAdvertised({ result: { authMethods: [{ id: "browser-auth" }] } })).toBe(
       false,
     );
+  });
+});
+
+describe("isTransientVibeStatusError", () => {
+  it("asks again after one failed status poll, and stops on anything final", () => {
+    expect(isTransientVibeStatusError("Browser sign-in status could not be retrieved.")).toBe(true);
+    expect(isTransientVibeStatusError(VIBE_SIGN_IN_EXPIRED)).toBe(false);
+    expect(isTransientVibeStatusError(VIBE_SIGN_IN_CANCELLED)).toBe(false);
+    expect(isTransientVibeStatusError(VIBE_SIGN_IN_FAILED)).toBe(false);
   });
 });
