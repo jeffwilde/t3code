@@ -130,6 +130,11 @@ export interface ProviderDriverCreateInput<Config> {
    * `ModelSelection.routeId ?? defaultRouteId` to `BurnRouteResolver` where a session spawns.
    */
   readonly defaultRouteId?: string;
+  /**
+   * What a chat that never named a route spends (`ProviderInstanceConfig.unstampedRouteId`):
+   * drivers resolve `ModelSelection.routeId ?? unstampedRouteId ?? defaultRouteId`.
+   */
+  readonly unstampedRouteId?: string;
   readonly config: Config;
 }
 

@@ -257,7 +257,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
           resolveRoute: (routeId: string | undefined, threadId: ThreadId | undefined) =>
             routeResolver.value.resolveRoute({
               instanceId,
-              routeId: routeId ?? input.defaultRouteId,
+              routeId: routeId ?? input.unstampedRouteId ?? input.defaultRouteId,
               threadId,
               environment: input.environment,
             }),

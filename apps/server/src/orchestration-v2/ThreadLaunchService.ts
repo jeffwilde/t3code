@@ -60,6 +60,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { stampNewChatRoute } from "../provider/routeStamp.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
@@ -1480,7 +1481,20 @@ const make = Effect.gen(function* () {
       const parentThreadId = normalized.initialMessage?.senderThreadId;
       const input: ThreadLaunchInput =
         normalized.createdBy !== "agent" || parentThreadId === undefined
-          ? normalized
+          ? normalized.reuseExistingThread === true || normalized.createdBy === "agent"
+            ? normalized
+            : {
+                ...normalized,
+                // A new chat keeps the way to pay it starts with, whatever the default becomes.
+                modelSelection: stampNewChatRoute(
+                  normalized.modelSelection,
+                  (yield* providerRegistry.getProviders).find(
+                    (provider) => provider.instanceId === normalized.modelSelection.instanceId,
+                  ),
+                  (yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => undefined)))
+                    ?.providerInstances[normalized.modelSelection.instanceId],
+                ),
+              }
           : {
               ...normalized,
               modelSelection: agentLaunchSelection({

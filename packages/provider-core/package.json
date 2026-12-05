@@ -31,6 +31,14 @@
       "types": "./src/server/burnRoutes.ts",
       "import": "./src/server/burnRoutes.ts"
     },
+    "./server/otherInstalls": {
+      "types": "./src/server/otherInstalls.ts",
+      "import": "./src/server/otherInstalls.ts"
+    },
+    "./server/harnessRoutes": {
+      "types": "./src/server/harnessRoutes.ts",
+      "import": "./src/server/harnessRoutes.ts"
+    },
     "./server/burnRoutesResolver": {
       "types": "./src/server/burnRoutesResolver.ts",
       "import": "./src/server/burnRoutesResolver.ts"

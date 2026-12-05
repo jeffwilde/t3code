@@ -2,6 +2,7 @@ import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/sna
 import {
   ProviderDriverKind,
   settingsSecretLiteral,
+  type ServerProvider,
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import { OpenCodeSettings } from "../settings.ts";
@@ -39,7 +40,8 @@ import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textG
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
 import { withUsageAccess } from "@t3tools/provider-core/server/usageLimits";
-import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
+import { withOpenCodeAgentModels } from "./agentModels.ts";
+import { readOpenCodeGoUsageLimits, readOpenCodeRouteCredentials } from "./usageLimits.ts";
 import { loadOpenCode2Catalog, loadOpenCode2DirectoryCatalog } from "./openCode2Catalog.ts";
 import {
   checkOpenCodeProviderStatus,
@@ -58,7 +60,14 @@ import {
   withOpenCode2Catalog,
   type OpenCode2Model,
 } from "./status.ts";
+import {
+  limitsWithHarnessRoutes,
+  openCodeRoutes,
+  withHarnessRoutes,
+  type HarnessRoute,
+} from "@t3tools/provider-core/server/harnessRoutes";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
+import { checkWithOtherInstalls } from "@t3tools/provider-core/server/otherInstalls";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import {
   makeOpenCodeRuntimeProbe,
@@ -287,7 +296,11 @@ export const OpenCodeDriver: ProviderDriver<
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const digest = yield* Digest.Digest;
     const host = yield* ProviderHost.ProviderHost;
-    const processEnv = yield* mergeProviderInstanceEnvironment(environment);
+    // Each agent or subagent the user gave a model runs on it, and so pays through its route.
+    const processEnv = withOpenCodeAgentModels(
+      yield* mergeProviderInstanceEnvironment(environment),
+      config.agentModels,
+    );
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
       instanceId,
@@ -577,6 +590,30 @@ export const OpenCodeDriver: ProviderDriver<
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.provideService(Digest.Digest, digest),
     );
+    // The routes OpenCode's own credentials give, and the model slugs each runs; an external
+    // server keeps its own credentials, so it reports none.
+    let harnessRoutes: ReadonlyArray<HarnessRoute> = [];
+    let routeSlugs: ReadonlyArray<string> = [];
+    const readHarnessRoutes = (
+      effectiveConfig.serverUrl.trim()
+        ? Effect.succeed<ReadonlyArray<HarnessRoute>>([])
+        : readOpenCodeRouteCredentials(processEnv).pipe(
+            Effect.map((credentials) => openCodeRoutes(credentials, processEnv)),
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, pathService),
+            Effect.orElseSucceed((): ReadonlyArray<HarnessRoute> => []),
+          )
+    ).pipe(
+      Effect.tap((routes) =>
+        Effect.sync(() => {
+          harnessRoutes = routes;
+        }),
+      ),
+    );
+    const withRoutes = (next: ServerProvider): ServerProvider => {
+      routeSlugs = next.models.map((model) => model.slug);
+      return withHarnessRoutes(next, harnessRoutes);
+    };
     let unsupportedUsageVersion: string | undefined;
     const checkUsageLimits = Effect.gen(function* () {
       if (!effectiveConfig.enabled) return yield* legacyUsageLimits;
@@ -602,6 +639,10 @@ export const OpenCodeDriver: ProviderDriver<
             message: "OpenCode could not read workspace usage.",
           },
         })),
+      ),
+      Effect.map(
+        (limits) =>
+          limitsWithHarnessRoutes(limits, harnessRoutes, routeSlugs, limits.checkedAt) ?? limits,
       ),
     );
     const checkProvider = Effect.all(
@@ -760,7 +801,13 @@ export const OpenCodeDriver: ProviderDriver<
         snapshot.auth.status === "unknown",
       initialSnapshot: (settings) =>
         makePendingOpenCodeProvider(settings.provider).pipe(Effect.map(stampIdentity)),
-      checkProvider,
+      checkProvider: checkWithOtherInstalls(checkProvider, {
+        command: "opencode",
+        binaryPath: effectiveConfig.binaryPath,
+        fileSystem,
+        path: pathService,
+        spawner,
+      }),
       checkUsageLimits,
       recoverUsageOnInterval: true,
       awaitEnrichmentOnRefresh: true,
@@ -778,45 +825,54 @@ export const OpenCodeDriver: ProviderDriver<
         const publish = publishing.withPermit(
           Effect.suspend(() =>
             publishSnapshot(
-              catalog === undefined
-                ? enriched
-                : withOpenCode2Catalog(enriched, effectiveConfig, catalog),
+              withRoutes(
+                catalog === undefined
+                  ? enriched
+                  : withOpenCode2Catalog(enriched, effectiveConfig, catalog),
+              ),
             ),
           ),
         );
-        return Effect.all(
-          [
-            resolveMaintenance().pipe(
-              Effect.flatMap((maintenanceCapabilities) =>
-                enrichProviderSnapshotWithVersionAdvisory(snapshot, maintenanceCapabilities, {
-                  enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
-                }),
-              ),
-              Effect.provideService(HttpClient.HttpClient, httpClient),
-              Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
-              Effect.flatMap((enrichedSnapshot) => {
-                enriched = enrichedSnapshot;
-                advisoryReady = true;
-                return publish;
-              }),
-              Effect.onExit((exit) =>
-                Exit.hasInterrupts(exit)
-                  ? Effect.void
-                  : Effect.suspend(() => {
-                      const shouldPublishCatalog = !advisoryReady && catalog !== undefined;
-                      advisoryReady = true;
-                      return shouldPublishCatalog
-                        ? publish.pipe(Effect.andThen(signalEnriched))
-                        : signalEnriched;
+        return readHarnessRoutes.pipe(
+          Effect.andThen(
+            Effect.all(
+              [
+                resolveMaintenance().pipe(
+                  Effect.flatMap((maintenanceCapabilities) =>
+                    enrichProviderSnapshotWithVersionAdvisory(snapshot, maintenanceCapabilities, {
+                      enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
                     }),
-              ),
+                  ),
+                  Effect.provideService(HttpClient.HttpClient, httpClient),
+                  Effect.provideService(
+                    ProviderLatestVersions.ProviderLatestVersions,
+                    latestVersions,
+                  ),
+                  Effect.flatMap((enrichedSnapshot) => {
+                    enriched = enrichedSnapshot;
+                    advisoryReady = true;
+                    return publish;
+                  }),
+                  Effect.onExit((exit) =>
+                    Exit.hasInterrupts(exit)
+                      ? Effect.void
+                      : Effect.suspend(() => {
+                          const shouldPublishCatalog = !advisoryReady && catalog !== undefined;
+                          advisoryReady = true;
+                          return shouldPublishCatalog
+                            ? publish.pipe(Effect.andThen(signalEnriched))
+                            : signalEnriched;
+                        }),
+                  ),
+                ),
+                Stream.runForEach(catalogWatch.changes, (listed) => {
+                  catalog = listed;
+                  return advisoryReady ? publish : Effect.void;
+                }),
+              ],
+              { concurrency: "unbounded", discard: true },
             ),
-            Stream.runForEach(catalogWatch.changes, (listed) => {
-              catalog = listed;
-              return advisoryReady ? publish : Effect.void;
-            }),
-          ],
-          { concurrency: "unbounded", discard: true },
+          ),
         );
       }),
     }).pipe(

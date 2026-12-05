@@ -86,6 +86,12 @@ export const ProviderInstanceConfig = Schema.Struct({
   config: Schema.optionalKey(Schema.Unknown),
   /** The burn route a run spends when its model selection names none. Absent means the plan. */
   defaultRouteId: Schema.optionalKey(TrimmedNonEmptyString),
+  /**
+   * The route chats that never named one keep spending: the default in effect before the first
+   * change of `defaultRouteId`. New chats carry their route from creation, so changing the default
+   * for new chats never moves an older chat to another way to pay.
+   */
+  unstampedRouteId: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type ProviderInstanceConfig = typeof ProviderInstanceConfig.Type;
 

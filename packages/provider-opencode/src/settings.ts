@@ -54,6 +54,15 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
+    /**
+     * The model each OpenCode agent or subagent runs, by agent name (`build`, `plan`, `general`,
+     * `explore`, or one of the user's own). The slug's provider id is the way it pays, so one
+     * chat's subagents can spend a different route than the chat itself.
+     */
+    agentModels: Schema.Record(Schema.String, TrimmedString).pipe(
+      Schema.withDecodingDefault(Effect.succeed({})),
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+    ),
   },
   {
     order: ["binaryPath", "serverUrl", "serverPassword"],

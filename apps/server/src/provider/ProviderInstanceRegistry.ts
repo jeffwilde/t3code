@@ -388,6 +388,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
       enabled,
       usageAccess: Effect.sync(() => usageAccess),
       ...(entry.defaultRouteId === undefined ? {} : { defaultRouteId: entry.defaultRouteId }),
+      ...(entry.unstampedRouteId === undefined ? {} : { unstampedRouteId: entry.unstampedRouteId }),
       config:
         secrets.config.length === 0
           ? typedConfig

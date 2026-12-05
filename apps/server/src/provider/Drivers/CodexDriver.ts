@@ -89,7 +89,7 @@ import * as CodexManagedTokenBroker from "../CodexManagedTokenBroker.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { withOtherInstalls } from "../otherInstalls.ts";
+import { withOtherInstalls } from "@t3tools/provider-core/server/otherInstalls";
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("codex");
@@ -193,6 +193,7 @@ export const CodexDriver: ProviderDriver<
     environment,
     enabled,
     defaultRouteId,
+    unstampedRouteId,
     config,
   }) {
     if (config.setupMode === "managed")
@@ -203,6 +204,7 @@ export const CodexDriver: ProviderDriver<
         environment,
         enabled,
         ...(defaultRouteId === undefined ? {} : { defaultRouteId }),
+        ...(unstampedRouteId === undefined ? {} : { unstampedRouteId }),
         config,
       });
     const routeResolver = yield* Effect.serviceOption(BurnRoutes.BurnRouteResolver);
@@ -322,7 +324,7 @@ export const CodexDriver: ProviderDriver<
                   Effect.flatMap((routeEnvironment) =>
                     routeResolver.value.resolveRoute({
                       instanceId,
-                      routeId: routeId ?? defaultRouteId,
+                      routeId: routeId ?? unstampedRouteId ?? defaultRouteId,
                       threadId,
                       environment: routeEnvironment,
                     }),

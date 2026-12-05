@@ -22,6 +22,7 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
+import { checkWithOtherInstalls } from "@t3tools/provider-core/server/otherInstalls";
 import {
   haveProviderSnapshotSettingsChanged,
   makeProviderSnapshotSettingsSource,
@@ -85,8 +86,11 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
     enabled,
     config,
     defaultRouteId,
+    unstampedRouteId,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const pathService = yield* Path.Path;
     const crypto = yield* SecureRandom.SecureRandom;
     const httpClient = yield* HttpClient.HttpClient;
     const processEnv = yield* mergeProviderInstanceEnvironment(
@@ -124,14 +128,23 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
       initialSnapshot: (settings) =>
         buildInitialMistralProviderSnapshot(settings.provider).pipe(Effect.map(stampIdentity)),
-      checkProvider: studio.read.pipe(
-        Effect.flatMap((studioKey) =>
-          checkMistralProviderStatus(effectiveConfig, processEnv, studioKey),
+      checkProvider: checkWithOtherInstalls(
+        studio.read.pipe(
+          Effect.flatMap((studioKey) =>
+            checkMistralProviderStatus(effectiveConfig, processEnv, studioKey),
+          ),
+          Effect.map(stampIdentity),
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.provideService(SecureRandom.SecureRandom, crypto),
+          Effect.provideService(HttpClient.HttpClient, httpClient),
         ),
-        Effect.map(stampIdentity),
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-        Effect.provideService(SecureRandom.SecureRandom, crypto),
-        Effect.provideService(HttpClient.HttpClient, httpClient),
+        {
+          command: "vibe-acp",
+          binaryPath: effectiveConfig.binaryPath || "vibe-acp",
+          fileSystem,
+          path: pathService,
+          spawner,
+        },
       ),
     }).pipe(
       Effect.mapError(
@@ -167,6 +180,12 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       ),
     );
 
+    const chatFallbackRoute =
+      unstampedRouteId === undefined
+        ? defaultRouteId
+        : unstampedRouteId === "plan"
+          ? undefined
+          : unstampedRouteId;
     const orchestrationAdapter = yield* makeMistralAdapterV2Driver(studio.read)
       .create({
         instanceId,
@@ -175,7 +194,9 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
         environment,
         enabled,
         config: effectiveConfig,
-        ...(defaultRouteId === undefined ? {} : { defaultRouteId }),
+        // The adapter's default is what a chat that named no route spends. "plan" there means
+        // whichever way Mistral paid before a default was chosen, which the adapter works out.
+        ...(chatFallbackRoute === undefined ? {} : { defaultRouteId: chatFallbackRoute }),
       })
       .pipe(
         Effect.mapError(

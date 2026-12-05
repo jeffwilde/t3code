@@ -84,7 +84,7 @@ import {
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { withOtherInstalls } from "../otherInstalls.ts";
+import { withOtherInstalls } from "@t3tools/provider-core/server/otherInstalls";
 import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
@@ -129,6 +129,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     enabled,
     usageAccess = Effect.succeed(false),
     defaultRouteId,
+    unstampedRouteId,
     config,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -238,7 +239,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
                   Effect.flatMap((routeEnvironment) =>
                     routeResolver.value.resolveRoute({
                       instanceId,
-                      routeId: routeId ?? defaultRouteId,
+                      routeId: routeId ?? unstampedRouteId ?? defaultRouteId,
                       threadId,
                       environment: routeEnvironment,
                     }),

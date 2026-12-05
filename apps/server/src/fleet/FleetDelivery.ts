@@ -68,13 +68,17 @@ export const AgentEnableBody = Schema.Struct({
   instance: Schema.optionalKey(ProviderInstanceConfig),
 });
 const AgentDisableBody = Schema.Struct({ instanceId: ProviderInstanceId });
-/** The instance with `routeId` as its default; the plan is the default when none is set. */
-export function withDefaultRoute<T extends { readonly defaultRouteId?: string }>(
-  instance: T,
-  routeId: string,
-): T {
-  const { defaultRouteId: _previous, ...rest } = instance;
-  return (routeId === "plan" ? rest : { ...rest, defaultRouteId: routeId }) as T;
+/**
+ * The instance with `routeId` as its default for new chats; the plan is the default when none is
+ * set. The first change records what older chats that named no route were spending, so they keep it.
+ */
+export function withDefaultRoute<
+  T extends { readonly defaultRouteId?: string; readonly unstampedRouteId?: string },
+>(instance: T, routeId: string): T {
+  const { defaultRouteId: previous, ...rest } = instance;
+  const unstamped = instance.unstampedRouteId ?? previous ?? "plan";
+  const kept = { ...rest, unstampedRouteId: unstamped };
+  return (routeId === "plan" ? kept : { ...kept, defaultRouteId: routeId }) as T;
 }
 
 const RouteSetupBody = Schema.Struct({

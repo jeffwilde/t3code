@@ -18,6 +18,10 @@ import {
   makeUnavailableUsageLimits,
   makeUsageLimits,
 } from "@t3tools/provider-core/server/usageLimits";
+import {
+  credentialsFromAuthJson,
+  type HarnessCredential,
+} from "@t3tools/provider-core/server/harnessRoutes";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 const AuthFile = Schema.Struct({ "opencode-go": Schema.optionalKey(Schema.Unknown) });
@@ -195,4 +199,65 @@ export const readOpenCodeGoUsageLimits = Effect.fn("readOpenCodeGoUsageLimits")(
       }),
     ),
   );
+});
+
+/** Integration ids whose stored credential decides an OpenCode route. */
+const ROUTE_INTEGRATIONS = ["openai", "anthropic", "mistral"] as const;
+
+const readStoredCredentialKind = (databasePath: string, integrationId: string) =>
+  Effect.try({
+    try: () => {
+      const database = new NodeSqlite.DatabaseSync(databasePath, { readOnly: true });
+      try {
+        database.exec("PRAGMA busy_timeout = 100");
+        const row = database
+          .prepare(
+            `SELECT value FROM credential
+             WHERE integration_id = ? AND active IS NOT 0
+             ORDER BY active DESC, time_created DESC, id DESC LIMIT 1`,
+          )
+          .get(integrationId);
+        if (typeof row?.value !== "string") return undefined;
+        // Only the kind is read: "oauth" is a plan sign-in, anything else a key.
+        return /"type"\s*:\s*"oauth"/.test(row.value) ? ("oauth" as const) : ("api" as const);
+      } finally {
+        database.close();
+      }
+    },
+    catch: (cause) => new OpenCodeCredentialReadError({ databasePath, cause }),
+  }).pipe(Effect.orElseSucceed(() => undefined));
+
+/**
+ * The credentials OpenCode holds for the providers RoboCode offers routes for: auth.json, then
+ * OpenCode 2's credential table, which wins where both have one. Never the values, only the kind.
+ */
+export const readOpenCodeRouteCredentials = Effect.fn("readOpenCodeRouteCredentials")(function* (
+  environment: NodeJS.ProcessEnv,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const env = environment;
+  const dataHome =
+    env.XDG_DATA_HOME ||
+    path.join(env.HOME || env.USERPROFILE || (yield* HostProcess.HomeDirectory), ".local", "share");
+  const contents =
+    env.OPENCODE_AUTH_CONTENT ||
+    (yield* fs
+      .readFileString(path.join(dataHome, "opencode", "auth.json"))
+      .pipe(Effect.orElseSucceed(() => "{}")));
+  const fromFile = credentialsFromAuthJson(contents);
+  const databaseFile = env.OPENCODE_DB ?? "opencode.db";
+  const databasePath = path.resolve(dataHome, "opencode", databaseFile);
+  const fromDatabase =
+    env.OPENCODE_AUTH_CONTENT || databaseFile === ":memory:"
+      ? []
+      : (yield* Effect.forEach(ROUTE_INTEGRATIONS, (integrationId) =>
+          readStoredCredentialKind(databasePath, integrationId).pipe(
+            Effect.map((kind) => (kind === undefined ? [] : [{ providerId: integrationId, kind }])),
+          ),
+        )).flat();
+  const merged = new Map<string, HarnessCredential>(
+    [...fromFile, ...fromDatabase].map((credential) => [credential.providerId, credential]),
+  );
+  return [...merged.values()];
 });

@@ -37,6 +37,7 @@ import { grokUsageReader } from "./usage.ts";
 import { needsUsageAccessLimits } from "@t3tools/provider-core/server/usageLimits";
 import { readGrokAccount } from "./usageLimits.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
+import { checkWithOtherInstalls } from "@t3tools/provider-core/server/otherInstalls";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
@@ -313,7 +314,13 @@ export const GrokDriver: ProviderDriver<GrokSettings, GrokDriverEnv, Path.Path> 
       refreshOnInterval: (snapshot) => snapshot.status !== "ready",
       initialSnapshot: (settings) =>
         buildInitialGrokProviderSnapshot(settings.provider).pipe(Effect.map(stampIdentity)),
-      checkProvider,
+      checkProvider: checkWithOtherInstalls(checkProvider, {
+        command: "grok",
+        binaryPath: effectiveConfig.binaryPath,
+        fileSystem,
+        path,
+        spawner,
+      }),
       checkUsageLimits,
       enrichSnapshot: ({ settings, snapshot: currentSnapshot, publishSnapshot }) =>
         resolveMaintenance().pipe(
