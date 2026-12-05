@@ -2856,7 +2856,34 @@ export const layerWsRpc = (
             );
             return { outcome };
           }),
-        [WS_METHODS.providerAuthStart]: (input) => providerAuth.start(input, currentSessionId),
+        [WS_METHODS.providerAuthStart]: (input) =>
+          providerAuth.start(input, currentSessionId).pipe(
+            // A finished sign-in re-checks the agent: it may have written the macOS keychain,
+            // which no file watch sees. The watch outlives this connection (the user is in a
+            // browser), and gives up after 30 minutes.
+            Effect.tap((started) =>
+              started.flowId === null
+                ? Effect.void
+                : providerAuth.subscribe(input, currentSessionId).pipe(
+                    Stream.filter(
+                      (state) =>
+                        state.flowId !== started.flowId ||
+                        state.phase === "succeeded" ||
+                        state.phase === "failed" ||
+                        state.phase === "cancelled",
+                    ),
+                    Stream.runHead,
+                    Effect.flatMap((settled) =>
+                      Option.isSome(settled) && settled.value.phase === "succeeded"
+                        ? providerRegistry.refreshInstance(input.instanceId)
+                        : Effect.void,
+                    ),
+                    Effect.timeoutOption("30 minutes"),
+                    Effect.ignore,
+                    Effect.forkDetach,
+                  ),
+            ),
+          ),
         [WS_METHODS.providerAuthRespond]: (input) =>
           Effect.annotateCurrentSpan({ instanceId: input.instanceId }).pipe(
             Effect.andThen(providerAuth.respond(input, currentSessionId)),
@@ -2869,7 +2896,10 @@ export const layerWsRpc = (
           subscribeChatGptHandoff(input, currentSessionId),
         [WS_METHODS.providerAuthCancel]: (input) => providerAuth.cancel(input, currentSessionId),
         [WS_METHODS.providerAuthRemoveMethod]: (input) => providerAuth.removeMethod(input),
-        [WS_METHODS.providerAuthLogout]: (input) => providerAuth.logout(input),
+        [WS_METHODS.providerAuthLogout]: (input) =>
+          providerAuth
+            .logout(input)
+            .pipe(Effect.tap(() => providerRegistry.refreshInstance(input.instanceId))),
         [WS_METHODS.providerAuthSubscribe]: (input) =>
           providerAuth.subscribe(input, currentSessionId),
         [WS_METHODS.providerInstallStart]: (input) => providerInstallation.start(input),

@@ -28,4 +28,9 @@ export interface ManagedServerProvider {
   readonly streamChanges: Stream.Stream<ServerProvider>;
   /** Merge windows by ID and set any authLabel; an update with no window leaves the snapshot untouched. */
   readonly applyUsageLimits: (update: ProviderUsageLimitsReport) => Effect.Effect<void>;
+  /**
+   * The agent answered a run or a usage read with an auth error: it is signed out here, now.
+   * Published at once; nothing waits for the next check.
+   */
+  readonly markSignedOut?: (reason: string) => Effect.Effect<void>;
 }

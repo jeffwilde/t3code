@@ -471,3 +471,14 @@ export function makeProviderRetryTurnItem(input: {
     retry: input.retry,
   };
 }
+
+// What agents say when their sign-in no longer works: an HTTP 401, a revoked or expired token,
+// or "not logged in". Usage limits, permissions and rate limits are not sign-in failures.
+const AUTH_FAILURE =
+  /\b(?:http\s*|status(?:\s*code)?[:\s]*)?401\b|\bunauthori[sz]ed\b|\binvalid[_\s-]?(?:api[_\s-]?key|x-api-key|token|grant|credentials?|bearer)\b|\b(?:oauth\s+)?token\s+(?:has\s+)?(?:expired|been\s+revoked|is\s+(?:invalid|expired|revoked))\b|\b(?:expired|revoked)\s+(?:oauth\s+)?token\b|\bnot\s+(?:logged|signed)\s+in\b|\bplease\s+(?:log|sign)\s+in\b|\b(?:log|sign)\s*-?in\s+(?:again|required)\b|\bauthentication\s+(?:failed|required|error)\b|\bre-?authenticate\b|\brefresh\s+token\b.*\b(?:expired|invalid|revoked)\b|\bnot_logged_in\b|\btoken_expired\b|\binvalid_api_key\b|\bauthentication_error\b/i;
+
+/** True when a run or usage read failed because the agent is no longer signed in. */
+export function isProviderAuthFailureText(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return AUTH_FAILURE.test(text);
+}

@@ -68,6 +68,12 @@ export class ProviderRegistry extends Context.Service<
       provider?: ProviderDriverKind,
     ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
+    /**
+     * The agent answered a run or a usage read with an auth error: it is signed out on this host
+     * now, and phones hear so. No-op for an unknown instance or one already signed out.
+     */
+    readonly markSignedOut: (instanceId: ProviderInstanceId, reason: string) => Effect.Effect<void>;
+
     /** Unknown instance ids return the cached list without error. */
     readonly refreshInstance: (
       instanceId: ProviderInstanceId,
@@ -1571,8 +1577,18 @@ export const layer = Layer.effect(
       yield* refreshOneUsage(instance);
     });
 
+    const markSignedOut = Effect.fn("ProviderRegistry.markSignedOut")(function* (
+      instanceId: ProviderInstanceId,
+      reason: string,
+    ) {
+      const instance = (yield* Ref.get(liveSubsRef)).get(instanceId);
+      if (instance?.snapshot.markSignedOut === undefined) return;
+      yield* instance.snapshot.markSignedOut(reason);
+    });
+
     return {
       getProviders: Ref.get(providersRef),
+      markSignedOut,
       refresh: (provider?: ProviderDriverKind) =>
         refresh(provider).pipe(Effect.catchCause(recoverRefreshFailure)),
       refreshInstance: (instanceId: ProviderInstanceId) =>

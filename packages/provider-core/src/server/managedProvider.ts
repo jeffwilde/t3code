@@ -25,6 +25,7 @@ import {
   makeUsageLimits,
   resolveUsageLimitsAfterProbe,
 } from "./usageLimits.ts";
+import { isProviderAuthFailureText } from "./failure.ts";
 import type { ManagedServerProvider } from "./snapshot.ts";
 
 interface ProviderSnapshotState {
@@ -280,12 +281,18 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
       readonly forceRefresh?: boolean;
       readonly deferFailure?: boolean;
       readonly deferPublish?: boolean;
+      /**
+       * The periodic check: it refreshes versions, models and usage, never the sign-in. A host's
+       * sign-in changes only on evidence (its own sign-in, share or sign-out, the credential
+       * changing, its expiry, or an auth error from the agent), each of which checks without this.
+       */
+      readonly keepAuth?: boolean;
     },
   ) {
     const previousSettings = yield* Ref.get(settingsRef);
     const settingsChanged =
       options?.forceRefresh === true || input.haveSettingsChanged(previousSettings, nextSettings);
-    // Nothing watches credential files, so any settings apply rechecks a failed sign-in.
+    // A settings change is a local change, so it rechecks a failed sign-in.
     const { snapshot: currentSnapshot } = yield* Ref.get(snapshotStateRef);
     const forceRefresh =
       options?.forceRefresh === true ||
@@ -382,9 +389,14 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
               : labeledProbe,
             usageLimits,
           );
-          const next = input.enrichSnapshot
+          const checkedNext = input.enrichSnapshot
             ? keepKnownLatestVersion(state.snapshot, usageSnapshot)
             : usageSnapshot;
+          const next =
+            // Until a check has told, the sign-in is not known yet, so the next check may set it.
+            options?.keepAuth === true && state.checked && state.snapshot.auth.status !== "unknown"
+              ? keepSignIn(state.snapshot, checkedNext)
+              : checkedNext;
           return [
             { snapshot: next, generation: nextGeneration },
             {
@@ -502,6 +514,17 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     );
   };
 
+  const markSignedOut = Effect.fn("ManagedServerProvider.markSignedOut")(function* (
+    reason: string,
+  ) {
+    const signedOut = yield* Ref.modify(snapshotStateRef, (state) => {
+      if (state.snapshot.auth.status === "unauthenticated") return [null, state] as const;
+      const snapshot = signedOutSnapshot(state.snapshot, reason);
+      return [snapshot, { ...state, snapshot, published: true }] as const;
+    });
+    if (signedOut !== null) yield* PubSub.publish(changesPubSub, signedOut);
+  });
+
   const applyUsageLimitsProbe = Effect.fn("ManagedServerProvider.applyUsageLimitsProbe")(function* (
     checkUsageLimits: Effect.Effect<UsageLimitsProbeResult>,
   ) {
@@ -511,6 +534,13 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
       yield* checkUsageLimits,
     );
     if (probed === undefined) return;
+    // The provider refused the usage read because its sign-in no longer works: signed out now.
+    if (
+      probed.unavailable?.reason === "probeFailed" &&
+      isProviderAuthFailureText(probed.unavailable.message)
+    ) {
+      return yield* markSignedOut(probed.unavailable.message!);
+    }
     const next = yield* Ref.modify(snapshotStateRef, (state) => {
       if (!state.snapshot.enabled || state.snapshot.auth.status === "unauthenticated") {
         return [null, state] as const;
@@ -631,7 +661,11 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     if (!snapshot.enabled) return;
     if (!needsUsageRecovery(snapshot) || !input.checkUsageLimits) {
       if (needsProviderRefresh(snapshot)) {
-        yield* applySnapshotBase(yield* input.getSettings, { forceRefresh: true, deferFailure });
+        yield* applySnapshotBase(yield* input.getSettings, {
+          forceRefresh: true,
+          deferFailure,
+          keepAuth: true,
+        });
       }
       return;
     }
@@ -739,6 +773,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   );
 
   return {
+    markSignedOut,
     resolveMaintenance: input.resolveMaintenance,
     getSnapshot: Ref.get(snapshotStateRef).pipe(Effect.map((state) => state.snapshot)),
     isAwaitingFirstCheck: Ref.get(snapshotStateRef).pipe(Effect.map((state) => !state.checked)),
@@ -752,3 +787,29 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     },
   } satisfies ManagedServerProvider;
 });
+
+/**
+ * A periodic check keeps the sign-in it found: auth, and the status that follows from it, stay as
+ * they were whenever the check's sign-in differs. Everything else (versions, models, usage) is new.
+ */
+export function keepSignIn(previous: ServerProvider, checked: ServerProvider): ServerProvider {
+  if (previous.auth.status === checked.auth.status) return { ...checked, auth: previous.auth };
+  const { message: _checkedMessage, ...rest } = checked;
+  return {
+    ...rest,
+    auth: previous.auth,
+    status: previous.status,
+    ...(previous.message === undefined ? {} : { message: previous.message }),
+  };
+}
+
+/** The snapshot of an agent that answered with an auth error: signed out, saying why. */
+export function signedOutSnapshot(previous: ServerProvider, reason: string): ServerProvider {
+  const { email: _email, ...auth } = previous.auth;
+  return {
+    ...previous,
+    status: "error",
+    auth: { ...auth, status: "unauthenticated" },
+    message: reason,
+  };
+}

@@ -168,7 +168,8 @@ export const enterIncludedApiKeys = Effect.fn("enterIncludedApiKeys")(function* 
 ) {
   const { provider } = store;
   const fail = (detail: string) => Effect.fail(failure(detail));
-  if (store.configured) return yield* fail("This key is set in the host's configuration and can't be changed here.");
+  if (store.configured)
+    return yield* fail("This key is set in the host's configuration and can't be changed here.");
   const entered = yield* Deferred.make<IncludedApiKeys>();
   yield* context.setInteraction(
     {
@@ -282,7 +283,9 @@ export function includedApiAuth(
       if (keys === undefined || store.configured)
         return Effect.fail(options.fail("install", "That key isn't one this agent can use."));
       return store.save(keys).pipe(
-        Effect.mapError(() => options.fail("install", "Couldn't save the key on this host. Try again.")),
+        Effect.mapError(() =>
+          options.fail("install", "Couldn't save the key on this host. Try again."),
+        ),
         Effect.andThen(changed),
       );
     },

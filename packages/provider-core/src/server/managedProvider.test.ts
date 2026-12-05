@@ -1797,3 +1797,106 @@ describe("makeManagedServerProvider", () => {
       ).pipe(Effect.provide(layerAlwaysRunTest)),
   );
 });
+
+// §7: the periodic check refreshes versions and usage, never the sign-in.
+describe("sign-in changes only on evidence", () => {
+  const signedOutCheck: ServerProvider = {
+    ...refreshedSnapshot,
+    version: "1.0.1",
+    status: "error",
+    auth: { status: "unauthenticated" },
+    message: "Not signed in.",
+    checkedAt: "2026-04-10T00:05:01.000Z",
+  };
+
+  it.effect("keeps the sign-in through a periodic check, and takes its new version", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const checkCalls = yield* Ref.make(0);
+        const provider = yield* makeManagedServerProvider<TestSettings>({
+          resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
+          getSettings: Effect.succeed({ enabled: true }),
+          streamSettings: Stream.empty,
+          haveSettingsChanged: (previous, next) => previous.enabled !== next.enabled,
+          initialSnapshot: () => Effect.succeed(initialSnapshot),
+          checkProvider: Ref.updateAndGet(checkCalls, (count) => count + 1).pipe(
+            Effect.map((count) => (count === 1 ? refreshedSnapshot : signedOutCheck)),
+          ),
+          refreshInterval: "5 minutes",
+        });
+        yield* provider.streamChanges.pipe(Stream.take(1), Stream.runDrain);
+        yield* Effect.yieldNow;
+        yield* TestClock.adjust("5 minutes");
+        assert.strictEqual(yield* Ref.get(checkCalls), 2);
+        const kept = yield* provider.getSnapshot;
+        assert.strictEqual(kept.auth.status, "authenticated");
+        assert.strictEqual(kept.status, "ready");
+        assert.strictEqual(kept.version, "1.0.1");
+
+        // An explicit check (a sign-in, share, sign-out or credential change) does change it.
+        const refreshed = yield* provider.refresh;
+        assert.strictEqual(refreshed.auth.status, "unauthenticated");
+      }),
+    ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
+  );
+
+  it.effect("signs out at once on an auth error, and a periodic check keeps it so", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const provider = yield* makeManagedServerProvider<TestSettings>({
+          resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
+          getSettings: Effect.succeed({ enabled: true }),
+          streamSettings: Stream.empty,
+          haveSettingsChanged: (previous, next) => previous.enabled !== next.enabled,
+          initialSnapshot: () => Effect.succeed(initialSnapshot),
+          checkProvider: Effect.succeed(refreshedSnapshot),
+          refreshInterval: "5 minutes",
+        });
+        yield* provider.streamChanges.pipe(Stream.take(1), Stream.runDrain);
+        const published = yield* provider.streamChanges.pipe(
+          Stream.take(1),
+          Stream.runHead,
+          Effect.forkScoped,
+        );
+        yield* Effect.yieldNow;
+        yield* provider.markSignedOut!("Codex said the token expired.");
+        const signedOut = (yield* Fiber.join(published)).pipe((value) =>
+          value._tag === "Some" ? value.value : undefined,
+        );
+        assert.strictEqual(signedOut?.auth.status, "unauthenticated");
+        assert.strictEqual(signedOut?.message, "Codex said the token expired.");
+        yield* TestClock.adjust("5 minutes");
+        assert.strictEqual((yield* provider.getSnapshot).auth.status, "unauthenticated");
+      }),
+    ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
+  );
+
+  it.effect("signs out when the usage read is refused for the sign-in", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const provider = yield* makeManagedServerProvider<TestSettings>({
+          resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
+          getSettings: Effect.succeed({ enabled: true }),
+          streamSettings: Stream.empty,
+          haveSettingsChanged: (previous, next) => previous.enabled !== next.enabled,
+          initialSnapshot: () => Effect.succeed(initialSnapshot),
+          checkProvider: Effect.succeed(refreshedSnapshot),
+          checkUsageLimits: Effect.succeed({
+            checkedAt: refreshedSnapshot.checkedAt,
+            windows: [],
+            unavailable: {
+              reason: "probeFailed" as const,
+              message: "unexpected status 401 Unauthorized: token revoked",
+            },
+          }),
+          refreshOnInterval: false,
+        });
+        yield* provider.streamChanges.pipe(Stream.take(1), Stream.runDrain);
+        yield* provider.refreshUsage!;
+        const snapshot = yield* provider.getSnapshot;
+        assert.strictEqual(snapshot.auth.status, "unauthenticated");
+        assert.strictEqual(snapshot.message, "unexpected status 401 Unauthorized: token revoked");
+      }),
+    ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
+  );
+});

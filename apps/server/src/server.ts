@@ -125,6 +125,7 @@ import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
+import * as ProviderAuthFailureObserver from "./provider/authFailureObserver.ts";
 import * as ProviderCredentialWatch from "./provider/credentialWatch.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -992,6 +993,8 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Marks repair threads (and threads they start) as their events arrive.
   RepairThreads.layerObserver,
+  // A run that fails for the agent's sign-in signs that agent out on this host.
+  ProviderAuthFailureObserver.layerObserver,
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(
     RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),
