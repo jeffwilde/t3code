@@ -237,10 +237,10 @@ describe("fleetViewModel", () => {
           hosts.map(({ provider }) => provider?.instanceId ?? null),
         ]),
       ).toEqual([
-        ["codex", ["codex", "codex", "codex"]],
         ["claudeAgent", ["claudeAgent", "claudeAgent", "claudeAgent"]],
-        ["cursor", ["cursor", null, null]],
+        ["codex", ["codex", "codex", "codex"]],
         ["mistral", [null, "mistral", null]],
+        ["cursor", ["cursor", null, null]],
       ]);
       expect(view.repairs.map((repair) => repair.kind)).toEqual([
         "provider.version",

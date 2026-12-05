@@ -25,6 +25,7 @@ import {
   type UsageSummary,
   type WorkflowRunsSnapshot,
   WS_METHODS,
+  ORCHESTRATION_V2_WS_METHODS,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -1635,6 +1636,11 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:fleet:repair-prepare",
       tag: WS_METHODS.fleetRepairPrepare,
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
+    /** Starts a thread with its first message, such as the fleet update session. */
+    launchThread: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:orchestration:launch-thread",
+      tag: ORCHESTRATION_V2_WS_METHODS.launchThread,
     }),
     registerFleetApprovalKey: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:fleet:approval-key-register",

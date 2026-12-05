@@ -1,5 +1,6 @@
 import {
   FleetError,
+  PROVIDER_DISPLAY_NAMES,
   type EnvironmentId,
   type FleetApprovalKeyRegisterInput,
   type FleetApprovalKeyRegisterResult,
@@ -33,6 +34,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
+import { compareAgentLabels, compareHostNames } from "./order.ts";
 import { isLoopbackAuthorization } from "./signInNavigation.ts";
 
 /** The fleet RPCs of the hosts a client holds sessions to, addressed by environment. */
@@ -313,7 +315,7 @@ export const fleetAgentKey = (provider: { readonly driver: string; readonly inst
   provider.driver === "acpRegistry" ? `acpRegistry:${provider.instanceId}` : provider.driver;
 
 /**
- * Agents come in the order their driver is first seen, with one cell per member. An agent no host
+ * Hosts read alphabetically and agents in the fixed agent order, with one cell per member. An agent no host
  * runs (installed and turned on), such as a retired driver, is left out.
  */
 export function fleetViewModel(
@@ -321,10 +323,13 @@ export function fleetViewModel(
   records: ReadonlyArray<FleetHostRecord>,
 ): FleetViewModel {
   const recordById = new Map(records.map((record) => [record.environmentId, record]));
-  const hosts = members.map((member) => {
-    const record = recordById.get(member.environmentId);
-    return { member: { ...member, name: fleetHostName(record?.name ?? member.name) }, record };
-  });
+  // One order everywhere, whatever each host's state: alphabetical by name.
+  const hosts = members
+    .map((member) => {
+      const record = recordById.get(member.environmentId);
+      return { member: { ...member, name: fleetHostName(record?.name ?? member.name) }, record };
+    })
+    .sort((left, right) => compareHostNames(left.member.name, right.member.name));
   const providers = hosts.flatMap(({ record }) => record?.providers ?? []);
   const running = providers.filter((provider) => provider.installed && provider.enabled);
   return {
@@ -334,12 +339,19 @@ export function fleetViewModel(
       ([key, first]) => ({
         key,
         driver: first.driver,
+        label:
+          (first.driver === "acpRegistry" ? first.displayName : undefined) ??
+          PROVIDER_DISPLAY_NAMES[first.driver] ??
+          first.displayName ??
+          key,
         hosts: hosts.map(({ member, record }) => ({
           environmentId: member.environmentId,
           provider: record?.providers.find((provider) => fleetAgentKey(provider) === key),
         })),
       }),
-    ),
+    )
+      .sort((left, right) => compareAgentLabels(left.label, right.label))
+      .map(({ label: _label, ...agent }) => agent),
     repairs: providers.flatMap((provider) => provider.repair ?? []),
   };
 }
@@ -351,6 +363,8 @@ export * from "./hosts.ts";
 export * from "./joinAttachedHosts.ts";
 export * from "./liveFleet.ts";
 export * from "./models.ts";
+export * from "./needsAttention.ts";
+export * from "./order.ts";
 export * from "./ownerApproval.ts";
 export * from "./runtimeFleetRpc.ts";
 export * from "./sharedSignIn.ts";

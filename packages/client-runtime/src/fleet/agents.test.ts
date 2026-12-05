@@ -46,8 +46,8 @@ describe("fleet agents", () => {
   it("lists each agent once, with one cell per host", () => {
     const agents = agentsOf(() => [provider("codex"), provider("claudeAgent")]);
     expect(agents.map((agent) => [agent.label, agent.hosts.length])).toEqual([
-      ["Codex", 4],
       ["Claude", 4],
+      ["Codex", 4],
     ]);
   });
 

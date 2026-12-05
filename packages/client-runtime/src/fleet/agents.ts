@@ -12,6 +12,7 @@ import {
 import { isApiKeyAuth } from "@t3tools/shared/subscriptionAccounts";
 
 import { resolveProviderInstanceDisplayName } from "../state/providerInstanceDisplay.ts";
+import { compareAgentLabels, compareHostNames } from "./order.ts";
 
 /**
  * Agents grouped as the user thinks of them: one per agent, never per host. Each host's copy is a
@@ -92,19 +93,24 @@ export function fleetAgents<T extends AgentHostTarget>(
       agents.set(key, agent);
     }
   }
-  return [...agents].map(([key, agent]) => {
-    const first = agent.hosts[0]!.provider;
-    return {
-      key,
-      driver: agent.driver,
-      label:
-        agent.driver === "acpRegistry"
-          ? resolveProviderInstanceDisplayName(first)
-          : (PROVIDER_DISPLAY_NAMES[agent.driver] ?? resolveProviderInstanceDisplayName(first)),
-      iconUrl: first.iconUrl,
-      hosts: agent.hosts,
-    };
-  });
+  return [...agents]
+    .map(([key, agent]) => {
+      const first = agent.hosts[0]!.provider;
+      return {
+        key,
+        driver: agent.driver,
+        label:
+          agent.driver === "acpRegistry"
+            ? resolveProviderInstanceDisplayName(first)
+            : (PROVIDER_DISPLAY_NAMES[agent.driver] ?? resolveProviderInstanceDisplayName(first)),
+        iconUrl: first.iconUrl,
+        // Alphabetical, whatever each host reports.
+        hosts: [...agent.hosts].sort((left, right) =>
+          compareHostNames(left.environment.label, right.environment.label),
+        ),
+      };
+    })
+    .sort((left, right) => compareAgentLabels(left.label, right.label));
 }
 
 /** One host's copy of an agent, from its live snapshot or, for a host not followed, its record. */
@@ -148,7 +154,7 @@ export function splitAgents<A extends Pick<Agent, "label" | "hosts">>(
   agents: ReadonlyArray<A>,
   elsewhere: (agent: A) => ReadonlyArray<AgentCell> = () => [],
 ) {
-  const byLabel = (left: A, right: A) => left.label.localeCompare(right.label);
+  const byLabel = (left: A, right: A) => compareAgentLabels(left.label, right.label);
   const isSetUp = (agent: A) => agent.hosts.some(runsOn) || elsewhere(agent).some(runs);
   const setUp = agents.filter(isSetUp);
   const notSetUp = agents.filter((agent) => !isSetUp(agent));

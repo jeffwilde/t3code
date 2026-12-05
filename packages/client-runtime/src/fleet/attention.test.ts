@@ -114,9 +114,12 @@ describe("fleetAttention", () => {
       "codex:version",
       "claudeAgent:version",
     ]);
-    expect(item("codex", "version").hosts.map((host) => host.name)).toEqual(
-      HOSTS.map((name) => name.toLowerCase()),
-    );
+    expect(item("codex", "version").hosts.map((host) => host.name)).toEqual([
+      "apex",
+      "mack",
+      "macked",
+      "p1",
+    ]);
     // A host reports a missing agent as `installed: "false"`, which is no version.
     expect(item("opencode", "missing").hosts.map((host) => host.version)).toEqual([
       undefined,
@@ -132,19 +135,19 @@ describe("fleetAttention", () => {
   it("names the agent and lists the hosts in plain sentences", () => {
     expect(copy(item("claudeAgent", "sign-in"))).toEqual({
       title: "Claude is not signed in",
-      detail: "On apex, p1, mack, and macked",
+      detail: "On apex, mack, macked, and p1",
       action: "sign-in",
       actionLabel: "Sign in",
     });
     expect(copy(item("codex", "sign-in"))).toEqual({
       title: "Codex is not signed in on 2 hosts",
-      detail: "p1 and mack. Signed in on apex and macked.",
+      detail: "mack and p1. Signed in on apex and macked.",
       action: "share-sign-in",
       actionLabel: "Share sign-in",
     });
     expect(copy(item("opencode", "missing"))).toEqual({
       title: "OpenCode is not installed on 2 hosts",
-      detail: "p1 and mack",
+      detail: "mack and p1",
       action: "install",
       actionLabel: "Ask an agent to install",
     });
@@ -201,7 +204,7 @@ describe("fleetAttention", () => {
       title: "Codex is not signed in on 2 hosts",
       detail: "Codex keeps its sign-in on each host.",
       action: "sign-in-on-host",
-      actionLabel: "Sign in on p1",
+      actionLabel: "Sign in on mack",
     });
   });
 
@@ -257,9 +260,9 @@ describe("one sign-in state for every screen", () => {
         (cell) =>
           view.hosts.find(({ member }) => member.environmentId === cell.environmentId)!.member.name,
       );
-    expect(listed).toEqual(["p1", "mack"]);
+    expect(listed).toEqual(["mack", "p1"]);
     // Names as the hosts report them: "Macked" pinned at join time reads "macked".
-    expect(view.hosts.map(({ member }) => member.name)).toEqual(["apex", "p1", "mack", "macked"]);
+    expect(view.hosts.map(({ member }) => member.name)).toEqual(["apex", "mack", "macked", "p1"]);
     expect(onAgentPage).toEqual(listed);
   });
 
