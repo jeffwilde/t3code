@@ -87,3 +87,23 @@ export function formatMoney(amount: number, currency?: string, locale?: string) 
     return `${formatDollars(amount, locale).slice(1)} ${code}`;
   }
 }
+
+const TOKEN_UNITS = [
+  { suffix: "B", size: 1e9 },
+  { suffix: "M", size: 1e6 },
+  { suffix: "K", size: 1e3 },
+] as const;
+
+/** "4.2M", "860K", "12B": one decimal below 100 of a unit, never a trailing ".0". */
+export function formatTokenCount(tokens: number): string {
+  const value = Math.max(0, tokens);
+  for (const { suffix, size } of TOKEN_UNITS) {
+    // Rounded first, so 999,960 reads 1M rather than 1000K.
+    const scaled = Math.round((value / size) * 10) / 10;
+    if (scaled >= 1) {
+      const text = scaled >= 100 ? String(Math.round(scaled)) : String(scaled);
+      return `${text}${suffix}`;
+    }
+  }
+  return String(Math.round(value));
+}

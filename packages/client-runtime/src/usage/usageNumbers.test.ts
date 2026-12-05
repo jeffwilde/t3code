@@ -6,6 +6,7 @@ import {
   formatDuration,
   formatPercentLeft,
   parseAmount,
+  formatTokenCount,
 } from "./usageNumbers.ts";
 
 describe("Usage numbers", () => {
@@ -40,5 +41,16 @@ describe("Usage numbers", () => {
     expect(formatDuration(12 * minute)).toBe("12m");
     expect(formatDuration(2 * 24 * 60 * minute + 5 * minute)).toBe("2d");
     expect(formatDuration(20_000)).toBe("<1m");
+  });
+});
+
+describe("token counts", () => {
+  it("reads 4.2M, 860K and 12B, with no trailing zero", () => {
+    expect(formatTokenCount(4_200_000)).toBe("4.2M");
+    expect(formatTokenCount(4_000_000)).toBe("4M");
+    expect(formatTokenCount(860_400)).toBe("860K");
+    expect(formatTokenCount(999_960)).toBe("1M");
+    expect(formatTokenCount(12_000_000_000)).toBe("12B");
+    expect(formatTokenCount(512)).toBe("512");
   });
 });

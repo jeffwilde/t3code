@@ -13,16 +13,20 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   type LimitAccount,
-  type LimitPace,
   type LimitPool,
   type LimitPoolWindow,
   type LimitPresentations,
 } from "@t3tools/shared/usageLimits";
 
-import { formatCredits, formatMoney as money, parseAmount, percentLeft } from "./usageNumbers.ts";
+import { usageForecast, type UsageForecast } from "./usageForecast.ts";
+import { formatMoney as money, parseAmount, percentLeft } from "./usageNumbers.ts";
 
-/** ChatGPT's own top-up credits window (codexUsageLimits.ts on the server). */
+/**
+ * Codex's `credits.balance` window (codexUsageLimits.ts on the server): dollars of API usage the
+ * ChatGPT plan includes, spent at API rates, never reset. Its route is its own way to pay.
+ */
 const TOP_UP_WINDOW_ID = "codex-credits";
+export const INCLUDED_USAGE_ROUTE_ID = "plan-api-usage";
 
 /** Agents always read in this order; any other agent follows, by name. */
 const AGENT_ORDER = ["claudeAgent", "codex", "grok", "mistral", "opencode", "pi"];
@@ -36,21 +40,38 @@ export type ApiCreditValue =
   | { readonly kind: "not-set-up" }
   | { readonly kind: "not-available" };
 
+/** One plan limit: a share left, a money amount left, or none. */
+export interface AllowanceLimit {
+  readonly label: AllowanceLabel;
+  /** Share left, 0 to 100, unrounded; or a money amount left. */
+  readonly value:
+    | { readonly kind: "percent"; readonly left: number }
+    | { readonly kind: "amount"; readonly text: string }
+    | { readonly kind: "unlimited" };
+  readonly resetsAt: number | null;
+  /** Whether it lasts until it resets; null before there is enough to tell. */
+  readonly forecast: UsageForecast | null;
+}
+
+/** Tokens and cost of the last seven days, from the Cost and Tokens data. */
+export interface WeekUsage {
+  readonly totalTokens: number;
+  readonly costUsd: number;
+}
+
 export type UsageLine =
+  | ({ readonly kind: "allowance" } & AllowanceLimit)
+  /** "API usage included with plan" | "$191,920.13 left": no reset, no "credits". */
+  | { readonly kind: "included-usage"; readonly left: string }
+  /** "Free limit resets" | "2 available", each expiring on its own date. */
   | {
-      readonly kind: "allowance";
-      readonly label: AllowanceLabel;
-      /** Share left, 0 to 100, unrounded; or a money amount left. */
-      readonly value:
-        | { readonly kind: "percent"; readonly left: number }
-        | { readonly kind: "amount"; readonly text: string }
-        | { readonly kind: "unlimited" };
-      readonly resetsAt: number | null;
-      readonly pace: LimitPace | null;
+      readonly kind: "limit-resets";
+      readonly available: number;
+      readonly expiresAt: readonly number[];
     }
-  | { readonly kind: "top-up"; readonly credits: string }
   | { readonly kind: "api"; readonly value: ApiCreditValue }
-  | { readonly kind: "not-available" };
+  /** For an agent that reports no plan limit: what it used this week, or nothing. */
+  | { readonly kind: "this-week"; readonly usage: WeekUsage | null };
 
 export interface UsageHostDifference {
   readonly host: string;
@@ -66,8 +87,12 @@ export interface UsageAgent {
   readonly label: string;
   /** Opens the agent's page. */
   readonly agentKey: string;
-  /** No host is signed in: the lines are replaced by "Sign in to see usage". */
+  /** No host is signed in: the lines are replaced by "Not signed in" and "Sign in". */
   readonly signedOut: boolean;
+  /** The agent reports a plan limit; without one it shows its week instead. */
+  readonly hasLimit: boolean;
+  /** Every plan limit, the tightest first: one table row each on a wide screen. */
+  readonly limits: readonly AllowanceLimit[];
   /** Shown as chips only when the agent uses more than one account. */
   readonly accounts: ReadonlyArray<{ readonly key: string; readonly email: string | undefined }>;
   readonly lines: readonly UsageLine[];
@@ -99,46 +124,61 @@ function earliestReset(window: LimitPoolWindow): number | null {
   return times.length === 0 ? null : Math.min(...times);
 }
 
-/** The plan allowance line: the window with the least left, a percent bar before an amount. */
-function allowanceLine(
+const LABEL_ORDER: readonly AllowanceLabel[] = ["5-hour", "session", "weekly", "monthly", "other"];
+
+/** Every plan limit, the tightest first: a share left before an amount, then unlimited. */
+function allowanceLimits(
   windows: readonly LimitPoolWindow[],
+  now: number,
   locale: string | undefined,
-): UsageLine | undefined {
-  const percent = windows.filter((window) => window.meter === undefined);
-  if (percent.length > 0) {
-    const tightest = [...percent].sort(
-      (left, right) => percentLeft(left.usedPercent) - percentLeft(right.usedPercent),
-    )[0]!;
-    return {
-      kind: "allowance",
-      label: allowanceLabel(tightest),
-      value: { kind: "percent", left: percentLeft(tightest.usedPercent) },
-      resetsAt: earliestReset(tightest),
-      pace: tightest.pace,
-    };
-  }
+): AllowanceLimit[] {
+  const percent = windows
+    .filter((window) => window.meter === undefined)
+    .map((window): AllowanceLimit => {
+      const resetsAt = earliestReset(window);
+      return {
+        label: allowanceLabel(window),
+        value: { kind: "percent", left: percentLeft(window.usedPercent) },
+        resetsAt,
+        forecast: usageForecast({
+          usedPercent: window.usedPercent,
+          resetsAt,
+          windowMins: window.members[0]?.window.windowDurationMins,
+          now,
+        }),
+      };
+    })
+    .sort(
+      (left, right) =>
+        (left.value.kind === "percent" ? left.value.left : 100) -
+          (right.value.kind === "percent" ? right.value.left : 100) ||
+        LABEL_ORDER.indexOf(left.label) - LABEL_ORDER.indexOf(right.label),
+    );
+  if (percent.length > 0) return percent;
   for (const window of windows) {
     const first = window.members[0]?.window;
     if (window.meter === "unlimited") {
-      return {
-        kind: "allowance",
-        label: allowanceLabel(window),
-        value: { kind: "unlimited" },
-        resetsAt: null,
-        pace: null,
-      };
+      return [
+        {
+          label: allowanceLabel(window),
+          value: { kind: "unlimited" },
+          resetsAt: null,
+          forecast: null,
+        },
+      ];
     }
     if (window.meter === "amount" && typeof first?.remainingAmount === "number") {
-      return {
-        kind: "allowance",
-        label: allowanceLabel(window),
-        value: { kind: "amount", text: money(first.remainingAmount, first.currency, locale) },
-        resetsAt: earliestReset(window),
-        pace: null,
-      };
+      return [
+        {
+          label: allowanceLabel(window),
+          value: { kind: "amount", text: money(first.remainingAmount, first.currency, locale) },
+          resetsAt: earliestReset(window),
+          forecast: null,
+        },
+      ];
     }
   }
-  return undefined;
+  return [];
 }
 
 function apiValue(route: LimitRoute, locale: string | undefined): ApiCreditValue {
@@ -169,6 +209,7 @@ const apiRoute = (accounts: readonly LimitAccount[]) =>
     .find(
       (route) =>
         (route.kind === "included-api" || route.kind === "payg") &&
+        route.id !== INCLUDED_USAGE_ROUTE_ID &&
         route.setup.state !== "unreported",
     );
 
@@ -218,6 +259,8 @@ export function usageAgents(
   presentations: LimitPresentations,
   now: number,
   locale?: string,
+  /** This week's tokens and cost by driver, for agents that report no plan limit. */
+  week?: ReadonlyMap<string, WeekUsage>,
 ): readonly UsageAgent[] {
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
   // The registry's Mistral Vibe instance is the same agent as the Mistral driver, so it is
@@ -261,20 +304,40 @@ export function usageAgents(
     const topUpWindow = pool?.windows.find((window) =>
       memberIds(window).includes(TOP_UP_WINDOW_ID),
     );
-    const topUpText =
+    const topUpAmount =
       topUpWindow?.meter === "amount"
         ? (topUpWindow.remainingAmount ?? topUpWindow.members[0]?.window.remainingAmount)
         : undefined;
-    const credits = formatCredits(topUpText, locale);
+    const includedLeft = parseAmount(
+      typeof topUpAmount === "number" ? String(topUpAmount) : topUpAmount,
+    );
+    const resets = accounts
+      .map((account) => account.limits.resetCredits)
+      .find((credits) => credits !== undefined && credits.availableCount > 0);
+    const limits = allowanceLimits(planWindows, now, locale);
     const lines: UsageLine[] = [];
     if (!signedOut) {
-      lines.push(allowanceLine(planWindows, locale) ?? { kind: "not-available" });
+      const tightest = limits[0];
+      lines.push(
+        tightest === undefined
+          ? { kind: "this-week", usage: weekOf(week?.get(driver)) }
+          : { kind: "allowance", ...tightest },
+      );
+      if (includedLeft !== undefined)
+        lines.push({ kind: "included-usage", left: money(includedLeft, "USD", locale) });
+      if (resets !== undefined)
+        lines.push({
+          kind: "limit-resets",
+          available: resets.availableCount,
+          expiresAt: (resets.expiresAt ?? (resets.nextExpiresAt ? [resets.nextExpiresAt] : []))
+            .map((iso) => Date.parse(iso))
+            .filter((time) => Number.isFinite(time)),
+        });
+      // An API key's credit shows only where a host has a key for it.
       const api = route === undefined ? undefined : apiValue(route, locale);
-      // Two lines at most: API credit in use, else top-up credits, else API credit to set up.
-      if (api !== undefined && api.kind !== "not-set-up" && api.kind !== "not-available")
+      // A key not yet set up is not shown beside the API usage the plan already includes.
+      if (api !== undefined && !(api.kind === "not-set-up" && includedLeft !== undefined))
         lines.push({ kind: "api", value: api });
-      else if (credits !== undefined) lines.push({ kind: "top-up", credits });
-      else if (api !== undefined) lines.push({ kind: "api", value: api });
     }
     return {
       key: driver,
@@ -282,6 +345,8 @@ export function usageAgents(
       label,
       agentKey: own[0]?.instanceId ?? driver,
       signedOut,
+      hasLimit: limits.length > 0,
+      limits: signedOut ? [] : limits,
       accounts: accounts.map((account) => ({ key: account.key, email: account.email })),
       lines,
       differs: signedOut ? [] : hostDifferences(pool, route, locale),
@@ -291,4 +356,43 @@ export function usageAgents(
     (left, right) =>
       agentRank(left.driver) - agentRank(right.driver) || byName(left.label, right.label),
   );
+}
+
+const weekOf = (usage: WeekUsage | undefined): WeekUsage | null =>
+  usage === undefined || (usage.totalTokens <= 0 && usage.costUsd <= 0) ? null : usage;
+
+/** The agents, in order, that show their week because they report no plan limit. */
+export const agentsWithoutLimit = (agents: readonly UsageAgent[]): readonly string[] =>
+  agents.filter((agent) => !agent.signedOut && !agent.hasLimit).map((agent) => agent.label);
+
+/**
+ * This week's tokens and cost per agent driver, from the Cost and Tokens data's daily totals:
+ * the last seven days ending `untilDay`.
+ */
+export function weekUsageByDriver(
+  daily: ReadonlyArray<{
+    readonly day: string;
+    readonly byProvider: ReadonlyMap<
+      string,
+      { readonly costUsd: number; readonly totalTokens: number }
+    >;
+  }>,
+  untilDay: string,
+): ReadonlyMap<string, WeekUsage> {
+  const until = Date.parse(`${untilDay}T00:00:00Z`);
+  const since = until - 6 * 86_400_000;
+  const week = new Map<string, { totalTokens: number; costUsd: number }>();
+  for (const period of daily) {
+    const day = Date.parse(`${period.day.slice(0, 10)}T00:00:00Z`);
+    if (!Number.isFinite(day) || day < since || day > until) continue;
+    for (const [kind, totals] of period.byProvider) {
+      // Usage data names Claude by its CLI; the agent is the claudeAgent driver.
+      const driver = kind === "claude" ? "claudeAgent" : kind;
+      const sum = week.get(driver) ?? { totalTokens: 0, costUsd: 0 };
+      sum.totalTokens += totals.totalTokens;
+      sum.costUsd += totals.costUsd;
+      week.set(driver, sum);
+    }
+  }
+  return week;
 }

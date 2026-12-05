@@ -39,6 +39,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import type { WeekUsage } from "@t3tools/client-runtime/usage";
 import { UsageAgents } from "./UsageAgents";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
@@ -402,10 +403,12 @@ export function UsageLimitsSection({
   selectedEnvironmentIds,
   hiddenProviders,
   now,
+  week,
 }: {
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
   readonly now: number;
+  readonly week?: ReadonlyMap<string, WeekUsage>;
 }) {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const hiddenDrivers = new Set<ServerProvider["driver"]>(
@@ -437,5 +440,5 @@ export function UsageLimitsSection({
       ];
     }),
   );
-  return <UsageAgents presentations={selected} now={now} />;
+  return <UsageAgents presentations={selected} now={now} {...(week ? { week } : {})} />;
 }

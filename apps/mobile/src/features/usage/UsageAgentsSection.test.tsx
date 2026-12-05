@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off - the golden usage is read as plain JSON.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import {
   EnvironmentId,
   ProviderDriverKind,
@@ -74,6 +77,7 @@ vi.mock("react-native", () => ({
   Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => (
     <button onClick={onPress}>{children}</button>
   ),
+  useWindowDimensions: () => ({ width: 690, height: 830, fontScale: 1, scale: 2.625 }),
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate }),
@@ -98,7 +102,9 @@ vi.mock("../../state/presentation", () => ({
   environmentPresentations: { presentationsWithProvidersAtom: { kind: "presentations" } },
 }));
 
-import { UsageLimitsSection } from "./UsageAgentsSection.tsx";
+import type { WeekUsage } from "@t3tools/client-runtime/usage";
+
+import { barWidth, UsageLimitsSection } from "./UsageAgentsSection.tsx";
 
 const environmentId = EnvironmentId.make("nix-host");
 
@@ -120,7 +126,9 @@ function codexProvider(): ServerProvider {
   };
 }
 
-async function render() {
+async function render(
+  props: { readonly wide?: boolean; readonly week?: ReadonlyMap<string, WeekUsage> } = {},
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.append(container);
@@ -130,6 +138,7 @@ async function render() {
       <UsageLimitsSection
         now={Date.parse("2026-12-05T03:00:00.000Z")}
         selectedEnvironmentIds={null}
+        {...props}
       />,
     );
   });
@@ -143,7 +152,52 @@ async function render() {
 }
 
 describe("Usage", () => {
-  it("asks for a sign-in on the agent's line and opens the agent page, with no card", async () => {
+  // apex's real `account/rateLimits/read`, through the server (codexUsageGolden.test.ts).
+  it("renders apex's real Codex answer: included API usage in dollars, and free resets", async () => {
+    const golden = JSON.parse(
+      NodeFS.readFileSync(
+        NodePath.join(
+          import.meta.dirname,
+          "../../../../../packages/shared/src/fixtures/codex-usage-limits-apex-2026-12-05.golden.json",
+        ),
+        "utf8",
+      ),
+    );
+    presentations.current = new Map([
+      [
+        environmentId,
+        {
+          entry: { target: { label: "apex" } },
+          serverConfig: {
+            providers: [
+              {
+                ...codexProvider(),
+                auth: { status: "authenticated", email: "jeff@example.com" },
+                usageLimits: golden,
+              },
+            ],
+            usageLimitSources: [],
+          },
+        },
+      ],
+    ]);
+    const { container, unmount } = await render();
+    const text = container.textContent ?? "";
+    expect(text).toContain("Codex");
+    expect(text).toContain("Weekly");
+    expect(text).toContain("9% left");
+    expect(text).toContain("API usage included with plan");
+    expect(text).toContain("$191,920.13 left");
+    expect(text).toContain("Used at standard API rates. Doesn't reset.");
+    expect(text).toContain("Free limit resets");
+    expect(text).toContain("2 available");
+    expect(text).toContain("Each refills the weekly limit once. Expire Dec 12 and Dec 26.");
+    expect(text).not.toContain("credits");
+    expect(text).not.toContain("API credit");
+    await unmount();
+  });
+
+  it("says Not signed in, with a Sign in link that starts the sign-in on the agent page", async () => {
     presentations.current = new Map([
       [
         environmentId,
@@ -154,12 +208,17 @@ describe("Usage", () => {
       ],
     ]);
     const { container, unmount } = await render();
-    expect(container.textContent).toContain("Sign in to see usage");
+    expect(container.textContent).toContain("Not signed in");
+    expect(container.textContent).toContain("Sign in");
+    expect(container.textContent).not.toContain("Sign in to see usage");
     expect(container.textContent).not.toContain("Sign in to Codex");
     expect(container.textContent).not.toContain("Included allowance and an API key");
     expect(container.textContent).not.toContain("apex");
     container.querySelector("a")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(navigate).toHaveBeenCalledWith("SettingsAgentDetail", { agentKey: "codex-native" });
+    expect(navigate).toHaveBeenCalledWith("SettingsAgentDetail", {
+      agentKey: "codex-native",
+      signIn: true,
+    });
     await unmount();
   });
 
@@ -203,11 +262,75 @@ describe("Usage", () => {
     expect(text).toContain("Weekly");
     expect(text).toContain("31% left");
     expect(text).toContain("Resets in 5d 4h");
-    expect(text).toContain("Top-up credits");
-    expect(text).toContain("191,920 credits left");
-    expect(text).not.toContain("191920.13");
+    // `credits.balance` is dollars of API usage the plan includes (an older host still words it
+    // as credits): it reads as money, never "credits", and never resets.
+    expect(text).toContain("API usage included with plan");
+    expect(text).toContain("$191,920.13 left");
+    expect(text).toContain("Used at standard API rates. Doesn't reset.");
+    expect(text).not.toContain("credits");
+    expect(text).not.toContain("Top-up");
+    // 69% used in 44 of 168 hours: it runs out about 19h 46m from now, long before the reset.
+    expect(text).toContain("Runs out in about 19h 46m, 4d 8h before reset");
+    expect(text).not.toContain("pace");
+    expect(text).not.toContain("191920.1341132500");
     expect(text).not.toContain("apex");
     expect(text).not.toContain("JE");
     await unmount();
+  });
+
+  it("shows this week for agents with no plan limit, and names them once at the end", async () => {
+    const agent = (driver: string, label: string): ServerProvider => ({
+      ...codexProvider(),
+      instanceId: ProviderInstanceId.make(driver),
+      driver: ProviderDriverKind.make(driver),
+      displayName: label,
+      auth: { status: "authenticated" },
+    });
+    presentations.current = new Map([
+      [
+        environmentId,
+        {
+          entry: { target: { label: "apex" } },
+          serverConfig: {
+            providers: [agent("opencode", "OpenCode"), agent("pi", "Pi")],
+            usageLimitSources: [],
+          },
+        },
+      ],
+    ]);
+    const { container, unmount } = await render({
+      week: new Map([["opencode", { totalTokens: 4_200_000, costUsd: 12.4 }]]),
+    });
+    const text = container.textContent ?? "";
+    expect(text).toContain("This week");
+    expect(text).toContain("4.2M tokens · $12.40");
+    expect(text).toContain("No use this week");
+    expect(text).toContain("OpenCode and Pi don't report a plan limit.");
+    expect(text).not.toContain("doesn't report it");
+    expect(text).not.toContain("Plan allowance");
+    await unmount();
+  });
+
+  it("lays every limit out as one table on a wide screen, and cards on a phone", async () => {
+    presentations.current = new Map([
+      [
+        environmentId,
+        {
+          entry: { target: { label: "apex" } },
+          serverConfig: { providers: [codexProvider()], usageLimitSources: [] },
+        },
+      ],
+    ]);
+    const wide = await render({ wide: true });
+    for (const column of ["Agent", "Limit", "Left", "Resets", "Forecast"])
+      expect(wide.container.textContent).toContain(column);
+    await wide.unmount();
+    const phone = await render();
+    expect(phone.container.textContent).not.toContain("Forecast");
+    await phone.unmount();
+    // Fold unfolded (1812px at 420dpi) is about 690dp: the table, with a 120dp bar; 240dp from
+    // 840dp. A 1080px phone (about 411dp) gets cards.
+    expect(barWidth(1812 / 2.625)).toBe(120);
+    expect(barWidth(900)).toBe(240);
   });
 });

@@ -7,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { usageAgents } from "./usageAgents.ts";
+import { agentsWithoutLimit, usageAgents, weekUsageByDriver } from "./usageAgents.ts";
 
 const NOW = Date.parse("2026-12-05T03:00:00.000Z");
 
@@ -106,6 +106,30 @@ const hosts = (entries: ReadonlyArray<readonly [string, readonly ServerProvider[
   );
 
 describe("Usage agents", () => {
+  it("shows this week's tokens and cost for agents with no plan limit, and names them", () => {
+    const agents = usageAgents(
+      hosts([
+        [
+          "apex",
+          [
+            provider("opencode"),
+            provider("pi"),
+            provider("codex", { usageLimits: codexLimits("ready") }),
+          ],
+        ],
+      ]),
+      NOW,
+      "en-US",
+      new Map([["opencode", { totalTokens: 4_200_000, costUsd: 12.4 }]]),
+    );
+    expect(agents.map((agent) => [agent.label, agent.lines[0]])).toEqual([
+      ["Codex", expect.objectContaining({ kind: "allowance" })],
+      ["OpenCode", { kind: "this-week", usage: { totalTokens: 4_200_000, costUsd: 12.4 } }],
+      ["Pi", { kind: "this-week", usage: null }],
+    ]);
+    expect(agentsWithoutLimit(agents)).toEqual(["OpenCode", "Pi"]);
+  });
+
   // rc14: Mistral Vibe appeared twice, once from the Mistral driver and once from the
   // registry's Vibe instance, which is the same agent.
   it("lists each agent once, in the fixed order, with the registry's Vibe as Mistral Vibe", () => {
@@ -171,7 +195,7 @@ describe("Usage agents", () => {
     expect(agents.map((agent) => agent.driver)).toEqual(["claudeAgent", "codex", "pi"]);
   });
 
-  it("shows the tightest allowance and the top-up credits, rounded down", () => {
+  it("shows the tightest allowance and the API usage the plan includes, in dollars", () => {
     const [codex] = usageAgents(
       hosts([["apex", [provider("codex", { usageLimits: codexLimits("needs-setup") })]]]),
       NOW,
@@ -184,9 +208,20 @@ describe("Usage agents", () => {
         label: "weekly",
         value: { kind: "percent", left: 31 },
         resetsAt: Date.parse("2026-12-10T07:00:00.000Z"),
-        pace: "ahead",
+        // 69% used in 44 of 168 hours: the rest lasts about 19.8h, 104.2h before the reset.
+        forecast: {
+          kind: "runs-out",
+          inMs: expect.closeTo((31 * 44 * 3_600_000) / 69, -3),
+          beforeResetMs: expect.closeTo(124 * 3_600_000 - (31 * 44 * 3_600_000) / 69, -3),
+        },
       },
-      { kind: "top-up", credits: "191,920" },
+      // `credits.balance`: dollars of included API usage, even worded as credits by an older host.
+      { kind: "included-usage", left: "$191,920.13" },
+    ]);
+    // Both limits, the tightest first: weekly at 31% left, then the 5-hour one at 88%.
+    expect(codex!.limits.map((limit) => [limit.label, limit.value])).toEqual([
+      ["weekly", { kind: "percent", left: 31 }],
+      ["5-hour", { kind: "percent", left: 88 }],
     ]);
   });
 
@@ -196,7 +231,10 @@ describe("Usage agents", () => {
       NOW,
       "en-US",
     );
-    expect(codex!.lines[1]).toEqual({ kind: "api", value: { kind: "left", text: "$412.50" } });
+    expect(codex!.lines.find((line) => line.kind === "api")).toEqual({
+      kind: "api",
+      value: { kind: "left", text: "$412.50" },
+    });
   });
 
   it("asks for a sign-in instead of numbers when no host is signed in", () => {
@@ -233,5 +271,27 @@ describe("Usage agents", () => {
     expect(differ[0]!.differs).toEqual([
       { host: "mack", kind: "api", api: { kind: "not-set-up" } },
     ]);
+  });
+});
+
+describe("this week's usage", () => {
+  it("sums the last seven days per agent, with Claude as its driver", () => {
+    const day = (date: string, claude: number, codex: number) => ({
+      day: date,
+      byProvider: new Map([
+        ["claude", { totalTokens: claude, costUsd: claude / 1e6 }],
+        ["codex", { totalTokens: codex, costUsd: 0 }],
+      ]),
+    });
+    const week = weekUsageByDriver(
+      [
+        day("2026-11-27", 9_000_000, 9), // eight days before: not this week
+        day("2026-11-28", 1_000_000, 1),
+        day("2026-12-04", 3_200_000, 1),
+      ],
+      "2026-12-04",
+    );
+    expect(week.get("claudeAgent")).toEqual({ totalTokens: 4_200_000, costUsd: 4.2 });
+    expect(week.get("codex")).toEqual({ totalTokens: 2, costUsd: 0 });
   });
 });
