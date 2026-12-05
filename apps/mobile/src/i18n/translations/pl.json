@@ -3491,92 +3491,6 @@
   "65dacd78e64ee408": "Ta przeglądarka nie potrafi dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
   "d3136d981487784d": "Twój DNS lub firewall może blokować T3 Connect. Spróbuj innej sieci, np. innego Wi-Fi lub danych komórkowych.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
-  "6d9a0e775daedb22": "Agent",
-  "0c4df6be72f9acb0": [["agent"], ": brak zalogowania na ", ["host"]],
-  "549e79da26f4c3c0": [
-    ["agent"],
-    ": brak zalogowania na ",
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " hostach"],
-        "many": [["count"], " hostach"],
-        "one": [["count"], " hoście"],
-        "other": [["count"], " hosta"]
-      }
-    ]
-  ],
-  "4675ea48f3ef1e22": [["agent"], " ma osobne logowanie na każdym hoście."],
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
-  "8ee2e862425d3ee4": [["agent"], ": brak zalogowania"],
-  "17e4e943c7187d7c": ["Na ", ["hosts"]],
-  "ef6e6205d9c73535": "Zaloguj się",
-  "1f0a7658ff3aebaa": ["Zalogowano na ", ["signedIn"], "."],
-  "d2ce5c7fd47361ab": [["hosts"], ". Zalogowano na ", ["signedIn"], "."],
-  "19c060a306b92037": "Udostępnij logowanie",
-  "481b2c4c0168d033": [["agent"], " nie jest zainstalowany na ", ["host"]],
-  "b7b9ee4d3b50973d": [
-    ["agent"],
-    ": brak instalacji na ",
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " hostach"],
-        "many": [["count"], " hostach"],
-        "one": [["count"], " hoście"],
-        "other": [["count"], " hosta"]
-      }
-    ]
-  ],
-  "9a8158b6e58ed43b": "Poproś agenta o instalację",
-  "2f1366836ef31a07": ["Wersje ", ["agent"], " różnią się między hostami"],
-  "e7c78e2098617412": [
-    ["host"],
-    " ma ",
-    ["version"],
-    "; pozostałe mają ",
-    ["others"],
-    ". Najnowsza to ",
-    ["latest"],
-    "."
-  ],
-  "a410892717904d60": ["Najnowsza to ", ["latest"], "."],
-  "7b98883ebd25457b": "Poproś agenta o aktualizację",
-  "823a371945938530": ["Dostępna aktualizacja ", ["agent"]],
-  "f68fc112f835234d": [["installed"], " → ", ["latest"], " na obu hostach"],
-  "1d95ef7f64a49ad3": [
-    ["installed"],
-    " → ",
-    ["latest"],
-    " on all ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " na ", ["hosts"]],
-  "73bce2c23be4f254": [["agent"], " na ", ["host"], ": wersja jest zbyt stara, by działać"],
-  "a0b5f1b8733ea939": [
-    ["agent"],
-    ": wersja jest zbyt stara, by działać na ",
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " hostach"],
-        "many": [["count"], " hostach"],
-        "one": [["count"], " hoście"],
-        "other": [["count"], " hosta"]
-      }
-    ]
-  ],
-  "97a245c73b43208f": ["Zainstalowano ", ["installed"], ". Wymagana ", ["needs"], " lub nowsza."],
   "9b7e0a9c62e3d01e": [
     "Niezalogowano. Zaloguj się raz, a RoboCode udostępni to ",
     [
@@ -6838,6 +6752,9 @@
     ["label"],
     "."
   ],
+  "ab4ee1d24f6969c4": "Plan ChatGPT",
+  "024cdf9da22d54d9": "Plan Claude",
+  "89c828240c7f86b8": "Plan Mistral",
   "af1931d38b5e97ea": "Środki API",
   "ab7ad55daf47d9c0": ["Plan ", ["plan"]],
   "691c08f08800a319": "Dostawca niedozwolony",
@@ -10500,6 +10417,13 @@
   "b7eaadb76140e2c0": "Klucz administratora jest opcjonalny. Dzięki niemu RoboCode pokaże, ile środków zostało.",
   "7d1139d7e5d45f87": ["Otwórz ", ["console"]],
   "d46a94fbd1a5c395": "Zapisz i udostępnij",
+  "f0ec06c3261512b0": [
+    "Każdy agent i subagent ",
+    ["agent"],
+    " może działać na własnym modelu i formie płatności."
+  ],
+  "95233a0c13198cd1": ["Model dla agenta ", ["name"]],
+  "53aaa39ff4274975": "Tak jak w czacie",
   "8eacea665a81477b": "Nieskonfigurowany",
   "74370437f7e68aaa": [["total"], " miesięcznie w cenie"],
   "2da10feda785e931": "Nie zalogowano",
@@ -10508,6 +10432,9 @@
   "ac1a87aed0f5d296": ["Zalogowano na ", ["ready"], " z ", ["count"], " hostów"],
   "dec8410dcb9e42f9": ["Skonfigurowano na ", ["ready"], " z ", ["count"], " hostów"],
   "58b2135f6a69c2d3": [["agent"], " używa jednej formy płatności na czat"],
+  "0e412d5e4249e434": "Kredyt API OpenAI",
+  "23d5af9af9e4f935": "Kredyt API Anthropic",
+  "706a0a6ee7207cad": "Kredyt API Mistral",
   "06ccbd71b0b70931": ["Zostało ", ["left"]],
   "97a925655fa8b27b": ["W tym tygodniu zostało ", ["left"]],
   "77917d49a24af99c": ["W tym miesiącu zostało ", ["left"]],
@@ -10526,9 +10453,10 @@
   "b2ace528dbcf2705": ["Opcje logowania ", ["agent"]],
   "efe494823426a7f9": "Zaloguj się ponownie",
   "4f1c5a928c603dae": "Wyloguj wszędzie",
+  "ef6e6205d9c73535": "Zaloguj się",
   "1c9ab54bf4343944": ["Udostępnianie dla ", ["hosts"], "…"],
   "46537f0d9f731ba8": "Nie udało się otworzyć strony logowania.",
-  "75feec46da046321": "The host prompt is no longer available.",
+  "75feec46da046321": "Monit hosta nie jest już dostępny.",
   "8b7fa7359bc5eed1": "Rozpoczynanie logowania…",
   "667cfc8bcb7590ba": "Otwórz stronę logowania",
   "f31200e9bb4946c0": "Kod ze strony logowania",
@@ -10738,6 +10666,7 @@
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
   "893f354963fac322": ["Zaloguj się na ", ["host"], " w sekcji „Hosty” poniżej."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "1a72bbbe42a2aaa1": "Wymaga zalogowania",

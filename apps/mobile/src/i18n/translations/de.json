@@ -2932,94 +2932,6 @@
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
-  "6d9a0e775daedb22": "Ein Agent",
-  "0c4df6be72f9acb0": [["agent"], " ist auf ", ["host"], " nicht angemeldet"],
-  "549e79da26f4c3c0": [
-    ["agent"],
-    " ist auf ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Host"],
-        "other": [["count"], " Hosts"]
-      }
-    ],
-    " nicht angemeldet"
-  ],
-  "4675ea48f3ef1e22": [["agent"], " hat auf jedem Host eine eigene Anmeldung."],
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
-  "8ee2e862425d3ee4": [["agent"], " ist nicht angemeldet"],
-  "17e4e943c7187d7c": ["Auf ", ["hosts"]],
-  "ef6e6205d9c73535": "Anmelden",
-  "1f0a7658ff3aebaa": ["Angemeldet auf ", ["signedIn"], "."],
-  "d2ce5c7fd47361ab": [["hosts"], ". Angemeldet auf ", ["signedIn"], "."],
-  "19c060a306b92037": "Anmeldung teilen",
-  "481b2c4c0168d033": [["agent"], " ist auf ", ["host"], " nicht installiert"],
-  "b7b9ee4d3b50973d": [
-    ["agent"],
-    " ist auf ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Host"],
-        "other": [["count"], " Hosts"]
-      }
-    ],
-    " nicht installiert"
-  ],
-  "9a8158b6e58ed43b": "Einen Agenten mit der Installation beauftragen",
-  "2f1366836ef31a07": ["Die Versionen von ", ["agent"], " unterscheiden sich zwischen den Hosts"],
-  "e7c78e2098617412": [
-    ["host"],
-    " hat ",
-    ["version"],
-    ", die anderen haben ",
-    ["others"],
-    ". Neueste Version: ",
-    ["latest"],
-    "."
-  ],
-  "a410892717904d60": ["Neueste Version: ", ["latest"], "."],
-  "7b98883ebd25457b": "Einen Agenten mit dem Update beauftragen",
-  "823a371945938530": ["Update für ", ["agent"], " verfügbar"],
-  "f68fc112f835234d": [["installed"], " → ", ["latest"], " auf beiden Hosts"],
-  "1d95ef7f64a49ad3": [
-    ["installed"],
-    " → ",
-    ["latest"],
-    " on all ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " auf ", ["hosts"]],
-  "73bce2c23be4f254": [
-    ["agent"],
-    " auf ",
-    ["host"],
-    " ist zu alt und kann nicht ausgeführt werden"
-  ],
-  "a0b5f1b8733ea939": [
-    ["agent"],
-    " ist auf ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Host"],
-        "other": [["count"], " Hosts"]
-      }
-    ],
-    " zu alt und kann nicht ausgeführt werden"
-  ],
-  "97a245c73b43208f": ["Installiert: ", ["installed"], ". Benötigt ", ["needs"], " oder neuer."],
   "9b7e0a9c62e3d01e": [
     "Nicht angemeldet. Melde dich einmal an, und RoboCode teilt es mit ",
     [
@@ -6263,6 +6175,9 @@
     ["label"],
     " nicht."
   ],
+  "ab4ee1d24f6969c4": "ChatGPT-Abo",
+  "024cdf9da22d54d9": "Claude-Abo",
+  "89c828240c7f86b8": "Mistral-Abo",
   "af1931d38b5e97ea": "API-Guthaben",
   "ab7ad55daf47d9c0": [["plan"], "-Abo"],
   "691c08f08800a319": "Anbieter nicht erlaubt",
@@ -9558,6 +9473,13 @@
   "b7eaadb76140e2c0": "Der Admin-Schlüssel ist optional. Damit zeigt RoboCode, wie viel Guthaben übrig ist.",
   "7d1139d7e5d45f87": [["console"], " öffnen"],
   "d46a94fbd1a5c395": "Speichern und teilen",
+  "f0ec06c3261512b0": [
+    "Jeder ",
+    ["agent"],
+    "-Agent und -Subagent kann ein eigenes Modell und eine eigene Zahlungsart nutzen."
+  ],
+  "95233a0c13198cd1": ["Modell für den Agenten ", ["name"]],
+  "53aaa39ff4274975": "Wie im Chat",
   "8eacea665a81477b": "Nicht eingerichtet",
   "74370437f7e68aaa": [["total"], " pro Monat inklusive"],
   "2da10feda785e931": "Nicht angemeldet",
@@ -9566,6 +9488,9 @@
   "ac1a87aed0f5d296": ["Angemeldet auf ", ["ready"], " von ", ["count"], " Hosts"],
   "dec8410dcb9e42f9": ["Eingerichtet auf ", ["ready"], " von ", ["count"], " Hosts"],
   "58b2135f6a69c2d3": [["agent"], " nutzt eine Zahlungsart pro Chat"],
+  "0e412d5e4249e434": "OpenAI-API-Guthaben",
+  "23d5af9af9e4f935": "Anthropic-API-Guthaben",
+  "706a0a6ee7207cad": "Mistral-API-Guthaben",
   "06ccbd71b0b70931": ["Noch ", ["left"]],
   "97a925655fa8b27b": ["Noch ", ["left"], " diese Woche"],
   "77917d49a24af99c": ["Diesen Monat noch ", ["left"]],
@@ -9584,9 +9509,10 @@
   "b2ace528dbcf2705": ["Anmeldeoptionen für ", ["agent"]],
   "efe494823426a7f9": "Erneut anmelden",
   "4f1c5a928c603dae": "Überall abmelden",
+  "ef6e6205d9c73535": "Anmelden",
   "1c9ab54bf4343944": ["Wird mit ", ["hosts"], " geteilt…"],
   "46537f0d9f731ba8": "Die Anmeldeseite konnte nicht geöffnet werden.",
-  "75feec46da046321": "The host prompt is no longer available.",
+  "75feec46da046321": "Die Eingabe auf dem Host ist nicht mehr verfügbar.",
   "8b7fa7359bc5eed1": "Anmeldung wird gestartet…",
   "667cfc8bcb7590ba": "Anmeldeseite öffnen",
   "f31200e9bb4946c0": "Code von der Anmeldeseite",
@@ -9794,6 +9720,7 @@
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
   "893f354963fac322": ["Melde dich unten unter „Hosts“ auf ", ["host"], " an."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "1a72bbbe42a2aaa1": "Anmeldung erforderlich",

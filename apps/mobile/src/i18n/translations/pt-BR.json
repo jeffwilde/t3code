@@ -2900,86 +2900,6 @@
   "65dacd78e64ee408": "Este navegador não consegue decodificar o stream deste dispositivo (WebCodecs indisponível).",
   "d3136d981487784d": "Seu DNS ou firewall pode estar bloqueando o T3 Connect. Tente outra rede, como outro Wi-Fi ou dados móveis.",
   "6fe2a1d2cdd2b639": "Ele pode estar sobrecarregado, em repouso ou fora da rede.",
-  "6d9a0e775daedb22": "Um agente",
-  "0c4df6be72f9acb0": [["agent"], " não está conectado em ", ["host"]],
-  "549e79da26f4c3c0": [
-    ["agent"],
-    " não está conectado em ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "4675ea48f3ef1e22": [["agent"], " mantém um login próprio em cada host."],
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
-  "8ee2e862425d3ee4": [["agent"], " não está conectado"],
-  "17e4e943c7187d7c": ["Em ", ["hosts"]],
-  "ef6e6205d9c73535": "Entrar",
-  "1f0a7658ff3aebaa": ["Conectado em ", ["signedIn"], "."],
-  "d2ce5c7fd47361ab": [["hosts"], ". Conectado em ", ["signedIn"], "."],
-  "19c060a306b92037": "Compartilhar login",
-  "481b2c4c0168d033": [["agent"], " não está instalado em ", ["host"]],
-  "b7b9ee4d3b50973d": [
-    ["agent"],
-    " não está instalado em ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "9a8158b6e58ed43b": "Pedir a um agente para instalar",
-  "2f1366836ef31a07": ["As versões do ", ["agent"], " diferem entre os hosts"],
-  "e7c78e2098617412": [
-    ["host"],
-    " tem ",
-    ["version"],
-    "; os outros têm ",
-    ["others"],
-    ". A mais recente é ",
-    ["latest"],
-    "."
-  ],
-  "a410892717904d60": ["A mais recente é ", ["latest"], "."],
-  "7b98883ebd25457b": "Pedir a um agente para atualizar",
-  "823a371945938530": ["Atualização do ", ["agent"], " disponível"],
-  "f68fc112f835234d": [["installed"], " → ", ["latest"], " nos dois hosts"],
-  "1d95ef7f64a49ad3": [
-    ["installed"],
-    " → ",
-    ["latest"],
-    " on all ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " em ", ["hosts"]],
-  "73bce2c23be4f254": [["agent"], " em ", ["host"], " é antigo demais para ser executado"],
-  "a0b5f1b8733ea939": [
-    ["agent"],
-    " é antigo demais para ser executado em ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "97a245c73b43208f": ["Instalado: ", ["installed"], ". Requer ", ["needs"], " ou mais recente."],
   "9b7e0a9c62e3d01e": [
     "Sem login. Entre uma vez e o RoboCode compartilha com ",
     [
@@ -6190,6 +6110,9 @@
     ["label"],
     "."
   ],
+  "ab4ee1d24f6969c4": "Plano ChatGPT",
+  "024cdf9da22d54d9": "Plano Claude",
+  "89c828240c7f86b8": "Plano Mistral",
   "af1931d38b5e97ea": "Crédito de API",
   "ab7ad55daf47d9c0": ["Plano ", ["plan"]],
   "691c08f08800a319": "Provedor não permitido",
@@ -9530,6 +9453,13 @@
   "b7eaadb76140e2c0": "A chave de administrador é opcional. Ela permite que o RoboCode mostre quanto crédito resta.",
   "7d1139d7e5d45f87": ["Abrir ", ["console"]],
   "d46a94fbd1a5c395": "Salvar e compartilhar",
+  "f0ec06c3261512b0": [
+    "Cada agente e subagente do ",
+    ["agent"],
+    " pode usar seu próprio modelo e forma de pagamento."
+  ],
+  "95233a0c13198cd1": ["Modelo para o agente ", ["name"]],
+  "53aaa39ff4274975": "Igual ao chat",
   "8eacea665a81477b": "Não configurado",
   "74370437f7e68aaa": [["total"], " por mês incluídos"],
   "2da10feda785e931": "Não conectado",
@@ -9538,6 +9468,9 @@
   "ac1a87aed0f5d296": ["Conectado em ", ["ready"], " de ", ["count"], " hosts"],
   "dec8410dcb9e42f9": ["Configurado em ", ["ready"], " de ", ["count"], " hosts"],
   "58b2135f6a69c2d3": [["agent"], " usa uma forma de pagamento por chat"],
+  "0e412d5e4249e434": "Crédito de API da OpenAI",
+  "23d5af9af9e4f935": "Crédito de API da Anthropic",
+  "706a0a6ee7207cad": "Crédito de API da Mistral",
   "06ccbd71b0b70931": ["Restam ", ["left"]],
   "97a925655fa8b27b": ["Restam ", ["left"], " nesta semana"],
   "77917d49a24af99c": ["Restam ", ["left"], " este mês"],
@@ -9556,9 +9489,10 @@
   "b2ace528dbcf2705": ["Opções de login do ", ["agent"]],
   "efe494823426a7f9": "Entrar novamente",
   "4f1c5a928c603dae": "Sair em todos os lugares",
+  "ef6e6205d9c73535": "Entrar",
   "1c9ab54bf4343944": ["Compartilhando com ", ["hosts"], "…"],
   "46537f0d9f731ba8": "Não foi possível abrir a página de login.",
-  "75feec46da046321": "The host prompt is no longer available.",
+  "75feec46da046321": "O prompt do host não está mais disponível.",
   "8b7fa7359bc5eed1": "Iniciando login…",
   "667cfc8bcb7590ba": "Abrir a página de login",
   "f31200e9bb4946c0": "Código da página de login",
@@ -9763,6 +9697,7 @@
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
   "893f354963fac322": ["Entre em ", ["host"], " na seção “Hosts” abaixo."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "1a72bbbe42a2aaa1": "Requer login",

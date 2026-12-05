@@ -2844,86 +2844,6 @@
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
   "d3136d981487784d": "Your DNS or firewall may be blocking T3 Connect. Try another network, such as a different Wi-Fi or mobile data.",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
-  "6d9a0e775daedb22": "An agent",
-  "0c4df6be72f9acb0": [["agent"], " is not signed in on ", ["host"]],
-  "549e79da26f4c3c0": [
-    ["agent"],
-    " is not signed in on ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "4675ea48f3ef1e22": [["agent"], " keeps its sign-in on each host."],
-  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
-  "8ee2e862425d3ee4": [["agent"], " is not signed in"],
-  "17e4e943c7187d7c": ["On ", ["hosts"]],
-  "ef6e6205d9c73535": "Sign in",
-  "1f0a7658ff3aebaa": ["Signed in on ", ["signedIn"], "."],
-  "d2ce5c7fd47361ab": [["hosts"], ". Signed in on ", ["signedIn"], "."],
-  "19c060a306b92037": "Share sign-in",
-  "481b2c4c0168d033": [["agent"], " is not installed on ", ["host"]],
-  "b7b9ee4d3b50973d": [
-    ["agent"],
-    " is not installed on ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "9a8158b6e58ed43b": "Ask an agent to install",
-  "2f1366836ef31a07": [["agent"], " versions differ between hosts"],
-  "e7c78e2098617412": [
-    ["host"],
-    " has ",
-    ["version"],
-    "; the others have ",
-    ["others"],
-    ". Latest is ",
-    ["latest"],
-    "."
-  ],
-  "a410892717904d60": ["Latest is ", ["latest"], "."],
-  "7b98883ebd25457b": "Ask an agent to update",
-  "823a371945938530": [["agent"], " update available"],
-  "f68fc112f835234d": [["installed"], " → ", ["latest"], " on both hosts"],
-  "1d95ef7f64a49ad3": [
-    ["installed"],
-    " → ",
-    ["latest"],
-    " on all ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " on ", ["hosts"]],
-  "73bce2c23be4f254": [["agent"], " on ", ["host"], " is too old to run"],
-  "a0b5f1b8733ea939": [
-    ["agent"],
-    " is too old to run on ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "97a245c73b43208f": ["Installed ", ["installed"], ". Needs ", ["needs"], " or newer."],
   "9b7e0a9c62e3d01e": [
     "Not signed in. Sign in once and RoboCode shares it to ",
     [
@@ -6068,6 +5988,9 @@
   "e86433b0366d0b28": "Details",
   "d7bdf02787f3c1b2": ["Your organization policy does not allow the ", ["label"], " provider."],
   "d97bd583d69dc5a9": [["organization"], "'s policy does not allow the ", ["label"], " provider."],
+  "ab4ee1d24f6969c4": "ChatGPT plan",
+  "024cdf9da22d54d9": "Claude plan",
+  "89c828240c7f86b8": "Mistral plan",
   "af1931d38b5e97ea": "API credit",
   "ab7ad55daf47d9c0": [["plan"], " plan"],
   "691c08f08800a319": "Provider not allowed",
@@ -9376,6 +9299,13 @@
   "b7eaadb76140e2c0": "The admin key is optional. It lets RoboCode show how much credit is left.",
   "7d1139d7e5d45f87": ["Open ", ["console"]],
   "d46a94fbd1a5c395": "Save and share",
+  "f0ec06c3261512b0": [
+    "Each ",
+    ["agent"],
+    " agent and subagent can run on its own model and way to pay."
+  ],
+  "95233a0c13198cd1": ["Model for the ", ["name"], " agent"],
+  "53aaa39ff4274975": "Same as the chat",
   "8eacea665a81477b": "Not set up",
   "74370437f7e68aaa": [["total"], " a month included"],
   "2da10feda785e931": "Not signed in",
@@ -9384,6 +9314,9 @@
   "ac1a87aed0f5d296": ["Signed in on ", ["ready"], " of ", ["count"], " hosts"],
   "dec8410dcb9e42f9": ["Set up on ", ["ready"], " of ", ["count"], " hosts"],
   "58b2135f6a69c2d3": [["agent"], " uses one route per chat"],
+  "0e412d5e4249e434": "OpenAI API credit",
+  "23d5af9af9e4f935": "Anthropic API credit",
+  "706a0a6ee7207cad": "Mistral API credit",
   "06ccbd71b0b70931": [["left"], " left"],
   "97a925655fa8b27b": [["left"], " left this week"],
   "77917d49a24af99c": [["left"], " left this month"],
@@ -9402,6 +9335,7 @@
   "b2ace528dbcf2705": [["agent"], " sign-in options"],
   "efe494823426a7f9": "Sign in again",
   "4f1c5a928c603dae": "Sign out everywhere",
+  "ef6e6205d9c73535": "Sign in",
   "1c9ab54bf4343944": ["Sharing to ", ["hosts"], "…"],
   "46537f0d9f731ba8": "Could not open the sign-in page.",
   "75feec46da046321": "The host prompt is no longer available.",
@@ -9603,6 +9537,7 @@
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
   "893f354963fac322": ["Sign in on ", ["host"], " under Hosts below."],
+  "9ebe1c50c1dc5436": ["Sign in on ", ["host"]],
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "1a72bbbe42a2aaa1": "Needs sign-in",

@@ -2914,86 +2914,6 @@
   "65dacd78e64ee408": "Este navegador no puede decodificar la transmisión de este dispositivo (WebCodecs no disponible).",
   "d3136d981487784d": "Puede que tu DNS o tu firewall estén bloqueando T3 Connect. Prueba con otra red, como otra Wi-Fi o datos móviles.",
   "6fe2a1d2cdd2b639": "Puede que esté sobrecargado, en reposo o fuera de la red.",
-  "6d9a0e775daedb22": "Un agente",
-  "0c4df6be72f9acb0": [["agent"], " no ha iniciado sesión en ", ["host"]],
-  "549e79da26f4c3c0": [
-    ["agent"],
-    " no ha iniciado sesión en ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "4675ea48f3ef1e22": [["agent"], " guarda un inicio de sesión propio en cada host."],
-  "9ebe1c50c1dc5436": ["Iniciar sesión en ", ["host"]],
-  "8ee2e862425d3ee4": [["agent"], " no ha iniciado sesión"],
-  "17e4e943c7187d7c": ["En ", ["hosts"]],
-  "ef6e6205d9c73535": "Iniciar sesión",
-  "1f0a7658ff3aebaa": ["Sesión iniciada en ", ["signedIn"], "."],
-  "d2ce5c7fd47361ab": [["hosts"], ". Sesión iniciada en ", ["signedIn"], "."],
-  "19c060a306b92037": "Compartir inicio de sesión",
-  "481b2c4c0168d033": [["agent"], " no está instalado en ", ["host"]],
-  "b7b9ee4d3b50973d": [
-    ["agent"],
-    " no está instalado en ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "9a8158b6e58ed43b": "Pedir a un agente que lo instale",
-  "2f1366836ef31a07": ["Las versiones de ", ["agent"], " difieren entre hosts"],
-  "e7c78e2098617412": [
-    ["host"],
-    " tiene ",
-    ["version"],
-    "; los demás tienen ",
-    ["others"],
-    ". La más reciente es ",
-    ["latest"],
-    "."
-  ],
-  "a410892717904d60": ["La más reciente es ", ["latest"], "."],
-  "7b98883ebd25457b": "Pedir a un agente que lo actualice",
-  "823a371945938530": ["Actualización de ", ["agent"], " disponible"],
-  "f68fc112f835234d": [["installed"], " → ", ["latest"], " en ambos hosts"],
-  "1d95ef7f64a49ad3": [
-    ["installed"],
-    " → ",
-    ["latest"],
-    " on all ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "a0438f5fb6d61680": [["installed"], " → ", ["latest"], " en ", ["hosts"]],
-  "73bce2c23be4f254": [["agent"], " en ", ["host"], " es demasiado antiguo para ejecutarse"],
-  "a0b5f1b8733ea939": [
-    ["agent"],
-    " es demasiado antiguo para ejecutarse en ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " host"],
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "97a245c73b43208f": ["Instalado: ", ["installed"], ". Requiere ", ["needs"], " o posterior."],
   "9b7e0a9c62e3d01e": [
     "Sin sesión. Inicia sesión una vez y RoboCode la comparte con ",
     [
@@ -12597,6 +12517,30 @@
   "ba30c99f384b47e2": ["'", ["path"], "' no existe."],
   "889dc706634b035f": "No se puede cargar la carpeta.",
   "5b1c5de444b1e917": "No se pudo descargar el archivo",
+  "3d48d91ce38b4340": ["Sesión iniciada. Compartiendo con ", ["count"], " hosts…"],
+  "c3954dcb0e7665da": "El inicio de sesión no terminó. No se compartió nada.",
+  "02e2f35ab64c343c": [
+    "Sesión iniciada en ",
+    ["signedIn"],
+    " de ",
+    ["count"],
+    " hosts. No se pudo compartir con ",
+    ["hosts"],
+    "."
+  ],
+  "ef6e6205d9c73535": "Iniciar sesión",
+  "1c9ab54bf4343944": ["Compartiendo con ", ["hosts"], "…"],
+  "b2ace528dbcf2705": ["Opciones de inicio de sesión de ", ["agent"]],
+  "efe494823426a7f9": "Iniciar sesión de nuevo",
+  "4f1c5a928c603dae": "Cerrar sesión en todas partes",
+  "d0e591f300bfefff": "Inicio de sesión",
+  "46537f0d9f731ba8": "No se pudo abrir la página de inicio de sesión.",
+  "75feec46da046321": "La solicitud del host ya no está disponible.",
+  "8b7fa7359bc5eed1": "Iniciando sesión…",
+  "667cfc8bcb7590ba": "Abrir la página de inicio de sesión",
+  "f31200e9bb4946c0": "Código de la página de inicio de sesión",
+  "f179aa61b21e96c3": ["Pega el código de la página de inicio de sesión de ", ["agent"]],
+  "4f5fbf9554425d7a": "Comprobando el código…",
   "b0d6e08f1abcb791": "The fleet did not start that change. Try again.",
   "7903abb83671143e": "Every kind of change",
   "cdeffc86ad31af5d": [
@@ -12648,68 +12592,17 @@
     ["agent"],
     " en curso se detienen en todos los hosts. El historial se conserva."
   ],
-  "ffa62702bd034651": "Comprobando el inicio de sesión…",
-  "1a8af101c95059e7": "No se pudieron comprobar tus hosts.",
-  "591f881964c10e16": "Este agente no tiene un inicio de sesión que se pueda hacer desde esta app.",
-  "058d0a123c0b1da8": "Este agente guarda un inicio de sesión propio en cada host. Inicia sesión en cada host a continuación.",
-  "4e63c966644749b4": [
-    "Inicia sesión una vez. RoboCode la comparte con ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "tu host",
-        "other": ["tus ", ["count"], " hosts"]
-      }
-    ],
-    "."
-  ],
-  "6f4e10f9e4434fd3": ["Sesión iniciada en ", ["signedIn"], " de ", ["count"], " hosts."],
-  "aa571e342c7ca601": [
-    "Sesión iniciada en ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "tu host",
-        "other": [["count"], " hosts"]
-      }
-    ],
-    "."
-  ],
-  "d0e591f300bfefff": "Inicio de sesión",
-  "f11a6b20558052f5": "Mostrar u ocultar el correo de la cuenta",
-  "dd3bd885bac16170": "Haz clic para mostrar el correo",
-  "85ea51dee2d11c01": "Haz clic para ocultar el correo",
-  "2c5ad3233c3687d6": "Sesión iniciada",
-  "173661b658bcef5b": ["Iniciar sesión en ", ["agent"]],
-  "9bb4e26ba2a170a7": "Compartiendo…",
-  "9aabce176577c41e": [
-    "Compartir con ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "el otro host",
-        "other": ["los otros ", ["remaining"], " hosts"]
-      }
-    ]
-  ],
-  "1e420480cb2f588f": ["Opciones de la cuenta de ", ["agent"]],
-  "92ea280ce9b7aa82": "Termina de iniciar sesión",
   "7c5e20af4d15e183": "Desactivado en todos los hosts.",
   "38ac8d91f283b883": "No está instalado en ningún host.",
-  "8d4d8703385830cb": "Hosts",
-  "2fc845743d79c0d6": "Sesión iniciada · No conectado a esta app",
-  "a71eeeca362654bb": "Requiere iniciar sesión · No conectado a esta app",
-  "e1a304bf7c2b8eb1": "Clave de API",
   "e9e160f51c99f025": "Más cuentas",
   "c8abef5bfcecb893": [["account"], " en ", ["host"]],
-  "2b2a670d42a82cb0": "Desactivado",
-  "1a72bbbe42a2aaa1": "Requiere inicio de sesión",
-  "51678ee5d2eb88be": [["state"], " · Actualización disponible"],
-  "764970e991605739": [["state"], " · ", ["version"]],
-  "84bdb37756fc85ee": "Actualizar",
+  "8d4d8703385830cb": "Hosts",
+  "51362d7bf9b2c9b9": ["Hosts · ", ["version"]],
+  "d1be3a5c9800aecb": [["state"], " · usa ", ["path"]],
+  "6a03d8429dd0704f": ["Otras instalaciones en ", ["host"]],
+  "26cc47f035b7d28e": "Usar la versión de la flota",
+  "10f7496b4760e1b9": "Facturación",
+  "9bec3129c59f1574": "Configurar",
   "1840a3aa1d438dd9": "Uso",
   "94649200cf2de9d2": "Mostrar uso de este agente",
   "abd54c2200e331f8": "RoboCode lee el historial de sesiones de este agente en tus hosts para graficar tokens y costes.",
@@ -12763,23 +12656,28 @@
       }
     ]
   ],
+  "2b2a670d42a82cb0": "Desactivado",
   "6b67ce92c6785bcf": "No está instalado en ningún host",
+  "9bb4e26ba2a170a7": "Compartiendo…",
+  "0fad9e6f687a9ca4": "No se pudo compartir",
+  "cf246d5297ffb6fd": "No responde",
+  "5ba3e71e8de88383": ["No responde · visto por última vez ", ["time"]],
+  "461bab384a2bde8e": ["Sesión iniciada · ", ["version"], ", distinta de la flota"],
+  "2c5ad3233c3687d6": "Sesión iniciada",
+  "74370437f7e68aaa": [["total"], " al mes incluidos"],
+  "8f119caa34266aab": ["Sesión iniciada en los ", ["count"], " hosts"],
+  "ac1a87aed0f5d296": ["Sesión iniciada en ", ["ready"], " de ", ["count"], " hosts"],
+  "dec8410dcb9e42f9": ["Configurado en ", ["ready"], " de ", ["count"], " hosts"],
+  "af1931d38b5e97ea": "Crédito de API",
+  "ab7ad55daf47d9c0": ["Plan ", ["plan"]],
+  "06ccbd71b0b70931": ["Quedan ", ["left"]],
+  "97a925655fa8b27b": ["Quedan ", ["left"], " esta semana"],
+  "77917d49a24af99c": ["Quedan ", ["left"], " este mes"],
   "5fbb4130335f2c5f": "Ningún host conectado tiene este agente.",
   "3a47c1420ef44a91": "Todos los agentes",
   "643d1021e32dbf51": "Abrir hosts",
   "1841b3a2e2c10c61": "Mostrar agentes sin configurar",
   "46150b4d4aba85a3": "Faltan algunos hosts: esta app puede ver sus agentes pero no cambiarlos.",
-  "3dc5298b137a9434": [
-    "Sesión iniciada como",
-    " ",
-    {
-      "t": "RedactedSensitiveText",
-      "i": 1
-    }
-  ],
-  "ba58f96850068f18": "Cancelar inicio de sesión",
-  "c4e68ca143d1cb28": "Cambiar de cuenta",
-  "fd3eabe28ddfc73b": "Cerrar sesión en todas partes",
   "f77d000c0710f066": "Activar",
   "115c69de3202f664": "Abrir",
   "4b9cc612eeda06e6": "Modelos, cuentas adicionales y opciones avanzadas",
@@ -12794,10 +12692,19 @@
     ]
   ],
   "969c6dfdfacd5f51": "Requiere atención",
-  "5f7e45bee598fe9b": "No se pudo iniciar el cambio. Inténtalo de nuevo.",
-  "6b99033ed654c8f7": "gestionado por Nix",
-  "ad5d7d2d843d64e5": ["Más reciente: ", ["version"]],
-  "59a1e70104e2b225": [["host"], " no está conectado a esta app."],
+  "23d618bd5afe508a": ["Compartiendo con ", ["host"], "…"],
+  "b6b422d68b4a5065": ["Compartiendo con ", ["count"], " hosts…"],
+  "9a45504ab87cb982": "No se pudo iniciar.",
+  "7c494a1d7db9bcc4": [["host"], " no tiene una copia de nixfig que actualizar."],
+  "28dcf9c6a99a3b4d": ["Elige primero un modelo predeterminado en ", ["host"], "."],
+  "aaa27aa3d6b85da2": "Actualizar agentes",
+  "64ee12cdf0f53407": "No hay ningún host conectado.",
+  "3a41258ba9490551": "✓ Todos los agentes están al día en todos los hosts",
+  "ae042374c5c34d0e": ["La actualización falló en ", ["hosts"], ". Los demás hosts están al día."],
+  "4289d6fb5d4141f9": ["Desplegando en ", ["host"]],
+  "3565196b3916dc1d": ["Actualizando… ", ["done"], " de ", ["total"], " hosts"],
+  "6aca2729eb112853": ["Reintentar en ", ["host"]],
+  "b69be50cceeb72cd": "Actualizar todos los agentes en todos los hosts",
   "230b6f6f95c59ea8": "This sign-in has a step this app cannot show. Cancel it and choose another sign-in method.",
   "2f1b61f0e912ac52": "Finish signing in on the provider's page. This app picks up the result.",
   "2ccfcd2874120a68": "Finish signing in on the provider's page.",
@@ -12820,6 +12727,7 @@
   "90f46dbf8782cfde": "Conectar",
   "ae4c69855447823e": "Un host",
   "73d7f1b48f35048f": ["Compartiendo el inicio de sesión de ", ["agent"]],
+  "6d9a0e775daedb22": "Un agente",
   "2a5599582c02a275": ["Quitando ", ["host"]],
   "39ef1bf76e7c1a13": "Añadiendo un host",
   "164ac0c00b3b8801": "Cambiando cómo se aplican las actualizaciones",
@@ -12879,6 +12787,7 @@
   "397d883591a84fdb": "Receiving…",
   "557ead7700d4205f": "Signing in…",
   "cb1660ea32c16e1b": "Trabajando…",
+  "1a72bbbe42a2aaa1": "Requiere inicio de sesión",
   "ffa8fb0b937b12d6": "Waiting for your approval",
   "a069b8e067b76254": "Waiting for you",
   "601586102a103675": ["Failed: ", ["reason"]],
@@ -12897,7 +12806,6 @@
   "ec4be2140cc4c76d": "Sign-in did not finish. Try again.",
   "144d072a63c10fa1": [["provider"], " on ", ["host"]],
   "50528e41401a698f": "Método de inicio de sesión",
-  "efe494823426a7f9": "Iniciar sesión de nuevo",
   "44f1c008744de51a": "Pays through",
   "bfeb10aa59dd7dea": "From Sharing & access there",
   "d7417ba9f3a49bf5": "Desde Compartir y acceso allí, o t3 pair",
@@ -12908,12 +12816,8 @@
     ["command"],
     " en una terminal de esa máquina en su lugar."
   ],
-  "3c030f8616bb13ba": "No se pudo compartir el inicio de sesión",
-  "bd2264b53acbf028": "El inicio de sesión solo se completó en un host. Intenta compartirlo de nuevo.",
-  "7eb1224f0e21c438": "No se completó el inicio de sesión",
-  "1753f4afcea60954": "No se compartió nada. Vuelve a iniciar sesión para compartirlo con tus hosts.",
-  "ca003a46a6f7fa81": "Intenta iniciar sesión de nuevo.",
-  "64ee12cdf0f53407": "No hay ningún host conectado.",
+  "49b2227f7d0fc15c": "Ningún host al que llega esta app tiene sesión iniciada para compartir.",
+  "19c321b7b32dde96": "El inicio de sesión de este agente no se puede compartir. Inicia sesión en cada host.",
   "c3809143a949fd3d": "Tu host rechazó el cambio. Inténtalo de nuevo.",
   "d498e8e9a32fe62b": "No se pudo acceder al servidor.",
   "0f6d03b1323bca27": "Algo salió mal. Vuelve a intentarlo.",
@@ -16366,6 +16270,7 @@
   "3dd684fce2f7fd48": "Buscar modelos de transcripción",
   "d6a83a50104ff552": "No se pudo guardar este cambio. Comprueba tu conexión y vuelve a intentarlo.",
   "5b0a41a3a0a0caba": "Reemplazar clave de API",
+  "e1a304bf7c2b8eb1": "Clave de API",
   "4c5ece9751576cc4": ["Clave de API de ", ["company"]],
   "0dc44541671c825b": ["Referencia de la clave de API de ", ["company"]],
   "3bb51add3e84fb82": "Introduce la clave de API",
@@ -16477,7 +16382,6 @@
   "fad27a16da82f2b0": "Usa tu suscripción de ChatGPT.",
   "d5f214a66343da58": "Reintentar conexión",
   "26aca7d6598f91f2": "Abrir el inicio de sesión de ChatGPT",
-  "667cfc8bcb7590ba": "Abrir la página de inicio de sesión",
   "1fc22d9ddebdebbc": "Iniciando sesión...",
   "4013359d1e4b68ef": "URL de redirección del inicio de sesión de ChatGPT",
   "7199856a5d1f82f9": "Pega la URL de la pestaña de inicio de sesión",
@@ -16520,6 +16424,7 @@
   "f2400365e53495c3": "Otras formas de conectarse",
   "90ad13e5c4703e22": "Usa T3 para escritorio para volver automáticamente",
   "ee07cdc25d1562d0": "Actualizar Codex",
+  "c4e68ca143d1cb28": "Cambiar de cuenta",
   "d356add77d113720": "Desconectar",
   "a7c971fa72a5be93": "Dispositivos de T3 Connect",
   "9cadf972da80c2d7": ["¿Revocar ", ["name"], "?"],
@@ -18113,7 +18018,6 @@
   "1ee0928d28ec4af2": "Terminal de inicio de sesión del proveedor",
   "0ad343123a7c449b": "La API del portapapeles no está disponible al copiar el enlace de inicio de sesión del proveedor.",
   "536600a490636d3b": "No se pudo copiar el enlace de inicio de sesión del proveedor al portapapeles.",
-  "8b7fa7359bc5eed1": "Iniciando sesión…",
   "7d01ccd5023dea7a": "Comprobando credenciales y cargando modelos…",
   "1930483bf4818623": "Comprobando tu cuenta…",
   "134a7d9754fc2217": "Completa el inicio de sesión en la terminal de abajo.",
@@ -18162,6 +18066,14 @@
   "16eb9cfd35dd38cd": "La terminal de inicio de sesión del proveedor ya no está disponible.",
   "918e0fc512a9f13b": "No se pudo enviar la entrada a la terminal de inicio de sesión del proveedor.",
   "5ccff7264d81756b": "Si la última página no carga, pega aquí su dirección.",
+  "3dc5298b137a9434": [
+    "Sesión iniciada como",
+    " ",
+    {
+      "t": "RedactedSensitiveText",
+      "i": 1
+    }
+  ],
   "f507d41f66760d83": "Predeterminado del proveedor",
   "366e370da9d8b04c": "Abrir navegador",
   "50c877d9fa8db3ec": "Copiar enlace de inicio de sesión",
@@ -21956,29 +21868,26 @@
   "4e3651869ea68676": "Progreso de la configuración",
   "e7bc1ae8c3cc7ad1": [["step"], ", paso ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", paso ", ["number"]],
-  "a6450e7bc3d83438": "Pagar con esto",
-  "202d5bce26ab2e05": ["Compartir la clave con ", ["hosts"]],
-  "c8a3cb72e9d5ff58": "Compartir la clave con todos los hosts",
-  "1706770be3ed805c": "Configurar los créditos de API",
-  "211ea6e354221954": "Pagar con el plan",
-  "37732f15cac1b6c6": [["total"], " al mes. Aún no está configurado."],
-  "d9381d22147f78fa": "Aún no está configurado.",
-  "5fceb8da6b100a04": "Pagando con esto",
-  "4da6d6babcbedc27": ["Solo en ", ["hosts"]],
-  "44cce88898f7596a": ["En ", ["ready"], " de ", ["hosts"], " hosts"],
-  "77917d49a24af99c": ["Quedan ", ["left"], " este mes"],
-  "75ee59aafc7d0e41": ["Quedan ", ["left"], " de ", ["total"], " este mes"],
-  "e406840168f3cb21": [
-    ["total"],
-    " al mes · añade una clave de administrador para ver cuánto queda"
-  ],
-  "dc2dba10a4ff852d": ["Queda un ", ["percent"], "%"],
-  "c4a2827c63e2cc54": "Tus hosts no aplicaron ese cambio. Inténtalo de nuevo.",
-  "9288212fc16b68f0": ["Cambiar cómo paga ", ["agent"]],
   "8d802467f2a7f93b": "¿Mostrar el uso de los agentes?",
   "4df2e13f35e55bb7": "T3 Code lee el historial de sesiones de este agente en tus hosts para mostrar gráficos de tokens y coste.",
   "d0eb90f0a42166b7": "No permitir",
   "c23c1f8ee3808edb": "Permitir",
+  "d5a1e9cb52add527": ["Queda ", ["percent"]],
+  "b2e726ef35875612": ["Quedan ", ["amount"]],
+  "e5e8ba5c8b18773d": ["Se restablece en ", ["duration"]],
+  "f1926fcec49999ba": "Créditos de recarga",
+  "6f5928281016fb22": ["Quedan ", ["credits"], " créditos"],
+  "d28a2cd326c7f367": "Cuota del plan",
+  "e17139f15519da7a": "Varía según el host",
+  "39d20f13f1a97afb": "Inicia sesión para ver el uso",
+  "748868c96e771b99": "Selecciona un entorno para ver los límites.",
+  "51aa0219340d940c": "Ningún proveedor de los entornos seleccionados informa límites de suscripción.",
+  "d0dc9743595c7b5d": "5 horas",
+  "b3f11f03195b5d6b": "Semanal",
+  "9cdef6d684681d39": "Mensual",
+  "6685aaf0bd3877df": [["amount"], " al mes incluidos"],
+  "32f807b94ed02c14": [["host"], " · Crédito de API · ", ["state"]],
+  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "7c9ec5cf59c9dbda": "Por encima del ritmo: gastas más rápido de lo que avanza la ventana",
   "5c8b7faca2aff2b3": "Al ritmo de la ventana",
   "3ea87db0d6b77043": "Por debajo del ritmo: queda margen para el resto de la ventana",
@@ -22019,51 +21928,6 @@
   "59e6cdf357f52c19": "La línea marca dónde estaría un gasto uniforme.",
   "82f94ffdb2c10992": "¿Usar un crédito de restablecimiento?",
   "2ddc8e12899a5f25": "Usar crédito",
-  "41f3328940bf1211": ["Cuenta ", ["initials"]],
-  "21fbd82ecb2862c7": "Plan",
-  "542b6cc324265cb6": "Vía",
-  "b542cf2e60ab1a0a": "Restante",
-  "d842db45f35ec58e": "Se restablece",
-  "e686e0ac1986b577": "Ritmo uniforme",
-  "9915572f1f5d2fac": ["Debería quedar un ", ["timeLeft"], "% a estas alturas"],
-  "1c882890d60a10ff": "Restaura",
-  "978ddc74c8ebe025": ["+", ["percent"], "% del total"],
-  "1d276746d73a51bd": "Usando el crédito de restablecimiento…",
-  "06ec0d8964fa64d8": [["name"], ": queda un ", ["remaining"], "%"],
-  "807caaf73c009109": [["name"], ": ", ["value"]],
-  "a8a79aa2f38c0d46": "Segmento",
-  "6bbf019322d4310a": "Límite de 0 $",
-  "809a44f7d19a7a67": "Gestionar uso",
-  "a00e74aaa421c524": "restante",
-  "6672ca5d2b59f467": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " remaining"
-  ],
-  "79dc57b3b1a40f91": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": [
-        "↻ +",
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "en ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "8bd6f07136317c8f": "Ningún proveedor de los entornos seleccionados informa de límites de suscripción.",
-  "87f5d0c61b335f38": "Consulta el uso en ChatGPT con tu cuenta conectada.",
   "d57eef71f53204b9": "Coste",
   "794c799ae95f95cd": "Sin precio",
   "f22f04439026c7a9": "Tokens",
@@ -22105,7 +21969,6 @@
   "956bbf714c7aa12a": "Actualizar uso",
   "d2da9b34a4ad54f6": "Conecta un entorno para ver los límites.",
   "7c77c69eb7aa0d05": "Conecta un entorno para ver el uso.",
-  "748868c96e771b99": "Selecciona un entorno para ver los límites.",
   "9f69134e21a5865e": "Selecciona un entorno para ver el uso.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "fb8d1b27c581abb5": [
