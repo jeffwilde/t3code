@@ -6,14 +6,15 @@ import {
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { providerColors } from "./providerColors";
 
+// Agents always read Claude, Codex, Grok Build, OpenCode, Pi; others follow.
 export const PROVIDER_ORDER: readonly UsageProviderKind[] = [
-  "codex",
   "claude",
+  "codex",
   "grok",
-  "cursor",
   "opencode",
-  "antigravity",
   "pi",
+  "cursor",
+  "antigravity",
   "muse",
 ];
 
