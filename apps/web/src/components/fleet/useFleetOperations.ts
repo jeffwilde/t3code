@@ -22,26 +22,40 @@ export function useFleetOperations(fleet: Pick<Fleet, "fleetClient" | "coordinat
    * Starts a change on `via` (the coordinator by default) for `hosts` (absent: every host). Every
    * way it does not start says why: resolves to that reason, or null once the host has taken it.
    */
+  /**
+   * Starts a change on `via` (the coordinator by default) for `hosts` (absent: every host): the
+   * operation's id, or why it did not start. Nothing is shown; the caller says it where it asked.
+   */
+  async function begin(
+    request: FleetOperationRequest,
+    hosts?: ReadonlyArray<EnvironmentId>,
+    on?: EnvironmentId | null,
+  ): Promise<{ readonly id: string } | { readonly reason: string }> {
+    const via = on === undefined ? fleet.coordinator : on;
+    if (fleet.fleetClient === null || via === null) return { reason: gt`No host is connected.` };
+    const result = await runFleet(startFleetOperation(fleet.fleetClient, via, request, hosts));
+    if (!result.ok)
+      return { reason: result.message ?? gt`Your host refused the change. Try again.` };
+    const id = result.value.id;
+    setStarted((entries) => [{ id, request, via }, ...entries.filter((entry) => entry.id !== id)]);
+    return { id };
+  }
+
+  /**
+   * Like `begin`, and says why it did not start in the screen's error: resolves to that reason,
+   * or null once the host has taken it.
+   */
   async function start(
     request: FleetOperationRequest,
     hosts?: ReadonlyArray<EnvironmentId>,
     on?: EnvironmentId | null,
   ): Promise<string | null> {
-    const via = on === undefined ? fleet.coordinator : on;
-    if (fleet.fleetClient === null || via === null) {
-      const reason = gt`No host is connected.`;
-      setError(reason);
-      return reason;
-    }
     setError(null);
-    const result = await runFleet(startFleetOperation(fleet.fleetClient, via, request, hosts));
-    if (!result.ok) {
-      const reason = result.message ?? gt`Your host refused the change. Try again.`;
-      setError(reason);
-      return reason;
+    const started = await begin(request, hosts, on);
+    if ("reason" in started) {
+      setError(started.reason);
+      return started.reason;
     }
-    const id = result.value.id;
-    setStarted((entries) => [{ id, request, via }, ...entries.filter((entry) => entry.id !== id)]);
     return null;
   }
 
@@ -56,7 +70,7 @@ export function useFleetOperations(fleet: Pick<Fleet, "fleetClient" | "coordinat
             (entry.request as { readonly instanceId: string }).instanceId,
       ) === index,
   );
-  return { operations, start, error, setError };
+  return { operations, begin, start, error, setError };
 }
 
 export type FleetOperations = ReturnType<typeof useFleetOperations>;

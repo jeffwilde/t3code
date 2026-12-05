@@ -29,7 +29,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SettingsRow } from "./settingsLayout";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { APP_INTERACTION_KINDS } from "../fleet/useAgentFleetSignIn";
+import { APP_INTERACTION_KINDS } from "../fleet/appInteractionKinds";
 
 const ProviderAuthTerminal = lazy(() => import("./ProviderAuthTerminal"));
 

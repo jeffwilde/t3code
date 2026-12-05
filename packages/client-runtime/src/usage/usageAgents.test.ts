@@ -7,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { usageAgents } from "./usageAgents";
+import { usageAgents } from "./usageAgents.ts";
 
 const NOW = Date.parse("2026-12-05T03:00:00.000Z");
 

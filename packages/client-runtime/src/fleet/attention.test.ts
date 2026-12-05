@@ -7,15 +7,10 @@ import {
   type FleetMember,
   type RepairDescriptor,
 } from "@t3tools/contracts";
-import { FAKE_FLEET_HOST_RECORDS, FAKE_FLEET_MEMBERS } from "@t3tools/shared/fleetFixtures";
+import { FAKE_FLEET_HOST_RECORDS } from "@t3tools/shared/fleetFixtures";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  fleetAttention,
-  fleetAttentionCopy,
-  hostSignIn,
-  type FleetAttentionItem,
-} from "./attention.ts";
+import { fleetAttention, hostSignIn, type FleetAttentionItem } from "./attention.ts";
 import { fleetViewModel } from "./index.ts";
 
 // The rc5 fleet from the design review's screenshots.
@@ -101,9 +96,6 @@ const records: FleetHostRecord[] = HOSTS.map((name) => ({
 const items = fleetAttention(fleetViewModel(members, records));
 const item = (driver: string, problem: FleetAttentionItem["problem"]) =>
   items.find((entry) => entry.driver === driver && entry.problem === problem)!;
-const APEX = EnvironmentId.make("apex");
-const copy = (entry: FleetAttentionItem, shares = true) =>
-  fleetAttentionCopy(entry, { shares, locale: "en", coordinator: APEX });
 
 describe("fleetAttention", () => {
   it("groups by agent and problem, never by host, and puts sign-ins first", () => {
@@ -132,55 +124,6 @@ describe("fleetAttention", () => {
     }
   });
 
-  it("names the agent and lists the hosts in plain sentences", () => {
-    expect(copy(item("claudeAgent", "sign-in"))).toEqual({
-      title: "Claude is not signed in",
-      detail: "On apex, mack, macked, and p1",
-      action: "sign-in",
-      actionLabel: "Sign in",
-    });
-    expect(copy(item("codex", "sign-in"))).toEqual({
-      title: "Codex is not signed in on 2 hosts",
-      detail: "mack and p1. Signed in on apex and macked.",
-      action: "share-sign-in",
-      actionLabel: "Share sign-in",
-    });
-    expect(copy(item("opencode", "missing"))).toEqual({
-      title: "OpenCode is not installed on 2 hosts",
-      detail: "mack and p1",
-      action: "install",
-      actionLabel: "Ask an agent to install",
-    });
-  });
-
-  it("turns the Codex update on four hosts into one row with one button", () => {
-    expect(copy(item("codex", "version"))).toEqual({
-      title: "Codex update available",
-      detail: "0.172.0 → 0.174.0 on all 4 hosts",
-      action: "update",
-      actionLabel: "Ask an agent to update",
-    });
-  });
-
-  it("calls out the one host whose version differs", () => {
-    expect(copy(item("claudeAgent", "version"))).toEqual({
-      title: "Claude versions differ between hosts",
-      detail: "mack has 2.1.335; the others have 2.1.332. Latest is 2.1.336.",
-      action: "update",
-      actionLabel: "Ask an agent to update",
-    });
-  });
-
-  it("offers to share only a sign-in the coordinator holds", () => {
-    const p1 = EnvironmentId.make("p1");
-    const asked = fleetAttentionCopy(item("codex", "sign-in"), {
-      shares: true,
-      locale: "en",
-      coordinator: p1,
-    });
-    expect([asked.action, asked.actionLabel]).toEqual(["sign-in", "Sign in"]);
-  });
-
   it("names a registry agent by its own name and opens it by its key", () => {
     const registry = agent("acpRegistry", {
       instanceId: ProviderInstanceId.make("kiro-acp"),
@@ -197,37 +140,6 @@ describe("fleetAttention", () => {
     )!;
     expect(found.agent).toBe("Kiro");
     expect(found.agentKey).toBe("acpRegistry:kiro-acp");
-  });
-
-  it("signs in host by host when the agent cannot share its sign-in", () => {
-    expect(copy(item("codex", "sign-in"), false)).toEqual({
-      title: "Codex is not signed in on 2 hosts",
-      detail: "Codex keeps its sign-in on each host.",
-      action: "sign-in-on-host",
-      actionLabel: "Sign in on mack",
-    });
-  });
-
-  it("never shows contract keys, fact names or store paths", () => {
-    for (const entry of items) {
-      const text = Object.values(copy(entry)).join(" ");
-      for (const raw of [
-        "provider.",
-        "storePrefix",
-        "readOnly",
-        "/nix/store",
-        "auth:",
-        "method:",
-      ]) {
-        expect(text).not.toContain(raw);
-      }
-    }
-  });
-
-  it("names the host when only one has the problem", () => {
-    const single = fleetAttention(fleetViewModel(FAKE_FLEET_MEMBERS, FAKE_FLEET_HOST_RECORDS));
-    const missing = single.find((entry) => entry.problem === "missing")!;
-    expect(copy(missing)).toMatchObject({ title: "Claude is not installed on gamma", detail: "" });
   });
 });
 
@@ -270,23 +182,5 @@ describe("one sign-in state for every screen", () => {
     const unknown = agent("opencode", { auth: { status: "unknown" } });
     expect(hostSignIn(unknown, [unknown, unknown])).toBe("unknown");
     expect(hostSignIn(agent("opencode", { enabled: false }), [])).toBe("off");
-  });
-});
-
-describe("update wording", () => {
-  it("says both hosts for two and all N hosts for more", () => {
-    const pi = (): FleetHostProvider =>
-      agent("pi", {
-        version: "0.9.0",
-        repair: [repair("provider.version", "pi", { installed: "0.9.0", latest: "1.0.0" })],
-      });
-    const two = fleetViewModel(
-      members.slice(0, 2),
-      records.slice(0, 2).map((record) => ({ ...record, providers: [pi()] })),
-    );
-    const update = fleetAttention(two).find((entry) => entry.problem === "version")!;
-    expect(fleetAttentionCopy(update, { shares: true, locale: "en" }).detail).toBe(
-      "0.9.0 → 1.0.0 on both hosts",
-    );
   });
 });

@@ -17,7 +17,13 @@ function SettingsProvidersRoute() {
   // RoboCode lists agents, not providers per host. One host's full provider settings open only
   // from an agent's "More settings".
   if (fleetPrivateWeb && !(target.environmentId && target.instanceId)) {
-    return <FleetAgentsSettings agentKey={target.agent} />;
+    return (
+      <FleetAgentsSettings
+        agentKey={target.agent}
+        startSignIn={target.signIn === true}
+        section={target.section}
+      />
+    );
   }
   return <SettingsProvidersForEnvironment />;
 }
@@ -63,6 +69,10 @@ export const Route = createFileRoute("/_chat/settings/providers")({
     instanceId?: ProviderInstanceId | undefined;
     /** RoboCode: the agent whose screen is open. */
     agent?: string;
+    /** RoboCode: opened from Needs attention's Sign in, so the agent's sign-in starts. */
+    signIn?: boolean;
+    /** RoboCode: the agent page section to open at, such as its Billing. */
+    section?: "billing";
   } => {
     const environmentId = Option.getOrUndefined(decodeEnvironmentId(raw.environmentId));
     const agent =
@@ -72,6 +82,8 @@ export const Route = createFileRoute("/_chat/settings/providers")({
     return {
       ...(environmentId ? { environmentId } : {}),
       ...(agent ? { agent } : {}),
+      ...(agent && raw.signIn === true ? { signIn: true } : {}),
+      ...(agent && raw.section === "billing" ? { section: "billing" as const } : {}),
       // An explicit undefined stops an invalid raw id from surviving the router's search merge.
       instanceId: Option.getOrUndefined(decodeProviderInstanceId(raw.instanceId)),
     };

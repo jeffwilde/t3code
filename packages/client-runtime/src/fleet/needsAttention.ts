@@ -13,7 +13,6 @@ import { compareAgentLabels, compareHostNames, sortHostNames } from "./order.ts"
  * agents in one fixed order.
  */
 
-
 export interface FleetSignInRow {
   readonly key: string;
   readonly agentKey: string;
@@ -93,7 +92,6 @@ export function shareButtonLabel(missing: ReadonlyArray<string>, resolve: M = mF
   const count = missing.length;
   return resolve(msg`Share to ${{ count }} hosts`);
 }
-
 
 export interface AgentVersion {
   readonly agentKey: string;
@@ -250,7 +248,6 @@ export function fleetUpdateText(
       .join(" "),
   };
 }
-
 
 export interface FleetNeedsAttention {
   readonly update: FleetUpdateRow | undefined;

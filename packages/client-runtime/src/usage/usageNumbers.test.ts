@@ -6,7 +6,7 @@ import {
   formatDuration,
   formatPercentLeft,
   parseAmount,
-} from "./usageNumbers";
+} from "./usageNumbers.ts";
 
 describe("Usage numbers", () => {
   it("writes ChatGPT top-up credits whole, rounded down, with separators", () => {

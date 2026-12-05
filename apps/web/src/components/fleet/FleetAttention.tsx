@@ -1,30 +1,56 @@
-import {
-  fleetAttention,
-  fleetAttentionCopy,
-  type FleetAttentionItem,
-} from "@t3tools/client-runtime/fleet";
 import { useAtomValue } from "@effect/atom-react";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  FLEET_UPDATE_DONE_MS,
+  fleetNeedsAttention,
+  fleetUpdateBrief,
+  fleetUpdatePhase,
+  fleetUpdateSessionHost,
+  fleetUpdateText,
+  formatConjunctionList,
+  needsAttentionCount,
+  shareButtonLabel,
+  signInCardState,
+  signInCardText,
+  type FleetSignInRow,
+  type FleetUpdateRow as FleetUpdateModel,
+  type FleetUpdateRun,
+  type FleetViewModel,
+} from "@t3tools/client-runtime/fleet";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  CommandId,
+  DEFAULT_RUNTIME_MODE,
+  ProviderDriverKind,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import * as Effect from "effect/Effect";
-import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
-import { useState } from "react";
+import { part, plural, useGT, useLocale, useMessages } from "gt-react";
+import { useEffect, useState } from "react";
 
+import { m } from "../../i18n/messages";
+import { randomUUID } from "../../lib/utils";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
-import { runFleet } from "./fleetRun";
-import { APP_INTERACTION_KINDS, useAgentFleetSignIn } from "./useAgentFleetSignIn";
+import { rememberFleetUpdate, useFleetUpdateRun } from "./fleetUpdateStore";
+import { useAgentSignIn } from "./useAgentSignIn";
 import { useFleet, type Fleet } from "./useFleet";
 import type { FleetOperations } from "./useFleetOperations";
 
-/** How many agent problems the fleet has; the Agents entry in Settings shows it as a badge. */
-/** How many agent problems the fleet has, on the Agents entry in Settings; nothing when none. */
+/** The wall clock, read when an update starts. */
+const clockNow = () => Date.now();
+
+/** The rows Needs attention shows, on the Agents entry in Settings; nothing when none. */
 export function FleetAttentionBadge() {
   const gt = useGT();
   const fleet = useFleet();
-  const count = fleet.view === null ? 0 : fleetAttention(fleet.view).length;
+  const count = fleet.view === null ? 0 : needsAttentionCount(fleetNeedsAttention(fleet.view));
   if (count === 0) return null;
   return (
     <span
@@ -36,7 +62,10 @@ export function FleetAttentionBadge() {
   );
 }
 
-/** What is wrong with the fleet's agents: one row per agent and problem, absent when all is well. */
+/**
+ * Agents > Needs attention: the fleet update row first, then one sign-in row per agent, in the
+ * fixed agent order. At most seven rows; absent when all is well. The phone shows the same.
+ */
 export function FleetAttentionSection({
   fleet,
   operations,
@@ -45,23 +74,32 @@ export function FleetAttentionSection({
   readonly operations: FleetOperations;
 }) {
   const gt = useGT();
-  const items = fleet.view === null ? [] : fleetAttention(fleet.view);
-  if (items.length === 0) return null;
+  const run = useFleetUpdateRun();
+  const view = fleet.view;
+  if (view === null) return null;
+  const section = fleetNeedsAttention(view);
+  if (section.update === undefined && run === null && section.signIns.length === 0) return null;
   return (
     <SettingsSection id="needs-attention" title={gt`Needs attention`}>
-      {items.map((item) => (
-        <AttentionRow key={item.key} item={item} fleet={fleet} operations={operations} />
+      <FleetUpdateRow view={view} row={section.update} coordinator={fleet.coordinator} />
+      {section.signIns.map((row) => (
+        <SignInRow key={row.key} row={row} fleet={fleet} operations={operations} />
       ))}
     </SettingsSection>
   );
 }
 
-function AttentionRow({
-  item,
+/**
+ * One agent that misses a sign-in somewhere. "Share to mack" copies the existing sign-in to the
+ * missing hosts right here; "Sign in" opens the agent's page with the sign-in started. A failure
+ * is said on the agent's page only: here the row simply stays.
+ */
+function SignInRow({
+  row,
   fleet,
   operations,
 }: {
-  readonly item: FleetAttentionItem;
+  readonly row: FleetSignInRow;
   readonly fleet: Fleet;
   readonly operations: FleetOperations;
 }) {
@@ -69,147 +107,242 @@ function AttentionRow({
   const messages = useMessages();
   const locale = useLocale();
   const navigate = useNavigate();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [details, setDetails] = useState(false);
-  const startSignIn = useAtomCommand(serverEnvironment.startProviderAuth, {
-    reportFailure: false,
-    reportDefect: false,
-  });
-  const fleetSignIn = useAgentFleetSignIn({
+  const signIn = useAgentSignIn({
     fleet,
     operations,
-    agentKey: item.agentKey,
-    // Only a sign-in needs to know how the agent signs in.
-    instanceId: item.problem === "sign-in" ? item.instanceId : undefined,
+    agentKey: row.agentKey,
+    instanceId: row.item.instanceId,
+    connected: [],
   });
-  const ready = fleetSignIn?.status === "ready" ? fleetSignIn : undefined;
-  const copy = fleetAttentionCopy(
-    item,
-    { shares: ready?.plan.kind === "shared", locale, coordinator: fleet.coordinator },
-    messages,
-  );
-  const first = item.hosts[0]!;
-  // A host this app does not reach cannot run a sign-in from here.
-  const reachable = useAtomValue(environmentServerConfigsAtom).has(first.environmentId);
-  const unreachableSignIn = copy.action === "sign-in-on-host" && !reachable;
-  // The agent's screen owns its sign-in, and shows the steps of one that is running.
-  const openAgent = () =>
-    void navigate({ to: "/settings/providers", search: { agent: item.agentKey } });
-  const repair = () => {
-    const fleetClient = fleet.fleetClient;
-    if (
-      fleetClient === null ||
-      fleet.coordinator === null ||
-      fleetClient.launchRepair === undefined
-    ) {
-      return;
-    }
-    const launch = fleetClient.launchRepair;
-    setPending(true);
-    setError(null);
-    void runFleet(
-      fleetClient.rpc
-        .prepareRepair(fleet.coordinator, { descriptor: first.descriptor, scope: "fleet" })
-        .pipe(Effect.flatMap(launch)),
-    ).then((result) => {
-      setPending(false);
-      if (!result.ok) setError(result.message ?? gt`The change could not start. Try again.`);
-    });
-  };
-  const act = () => {
-    switch (copy.action) {
-      case "sign-in":
-        openAgent();
-        return;
-      case "share-sign-in":
-        ready?.shareNow();
-        return;
-      case "sign-in-on-host":
-        if (item.instanceId !== undefined) {
-          void startSignIn({
-            environmentId: first.environmentId,
-            input: { instanceId: item.instanceId, interactionKinds: APP_INTERACTION_KINDS },
-          });
-        }
-        openAgent();
-        return;
-      case "install":
-      case "update":
-        repair();
-    }
-  };
-  // Versions per host, and the newest; nothing for a problem that has no versions to show.
-  const facts =
-    item.hosts.some((host) => host.version !== undefined) || item.latest !== undefined
-      ? [
-          ...item.hosts.map((host) =>
-            [
-              host.name,
-              host.version,
-              host.descriptor.facts.manager === "nix-store" ? gt`managed by Nix` : undefined,
-            ]
-              .filter(Boolean)
-              .join("  "),
-          ),
-          ...(item.latest === undefined ? [] : [gt`Latest ${{ version: item.latest }}`]),
-        ]
-      : [];
-  const canAct = unreachableSignIn
-    ? false
-    : copy.action === "install" || copy.action === "update"
-      ? fleet.fleetClient?.launchRepair !== undefined
-      : true;
+  const missing = row.missing.map((host) => host.name);
+  const state = signInCardState({ total: row.total, missing });
+  const shares = state.kind === "some";
   return (
     <SettingsRow
       title={
         <span className="flex min-w-0 items-center gap-2">
           <ProviderInstanceIcon
-            driverKind={item.driver}
-            displayName={item.agent ?? item.driver}
+            driverKind={row.item.driver}
+            displayName={row.agent}
             iconClassName="size-4 shrink-0"
           />
-          <span className="min-w-0">{copy.title}</span>
+          <span className="min-w-0">{row.agent}</span>
         </span>
       }
-      description={
-        unreachableSignIn ? gt`${{ host: first.name }} is not connected to this app.` : copy.detail
+      description={signInCardText(state, { locale }, messages)}
+      control={
+        signIn.shareRunning ? (
+          <span className="text-sm text-muted-foreground">
+            {missing.length === 1
+              ? gt`Sharing to ${{ host: missing[0]! }}…`
+              : gt`Sharing to ${{ count: missing.length }} hosts…`}
+          </span>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              if (shares) void signIn.shareToMissing();
+              else
+                void navigate({
+                  to: "/settings/providers",
+                  search: { agent: row.agentKey, signIn: true },
+                });
+            }}
+          >
+            {shares ? shareButtonLabel(missing, messages) : gt({ context: "button" })`Sign in`}
+          </Button>
+        )
       }
+    />
+  );
+}
+
+/** The one fleet update row: first in Needs attention while anything is newer or differs. */
+export function FleetUpdateRow({
+  view,
+  row,
+  coordinator,
+}: {
+  readonly view: FleetViewModel;
+  readonly row: FleetUpdateModel | undefined;
+  readonly coordinator: EnvironmentId | null;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const locale = useLocale();
+  const run = useFleetUpdateRun();
+  const [now, setNow] = useState(() => Date.now());
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const prepare = useAtomCommand(serverEnvironment.prepareFleetRepair, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const launch = useAtomCommand(serverEnvironment.launchThread, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+  const phase = fleetUpdatePhase(view, run, now);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a running update is judged against the clock
+  useEffect(() => {
+    if (run === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [run]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the done line stays five seconds, then the row goes
+  useEffect(() => {
+    if (phase.kind !== "done") return;
+    const timer = setTimeout(() => rememberFleetUpdate(null), FLEET_UPDATE_DONE_MS);
+    return () => clearTimeout(timer);
+  }, [phase.kind]);
+
+  if (phase.kind === "rest" && row === undefined) return null;
+
+  const failureText = (failure: unknown) => thrownErrorMessage(failure, m) ?? gt`Could not start.`;
+
+  async function launchUpdate(
+    only: { id: EnvironmentId; name: string } | undefined,
+    targets: FleetUpdateRun["targets"],
+    hosts: FleetUpdateRun["hosts"],
+    sessionHost: EnvironmentId,
+    sessionName: string,
+  ) {
+    const prepared = await prepare({
+      environmentId: sessionHost,
+      input: {
+        descriptor: {
+          kind: "provider.version",
+          subject: { driver: ProviderDriverKind.make("codex") },
+          facts: {},
+          actions: ["fix-with-agent"],
+        },
+        scope: "fleet",
+      },
+    });
+    if (prepared._tag === "Failure") {
+      if (!isAtomCommandInterrupted(prepared))
+        setError(failureText(squashAtomCommandFailure(prepared)));
+      return;
+    }
+    const ref = prepared.value.projectRef;
+    if (ref.kind !== "config-repository") {
+      setError(gt`${{ host: sessionName }} has no nixfig checkout to update.`);
+      return;
+    }
+    const settings = serverConfigs.get(ref.environmentId)?.settings;
+    const modelSelection = settings?.defaultModelSelection;
+    if (modelSelection === undefined || modelSelection === null) {
+      setError(gt`Pick a default model on ${{ host: sessionName }} first.`);
+      return;
+    }
+    const names = new Map(view.hosts.map(({ member }) => [member.environmentId, member.name]));
+    const launched = await launch({
+      environmentId: ref.environmentId,
+      input: {
+        commandId: CommandId.make(randomUUID()),
+        creationSource: "web",
+        projectId: ref.projectId,
+        title: gt`Update agents`,
+        modelSelection,
+        runtimeMode: settings?.defaultRuntimeMode ?? DEFAULT_RUNTIME_MODE,
+        interactionMode: "default",
+        workspaceStrategy: { type: "root" },
+        initialMessage: {
+          text: fleetUpdateBrief({
+            targets,
+            hosts: hosts.map((host) => names.get(host) ?? host),
+            ...(only === undefined ? {} : { only: only.name }),
+          }),
+          attachments: [],
+        },
+      },
+    });
+    if (launched._tag === "Failure") {
+      if (!isAtomCommandInterrupted(launched))
+        setError(failureText(squashAtomCommandFailure(launched)));
+      return;
+    }
+    const startedAt = clockNow();
+    setNow(startedAt);
+    rememberFleetUpdate({
+      startedAt,
+      targets,
+      hosts,
+      ...(only === undefined ? {} : { only: only.id }),
+      sessionHost: ref.environmentId,
+    });
+  }
+
+  async function start(only?: { id: EnvironmentId; name: string }) {
+    const targets = run?.targets ?? row?.targets ?? [];
+    const hosts = run?.hosts ?? row?.hosts.map((host) => host.environmentId) ?? [];
+    const sessionHost = fleetUpdateSessionHost(view, coordinator);
+    if (sessionHost === null) {
+      setError(gt`No host is connected.`);
+      return;
+    }
+    const sessionName =
+      view.hosts.find(({ member }) => member.environmentId === sessionHost)?.member.name ??
+      sessionHost;
+    setStarting(true);
+    setError(null);
+    await launchUpdate(only, targets, hosts, sessionHost, sessionName);
+    setStarting(false);
+  }
+
+  const resting = row === undefined ? undefined : fleetUpdateText(row, messages);
+  const title =
+    phase.kind === "done"
+      ? gt`✓ All agents up to date on every host`
+      : phase.kind === "failed"
+        ? gt`Update failed on ${{
+            hosts: formatConjunctionList(
+              phase.hosts.map((host) => host.name),
+              locale,
+              messages,
+            ),
+          }}. Other hosts are up to date.`
+        : (resting?.title ?? gt`Agent updates available`);
+  const subtitle =
+    phase.kind === "running"
+      ? gt`Rolling out to ${{ host: phase.next }}`
+      : phase.kind === "rest"
+        ? resting?.subtitle
+        : undefined;
+  return (
+    <SettingsRow
+      title={title}
+      description={subtitle}
       status={
-        error ? (
+        error !== null ? (
           <p role="alert" className="text-destructive">
             {error}
           </p>
         ) : undefined
       }
       control={
-        // Until the host says how this agent signs in, no sign-in is offered.
-        item.problem === "sign-in" && fleetSignIn?.status === "checking" ? null : (
-          <div className="flex items-center gap-1.5">
-            {facts.length > 0 ? (
-              <Button
-                size="sm"
-                variant="ghost-muted"
-                aria-expanded={details}
-                onClick={() => setDetails((open) => !open)}
-              >
-                <T>Details</T>
-              </Button>
-            ) : null}
-            {canAct ? (
-              <Button size="sm" variant="outline" disabled={pending} onClick={act}>
-                {copy.actionLabel}
-              </Button>
-            ) : null}
-          </div>
-        )
+        phase.kind === "running" ? (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {gt`Updating… ${{ done: phase.done }} of ${{ total: phase.total }} hosts`}
+          </span>
+        ) : phase.kind === "failed" ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={starting}
+            onClick={() => void start(phase.hosts[0])}
+          >
+            {gt`Retry on ${{ host: phase.hosts[0]!.name }}`}
+          </Button>
+        ) : phase.kind === "rest" ? (
+          <Button size="sm" variant="outline" disabled={starting} onClick={() => void start()}>
+            {gt`Update all agents on every host`}
+          </Button>
+        ) : null
       }
-    >
-      {details ? (
-        <pre className="select-text py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-          {facts.join("\n")}
-        </pre>
-      ) : null}
-    </SettingsRow>
+    />
   );
 }

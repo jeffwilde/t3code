@@ -359,6 +359,7 @@ export function fleetViewModel(
 export * from "./agents.ts";
 export * from "./attention.ts";
 export * from "./environmentFleetRpc.ts";
+export * from "./fleetUpdate.ts";
 export * from "./hosts.ts";
 export * from "./joinAttachedHosts.ts";
 export * from "./liveFleet.ts";

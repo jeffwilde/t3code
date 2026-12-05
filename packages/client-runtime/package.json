@@ -714,6 +714,10 @@
     "./fleet/testing/fake-fleet-rpc": {
       "types": "./src/fleet/testing/fakeFleetRpc.ts",
       "default": "./src/fleet/testing/fakeFleetRpc.ts"
+    },
+    "./usage": {
+      "types": "./src/usage/index.ts",
+      "default": "./src/usage/index.ts"
     }
   },
   "scripts": {
