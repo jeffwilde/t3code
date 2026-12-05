@@ -95,8 +95,20 @@ vi.mock("../../native/v5-workspace-context", async () => ({
 vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
-  AppText: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) =>
-    onPress ? <a onClick={onPress}>{children}</a> : <span>{children}</span>,
+  AppText: ({
+    children,
+    onPress,
+    numberOfLines,
+  }: {
+    children?: ReactNode;
+    onPress?: () => void;
+    numberOfLines?: number;
+  }) =>
+    onPress ? (
+      <a onClick={onPress}>{children}</a>
+    ) : (
+      <span data-lines={numberOfLines}>{children}</span>
+    ),
 }));
 vi.mock("../../state/presentation", () => ({
   environmentPresentations: { presentationsWithProvidersAtom: { kind: "presentations" } },
@@ -309,6 +321,49 @@ describe("Usage", () => {
     expect(text).not.toContain("doesn't report it");
     expect(text).not.toContain("Plan allowance");
     await unmount();
+  });
+
+  // rc 2.9.5 on a 1080x2400 phone: "Resets in 4d 13h   Runs out in about 4h 22m, 4d 9h bef…".
+  it("never cuts the forecast: its own line on a phone card and in the Fold table", async () => {
+    const weekly = (usedPercent: number): ServerProvider => ({
+      ...codexProvider(),
+      auth: { status: "authenticated", email: "jeff@example.com" },
+      usageLimits: {
+        checkedAt: "2026-12-05T02:59:00.000Z",
+        windows: [
+          {
+            id: "primary",
+            routeId: "plan",
+            kind: "weekly",
+            label: "Weekly",
+            usedPercent,
+            windowDurationMins: 10080,
+            resetsAt: "2026-12-09T16:00:00.000Z",
+          },
+        ],
+      },
+    });
+    presentations.current = new Map([
+      [
+        environmentId,
+        {
+          entry: { target: { label: "apex" } },
+          serverConfig: { providers: [weekly(92)], usageLimitSources: [] },
+        },
+      ],
+    ]);
+    for (const wide of [false, true]) {
+      const screen = await render({ wide });
+      const spans = [...screen.container.querySelectorAll("span")];
+      const forecast = spans.find((span) => span.textContent?.startsWith("Runs out in about"));
+      const resets = spans.find((span) => span.textContent?.startsWith("Resets in"));
+      expect(forecast?.textContent).toMatch(/^Runs out in about .+ before reset$/);
+      // Its own element, with no line limit to cut it, apart from the reset time.
+      expect(forecast?.getAttribute("data-lines")).toBeNull();
+      expect(forecast).not.toBe(resets);
+      expect(resets?.textContent).not.toContain("Runs out");
+      await screen.unmount();
+    }
   });
 
   it("lays every limit out as one table on a wide screen, and cards on a phone", async () => {

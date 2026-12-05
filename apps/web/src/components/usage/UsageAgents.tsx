@@ -241,11 +241,12 @@ function Line({
           <Value>{limitValue(line, gt)}</Value>
         </Row>
         <LimitBar limit={line} />
+        {/* The reset and the forecast wrap onto their own lines rather than being cut. */}
         {resetsIn !== null || forecast !== null ? (
-          <div className="flex justify-between gap-3 text-xs text-muted-foreground">
-            <span className="truncate tabular-nums">{resetsIn ?? ""}</span>
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            <span className="tabular-nums">{resetsIn ?? ""}</span>
             {forecast === null ? null : (
-              <span className={runsOut(line) ? "truncate text-warning-foreground" : "truncate"}>
+              <span className={runsOut(line) ? "text-warning-foreground" : undefined}>
                 {forecast}
               </span>
             )}

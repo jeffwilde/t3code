@@ -200,24 +200,20 @@ function Line({
             <Value>{limitValue(line, gt)}</Value>
           </Row>
           <LimitBar limit={line} />
-          {resetsIn !== null || forecast !== null ? (
-            <View className="flex-row justify-between gap-3">
-              <Text numberOfLines={1} className="text-xs tabular-nums text-foreground-muted">
-                {resetsIn ?? ""}
-              </Text>
-              {forecast === null ? null : (
-                <Text
-                  numberOfLines={1}
-                  className={
-                    line.forecast?.kind === "runs-out"
-                      ? "shrink text-xs text-warning-foreground"
-                      : "shrink text-xs text-foreground-tertiary"
-                  }
-                >
-                  {forecast}
-                </Text>
-              )}
-            </View>
+          {/* The reset and the forecast each get their own line: neither is ever cut. */}
+          {resetsIn !== null ? (
+            <Text className="text-xs tabular-nums text-foreground-muted">{resetsIn}</Text>
+          ) : null}
+          {forecast !== null ? (
+            <Text
+              className={
+                line.forecast?.kind === "runs-out" || line.forecast?.kind === "used-up"
+                  ? "text-xs text-warning-foreground"
+                  : "text-xs text-foreground-tertiary"
+              }
+            >
+              {forecast}
+            </Text>
           ) : null}
         </View>
       );

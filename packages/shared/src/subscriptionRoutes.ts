@@ -407,9 +407,11 @@ export function routeMeter(windows: readonly ServerProviderUsageWindow[]): Route
 /** The sign-in method that sets a route's key up, also when it is ready (to change the key). */
 export function routeKeyMethodId(
   driver: ProviderDriverKind,
-  route: Pick<ProviderBurnRoute, "kind" | "setup">,
+  route: Pick<ProviderBurnRoute, "kind" | "setup"> & { readonly id?: string },
 ): string | undefined {
   if (route.setup.methodId !== undefined) return route.setup.methodId;
+  // Codex's included API usage comes with the ChatGPT plan: there is no key to set or change.
+  if (route.id === "plan-api-usage") return undefined;
   if (route.kind !== "included-api") return undefined;
   if (driver === "codex" || driver === "claudeAgent") return "included-api-key";
   if (driver === "mistral") return "studio-api-key";
