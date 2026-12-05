@@ -5,6 +5,8 @@ import {
   routeCoverage,
   routeKeyMethodId,
 } from "@t3tools/shared/subscriptionRoutes";
+import { useAtomValue } from "@effect/atom-react";
+import { usageAgents } from "@t3tools/client-runtime/usage";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -15,6 +17,7 @@ import { ControlPill } from "../../components/ui/ControlPill";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Menu } from "../../components/ui/Menu";
+import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { useFleet } from "../connection/useFleetView";
@@ -57,6 +60,16 @@ export function AgentBillingSection({
   readonly operations: ReturnType<typeof useFleetOperationStarter>;
 }) {
   const gt = useGT();
+  // The plan's allowance comes from the same model as the Usage tab, so both say the same number.
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const [openedAt] = useState(() => Date.now());
+  const usageLine = usageAgents(presentations, openedAt)
+    .find((entry) => entry.driver === agent.driver)
+    ?.lines.find((line) => line.kind === "allowance");
+  const allowance =
+    usageLine?.kind === "allowance" && usageLine.value.kind === "percent"
+      ? { left: usageLine.value.left, label: usageLine.label }
+      : undefined;
   const mutate = useAtomCommand(serverEnvironment.mutateProviderInstance, {
     reportFailure: false,
     reportDefect: false,
@@ -169,6 +182,7 @@ export function AgentBillingSection({
             ready: readyOn.length,
             needsSetup: route.setup.state === "needs-setup",
             windows: route.windows,
+            ...(allowance === undefined ? {} : { allowance }),
           },
           gt,
         );
@@ -284,10 +298,10 @@ export function AgentBillingSection({
         <ListActionRow icon="xmark.circle.fill" label={gt`Cancel`} onPress={ready.cancel} />
       ) : null}
       {ready?.failure ? (
-        <Text className="px-4 pt-2 text-sm text-danger">{ready.failure}</Text>
+        <Text className="px-4 pt-2 text-sm text-danger-foreground">{ready.failure}</Text>
       ) : null}
       {defaultFailure !== null ? (
-        <Text className="px-4 pt-2 text-sm text-danger">{defaultFailure}</Text>
+        <Text className="px-4 pt-2 text-sm text-danger-foreground">{defaultFailure}</Text>
       ) : null}
       {PER_AGENT_ROUTE_DRIVERS.has(agent.driver) ? (
         <OpenCodeAgentRoutes agent={agent} main={main} />

@@ -4,7 +4,6 @@
  * fleet shows one line; hosts appear only where they differ in account or billing.
  */
 import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@t3tools/contracts";
-import { isSubscriptionDriver } from "@t3tools/shared/subscriptionAccounts";
 import { routeMeter, type LimitRoute } from "@t3tools/shared/subscriptionRoutes";
 import {
   collectLimitAccounts,
@@ -223,11 +222,8 @@ export function usageAgents(
   const running = providers.filter((provider) => provider.installed && provider.enabled);
   const drivers = new Set<ServerProvider["driver"]>([
     ...pools.map((pool) => pool.driver),
-    ...running
-      .filter(
-        (provider) => isSubscriptionDriver(provider.driver) || provider.usageLimits !== undefined,
-      )
-      .map((provider) => provider.driver),
+    // Every agent a host runs has a section, Pi included, even before it reports any usage.
+    ...running.map((provider) => provider.driver),
   ]);
   const agents = [...drivers].map((driver): UsageAgent => {
     const own = running.filter((provider) => provider.driver === driver);

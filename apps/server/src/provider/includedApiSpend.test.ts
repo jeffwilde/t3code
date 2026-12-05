@@ -8,19 +8,12 @@ import {
 } from "./includedApiSpend.ts";
 
 describe("API credit a plan bundles", () => {
-  it("reads ChatGPT Pro tiers and Business, and none for Plus or Enterprise", () => {
-    assert.deepStrictEqual(codexPlanApiCredit("ChatGPT Pro 100 Subscription"), {
-      included: true,
-      monthlyUsd: 100,
-    });
-    assert.deepStrictEqual(codexPlanApiCredit("ChatGPT Pro 200 Subscription"), {
-      included: true,
-      monthlyUsd: 200,
-    });
-    assert.deepStrictEqual(codexPlanApiCredit("ChatGPT Pro 500 Subscription"), {
-      included: true,
-      monthlyUsd: 500,
-    });
+  // rc13: "$500.00 a month included" came from guessing an amount from the plan name. Only
+  // whether a plan includes API credit is read; the amount comes from real spend.
+  it("reads ChatGPT Pro tiers and Business, and none for Plus or Enterprise, with no amount", () => {
+    assert.deepStrictEqual(codexPlanApiCredit("ChatGPT Pro 100 Subscription"), { included: true });
+    assert.deepStrictEqual(codexPlanApiCredit("ChatGPT Pro 200 Subscription"), { included: true });
+    assert.deepStrictEqual(codexPlanApiCredit("ChatGPT Pro 500 Subscription"), { included: true });
     assert.deepStrictEqual(codexPlanApiCredit("ChatGPT Business Subscription"), { included: true });
     assert.isFalse(codexPlanApiCredit("ChatGPT Plus Subscription").included);
     assert.isFalse(codexPlanApiCredit("ChatGPT Enterprise Subscription").included);
@@ -28,14 +21,8 @@ describe("API credit a plan bundles", () => {
   });
 
   it("reads Claude Max, Ultra and Team, and none for Pro or Enterprise", () => {
-    assert.deepStrictEqual(claudePlanApiCredit("Claude Max Subscription"), {
-      included: true,
-      monthlyUsd: 100,
-    });
-    assert.deepStrictEqual(claudePlanApiCredit("Claude Ultra Subscription"), {
-      included: true,
-      monthlyUsd: 200,
-    });
+    assert.deepStrictEqual(claudePlanApiCredit("Claude Max Subscription"), { included: true });
+    assert.deepStrictEqual(claudePlanApiCredit("Claude Ultra Subscription"), { included: true });
     assert.deepStrictEqual(claudePlanApiCredit("Claude Team Subscription"), { included: true });
     assert.isFalse(claudePlanApiCredit("Claude Pro Subscription").included);
     assert.isFalse(claudePlanApiCredit("Claude Enterprise Subscription").included);

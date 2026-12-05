@@ -113,6 +113,17 @@ export function routeLeftText(
   return gt`${{ left }} left`;
 }
 
+/** "26% left this week": the Usage tab's allowance line, in the Billing row's words. */
+export function allowanceLeftText(
+  allowance: { readonly left: number; readonly label: string },
+  gt: Gt,
+): string {
+  const left = formatShareLeft(allowance.left);
+  if (allowance.label === "weekly") return gt`${{ left }} left this week`;
+  if (allowance.label === "monthly") return gt`${{ left }} left this month`;
+  return gt`${{ left }} left`;
+}
+
 /** What the inventory row of one route needs: its words, and whether it offers "Set up". */
 export interface RouteInventoryInput {
   readonly driver: string;
@@ -123,6 +134,11 @@ export interface RouteInventoryInput {
   /** The route asks for a key or sign-in before it can pay. */
   readonly needsSetup: boolean;
   readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
+  /**
+   * The plan's allowance as the Usage tab shows it (the tightest window across hosts), so both
+   * screens give the same number.
+   */
+  readonly allowance?: { readonly left: number; readonly label: string };
 }
 
 export interface RouteInventoryRow {
@@ -138,23 +154,9 @@ export function routeInventoryRow(input: RouteInventoryInput, gt: Gt): RouteInve
   const name = routeName(input.driver, input.route, gt);
   const { hosts, ready } = input;
   if (ready === 0) {
-    if (input.needsSetup || isApiRoute(input.route)) {
-      const included = input.windows.find(
-        (window) => window.meter === "unreported" && window.allowanceAmount !== undefined,
-      );
-      return {
-        text: [
-          name,
-          gt`Not set up`,
-          ...(included?.allowanceAmount === undefined
-            ? []
-            : [
-                gt`${{ total: formatDollars(included.allowanceAmount, included.currency) }} a month included`,
-              ]),
-        ].join(" · "),
-        setUp: true,
-      };
-    }
+    // Nothing more is known about a way to pay that is not set up.
+    if (input.needsSetup || isApiRoute(input.route))
+      return { text: [name, gt`Not set up`].join(" · "), setUp: true };
     return { text: [name, gt`Not signed in`].join(" · "), setUp: false };
   }
   const coverage = isPlanRoute(input.route)
@@ -166,7 +168,10 @@ export function routeInventoryRow(input: RouteInventoryInput, gt: Gt): RouteInve
     : hosts > 1 && ready < hosts
       ? gt`Set up on ${{ ready }} of ${{ count: hosts }} hosts`
       : undefined;
-  const left = routeLeftText(input.windows, gt);
+  const left =
+    input.allowance !== undefined && isPlanRoute(input.route)
+      ? allowanceLeftText(input.allowance, gt)
+      : routeLeftText(input.windows, gt);
   return {
     text: [name, coverage, left].filter((part): part is string => part !== undefined).join(" · "),
     setUp: false,
@@ -182,7 +187,7 @@ export const PER_AGENT_ROUTE_DRIVERS: ReadonlySet<string> = new Set(["opencode"]
 
 /** Said on the page of an agent that cannot route a subagent or tool call apart from its chat. */
 export function oneRoutePerChatText(agent: string, gt: Gt): string {
-  return gt`${{ agent }} uses one route per chat`;
+  return gt`${{ agent }} pays one way per chat`;
 }
 
 /**

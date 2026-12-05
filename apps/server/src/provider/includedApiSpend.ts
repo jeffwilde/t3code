@@ -24,23 +24,20 @@ export interface PlanApiCredit {
   readonly monthlyUsd?: number;
 }
 
-/** Monthly API credit by the ChatGPT plan label (`codexPlanLabel`). Plus and Enterprise have none. */
+/**
+ * Whether the ChatGPT plan comes with API credit (`codexPlanLabel`). No amount is given: the plan
+ * label alone does not say what an account gets each month, so the amount shows only once an
+ * admin key reports real spend. Plus and Enterprise have none.
+ */
 export function codexPlanApiCredit(label: string | undefined): PlanApiCredit {
   if (!label) return { included: false };
-  if (/\bPro 500\b/.test(label)) return { included: true, monthlyUsd: 500 };
-  if (/\bPro 100\b/.test(label)) return { included: true, monthlyUsd: 100 };
-  if (/\bPro\b/.test(label)) return { included: true, monthlyUsd: 200 };
-  if (/\bBusiness\b/.test(label)) return { included: true };
-  return { included: false };
+  return { included: /\b(Pro|Business)\b/.test(label) };
 }
 
-/** Monthly API credit by the Claude plan label. Pro and Enterprise have none. */
+/** Whether the Claude plan comes with API credit; as above, never an assumed amount. */
 export function claudePlanApiCredit(label: string | undefined): PlanApiCredit {
   if (!label) return { included: false };
-  if (/\bUltra\b/.test(label)) return { included: true, monthlyUsd: 200 };
-  if (/\bMax\b/.test(label)) return { included: true, monthlyUsd: 100 };
-  if (/\bTeam\b/.test(label)) return { included: true };
-  return { included: false };
+  return { included: /\b(Ultra|Max|Team)\b/.test(label) };
 }
 
 export function monthBounds(now: Date): { readonly start: Date; readonly end: Date } {

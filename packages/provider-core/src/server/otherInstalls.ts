@@ -1,10 +1,6 @@
 /**
- * Other installs of an agent's CLI on this host, beside the one the agent runs.
- *
- * The fleet pins each agent's binary through Nix and the server keeps those directories first
- * on PATH, so the agent always runs the pinned binary. Other copies (an auto-updated
- * ~/.local/bin/claude, a Homebrew codex) are only listed, with their versions, so the user can
- * pick one explicitly on the agent page. Nothing here changes which binary runs.
+ * Other copies of an agent's CLI on this host. The agent always runs the fleet's pinned binary;
+ * these are only listed, with their versions, for an explicit pick on the agent page.
  */
 import type { ServerProvider } from "@t3tools/contracts";
 import { parseGenericCliVersion, spawnAndCollect } from "./snapshotProbe.ts";

@@ -169,7 +169,8 @@ function Line({
       return (
         <View className="flex-row items-baseline justify-between gap-3">
           <Text className="text-sm text-foreground-muted">{gt`Plan allowance`}</Text>
-          <Value muted>{gt`Not available`}</Value>
+          {/* Say what is known: the agent keeps no allowance it reports, not that it failed. */}
+          <Value muted>{gt`${{ agent: agent.label }} doesn't report it`}</Value>
         </View>
       );
   }

@@ -138,8 +138,8 @@ describe("the Billing inventory", () => {
     ).toBe("Claude plan · Signed in on 3 of 4 hosts");
   });
 
-  it("says each harness uses one route per chat", () => {
-    expect(oneRoutePerChatText("Pi", say)).toBe("Pi uses one route per chat");
+  it("says plainly that each harness pays one way per chat", () => {
+    expect(oneRoutePerChatText("Pi", say)).toBe("Pi pays one way per chat");
   });
 });
 

@@ -121,8 +121,8 @@ describe("Usage agents", () => {
       NOW,
       "en-US",
     );
-    // Pi reports no usage of its own and is not signed in anywhere, so it has no line.
-    expect(agents.map((agent) => agent.driver)).toEqual(["claudeAgent", "codex"]);
+    // rc13: Pi is listed too, in its place, even though it reports no usage of its own.
+    expect(agents.map((agent) => agent.driver)).toEqual(["claudeAgent", "codex", "pi"]);
   });
 
   it("shows the tightest allowance and the top-up credits, rounded down", () => {

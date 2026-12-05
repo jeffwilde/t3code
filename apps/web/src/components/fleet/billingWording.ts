@@ -83,23 +83,9 @@ export function routeInventoryRow(
   const name = routeName(input.driver, input.route, gt);
   const { hosts, ready } = input;
   if (ready === 0) {
-    if (input.needsSetup || isApiRoute(input.route)) {
-      const included = input.windows.find(
-        (window) => window.meter === "unreported" && window.allowanceAmount !== undefined,
-      );
-      return {
-        text: [
-          name,
-          gt`Not set up`,
-          ...(included?.allowanceAmount === undefined
-            ? []
-            : [
-                gt`${{ total: formatMoney(included.allowanceAmount, included.currency) }} a month included`,
-              ]),
-        ].join(" · "),
-        setUp: true,
-      };
-    }
+    // Nothing more is known about a way to pay that is not set up.
+    if (input.needsSetup || isApiRoute(input.route))
+      return { text: [name, gt`Not set up`].join(" · "), setUp: true };
     return { text: [name, gt`Not signed in`].join(" · "), setUp: false };
   }
   const coverage = isPlanRoute(input.route)

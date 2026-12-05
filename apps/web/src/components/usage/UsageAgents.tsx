@@ -156,7 +156,8 @@ function Line({
     case "not-available":
       return (
         <Row label={gt`Plan allowance`}>
-          <Value muted>{gt`Not available`}</Value>
+          {/* Say what is known: the agent keeps no allowance it reports, not that it failed. */}
+          <Value muted>{gt`${{ agent: agent.label }} doesn't report it`}</Value>
         </Row>
       );
   }
