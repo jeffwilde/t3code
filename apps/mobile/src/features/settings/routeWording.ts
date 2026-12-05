@@ -35,10 +35,40 @@ const isApiRoute = (route: RouteWords) =>
  * host's own name for it.
  */
 export function routeName(driver: string, route: RouteWords, gt: Gt): string {
+  const harness = harnessRouteName(route.id, gt);
+  if (harness !== undefined) return harness;
   if (isApiRoute(route)) return gt`API credit`;
   const plan = PLAN_NAME[driver];
   if (isPlanRoute(route) && plan !== undefined) return gt`${{ plan }} plan`;
   return route.label;
+}
+
+/**
+ * OpenCode and Pi reach several providers, so their routes say whose plan or key it is
+ * ("ChatGPT plan", "OpenAI API credit"); the model picker shows the short form, since the model
+ * already says the provider.
+ */
+export function harnessRouteName(
+  routeId: string,
+  gt: Gt,
+  options?: { readonly short?: boolean },
+): string | undefined {
+  switch (routeId) {
+    case "openai-plan":
+      return gt`ChatGPT plan`;
+    case "anthropic-plan":
+      return gt`Claude plan`;
+    case "mistral-plan":
+      return gt`Mistral plan`;
+    case "openai-api":
+      return options?.short ? gt`API credit` : gt`OpenAI API credit`;
+    case "anthropic-api":
+      return options?.short ? gt`API credit` : gt`Anthropic API credit`;
+    case "mistral-api":
+      return options?.short ? gt`API credit` : gt`Mistral API credit`;
+    default:
+      return undefined;
+  }
 }
 
 /** "$412.50"; another currency keeps its own sign. */
@@ -143,7 +173,14 @@ export function routeInventoryRow(input: RouteInventoryInput, gt: Gt): RouteInve
   };
 }
 
-/** Said on every agent page: no harness picks a route per tool call or subagent yet. */
+/**
+ * Agents whose subagents can run on a route of their own. OpenCode names a model per agent and
+ * subagent, and a model's provider id is the way it pays. Claude Code, Codex, Mistral Vibe and Pi
+ * hold one credential per session for each provider, so their subagents pay as the chat does.
+ */
+export const PER_AGENT_ROUTE_DRIVERS: ReadonlySet<string> = new Set(["opencode"]);
+
+/** Said on the page of an agent that cannot route a subagent or tool call apart from its chat. */
 export function oneRoutePerChatText(agent: string, gt: Gt): string {
   return gt`${{ agent }} uses one route per chat`;
 }
@@ -159,4 +196,16 @@ export function defaultRouteChoices<
     (route) =>
       route.selectable && route.kind !== "via-harness" && routeCoverage(route).ready.length > 0,
   );
+}
+
+/**
+ * The instance with `routeId` as the default for new chats. The first change records what older
+ * chats that named no route were spending, so they keep it (the host does the same).
+ */
+export function withNewChatDefault<
+  T extends { readonly defaultRouteId?: string; readonly unstampedRouteId?: string },
+>(instance: T, routeId: string): T {
+  const { defaultRouteId: previous, ...rest } = instance;
+  const kept = { ...rest, unstampedRouteId: instance.unstampedRouteId ?? previous ?? "plan" };
+  return (routeId === "plan" ? kept : { ...kept, defaultRouteId: routeId }) as T;
 }

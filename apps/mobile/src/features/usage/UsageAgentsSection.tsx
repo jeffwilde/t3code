@@ -91,7 +91,9 @@ function Line({
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const openAgent = () => navigation.navigate("SettingsAgentDetail", { agentKey: agent.agentKey });
+  // "Set up" opens the agent page at its Billing section, where the key is set up.
+  const openBilling = () =>
+    navigation.navigate("SettingsAgentDetail", { agentKey: agent.agentKey, section: "billing" });
   switch (line.kind) {
     case "allowance": {
       const value =
@@ -154,7 +156,7 @@ function Line({
               <Text
                 accessibilityRole="link"
                 className="text-sm font-t3-medium text-primary"
-                onPress={openAgent}
+                onPress={openBilling}
               >
                 {gt`Set up`}
               </Text>

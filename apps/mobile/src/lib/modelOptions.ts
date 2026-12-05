@@ -187,6 +187,11 @@ type PickerRoute = ReturnType<typeof usageRoutes>[number];
 
 /** "ChatGPT plan" or "API credit": the same words as the agent page's Billing section. */
 function pickerRouteName(driver: string, route: PickerRoute): string {
+  // OpenCode and Pi: the model already names the provider, so the plan says whose and a key is
+  // "API credit".
+  if (route.id === "openai-plan") return m(msg`ChatGPT plan`);
+  if (route.id === "anthropic-plan") return m(msg`Claude plan`);
+  if (route.id === "mistral-plan") return m(msg`Mistral plan`);
   if (route.kind === "included-api" || route.kind === "payg") return m(msg`API credit`);
   const plan = PLAN_NAME[driver];
   if (route.kind === "plan" && plan !== undefined) return m(msg`${{ plan }} plan`);
@@ -461,10 +466,13 @@ export function buildModelOptions(
     const routes = pickerRoutes(provider);
     const defaultRouteId = providerDefaultRouteId(provider);
     // With more than one way to pay, each model is listed once per route ("GPT-6.2 · API credit").
-    const modelRoutes = (slug: string) =>
-      routes.length === 0
-        ? [undefined]
-        : routes.filter((route) => route.models === undefined || route.models.includes(slug));
+    // A model no route lists (another provider in OpenCode or Pi) is listed once, as before.
+    const modelRoutes = (slug: string): ReadonlyArray<PickerRoute | undefined> => {
+      const listing = routes.filter(
+        (route) => route.models === undefined || route.models.includes(slug),
+      );
+      return listing.length === 0 ? [undefined] : listing;
+    };
     for (const model of models)
       for (const route of modelRoutes(model.slug)) {
         const key =

@@ -23,9 +23,12 @@ import { SettingsSection } from "./components/SettingsSection";
 import type { useFleetOperationStarter } from "./FleetOperations";
 import {
   defaultRouteChoices,
+  harnessRouteName,
   oneRoutePerChatText,
+  PER_AGENT_ROUTE_DRIVERS,
   routeInventoryRow,
   routeName,
+  withNewChatDefault,
 } from "./routeWording";
 import { ProviderAccount } from "./SettingsProviderAccountsRouteScreen";
 import { useAgentFleetSignIn } from "./useAgentFleetSignIn";
@@ -59,6 +62,7 @@ export function AgentBillingSection({
     reportDefect: false,
   });
   const [savingDefault, setSavingDefault] = useState(false);
+  const [defaultFailure, setDefaultFailure] = useState<string | null>(null);
   const running = agent.hosts.filter(runsOn);
   const main =
     running.find((host) => host.environment.environmentId === fleet.coordinator) ?? running[0];
@@ -104,26 +108,51 @@ export function AgentBillingSection({
   const defaultId = providerDefaultRouteId(main.provider);
   const defaultRoute = choices.find((route) => route.id === defaultId) ?? choices[0];
 
-  // The default is each host's own setting: every running host gets the same one.
+  // One default for the whole fleet: a change every host applies, delivered again to a host that
+  // is offline when it starts. Without a fleet, each connected host saves it itself.
+  const fleetHosts =
+    fleet.view?.model.agents
+      .find((entry) => entry.key === agent.key)
+      ?.hosts.filter((cell) => cell.provider?.installed === true && cell.provider.enabled)
+      .map((cell) => cell.environmentId) ?? [];
   const setDefault = async (routeId: string) => {
     setSavingDefault(true);
-    await Promise.all(
-      running.map((host) => {
-        const instance: ProviderInstanceConfig = host.environment.serverConfig.settings
-          .providerInstances[host.provider.instanceId] ?? { driver: host.provider.driver };
-        return mutate({
-          environmentId: host.environment.environmentId,
-          input: {
-            patch: {},
-            providerInstanceMutation: {
-              operation: "upsert",
-              instanceId: host.provider.instanceId,
-              instance: { ...instance, defaultRouteId: routeId },
+    setDefaultFailure(null);
+    if (fleet.coordinator !== null && fleetHosts.length > 0) {
+      await operations.startOperation(
+        {
+          kind: "route.setup",
+          instanceId: main.provider.instanceId,
+          routeId,
+          makeDefault: true,
+        },
+        fleetHosts,
+        fleetHosts,
+        fleet.coordinator,
+        setDefaultFailure,
+      );
+    } else {
+      await Promise.all(
+        running.map((host) =>
+          mutate({
+            environmentId: host.environment.environmentId,
+            input: {
+              patch: {},
+              providerInstanceMutation: {
+                operation: "upsert",
+                instanceId: host.provider.instanceId,
+                instance: withNewChatDefault(
+                  host.environment.serverConfig.settings?.providerInstances?.[
+                    host.provider.instanceId
+                  ] ?? { driver: host.provider.driver },
+                  routeId,
+                ),
+              },
             },
-          },
-        });
-      }),
-    );
+          }),
+        ),
+      );
+    }
     setSavingDefault(false);
     fleet.refresh();
   };
@@ -257,9 +286,143 @@ export function AgentBillingSection({
       {ready?.failure ? (
         <Text className="px-4 pt-2 text-sm text-danger">{ready.failure}</Text>
       ) : null}
-      <Text className="px-4 pb-3 pt-2 text-sm text-foreground-muted">
-        {oneRoutePerChatText(agent.label, gt)}
-      </Text>
+      {defaultFailure !== null ? (
+        <Text className="px-4 pt-2 text-sm text-danger">{defaultFailure}</Text>
+      ) : null}
+      {PER_AGENT_ROUTE_DRIVERS.has(agent.driver) ? (
+        <OpenCodeAgentRoutes agent={agent} main={main} />
+      ) : (
+        <Text className="px-4 pb-3 pt-2 text-sm text-foreground-muted">
+          {oneRoutePerChatText(agent.label, gt)}
+        </Text>
+      )}
     </SettingsSection>
+  );
+}
+
+/** OpenCode's built-in agents and subagents; the user's own appear once they have a model. */
+const OPENCODE_AGENTS: ReadonlyArray<string> = ["build", "plan", "general", "explore"];
+
+/**
+ * OpenCode runs each agent and subagent on a model of its own, so each can pay its own way: a
+ * subagent on API credit while the chat spends the plan. "Same as the chat" leaves it to the chat.
+ */
+function OpenCodeAgentRoutes({
+  agent,
+  main,
+}: {
+  readonly agent: Agent;
+  readonly main: Agent["hosts"][number];
+}) {
+  const gt = useGT();
+  const mutate = useAtomCommand(serverEnvironment.mutateProviderInstance, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const [saving, setSaving] = useState(false);
+  const running = agent.hosts.filter(runsOn);
+  const instanceOf = (host: Agent["hosts"][number]): ProviderInstanceConfig =>
+    host.environment.serverConfig.settings?.providerInstances?.[host.provider.instanceId] ?? {
+      driver: host.provider.driver,
+    };
+  const current = agentModelsOf(instanceOf(main));
+  const routes = (main.provider.usageLimits?.routes ?? []).filter(
+    (route) => harnessRouteName(route.id, gt) !== undefined && (route.models?.length ?? 0) > 0,
+  );
+  if (routes.length === 0) return null;
+  const choices = routes.flatMap((route) =>
+    (route.models ?? []).map((slug) => {
+      const model = main.provider.models.find((entry) => entry.slug === slug);
+      return {
+        slug,
+        title: `${model?.name ?? slug} · ${harnessRouteName(route.id, gt, { short: true })}`,
+      };
+    }),
+  );
+  const names = [...new Set([...OPENCODE_AGENTS, ...Object.keys(current)])];
+  // Every host that runs OpenCode gets the same choice, so a subagent pays the same way anywhere.
+  const save = async (name: string, slug: string | null) => {
+    setSaving(true);
+    await Promise.all(
+      running.map((host) => {
+        const instance = instanceOf(host);
+        const models = { ...agentModelsOf(instance) };
+        if (slug === null) delete models[name];
+        else models[name] = slug;
+        return mutate({
+          environmentId: host.environment.environmentId,
+          input: {
+            patch: {},
+            providerInstanceMutation: {
+              operation: "upsert",
+              instanceId: host.provider.instanceId,
+              instance: {
+                ...instance,
+                config: {
+                  ...(instance.config as Record<string, unknown> | undefined),
+                  agentModels: models,
+                },
+              },
+            },
+          },
+        });
+      }),
+    );
+    setSaving(false);
+  };
+  return (
+    <>
+      <Text className="px-4 pt-3 text-sm text-foreground-muted">
+        {gt`Each ${{ agent: agent.label }} agent and subagent can run on its own model and way to pay.`}
+      </Text>
+      {names.map((name) => {
+        const chosen = choices.find((choice) => choice.slug === current[name]);
+        return (
+          <ListRowLayout
+            key={name}
+            label={name}
+            accessory={
+              <Menu
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={gt`Model for the ${{ name }} agent`}
+                actions={[
+                  {
+                    id: "",
+                    title: gt`Same as the chat`,
+                    state: chosen === undefined ? ("on" as const) : ("off" as const),
+                  },
+                  ...choices.map((choice) => ({
+                    id: choice.slug,
+                    title: choice.title,
+                    state: choice.slug === chosen?.slug ? ("on" as const) : ("off" as const),
+                  })),
+                ]}
+                onPressAction={({ nativeEvent }) =>
+                  void save(name, nativeEvent.event === "" ? null : nativeEvent.event)
+                }
+              >
+                <ControlPill
+                  variant="pill"
+                  disabled={saving}
+                  label={chosen?.title ?? gt`Same as the chat`}
+                />
+              </Menu>
+            }
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function agentModelsOf(instance: ProviderInstanceConfig): Record<string, string> {
+  const config = instance.config as { readonly agentModels?: unknown } | undefined;
+  const models = config?.agentModels;
+  if (models === null || typeof models !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(models as Record<string, unknown>).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
   );
 }

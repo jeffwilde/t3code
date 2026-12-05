@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   defaultRouteChoices,
+  harnessRouteName,
+  withNewChatDefault,
   formatDollars,
   formatPercentLeft,
   oneRoutePerChatText,
@@ -170,5 +172,32 @@ describe("the default for new chats", () => {
       route("included-api", "included-api", "needs-setup"),
     ]);
     expect(choices.map((choice) => choice.id)).toEqual(["plan"]);
+  });
+});
+
+describe("OpenCode and Pi routes", () => {
+  it("say whose plan or key it is, and the picker's short form", () => {
+    expect(harnessRouteName("openai-plan", say)).toBe("ChatGPT plan");
+    expect(harnessRouteName("anthropic-api", say)).toBe("Anthropic API credit");
+    expect(harnessRouteName("anthropic-api", say, { short: true })).toBe("API credit");
+    expect(harnessRouteName("plan", say)).toBeUndefined();
+  });
+});
+
+describe("changing the default for new chats", () => {
+  it("records once what older chats keep spending", () => {
+    const instance: { driver: string; defaultRouteId?: string; unstampedRouteId?: string } = {
+      driver: "codex",
+    };
+    const first = withNewChatDefault(instance, "included-api");
+    expect(first).toEqual({
+      driver: "codex",
+      unstampedRouteId: "plan",
+      defaultRouteId: "included-api",
+    });
+    expect(withNewChatDefault(first, "plan")).toEqual({
+      driver: "codex",
+      unstampedRouteId: "plan",
+    });
   });
 });

@@ -1033,3 +1033,61 @@ describe("one row per way to pay", () => {
     expect(options).toHaveLength(2);
   });
 });
+
+describe("one row per way to pay in Pi and OpenCode", () => {
+  const route = (id: string, kind: "plan" | "payg", models: ReadonlyArray<string>) => ({
+    id,
+    kind,
+    label: id,
+    windowIds: [],
+    setup: { state: "ready" },
+    credentialScope: "per-host",
+    models,
+    selectable: true,
+  });
+  const model = (slug: string, name: string) => ({
+    slug,
+    name,
+    isCustom: false,
+    isDefault: false,
+    capabilities: null,
+  });
+  const pi = {
+    providers: [
+      {
+        instanceId: "pi",
+        driver: "pi",
+        enabled: true,
+        installed: true,
+        burnRoutes: true,
+        auth: { status: "authenticated" },
+        models: [
+          model("openai-codex/gpt-6.2", "GPT-6.2"),
+          model("openai/gpt-6.2", "GPT-6.2"),
+          model("google/gemini-3", "Gemini 3"),
+        ],
+        usageLimits: {
+          checkedAt: "2026-12-05T00:00:00.000Z",
+          windows: [],
+          routes: [
+            route("openai-plan", "plan", ["openai-codex/gpt-6.2"]),
+            route("openai-api", "payg", ["openai/gpt-6.2"]),
+          ],
+        },
+      },
+    ],
+  } as never;
+
+  it("names each model's route, and lists a model no route covers once", () => {
+    expect(
+      buildModelOptions(pi, null, undefined, null).map((option) => [
+        option.label,
+        option.selection.routeId,
+      ]),
+    ).toEqual([
+      ["GPT-6.2 · ChatGPT plan", "openai-plan"],
+      ["GPT-6.2 · API credit", "openai-api"],
+      ["Gemini 3", undefined],
+    ]);
+  });
+});

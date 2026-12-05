@@ -14,6 +14,7 @@ import {
 import { isApiKeyAuth } from "@t3tools/shared/subscriptionAccounts";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -45,7 +46,12 @@ import { useAgentSignIn, type AgentSignIn, type AgentSignInHost } from "./agentS
 
 export function SettingsAgentDetailRouteScreen({
   route,
-}: StaticScreenProps<{ readonly agentKey: string; readonly signIn?: boolean }>) {
+}: StaticScreenProps<{
+  readonly agentKey: string;
+  readonly signIn?: boolean;
+  /** Opens the page scrolled to this section, such as Billing from Usage's "Set up". */
+  readonly section?: "billing";
+}>) {
   const gt = useGT();
   const { availableTargets } = useSettingsEnvironmentFilter();
   const permitted = useEnvironmentsWithScope(availableTargets, AuthProvidersManageScope);
@@ -58,6 +64,8 @@ export function SettingsAgentDetailRouteScreen({
   });
   const [refreshing, setRefreshing] = useState(false);
   const key = route.params.agentKey;
+  const scroll = useRef<ScrollViewInstance>(null);
+  const scrolledToBilling = useRef(false);
   // A card names an agent by its instance; any of the agent's instances opens it.
   const agent = fleetAgents(
     availableTargets.filter((environment) => permitted.has(environment.environmentId)),
@@ -83,6 +91,7 @@ export function SettingsAgentDetailRouteScreen({
   return (
     <SettingsScreen title={agent?.label ?? gt`Agent`}>
       <ScreenScrollView
+        ref={scroll}
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-6 px-5 pt-4"
@@ -97,6 +106,11 @@ export function SettingsAgentDetailRouteScreen({
             fleet={fleet}
             operations={operations}
             startSignIn={route.params.signIn === true}
+            onBillingLayout={(y) => {
+              if (route.params.section !== "billing" || scrolledToBilling.current) return;
+              scrolledToBilling.current = true;
+              scroll.current?.scrollTo({ y, animated: true });
+            }}
           />
         )}
       </ScreenScrollView>
@@ -123,12 +137,15 @@ export function AgentDetail({
   fleet,
   operations,
   startSignIn = false,
+  onBillingLayout,
 }: {
   readonly agent: Agent;
   readonly fleet: ReturnType<typeof useFleet>;
   readonly operations: ReturnType<typeof useFleetOperationStarter>;
   /** Opened from Needs attention's Sign in: the sign-in starts here, once. */
   readonly startSignIn?: boolean;
+  /** Where Billing starts in the page, for opening the page there. */
+  readonly onBillingLayout?: (y: number) => void;
 }) {
   const gt = useGT();
   const instanceId = agent.hosts[0]?.provider.instanceId;
@@ -203,7 +220,9 @@ export function AgentDetail({
         </Text>
       ) : null}
       <AgentHostsSection agent={agent} signIn={signIn} />
-      <AgentBillingSection agent={agent} fleet={fleet} operations={operations} />
+      <View onLayout={(event) => onBillingLayout?.(event.nativeEvent.layout.y)}>
+        <AgentBillingSection agent={agent} fleet={fleet} operations={operations} />
+      </View>
       <AgentUsageSection agent={agent} />
       {agent.driver === CLAUDE_DRIVER ? (
         <MoreClaudeAccounts
