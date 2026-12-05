@@ -3,7 +3,11 @@
  * plan allowance, then its top-up or API credit). An allowance belongs to the account, so the
  * fleet shows one line; hosts appear only where they differ in account or billing.
  */
-import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@t3tools/contracts";
+import {
+  isRegistryMistralVibeConfig,
+  PROVIDER_DISPLAY_NAMES,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { routeMeter, type LimitRoute } from "@t3tools/shared/subscriptionRoutes";
 import {
   collectLimitAccounts,
@@ -216,8 +220,16 @@ export function usageAgents(
   locale?: string,
 ): readonly UsageAgent[] {
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
-  const providers = [...presentations.values()].flatMap(
-    (presentation) => presentation.serverConfig?.providers ?? [],
+  // The registry's Mistral Vibe instance is the same agent as the Mistral driver, so it is
+  // never a second section.
+  const providers = [...presentations.values()].flatMap((presentation) =>
+    (presentation.serverConfig?.providers ?? []).filter(
+      (provider) =>
+        provider.driver !== "acpRegistry" ||
+        !isRegistryMistralVibeConfig(
+          presentation.serverConfig?.settings?.providerInstances?.[provider.instanceId]?.config,
+        ),
+    ),
   );
   const running = providers.filter((provider) => provider.installed && provider.enabled);
   const drivers = new Set<ServerProvider["driver"]>([

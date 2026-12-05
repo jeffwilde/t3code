@@ -270,6 +270,10 @@ export type LimitPresentations = ReadonlyMap<
     readonly serverConfig: {
       readonly providers: readonly ServerProvider[];
       readonly usageLimitSources?: UsageLimitSourceSnapshots | undefined;
+      /** Each instance's config, to tell which registry instance is an agent of its own. */
+      readonly settings?: {
+        readonly providerInstances?: Readonly<Record<string, { readonly config?: unknown }>>;
+      };
     } | null;
   }
 >;

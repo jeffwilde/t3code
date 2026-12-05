@@ -106,6 +106,52 @@ const hosts = (entries: ReadonlyArray<readonly [string, readonly ServerProvider[
   );
 
 describe("Usage agents", () => {
+  // rc14: Mistral Vibe appeared twice, once from the Mistral driver and once from the
+  // registry's Vibe instance, which is the same agent.
+  it("lists each agent once, in the fixed order, with the registry's Vibe as Mistral Vibe", () => {
+    const vibe = provider("acpRegistry", {
+      instanceId: ProviderInstanceId.make("vibe"),
+      displayName: "Mistral Vibe",
+    });
+    const presentations = new Map([
+      [
+        EnvironmentId.make("apex"),
+        {
+          entry: { target: { label: "apex" } },
+          serverConfig: {
+            providers: [
+              provider("pi"),
+              vibe,
+              provider("opencode"),
+              provider("mistral"),
+              provider("grok"),
+              provider("codex"),
+              provider("claudeAgent"),
+            ],
+            usageLimitSources: [],
+            settings: {
+              providerInstances: {
+                vibe: {
+                  driver: "acpRegistry",
+                  config: { source: "local", commandPath: "vibe-acp" },
+                },
+              },
+            },
+          },
+        },
+      ],
+    ]);
+    const agents = usageAgents(presentations as never, NOW, "en-US");
+    expect(agents.map((agent) => agent.label)).toEqual([
+      "Claude",
+      "Codex",
+      "Grok Build",
+      "Mistral Vibe",
+      "OpenCode",
+      "Pi",
+    ]);
+  });
+
   it("reads agents in the fixed order, whatever the hosts report first", () => {
     const agents = usageAgents(
       hosts([
