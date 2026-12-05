@@ -104,7 +104,7 @@ vi.mock("../../state/presentation", () => ({
 
 import type { WeekUsage } from "@t3tools/client-runtime/usage";
 
-import { barWidth, UsageLimitsSection } from "./UsageAgentsSection.tsx";
+import { tableColumns, UsageLimitsSection } from "./UsageAgentsSection.tsx";
 
 const environmentId = EnvironmentId.make("nix-host");
 
@@ -322,7 +322,9 @@ describe("Usage", () => {
       ],
     ]);
     const wide = await render({ wide: true });
-    for (const column of ["Agent", "Limit", "Left", "Resets", "Forecast"])
+    // The jsdom card has no width, so it lays out as on an unfolded Fold: the forecast is the
+    // row's second line rather than a column.
+    for (const column of ["Agent", "Limit", "Left", "Resets"])
       expect(wide.container.textContent).toContain(column);
     await wide.unmount();
     const phone = await render();
@@ -330,7 +332,15 @@ describe("Usage", () => {
     await phone.unmount();
     // Fold unfolded (1812px at 420dpi) is about 690dp: the table, with a 120dp bar; 240dp from
     // 840dp. A 1080px phone (about 411dp) gets cards.
-    expect(barWidth(1812 / 2.625)).toBe(120);
-    expect(barWidth(900)).toBe(240);
+    // An unfolded Fold's card (about 540dp): the bar goes under the amount, everything fits.
+    const fold = tableColumns(541);
+    expect(fold.roomy).toBe(false);
+    expect(fold.agent + fold.limit + fold.left + fold.resets + fold.gap * 3).toBeLessThanOrEqual(
+      541,
+    );
+    // A large tablet: every column in its place, the bar 240dp.
+    const tablet = tableColumns(1100);
+    expect(tablet.roomy).toBe(true);
+    expect(tablet.bar).toBe(240);
   });
 });

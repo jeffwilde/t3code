@@ -234,7 +234,7 @@ describe("CLIProxyAPI built-in management API", () => {
       }),
   );
 
-  it.effect("reads the Codex credit balance separately from the monthly credit cap", () =>
+  it.effect("reads the Codex included API usage in dollars, apart from the monthly credit cap", () =>
     Effect.gen(function* () {
       const test = fixture({
         accounts: [accounts[0]!],
@@ -267,17 +267,20 @@ describe("CLIProxyAPI built-in management API", () => {
         expect.objectContaining({ id: "primary", kind: "session", usedPercent: 12 }),
         expect.objectContaining({ id: "secondary", kind: "weekly", usedPercent: 47 }),
         expect.objectContaining({
-          id: "codex-credits",
-          label: "ChatGPT top-up credits",
-          meter: "amount",
-          remainingAmount: "62500.00 credits",
-          usedPercent: 0,
-        }),
-        expect.objectContaining({
           id: "individual",
           label: "Monthly credit limit",
           usedPercent: 1,
           remainingAmount: "963.20",
+        }),
+        // The balance is dollars of API usage the plan includes, with no reset.
+        expect.objectContaining({
+          id: "codex-credits",
+          routeId: "plan-api-usage",
+          label: "API usage included with plan",
+          meter: "amount",
+          remainingAmount: 62500,
+          currency: "USD",
+          usedPercent: 0,
         }),
       ]);
       expect(

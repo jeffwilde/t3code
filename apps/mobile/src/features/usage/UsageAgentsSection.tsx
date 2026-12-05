@@ -366,10 +366,34 @@ function AgentUsage({ agent, now }: { readonly agent: UsageAgent; readonly now: 
   );
 }
 
-/** Column widths of the wide table, in dp; the bar is fixed so rows line up. */
-const TABLE = { agent: 132, limit: 84, left: 76, resets: 108, gap: 16 } as const;
-/** The bar column: 240dp once the screen has room for it, half that on an unfolded Fold. */
-export const barWidth = (screenWidth: number) => (screenWidth >= 840 ? 240 : 120);
+/**
+ * The wide table's columns for a card `width` dp wide, so nothing truncates or overflows. With
+ * room (the 840dp of a large tablet) every column has its own place and the bar is 240dp. On an
+ * unfolded Fold (about 540dp of card) the bar sits under the amount left, and the forecast or
+ * note takes a second line under the row.
+ */
+export function tableColumns(width: number) {
+  const gap = 12;
+  const agent = 116;
+  const limit = 132;
+  const left = 132;
+  const resets = 116;
+  const forecast = 200;
+  const roomy = width >= agent + limit + left + resets + forecast + 240 + gap * 5;
+  if (roomy) return { roomy, gap, agent, limit, left, resets, forecast, bar: 240 } as const;
+  // The amount column takes what is left; the bar runs under it at the same width.
+  const compactLeft = Math.max(left, width - agent - limit - resets - gap * 3);
+  return {
+    roomy,
+    gap,
+    agent,
+    limit,
+    left: compactLeft,
+    resets,
+    forecast: 0,
+    bar: compactLeft,
+  } as const;
+}
 
 type TableRow =
   | { readonly agent: UsageAgent; readonly key: string; readonly kind: "signed-out" }
@@ -397,17 +421,10 @@ function LimitsTable({
   const gt = useGT();
   const locale = useLocale();
   const messages = useMessages();
-  const { width } = useWindowDimensions();
-  const bar = barWidth(width);
-  const header = (label: string, columnWidth?: number) => (
-    <Text
-      numberOfLines={1}
-      className="text-xs text-foreground-muted"
-      style={columnWidth === undefined ? { flex: 1 } : { width: columnWidth }}
-    >
-      {label}
-    </Text>
-  );
+  const { width: screen } = useWindowDimensions();
+  // The card's own width, once laid out; until then a guess from the screen.
+  const [measured, setMeasured] = useState<number | null>(null);
+  const columns = tableColumns((measured ?? screen - 160) - 32);
   const rows = agents.flatMap((agent): TableRow[] => {
     if (agent.signedOut)
       return [{ agent, key: `${agent.key}:signed-out`, kind: "signed-out" as const }];
@@ -422,15 +439,27 @@ function LimitsTable({
       .map((line) => ({ agent, key: `${agent.key}:${line.kind}`, kind: "line" as const, line }));
     return [...limits, ...others];
   });
+  const header = (label: string, columnWidth: number) => (
+    <Text
+      numberOfLines={1}
+      className="text-xs text-foreground-muted"
+      style={{ width: columnWidth }}
+    >
+      {label}
+    </Text>
+  );
   return (
-    <View className="gap-0 rounded-[16px] border-continuous bg-grouped-card px-4 py-2">
-      <View className="flex-row items-center py-2" style={{ gap: TABLE.gap }}>
-        {header(gt`Agent`, TABLE.agent)}
-        {header(gt`Limit`, TABLE.limit)}
-        {header(gt`Left`, TABLE.left)}
-        <View style={{ width: bar }} />
-        {header(gt`Resets`, TABLE.resets)}
-        {header(gt`Forecast`)}
+    <View
+      className="rounded-[16px] border-continuous bg-grouped-card px-4 py-2"
+      onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
+    >
+      <View className="flex-row items-center py-2" style={{ gap: columns.gap }}>
+        {header(gt`Agent`, columns.agent)}
+        {header(gt`Limit`, columns.limit)}
+        {header(gt`Left`, columns.left)}
+        {columns.roomy ? <View style={{ width: columns.bar }} /> : null}
+        {header(gt`Resets`, columns.resets)}
+        {columns.roomy ? header(gt`Forecast`, columns.forecast) : null}
       </View>
       {rows.map((row, index) => {
         const first = index === 0 || rows[index - 1]!.agent !== row.agent;
@@ -460,87 +489,94 @@ function LimitsTable({
                     : row.line.kind === "this-week"
                       ? weekText(row.line.usage, gt, locale)
                       : "";
-        const forecast =
+        const note =
           row.kind === "limit"
             ? forecastText(row.limit.forecast, gt)
             : row.kind === "line"
               ? lineNote(row.line, gt, locale, messages)
               : null;
+        const warns =
+          row.kind === "limit" &&
+          (row.limit.forecast?.kind === "runs-out" || row.limit.forecast?.kind === "used-up");
+        const noteText =
+          note === null ? null : (
+            <Text
+              className={
+                warns ? "text-xs text-warning-foreground" : "text-xs text-foreground-tertiary"
+              }
+              style={columns.roomy ? { width: columns.forecast } : undefined}
+            >
+              {note}
+            </Text>
+          );
+        const resets = row.kind === "limit" ? resetsText(row.limit, now, gt) : null;
         return (
           <View
             key={row.key}
-            className={
-              first && index > 0
-                ? "flex-row items-center border-t border-separator py-2"
-                : "flex-row items-center py-2"
-            }
-            style={{ gap: TABLE.gap }}
+            className={first && index > 0 ? "border-t border-separator py-2" : "py-2"}
           >
-            {/* Every row names its agent, so no line stands without its provider. */}
-            <View className="flex-row items-center gap-2" style={{ width: TABLE.agent }}>
-              <ProviderIcon provider={row.agent.driver} size={16} />
-              <Text
-                numberOfLines={1}
-                className={
-                  first
-                    ? "shrink text-sm font-t3-medium text-foreground"
-                    : "shrink text-sm text-foreground-muted"
-                }
-              >
-                {row.agent.label}
+            <View className="flex-row items-start" style={{ gap: columns.gap }}>
+              {/* The agent's name and icon head its group; its other rows leave the cell empty. */}
+              <View className="flex-row items-center gap-2" style={{ width: columns.agent }}>
+                {first ? (
+                  <>
+                    <ProviderIcon provider={row.agent.driver} size={16} />
+                    <Text
+                      numberOfLines={1}
+                      className="shrink text-sm font-t3-medium text-foreground"
+                    >
+                      {row.agent.label}
+                    </Text>
+                  </>
+                ) : null}
+              </View>
+              <Text className="text-sm text-foreground-muted" style={{ width: columns.limit }}>
+                {label}
               </Text>
+              <View className="gap-1.5" style={{ width: columns.left }}>
+                {row.kind === "signed-out" ? null : (
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                    className="text-sm font-t3-medium tabular-nums text-foreground"
+                  >
+                    {value}
+                  </Text>
+                )}
+                {row.kind === "limit" && !columns.roomy ? (
+                  <LimitBar limit={row.limit} width={columns.bar} />
+                ) : null}
+              </View>
+              {columns.roomy ? (
+                <View style={{ width: columns.bar }} className="pt-2">
+                  {row.kind === "limit" ? <LimitBar limit={row.limit} width={columns.bar} /> : null}
+                </View>
+              ) : null}
+              {row.kind === "signed-out" ? (
+                // One line like every row, with the way to fix it at the right.
+                <View className="flex-1 flex-row justify-end" style={{ minWidth: columns.resets }}>
+                  <SignInLink agent={row.agent} />
+                </View>
+              ) : (
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  className="text-xs leading-5 tabular-nums text-foreground-muted"
+                  style={{ width: columns.resets }}
+                >
+                  {resets ?? ""}
+                </Text>
+              )}
+              {columns.roomy && row.kind !== "signed-out" ? noteText : null}
             </View>
-            <Text
-              numberOfLines={1}
-              className="text-sm text-foreground-muted"
-              style={{ width: TABLE.limit }}
-            >
-              {label}
-            </Text>
-            {row.kind === "signed-out" ? (
-              <View style={{ width: TABLE.left }} />
-            ) : (
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-                className="text-sm font-t3-medium tabular-nums text-foreground"
-                style={{
-                  width:
-                    row.kind === "line" && row.line.kind === "this-week"
-                      ? TABLE.left + bar + TABLE.gap
-                      : TABLE.left,
-                }}
-              >
-                {value}
-              </Text>
-            )}
-            {row.kind === "limit" ? (
-              <LimitBar limit={row.limit} width={bar} />
-            ) : row.kind === "line" && row.line.kind === "this-week" ? null : (
-              <View style={{ width: bar }} />
-            )}
-            <Text
-              numberOfLines={1}
-              className="text-xs tabular-nums text-foreground-muted"
-              style={{ width: TABLE.resets }}
-            >
-              {row.kind === "limit" ? (resetsText(row.limit, now, gt) ?? "") : ""}
-            </Text>
-            {row.kind === "signed-out" ? (
-              <SignInLink agent={row.agent} />
-            ) : (
-              <Text
-                numberOfLines={2}
-                className={
-                  row.kind === "limit" && row.limit.forecast?.kind === "runs-out"
-                    ? "flex-1 text-xs text-warning-foreground"
-                    : "flex-1 text-xs text-foreground-tertiary"
-                }
-              >
-                {forecast ?? ""}
-              </Text>
-            )}
+            {/* Narrower: the forecast or note is the row's second line, under the limit. */}
+            {!columns.roomy && noteText !== null ? (
+              <View style={{ marginLeft: columns.agent + columns.gap }} className="pt-1">
+                {noteText}
+              </View>
+            ) : null}
           </View>
         );
       })}
@@ -554,7 +590,8 @@ function SignInLink({ agent }: { readonly agent: UsageAgent }) {
   return (
     <Text
       accessibilityRole="link"
-      className="flex-1 text-sm font-t3-medium text-primary"
+      numberOfLines={1}
+      className="text-sm font-t3-medium text-primary"
       onPress={() =>
         navigation.navigate("SettingsAgentDetail", { agentKey: agent.agentKey, signIn: true })
       }
