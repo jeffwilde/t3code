@@ -324,6 +324,29 @@ it("reads the real setup-token output in any chunking: the whole page link, then
   }
 });
 
+// Claude Code 2.1.332 on apex prints this short page link itself, as link and text; the full
+// OAuth query (with a localhost redirect) goes only to the host's own browser.
+it("hands the phone exactly the page link Claude prints on apex", () => {
+  const raw = NodeFS.readFileSync(
+    NodePath.join(
+      import.meta.dirname,
+      "../../../../packages/shared/src/fixtures/claude-setup-token-apex-100col-2.1.332.bin",
+    ),
+    "utf8",
+  );
+  const printed = /\x1b\]8;[^;]*;([^\x07]+)\x07\x1b\[38;5;246m([^\x1b]+)\x1b/.exec(raw)!;
+  assert.equal(printed[1], printed[2], "the link target is the text Claude shows");
+  for (const size of [1, 13, 100, 4096]) {
+    let observation = initialClaudeSetupTokenObservation;
+    const urls: string[] = [];
+    for (let index = 0; index < raw.length; index += size) {
+      observation = observeClaudeSetupTokenChunk(observation, raw.slice(index, index + size));
+      if (observation.event?.login?.url) urls.push(observation.event.login.url);
+    }
+    assert.deepStrictEqual(urls, [printed[1]]);
+  }
+});
+
 // Live clock: the code and Enter go out 150ms apart.
 it.live("a refused code asks again on the phone, from the real CLI's bytes", () =>
   Effect.gen(function* () {

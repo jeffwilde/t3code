@@ -275,7 +275,7 @@ vi.mock("./ClaudeAccounts", () => ({
 vi.mock("./SubscriptionSignInSheet", () => ({ SubscriptionSignInSheet: () => null }));
 vi.mock("./UsageAccessSection", () => ({ AgentUsageSection: () => null }));
 vi.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ navigate: mocks.navigate }),
+  useNavigation: () => ({ navigate: mocks.navigate, setParams: () => {} }),
 }));
 vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
 vi.mock("../../lib/copyTextWithHaptic", () => ({ copyTextWithHaptic: vi.fn() }));

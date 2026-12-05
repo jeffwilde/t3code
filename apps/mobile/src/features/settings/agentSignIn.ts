@@ -226,6 +226,10 @@ export function useAgentSignIn(input: {
   async function signIn(): Promise<void> {
     setShareFailure(null);
     if (signInHost === undefined || instanceId === undefined) return;
+    if (runningOnHost) {
+      setFlowId(hostFlow!.flowId);
+      return;
+    }
     const plan = planFrom(signInHost, signInAuth.data?.methods);
     const started = await startAuth({
       environmentId: signInHost,
@@ -250,8 +254,22 @@ export function useAgentSignIn(input: {
     );
   }
 
+  // A sign-in still running on the host is this page's, even after the app came back from the
+  // browser or the page opened again: it is shown, never started a second time.
+  const hostFlow = signInAuth.data;
+  const runningOnHost =
+    hostFlow !== null &&
+    hostFlow !== undefined &&
+    hostFlow.flowId !== null &&
+    (hostFlow.phase === "starting" ||
+      hostFlow.phase === "waiting" ||
+      hostFlow.phase === "verifying");
   const flowState =
-    flowId !== null && signInAuth.data?.flowId === flowId ? signInAuth.data : undefined;
+    flowId !== null && hostFlow?.flowId === flowId
+      ? hostFlow
+      : flowId === null && runningOnHost
+        ? hostFlow
+        : undefined;
   // A new sign-in that finished shares itself to every other host that runs the agent.
   const others = running
     .map((host) => host.environmentId)

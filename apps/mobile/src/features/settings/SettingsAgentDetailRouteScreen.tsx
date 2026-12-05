@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { StaticScreenProps } from "@react-navigation/native";
+import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -58,6 +58,7 @@ export function SettingsAgentDetailRouteScreen({
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const insets = useSafeAreaInsets();
   const fleet = useFleet();
+  const navigation = useNavigation();
   const operations = useFleetOperationStarter(fleet.coordinator);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
@@ -106,6 +107,8 @@ export function SettingsAgentDetailRouteScreen({
             fleet={fleet}
             operations={operations}
             startSignIn={route.params.signIn === true}
+            // Started once: coming back to the page never starts it again.
+            onSignInStarted={() => navigation.setParams({ signIn: undefined })}
             onBillingLayout={(y) => {
               if (route.params.section !== "billing" || scrolledToBilling.current) return;
               scrolledToBilling.current = true;
@@ -137,6 +140,7 @@ export function AgentDetail({
   fleet,
   operations,
   startSignIn = false,
+  onSignInStarted,
   onBillingLayout,
 }: {
   readonly agent: Agent;
@@ -144,6 +148,7 @@ export function AgentDetail({
   readonly operations: ReturnType<typeof useFleetOperationStarter>;
   /** Opened from Needs attention's Sign in: the sign-in starts here, once. */
   readonly startSignIn?: boolean;
+  readonly onSignInStarted?: () => void;
   /** Where Billing starts in the page, for opening the page there. */
   readonly onBillingLayout?: (y: number) => void;
 }) {
@@ -163,6 +168,7 @@ export function AgentDetail({
   const started = useRef(false);
   const startNamedSignIn = useEffectEvent(() => {
     started.current = true;
+    onSignInStarted?.();
     void signIn.signIn();
   });
   const signInHost = signIn.signInHost;

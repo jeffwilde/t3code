@@ -109,7 +109,7 @@ export function AgentSignInCard({
         />
       ) : null}
       {signIn.shareFailure !== null ? (
-        <Text className="px-4 pb-3 text-sm text-danger">{signIn.shareFailure}</Text>
+        <Text className="px-4 pb-3 text-sm text-danger-foreground">{signIn.shareFailure}</Text>
       ) : null}
     </SettingsSection>
   );
@@ -209,7 +209,9 @@ function SignInSteps({
             value={code}
             onChangeText={setCode}
           />
-          {refused !== null ? <Text className="text-sm text-danger">{refused}</Text> : null}
+          {refused !== null ? (
+            <Text className="text-sm text-danger-foreground">{refused}</Text>
+          ) : null}
           <View className="flex-row gap-2">
             {checking ? (
               <View className="flex-row items-center gap-2">
@@ -232,7 +234,7 @@ function SignInSteps({
       ) : (
         <ControlPill label={gt`Cancel`} onPress={signIn.cancel} />
       )}
-      {error !== null ? <Text className="text-sm text-danger">{error}</Text> : null}
+      {error !== null ? <Text className="text-sm text-danger-foreground">{error}</Text> : null}
     </View>
   );
 }

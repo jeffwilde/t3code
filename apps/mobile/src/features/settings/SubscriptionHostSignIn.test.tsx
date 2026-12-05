@@ -270,7 +270,7 @@ vi.mock("./ClaudeAccounts", () => ({
 vi.mock("./SubscriptionSignInSheet", () => ({ SubscriptionSignInSheet: () => null }));
 vi.mock("./UsageAccessSection", () => ({ AgentUsageSection: () => null }));
 vi.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ navigate: mocks.navigate }),
+  useNavigation: () => ({ navigate: mocks.navigate, setParams: () => {} }),
 }));
 vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
 vi.mock("../../lib/copyTextWithHaptic", () => ({ copyTextWithHaptic: vi.fn() }));
@@ -927,6 +927,35 @@ describe("Android host sign-in", () => {
       expect(field().value).toBe("pasted-code#state");
       expect(field().disabled).toBe(false);
       expect(() => button(screen.container, "Open sign-in page")).not.toThrow();
+      await screen.unmount();
+    });
+
+    // rc13: back from the browser, the page started a second sign-in while apex reconnected.
+    it("shows a sign-in already running on the host and never starts another", async () => {
+      fleetOfFour([]);
+      mocks.auth.set(
+        "claudeAgent",
+        auth({
+          instanceId: "claudeAgent",
+          methods: [SHARED],
+          phase: "waiting",
+          flowId: "flow-running",
+          interaction: {
+            type: "code",
+            id: "flow-running",
+            url: "https://claude.ai/oauth/authorize?x=1",
+            label: "Code from the Claude sign-in page",
+          },
+        }),
+      );
+      const screen = await renderScreen("claudeAgent");
+      expect(
+        screen.container.querySelector(
+          'input[placeholder="Paste the code from the Claude sign-in page"]',
+        ),
+      ).not.toBeNull();
+      expect(() => button(screen.container, "Open sign-in page")).not.toThrow();
+      expect(mocks.commands.start).not.toHaveBeenCalled();
       await screen.unmount();
     });
 
