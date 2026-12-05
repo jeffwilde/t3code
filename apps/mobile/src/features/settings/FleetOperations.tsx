@@ -56,10 +56,14 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
     targets: ReadonlyArray<EnvironmentId>,
     hosts?: ReadonlyArray<EnvironmentId>,
     via: EnvironmentId | null = coordinator,
-  ): Promise<boolean> {
+    /** Says why it did not start, inline where it was asked; without it, a dialog says so. */
+    report?: (reason: string) => void,
+  ): Promise<string | false> {
+    const tell = (title: string, reason: string) =>
+      report !== undefined ? report(reason) : Dialog.alert(title, reason);
     if (via === null) {
       recordFleetOperationStart(request.kind, "no-host");
-      Dialog.alert(gt`Could not start`, gt`No host is connected.`);
+      tell(gt`Could not start`, gt`No host is connected.`);
       return false;
     }
     const approval = await ownerApprovalOrReason({
@@ -74,12 +78,12 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
         approval.reason === "no-key" ? "no-approval-key" : "refused",
       );
       if (approval.reason === "no-key") {
-        Dialog.alert(
+        tell(
           gt`Can't approve from this phone`,
           gt`This phone is not set up to approve changes to your hosts. Approve from a device that is already set up, then try again.`,
         );
       } else {
-        Dialog.alert(gt`Could not start`, approval.reason);
+        tell(gt`Could not start`, approval.reason);
       }
       return false;
     }
@@ -97,10 +101,10 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
         { id, request, via },
         ...entries.filter((entry) => entry.id !== id),
       ]);
-      return true;
+      return id;
     } else if (!isAtomCommandInterrupted(result)) {
       recordFleetOperationStart(request.kind, "refused");
-      Dialog.alert(
+      tell(
         gt`Could not start`,
         failureText(squashAtomCommandFailure(result)) ?? gt`Your host refused the change.`,
       );
@@ -369,11 +373,7 @@ export function FleetOperationCard({
       {operation.phase === "running" ? (
         <ListActionRow
           icon="stop.fill"
-          label={
-            operation.kind === "credential.propagate"
-              ? gt({ context: "button, stops sharing a sign-in with hosts" })`Cancel sharing`
-              : gt`Cancel`
-          }
+          label={gt`Cancel`}
           tone="danger"
           disabled={pending}
           onPress={() => void cancel({ environmentId: coordinator, input: { operationId } })}

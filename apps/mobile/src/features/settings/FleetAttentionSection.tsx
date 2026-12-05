@@ -1,31 +1,31 @@
 import {
-  fleetAttention,
-  fleetAttentionCopy,
-  type FleetAttentionItem,
+  fleetNeedsAttention,
+  shareButtonLabel,
+  signInCardState,
+  signInCardText,
+  type FleetSignInRow,
 } from "@t3tools/client-runtime/fleet";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { View } from "react-native";
 
 import { ProviderIcon } from "../../components/ProviderIcon";
+import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
-import { serverEnvironment } from "../../state/server";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { RepairDetails } from "../connection/RepairActions";
 import type { useFleet } from "../connection/useFleetView";
-import { useStartRepair } from "../connection/useStartRepair";
+import { useAgentSignIn } from "./agentSignIn";
 import { SettingsSection } from "./components/SettingsSection";
 import type { useFleetOperationStarter } from "./FleetOperations";
-import { PHONE_INTERACTION_KINDS } from "./providerSignInMethods";
-import { useAgentFleetSignIn } from "./useAgentFleetSignIn";
-import { useFleetShares } from "./fleetShares";
-import { ShareLeftBehind, shareAgent } from "./ShareLeftBehind";
+import { FleetUpdateRow } from "./FleetUpdateRow";
+import { useFleetUpdateRun } from "./fleetUpdate";
 
 type Fleet = ReturnType<typeof useFleet>;
 type Operations = ReturnType<typeof useFleetOperationStarter>;
 
-/** What is wrong with the fleet's agents: one row per agent and problem, absent when all is well. */
+/**
+ * Agents > Needs attention: the fleet update row first, then one sign-in row per agent, in the
+ * fixed agent order. At most seven rows; absent when all is well.
+ */
 export function FleetAttentionSection({
   fleet,
   operations,
@@ -34,46 +34,32 @@ export function FleetAttentionSection({
   readonly operations: Operations;
 }) {
   const gt = useGT();
-  const shares = useFleetShares();
+  const run = useFleetUpdateRun();
   const view = fleet.view?.model;
-  const items = view ? fleetAttention(view) : [];
-  const members = view?.hosts.map((host) => host.member) ?? [];
-  // A share that left hosts behind belongs here even after those hosts report signed in.
-  const leftBehind = view
-    ? shares.flatMap((share) => {
-        const named = shareAgent(view, share.instanceId);
-        return named === null ? [] : [{ share, ...named }];
-      })
-    : [];
-  const rows = (standalone: boolean) =>
-    leftBehind.map(({ share, agent, driver }) => (
-      <ShareLeftBehind
-        key={share.operationId}
-        share={share}
-        agent={agent}
-        driver={driver}
-        members={members}
-        operations={operations}
-        standalone={standalone}
-      />
-    ));
-  if (items.length === 0) return <>{rows(true)}</>;
+  if (view === undefined) return null;
+  const section = fleetNeedsAttention(view);
+  if (section.update === undefined && run === null && section.signIns.length === 0) return null;
   return (
     <SettingsSection title={gt`Needs attention`}>
-      {rows(false)}
-      {items.map((item) => (
-        <AttentionRow key={item.key} item={item} fleet={fleet} operations={operations} />
+      <FleetUpdateRow view={view} row={section.update} coordinator={fleet.coordinator} />
+      {section.signIns.map((row) => (
+        <SignInRow key={row.key} row={row} fleet={fleet} operations={operations} />
       ))}
     </SettingsSection>
   );
 }
 
-function AttentionRow({
-  item,
+/**
+ * One agent that misses a sign-in somewhere. "Share to mack" copies the existing sign-in to the
+ * missing hosts right here; "Sign in" opens the agent's page with the sign-in started. A failure
+ * is said on the agent's page only: here the row simply stays.
+ */
+function SignInRow({
+  row,
   fleet,
   operations,
 }: {
-  readonly item: FleetAttentionItem;
+  readonly row: FleetSignInRow;
   readonly fleet: Fleet;
   readonly operations: Operations;
 }) {
@@ -81,71 +67,45 @@ function AttentionRow({
   const messages = useMessages();
   const locale = useLocale();
   const navigation = useNavigation();
-  const startRepair = useStartRepair();
-  // The agent's screen owns its sign-in, and shows the steps of one that is running.
-  const openAgent = () => navigation.navigate("SettingsAgentDetail", { agentKey: item.agentKey });
-  const startSignIn = useAtomCommand(serverEnvironment.startProviderAuth, {
-    reportFailure: false,
-  });
-  const fleetSignIn = useAgentFleetSignIn({
+  const signIn = useAgentSignIn({
     fleet,
     operations,
-    agentKey: item.agentKey,
-    // Only a sign-in needs to know how the agent signs in.
-    instanceId: item.problem === "sign-in" ? item.instanceId : undefined,
+    agentKey: row.agentKey,
+    instanceId: row.item.instanceId,
   });
-  const ready = fleetSignIn?.status === "ready" ? fleetSignIn : undefined;
-  const copy = fleetAttentionCopy(
-    item,
-    { shares: ready?.plan.kind === "shared", locale, coordinator: fleet.coordinator },
-    messages,
-  );
-  const first = item.hosts[0]!;
-  const act = () => {
-    switch (copy.action) {
-      case "sign-in":
-        openAgent();
-        return;
-      case "share-sign-in":
-        ready?.shareNow();
-        return;
-      case "sign-in-on-host":
-        if (item.instanceId === undefined) return;
-        void startSignIn({
-          environmentId: first.environmentId,
-          input: { instanceId: item.instanceId, interactionKinds: PHONE_INTERACTION_KINDS },
-        });
-        openAgent();
-        return;
-      case "install":
-      case "update":
-        void startRepair(first.environmentId, first.descriptor, "fleet");
-    }
-  };
-  const latest = item.latest === undefined ? [] : [gt`Latest ${{ version: item.latest }}`];
+  const missing = row.missing.map((host) => host.name);
+  const state = signInCardState({ total: row.total, missing });
+  const shares = state.kind === "some";
+  const sharing = signIn.shareRunning;
   return (
-    <View>
-      <ListRowLayout
-        leading={<ProviderIcon provider={item.driver} size={20} />}
-        label={copy.title}
-        description={copy.detail}
-        accessory={
-          // Until the coordinator says how this agent signs in, no sign-in is offered.
-          item.problem === "sign-in" && fleetSignIn?.status === "checking" ? null : (
-            <ControlPill variant="pill" label={copy.actionLabel} onPress={act} />
-          )
-        }
-      />
-      <RepairDetails
-        showLabel={item.problem === "sign-in" ? gt`Show hosts` : gt`Show each host's version`}
-        hideLabel={item.problem === "sign-in" ? gt`Hide hosts` : gt`Hide each host's version`}
-        facts={[
-          ...item.hosts.map((host) =>
-            [host.name, host.version, host.descriptor.facts.manager].filter(Boolean).join("  "),
-          ),
-          ...latest,
-        ]}
-      />
-    </View>
+    <ListRowLayout
+      leading={<ProviderIcon provider={row.item.driver} size={20} />}
+      label={row.agent}
+      description={signInCardText(state, { locale }, messages)}
+      accessory={
+        sharing ? (
+          <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+            {missing.length === 1
+              ? gt`Sharing to ${{ host: missing[0]! }}…`
+              : gt`Sharing to ${{ count: missing.length }} hosts…`}
+          </Text>
+        ) : (
+          <ControlPill
+            variant="pill"
+            label={
+              shares ? shareButtonLabel(missing, messages) : gt({ context: "button" })`Sign in`
+            }
+            onPress={() => {
+              if (shares) void signIn.shareToMissing();
+              else
+                navigation.navigate("SettingsAgentDetail", {
+                  agentKey: row.agentKey,
+                  signIn: true,
+                });
+            }}
+          />
+        )
+      }
+    />
   );
 }

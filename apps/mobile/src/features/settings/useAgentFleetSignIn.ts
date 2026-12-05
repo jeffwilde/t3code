@@ -15,7 +15,6 @@ import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 
-import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
@@ -44,6 +43,8 @@ export type AgentFleetSignIn =
       readonly signingIn: boolean;
       /** A sign-in this phone started is waiting to be shared once it finishes. */
       readonly sharePending: boolean;
+      /** Why the last sign-in or share did not finish, said where it was started. */
+      readonly failure: string | null;
       readonly cancel: () => void;
       /** Signs in on the coordinator, then shares that sign-in with every host in the plan. */
       readonly signIn: () => Promise<void>;
@@ -104,6 +105,7 @@ export function useAgentFleetSignIn(input: {
     reportDefect: false,
   });
   const [sharePending, setSharePending] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const cancel = useAtomCommand(serverEnvironment.cancelProviderAuth, {
     reportFailure: false,
     reportDefect: false,
@@ -140,7 +142,10 @@ export function useAgentFleetSignIn(input: {
   const share = (
     request: Parameters<typeof operations.startOperation>[0],
     hostsToShare: ReadonlyArray<EnvironmentId>,
-  ) => operations.startOperation(request, hostsToShare, hostsToShare, signInHost);
+  ) =>
+    operations
+      .startOperation(request, hostsToShare, hostsToShare, signInHost, setFailure)
+      .then((started) => started !== false);
 
   // Every way the share does not start says so: a silent nothing is what the fleet showed.
   const shareWhenDone = (flowId: string | null | undefined) => {
@@ -152,16 +157,10 @@ export function useAgentFleetSignIn(input: {
       ),
     )
       .then((shared) => {
-        if (Option.isNone(shared)) {
-          Dialog.alert(
-            gt`Sign-in did not finish`,
-            gt`Nothing was shared. Sign in again to share it with your hosts.`,
-          );
-        }
+        if (Option.isNone(shared)) setFailure(gt`Sign-in didn't finish. Nothing was shared.`);
       })
       .catch((error: unknown) =>
-        Dialog.alert(
-          gt`Could not share the sign-in`,
+        setFailure(
           error instanceof Error && error.message.length > 0
             ? error.message
             : gt`The sign-in finished on one host only. Try sharing it again.`,
@@ -178,6 +177,7 @@ export function useAgentFleetSignIn(input: {
     signedIn,
     coordinatorSignedIn: signedInOn(signInHost),
     sharePending,
+    failure,
     signingIn:
       auth.data.phase === "starting" ||
       auth.data.phase === "waiting" ||
@@ -188,6 +188,7 @@ export function useAgentFleetSignIn(input: {
     },
     signIn: async () => {
       if (plan.kind !== "shared") return;
+      setFailure(null);
       const started = await start({
         environmentId: signInHost,
         input: { instanceId, methodId: plan.method.id, interactionKinds: PHONE_INTERACTION_KINDS },
@@ -198,10 +199,11 @@ export function useAgentFleetSignIn(input: {
         return;
       }
       if (isAtomCommandInterrupted(started)) return;
-      const failure = squashAtomCommandFailure(started);
-      Dialog.alert(
-        gt`Sign-in did not finish.`,
-        failure instanceof Error ? (errorDisplayMessage(failure, m) ?? failure.message) : "",
+      const cause = squashAtomCommandFailure(started);
+      setFailure(
+        cause instanceof Error
+          ? (errorDisplayMessage(cause, m) ?? cause.message)
+          : gt`Sign-in didn't finish. Nothing was shared.`,
       );
     },
     shareWhenDone,

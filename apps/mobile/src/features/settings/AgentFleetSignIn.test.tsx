@@ -95,14 +95,20 @@ function format(strings: unknown, ...values: unknown[]): unknown {
   return text;
 }
 
-vi.mock("./AgentRoutesSection", () => ({ AgentRoutesSection: () => null }));
-vi.mock("gt-react-native", () => ({
-  useGT: () => format,
-  plural: (_values: unknown, branches: Record<string, unknown>) => branches.other,
-  part: format,
-  T: ({ children }: { children?: ReactNode }) => children,
-  Var: ({ children }: { children?: ReactNode }) => children,
-}));
+vi.mock("./AgentRoutesSection", () => ({ AgentBillingSection: () => null }));
+vi.mock("gt-react-native", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("gt-react-native")>();
+  return {
+    useGT: () => format,
+    useLocale: () => "en",
+    // The client-runtime copy reads its English source.
+    useMessages: () => actual.mFallback,
+    plural: (_values: unknown, branches: Record<string, unknown>) => branches.other,
+    part: format,
+    T: ({ children }: { children?: ReactNode }) => children,
+    Var: ({ children }: { children?: ReactNode }) => children,
+  };
+});
 vi.mock("react-native", () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
@@ -241,6 +247,7 @@ vi.mock("../../components/ui/ScreenScrollView", () => ({
 }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  AppTextInput: () => <input />,
 }));
 vi.mock("./components/SettingsScreen", () => ({
   SettingsScreen: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -297,7 +304,7 @@ vi.mock("./FleetOperations", () => ({
     operationIds: [],
     startOperation: async (request: unknown, targets: unknown, hosts: unknown, via: unknown) => {
       mocks.started.push({ request, targets, hosts, via });
-      return true;
+      return "share-1";
     },
   }),
 }));
@@ -512,23 +519,24 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
     mocks.auth = new Map();
     mocks.commands.start.mockClear();
     vi.mocked(Dialog.alert).mockClear();
+    mocks.started = [];
   });
 
   it.each(AGENTS)(
-    "$name: tap → sign-in on the coordinator → one share to every host that runs it",
+    "$name: tap → sign-in on the coordinator → one share to every other host that runs it",
     async (agent) => {
       fleet(agent.driver, () => false);
       mocks.auth.set(agent.driver, authState(agent, "idle"));
-      // Back from the browser, the reconnected subscription first sees its flow already done.
-      mocks.authStream = [authState(agent, "succeeded")];
       const screen = await renderScreen(agent.driver);
       expect(mocks.queries).toEqual([{ environmentId: "apex", instanceId: agent.driver }]);
+      expect(screen.container.textContent).toContain(
+        "Not signed in. Sign in once and RoboCode shares it to all 4 hosts.",
+      );
       await act(async () => {
-        button(screen.container, `Sign in to ${agent.name}`).dispatchEvent(
+        button(screen.container, "Sign in").dispatchEvent(
           new MouseEvent("click", { bubbles: true }),
         );
       });
-      await vi.waitFor(() => expect(mocks.started).toHaveLength(1));
       expect(mocks.commands.start).toHaveBeenCalledWith({
         environmentId: env("apex"),
         input: {
@@ -537,6 +545,12 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
           interactionKinds: ["browser", "deviceCode", "credentials", "code", "terminal"],
         },
       });
+      // Nothing is shared until the sign-in finishes.
+      expect(mocks.started).toEqual([]);
+      mocks.auth.set(agent.driver, authState(agent, "succeeded"));
+      await screen.rerender();
+      await vi.waitFor(() => expect(mocks.started).toHaveLength(1));
+      const others = ["mack", "macked", "p1"].map(env);
       expect(mocks.started).toEqual([
         {
           request: {
@@ -547,77 +561,76 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
             // The one tap also approves replacing an older key a host holds for the agent.
             replace: true,
           },
-          targets: HOSTS.map(env),
-          hosts: HOSTS.map(env),
+          targets: others,
+          hosts: others,
           via: env("apex"),
         },
       ]);
+      expect(screen.container.textContent).toContain("Signed in. Sharing to 4 hosts…");
       await screen.unmount();
     },
   );
 
-  // Live rc6: all four hosts connected, Mistral Vibe not running on the phone's coordinator. The
-  // sign-in runs on the first fleet host that runs it (p1 here, in fleet order), and the share
-  // starts there too, since that host holds the credential.
+  // Mistral Vibe not running on the phone's coordinator: the sign-in runs on the first host, by
+  // name, that runs it, and the share starts there too, since that host holds the credential.
   it("signs in and shares from a host that runs the agent when the coordinator does not", async () => {
     const vibe = AGENTS[3]!;
     fleet(vibe.driver, () => false, { runsOn: (host) => host === "mack" || host === "p1" });
     mocks.auth.set(vibe.driver, authState(vibe, "idle"));
-    mocks.authStream = [authState(vibe, "succeeded")];
     const screen = await renderScreen(vibe.driver);
-    expect(mocks.queries).toEqual([{ environmentId: "p1", instanceId: vibe.driver }]);
+    expect(mocks.queries).toEqual([{ environmentId: "mack", instanceId: vibe.driver }]);
     await act(async () => {
-      button(screen.container, "Sign in to Mistral Vibe").dispatchEvent(
-        new MouseEvent("click", { bubbles: true }),
-      );
+      button(screen.container, "Sign in").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    await vi.waitFor(() => expect(mocks.started).toHaveLength(1));
     expect(mocks.commands.start).toHaveBeenCalledWith(
-      expect.objectContaining({ environmentId: env("p1") }),
+      expect.objectContaining({ environmentId: env("mack") }),
     );
-    expect(mocks.started[0]).toMatchObject({
-      targets: [env("p1"), env("mack")],
-      via: env("p1"),
-    });
+    mocks.auth.set(vibe.driver, authState(vibe, "succeeded"));
+    await screen.rerender();
+    await vi.waitFor(() => expect(mocks.started).toHaveLength(1));
+    expect(mocks.started[0]).toMatchObject({ targets: [env("p1")], via: env("mack") });
     await screen.unmount();
   });
 
-  it("says so when the sign-in ends without being shared", async () => {
+  it("says so in the card, never in a dialog, when the sign-in ends without being shared", async () => {
     const claude = AGENTS[0]!;
     fleet(claude.driver, () => false);
     mocks.auth.set(claude.driver, authState(claude, "idle"));
-    mocks.authStream = [authState(claude, "failed")];
     const screen = await renderScreen(claude.driver);
     await act(async () => {
-      button(screen.container, "Sign in to Claude").dispatchEvent(
-        new MouseEvent("click", { bubbles: true }),
-      );
+      button(screen.container, "Sign in").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    await vi.waitFor(() =>
-      expect(vi.mocked(Dialog.alert).mock.calls.map(([title]) => title)).toContain(
-        "Sign-in did not finish",
-      ),
-    );
+    mocks.auth.set(claude.driver, authState(claude, "failed"));
+    await screen.rerender();
+    expect(screen.container.textContent).toContain("Sign-in didn't finish. Nothing was shared.");
+    expect(() => button(screen.container, "Try again")).not.toThrow();
+    expect(vi.mocked(Dialog.alert)).not.toHaveBeenCalled();
     expect(mocks.started).toEqual([]);
     await screen.unmount();
   });
 
-  it("offers to share with hosts this phone is not connected to", async () => {
+  it("shares to the hosts that miss it, including ones this phone is not connected to", async () => {
     const claude = AGENTS[0]!;
     // Signed in on the two hosts the phone follows; p1 and mack are not.
     fleet(claude.driver, (host) => CONNECTED.includes(host), { connected: CONNECTED });
     mocks.auth.set(claude.driver, authState(claude, "idle"));
     const screen = await renderScreen(claude.driver);
-    expect(screen.container.textContent).toContain("Signed in on 2 of 4 hosts.");
     expect(screen.container.textContent).toContain(
-      "Needs sign-in · host not paired with this phone",
+      "Signed in on 2 of 4 hosts. mack and p1 are missing.",
     );
     await act(async () => {
-      button(screen.container, "Share with the other").dispatchEvent(
+      button(screen.container, "Share to 2 hosts").dispatchEvent(
         new MouseEvent("click", { bubbles: true }),
       );
     });
-    expect(mocks.started.map((entry) => entry.hosts)).toEqual([HOSTS.map(env)]);
+    expect(mocks.started).toEqual([
+      expect.objectContaining({
+        targets: [env("mack"), env("p1")],
+        hosts: [env("mack"), env("p1")],
+        via: env("apex"),
+      }),
+    ]);
+    expect(mocks.commands.start).not.toHaveBeenCalled();
     await screen.unmount();
   });
 
@@ -625,9 +638,7 @@ describe("one sign-in from the phone, through the real fleet sign-in hook", () =
     fleet("opencode", () => false, { canAuthenticate: false });
     const screen = await renderScreen("opencode");
     expect(mocks.queries).toEqual([]);
-    expect(screen.container.textContent).toContain(
-      "This agent has no sign-in to run from this phone.",
-    );
+    expect(() => button(screen.container, "Sign in")).toThrow();
     await screen.unmount();
   });
 });

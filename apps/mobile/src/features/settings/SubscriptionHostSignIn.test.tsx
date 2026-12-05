@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
   targets: [] as unknown[],
   fleetSignIn: null as unknown,
   fleetCoordinator: null as unknown,
+  fleetView: null as unknown,
+  startOperation: vi.fn(async (..._args: unknown[]): Promise<string | false> => "share-1"),
   navigate: vi.fn(),
 }));
 
@@ -89,14 +91,20 @@ function format(strings: unknown, ...values: unknown[]): unknown {
   return text;
 }
 
-vi.mock("./AgentRoutesSection", () => ({ AgentRoutesSection: () => null }));
-vi.mock("gt-react-native", () => ({
-  useGT: () => format,
-  plural: (_values: unknown, branches: Record<string, unknown>) => branches.other,
-  part: format,
-  T: ({ children }: { children?: ReactNode }) => children,
-  Var: ({ children }: { children?: ReactNode }) => children,
-}));
+vi.mock("./AgentRoutesSection", () => ({ AgentBillingSection: () => null }));
+vi.mock("gt-react-native", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("gt-react-native")>();
+  return {
+    useGT: () => format,
+    useLocale: () => "en",
+    // The client-runtime copy reads its English source.
+    useMessages: () => actual.mFallback,
+    plural: (_values: unknown, branches: Record<string, unknown>) => branches.other,
+    part: format,
+    T: ({ children }: { children?: ReactNode }) => children,
+    Var: ({ children }: { children?: ReactNode }) => children,
+  };
+});
 vi.mock("react-native", () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
@@ -220,6 +228,21 @@ vi.mock("../../components/ui/ScreenScrollView", () => ({
 }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  AppTextInput: (props: {
+    accessibilityLabel?: string;
+    placeholder?: string;
+    value?: string;
+    editable?: boolean;
+    onChangeText?: (value: string) => void;
+  }) => (
+    <input
+      aria-label={props.accessibilityLabel}
+      placeholder={props.placeholder}
+      value={props.value ?? ""}
+      disabled={props.editable === false}
+      onChange={(event) => props.onChangeText?.(event.target.value)}
+    />
+  ),
 }));
 vi.mock("./components/SettingsScreen", () => ({
   SettingsScreen: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -262,7 +285,7 @@ vi.mock("../../components/ui/ListRowLayout", () => ({
     description?: string;
     accessory?: ReactNode;
   }) => (
-    <div>
+    <div data-row-label={label}>
       <span>{label}</span>
       {description ? <span>{description}</span> : null}
       {accessory}
@@ -272,18 +295,20 @@ vi.mock("../../components/ui/ListRowLayout", () => ({
 vi.mock("./FleetAttentionSection", () => ({ FleetAttentionSection: () => null }));
 vi.mock("./FleetOperations", () => ({
   FleetOperationCard: () => null,
-  useFleetOperationStarter: () => ({ operationIds: [], startOperation: vi.fn() }),
+  useFleetOperationStarter: () => ({
+    operationIds: [],
+    startOperation: mocks.startOperation,
+  }),
 }));
 vi.mock("../connection/useFleetView", () => ({
   useFleet: () => ({
     coordinator: mocks.fleetCoordinator,
-    view: null,
+    view: mocks.fleetView,
     error: null,
     loading: false,
     refresh: () => {},
   }),
 }));
-vi.mock("./useAgentFleetSignIn", () => ({ useAgentFleetSignIn: () => mocks.fleetSignIn }));
 vi.mock("../terminal/nativeTerminalModule", () => ({
   hasNativeTerminalSurface: () => mocks.nativeTerminal,
 }));
@@ -294,6 +319,7 @@ vi.mock("../terminal/NativeTerminalSurface", () => ({
   },
 }));
 
+import { fleetViewModel } from "@t3tools/client-runtime/fleet";
 import { SettingsAgentDetailRouteScreen } from "./SettingsAgentDetailRouteScreen.tsx";
 import { SettingsProviderAccountsRouteScreen } from "./SettingsProviderAccountsRouteScreen.tsx";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
@@ -400,6 +426,8 @@ describe("Android host sign-in", () => {
     mocks.targets = [];
     mocks.fleetSignIn = null;
     mocks.fleetCoordinator = null;
+    mocks.fleetView = null;
+    mocks.startOperation.mockClear();
     mocks.commands.start.mockClear();
     mocks.commands.respond.mockClear();
     mocks.commands.cancel.mockClear();
@@ -733,116 +761,183 @@ describe("Android host sign-in", () => {
       preferred: true,
       credentialScope: "fleet-replicable" as const,
     };
-    // apex coordinates; `signedIn` names the hosts whose live snapshot is signed in.
-    function fleetOfTwo(signedIn: ReadonlyArray<string>) {
+    // apex (connected, coordinator), p1 (connected), mack and macked (from their records).
+    // `signedIn` names the hosts signed in to Claude.
+    function fleetOfFour(signedIn: ReadonlyArray<string>) {
       mocks.targets = [target("nix-host", "apex"), target("managed-host", "p1")];
       const claude = (host: string) =>
         provider({
           instanceId: "claudeAgent",
           driver: "claudeAgent",
-          auth: {
-            status: signedIn.includes(host) ? "authenticated" : "unauthenticated",
-            ...(signedIn.includes(host) ? { email: "jeff@example.com" } : {}),
-          },
+          auth: { status: signedIn.includes(host) ? "authenticated" : "unauthenticated" },
         });
       mocks.providers = new Map([
-        ["nix-host", [claude("nix-host")]],
-        ["managed-host", [claude("managed-host")]],
+        ["nix-host", [claude("apex")]],
+        ["managed-host", [claude("p1")]],
       ]);
       mocks.auth.set("claudeAgent", auth({ instanceId: "claudeAgent", methods: [SHARED] }));
       mocks.fleetCoordinator = EnvironmentId.make("nix-host");
-      const fleetSignIn = {
-        status: "ready",
-        plan: {
-          kind: "shared",
-          signInHost: EnvironmentId.make("nix-host"),
-          method: SHARED,
-          request: {
-            kind: "credential.propagate",
+      const hosts = [
+        ["nix-host", "apex"],
+        ["managed-host", "p1"],
+        ["mack-host", "mack"],
+        ["macked-host", "macked"],
+      ] as const;
+      // Join order, not alphabetical: the page must not depend on it.
+      const members = [hosts[1], hosts[3], hosts[0], hosts[2]].map(([id, name]) => ({
+        environmentId: EnvironmentId.make(id),
+        name,
+        origin: `https://${name}.fleet.invalid`,
+      }));
+      const records = hosts.map(([id, name]) => ({
+        environmentId: EnvironmentId.make(id),
+        name,
+        // Reported after the page opened: no host reads "Not responding".
+        observedAt: "2999-01-01T00:00:00.000Z",
+        providers: [
+          {
             instanceId: ProviderInstanceId.make("claudeAgent"),
-            methodId: SHARED.id,
-            mode: "fleet-replicable",
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: true,
+            installed: true,
+            auth: { status: signedIn.includes(name) ? "authenticated" : "unauthenticated" },
           },
-          targets: [EnvironmentId.make("nix-host"), EnvironmentId.make("managed-host")],
-        },
-        hosts: 2,
-        signedIn: signedIn.length,
-        coordinatorSignedIn: signedIn.includes("nix-host"),
-        signingIn: false,
-        cancel: vi.fn(),
-        signIn: vi.fn(),
-        shareWhenDone: vi.fn(),
-        shareNow: vi.fn(),
-      };
-      mocks.fleetSignIn = fleetSignIn;
-      return fleetSignIn;
+        ],
+      }));
+      mocks.fleetView = { model: fleetViewModel(members, records as never) };
     }
-    const signInButtons = (container: HTMLElement) =>
-      [...container.querySelectorAll("button")].filter((entry) =>
-        (entry.getAttribute("aria-label") ?? "").startsWith("Sign in to Claude"),
+    const hostOrder = (container: HTMLElement) =>
+      [...container.querySelectorAll("[data-row-label]")]
+        .map((row) => row.getAttribute("data-row-label"))
+        .filter((label) => ["apex", "mack", "macked", "p1"].includes(label ?? ""));
+
+    it("offers one Sign in when no host is signed in", async () => {
+      fleetOfFour([]);
+      const screen = await renderScreen("claudeAgent");
+      expect(screen.container.textContent).toContain(
+        "Not signed in. Sign in once and RoboCode shares it to all 4 hosts.",
       );
-
-    it("offers one Sign in for the agent, and the hosts only say they need it", async () => {
-      const fleetSignIn = fleetOfTwo([]);
-      const screen = await renderScreen("claudeAgent");
-      const text = screen.container.textContent ?? "";
-      expect(text).toContain("Sign in once. RoboCode shares it with");
-      expect(text).not.toContain("Another host needs its own sign-in");
-      expect(text.match(/Needs sign-in/g)).toHaveLength(2);
-      // One control for the whole agent: no per-host sign-in rows.
-      expect(signInButtons(screen.container)).toHaveLength(1);
       await act(async () => {
-        signInButtons(screen.container)[0]!.dispatchEvent(
+        button(screen.container, "Sign in").dispatchEvent(
           new MouseEvent("click", { bubbles: true }),
         );
       });
-      expect(fleetSignIn.signIn).toHaveBeenCalledOnce();
+      expect(mocks.commands.start).toHaveBeenCalledWith(
+        expect.objectContaining({ environmentId: "nix-host" }),
+      );
+      expect(mocks.startOperation).not.toHaveBeenCalled();
       await screen.unmount();
     });
 
-    it("counts sign-ins from the live hosts and shares the coordinator's with the rest", async () => {
-      const fleetSignIn = fleetOfTwo(["nix-host"]);
+    it("3 of 4: shares to mack only, from a signed-in host, and starts no sign-in", async () => {
+      fleetOfFour(["apex", "macked", "p1"]);
       const screen = await renderScreen("claudeAgent");
-      const text = screen.container.textContent ?? "";
-      expect(text).toContain("Signed in on 1 of 2 hosts.");
-      expect(text).toContain("Signed in as j•••@e•••.com");
+      expect(screen.container.textContent).toContain("Signed in on 3 of 4 hosts. mack is missing.");
       await act(async () => {
-        button(screen.container, "Share with the other").dispatchEvent(
+        button(screen.container, "Share to mack").dispatchEvent(
           new MouseEvent("click", { bubbles: true }),
         );
       });
-      expect(fleetSignIn.shareNow).toHaveBeenCalledOnce();
-      // A host signs in on its own only once a share has failed there.
-      expect(signInButtons(screen.container)).toHaveLength(0);
+      expect(mocks.startOperation).toHaveBeenCalledOnce();
+      const [request, targets, hosts, via] = mocks.startOperation.mock.calls[0]!;
+      expect(request).toMatchObject({ kind: "credential.propagate", instanceId: "claudeAgent" });
+      expect(targets).toEqual(["mack-host"]);
+      expect(hosts).toEqual(["mack-host"]);
+      expect(via).toBe("nix-host");
+      expect(mocks.commands.start).not.toHaveBeenCalled();
+      // The progress is in mack's own row, in place; no card is inserted.
+      expect(screen.container.textContent).toContain("Sharing…");
       await screen.unmount();
     });
 
-    it("offers a fresh sign-in, not a share, when the coordinator is not signed in", async () => {
-      fleetOfTwo(["managed-host"]);
+    it("keeps one host order, whatever each host's state", async () => {
+      fleetOfFour(["apex", "macked", "p1"]);
       const screen = await renderScreen("claudeAgent");
-      expect(screen.container.textContent).toContain("Signed in on 1 of 2 hosts.");
-      expect(() => button(screen.container, "Share with the other")).toThrow();
-      expect(signInButtons(screen.container)).toHaveLength(1);
+      const before = hostOrder(screen.container);
+      fleetOfFour(["apex", "mack", "macked", "p1"]);
+      await screen.rerender();
+      expect(before).toEqual(["apex", "mack", "macked", "p1"]);
+      expect(hostOrder(screen.container)).toEqual(before);
+      expect(screen.container.textContent).toContain("✓ Signed in on all 4 hosts.");
       await screen.unmount();
     });
 
-    it("says it is checking before it knows how the agent signs in", async () => {
-      fleetOfTwo([]);
-      mocks.fleetSignIn = { status: "checking" };
+    it("keeps the code while Claude checks it, and asks again when Claude refuses it", async () => {
+      fleetOfFour([]);
       const screen = await renderScreen("claudeAgent");
-      expect(screen.container.textContent).toContain("Checking sign-in…");
-      expect(signInButtons(screen.container)).toHaveLength(0);
+      await act(async () => {
+        button(screen.container, "Sign in").dispatchEvent(
+          new MouseEvent("click", { bubbles: true }),
+        );
+      });
+      const codeStep = (message: string | null, phase: "waiting" | "verifying" = "waiting") =>
+        mocks.auth.set(
+          "claudeAgent",
+          auth({
+            instanceId: "claudeAgent",
+            methods: [SHARED],
+            phase,
+            flowId: "flow-1",
+            message,
+            ...(phase === "waiting"
+              ? {
+                  interaction: {
+                    type: "code",
+                    id: "flow-1",
+                    url: "https://claude.ai/oauth/authorize?x=1",
+                    label: "Code from the Claude sign-in page",
+                  },
+                }
+              : {}),
+          }),
+        );
+      codeStep(null);
+      await screen.rerender();
+      const field = () =>
+        screen.container.querySelector(
+          'input[placeholder="Paste the code from the Claude sign-in page"]',
+        ) as HTMLInputElement;
+      await act(async () => {
+        const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+        setValue.call(field(), "pasted-code#state");
+        field().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => {
+        button(screen.container, "Continue").dispatchEvent(
+          new MouseEvent("click", { bubbles: true }),
+        );
+      });
+      expect(mocks.commands.respond).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: expect.objectContaining({
+            response: { type: "code", value: "pasted-code#state" },
+          }),
+        }),
+      );
+      codeStep("Checking code…", "verifying");
+      await screen.rerender();
+      expect(screen.container.textContent).toContain("Checking code…");
+      expect(field().value).toBe("pasted-code#state");
+      expect(field().disabled).toBe(true);
+      codeStep("That code didn't work. Paste it again or open the sign-in page for a new one.");
+      await screen.rerender();
+      expect(screen.container.textContent).toContain(
+        "That code didn't work. Paste it again or open the sign-in page for a new one.",
+      );
+      expect(field().value).toBe("pasted-code#state");
+      expect(field().disabled).toBe(false);
+      expect(() => button(screen.container, "Open sign-in page")).not.toThrow();
       await screen.unmount();
     });
 
     it("signs in host by host when the agent cannot share", async () => {
-      fleetOfTwo([]);
-      mocks.fleetSignIn = { ...(mocks.fleetSignIn as object), plan: { kind: "per-host" } };
-      const screen = await renderScreen("claudeAgent");
-      expect(screen.container.textContent).toContain(
-        "This agent keeps its sign-in on each host. Sign in on each host below.",
+      fleetOfFour([]);
+      mocks.auth.set(
+        "claudeAgent",
+        auth({ instanceId: "claudeAgent", methods: [{ ...SHARED, credentialScope: "per-host" }] }),
       );
-      expect(signInButtons(screen.container)).toHaveLength(2);
+      const screen = await renderScreen("claudeAgent");
+      expect(screen.container.textContent).not.toContain("Sign in once");
       await screen.unmount();
     });
   });

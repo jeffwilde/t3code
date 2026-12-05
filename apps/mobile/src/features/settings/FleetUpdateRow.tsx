@@ -1,0 +1,219 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  fleetUpdateText,
+  type FleetUpdateRow as FleetUpdateModel,
+  type FleetViewModel,
+} from "@t3tools/client-runtime/fleet";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  CommandId,
+  DEFAULT_RUNTIME_MODE,
+  ProviderDriverKind,
+  type EnvironmentId,
+} from "@t3tools/contracts";
+import { formatConjunctionList } from "@t3tools/client-runtime/fleet";
+import { useGT, useLocale, useMessages } from "gt-react-native";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+
+import { AppText as Text } from "../../components/ui/AppText";
+import { ControlPill } from "../../components/ui/ControlPill";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { m } from "../../i18n/messages";
+import { uuidv4 } from "../../lib/uuid";
+import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  FLEET_UPDATE_DONE_MS,
+  fleetUpdateBrief,
+  fleetUpdatePhase,
+  fleetUpdateSessionHost,
+  rememberFleetUpdate,
+  useFleetUpdateRun,
+  type FleetUpdateRun,
+} from "./fleetUpdate";
+
+/** The one fleet update row: first in Needs attention while anything is newer or differs. */
+export function FleetUpdateRow({
+  view,
+  row,
+  coordinator,
+}: {
+  readonly view: FleetViewModel;
+  readonly row: FleetUpdateModel | undefined;
+  readonly coordinator: EnvironmentId | null;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const locale = useLocale();
+  const run = useFleetUpdateRun();
+  const [now, setNow] = useState(() => Date.now());
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const prepare = useAtomCommand(serverEnvironment.prepareFleetRepair, { reportFailure: false });
+  const launch = useAtomCommand(serverEnvironment.launchThread, { reportFailure: false });
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+  const phase = fleetUpdatePhase(view, run, now);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a running update is judged against the clock
+  useEffect(() => {
+    if (run === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [run]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the done line stays five seconds, then the row goes
+  useEffect(() => {
+    if (phase.kind !== "done") return;
+    const timer = setTimeout(() => void rememberFleetUpdate(null), FLEET_UPDATE_DONE_MS);
+    return () => clearTimeout(timer);
+  }, [phase.kind]);
+
+  if (phase.kind === "rest" && row === undefined) return null;
+
+  const failureText = (failure: unknown) =>
+    failure instanceof Error ? (errorDisplayMessage(failure, m) ?? failure.message) : undefined;
+
+  async function start(only?: { id: EnvironmentId; name: string }) {
+    const targets = run?.targets ?? row?.targets ?? [];
+    const hosts = run?.hosts ?? row?.hosts.map((host) => host.environmentId) ?? [];
+    const sessionHost = fleetUpdateSessionHost(view, coordinator);
+    if (sessionHost === null) {
+      setError(gt`No host is connected.`);
+      return;
+    }
+    const sessionName = view.hosts.find(({ member }) => member.environmentId === sessionHost)
+      ?.member.name;
+    setStarting(true);
+    setError(null);
+    await launchUpdate(only, targets, hosts, sessionHost, sessionName);
+    setStarting(false);
+  }
+
+  async function launchUpdate(
+    only: { id: EnvironmentId; name: string } | undefined,
+    targets: FleetUpdateRun["targets"],
+    hosts: FleetUpdateRun["hosts"],
+    sessionHost: EnvironmentId,
+    sessionName: string | undefined,
+  ) {
+    const prepared = await prepare({
+      environmentId: sessionHost,
+      input: {
+        descriptor: {
+          kind: "provider.version",
+          subject: { driver: ProviderDriverKind.make("codex") },
+          facts: {},
+          actions: ["fix-with-agent"],
+        },
+        scope: "fleet",
+      },
+    });
+    if (prepared._tag === "Failure") {
+      if (!isAtomCommandInterrupted(prepared))
+        setError(failureText(squashAtomCommandFailure(prepared)) ?? gt`Could not start.`);
+      return;
+    }
+    const ref = prepared.value.projectRef;
+    if (ref.kind !== "config-repository") {
+      setError(gt`${{ host: sessionName ?? "" }} has no nixfig checkout to update.`);
+      return;
+    }
+    const settings = serverConfigs.get(ref.environmentId)?.settings;
+    const modelSelection = settings?.defaultModelSelection;
+    if (modelSelection === undefined || modelSelection === null) {
+      setError(gt`Pick a default model on ${{ host: sessionName ?? "" }} first.`);
+      return;
+    }
+    const names = new Map(view.hosts.map(({ member }) => [member.environmentId, member.name]));
+    const launched = await launch({
+      environmentId: ref.environmentId,
+      input: {
+        commandId: CommandId.make(uuidv4()),
+        creationSource: "mobile",
+        projectId: ref.projectId,
+        title: gt`Update agents`,
+        modelSelection,
+        runtimeMode: settings?.defaultRuntimeMode ?? DEFAULT_RUNTIME_MODE,
+        interactionMode: "default",
+        workspaceStrategy: { type: "root" },
+        initialMessage: {
+          text: fleetUpdateBrief({
+            targets,
+            hosts: hosts.map((host) => names.get(host) ?? host),
+            ...(only === undefined ? {} : { only: only.name }),
+          }),
+          attachments: [],
+        },
+      },
+    });
+    if (launched._tag === "Failure") {
+      if (!isAtomCommandInterrupted(launched))
+        setError(failureText(squashAtomCommandFailure(launched)) ?? gt`Could not start.`);
+      return;
+    }
+    const startedAt = Date.now();
+    setNow(startedAt);
+    await rememberFleetUpdate({
+      startedAt,
+      targets,
+      hosts,
+      ...(only === undefined ? {} : { only: only.id }),
+      sessionHost: ref.environmentId,
+    });
+  }
+
+  const resting = row === undefined ? undefined : fleetUpdateText(row, messages);
+  const title =
+    phase.kind === "done"
+      ? gt`✓ All agents up to date on every host`
+      : phase.kind === "failed"
+        ? gt`Update failed on ${{
+            hosts: formatConjunctionList(
+              phase.hosts.map((host) => host.name),
+              locale,
+              messages,
+            ),
+          }}. Other hosts are up to date.`
+        : (resting?.title ?? gt`Agent updates available`);
+  const subtitle =
+    phase.kind === "running"
+      ? gt`Rolling out to ${{ host: phase.next }}`
+      : phase.kind === "rest"
+        ? resting?.subtitle
+        : undefined;
+  const accessory =
+    phase.kind === "running" ? (
+      <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+        {gt`Updating… ${{ done: phase.done }} of ${{ total: phase.total }} hosts`}
+      </Text>
+    ) : phase.kind === "failed" ? (
+      <ControlPill
+        variant="pill"
+        label={gt`Retry on ${{ host: phase.hosts[0]!.name }}`}
+        disabled={starting}
+        onPress={() => void start(phase.hosts[0])}
+      />
+    ) : phase.kind === "rest" ? (
+      <ControlPill
+        variant="pill"
+        label={gt`Update all agents on every host`}
+        disabled={starting}
+        onPress={() => void start()}
+      />
+    ) : null;
+  return (
+    <View>
+      <ListRowLayout
+        icon="arrow.down.circle"
+        label={title}
+        {...(subtitle === undefined ? {} : { description: subtitle })}
+        accessory={accessory}
+      />
+      {error !== null ? <Text className="px-4 pb-3 text-sm text-danger">{error}</Text> : null}
+    </View>
+  );
+}

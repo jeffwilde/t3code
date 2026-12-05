@@ -36,7 +36,7 @@ import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilt
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections } from "./settings-search";
 import { isFleetBuild } from "../connection/fleetBuild";
-import { fleetAttention } from "@t3tools/client-runtime/fleet";
+import { fleetNeedsAttention, needsAttentionCount } from "@t3tools/client-runtime/fleet";
 import { useFleetAttachReport } from "../connection/fleetAttachKick";
 import { useFleet } from "../connection/useFleetView";
 import { usePaneRole } from "../../components/ui/Pane";
@@ -242,7 +242,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const fleet = useFleet();
-  const attention = fleet.view ? fleetAttention(fleet.view.model).length : 0;
+  const attention = fleet.view ? needsAttentionCount(fleetNeedsAttention(fleet.view.model)) : 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
   const scopedProjectMembers =
     selectedProject?.members
