@@ -35,6 +35,8 @@ export interface ProviderAuthFlowContext {
     interaction: ProviderAuthInteraction,
     respond?: (response: ProviderAuthResponse) => Effect.Effect<void, ProviderSetupError>,
     complete?: (callbackUrl: string) => Effect.Effect<void, ProviderSetupError>,
+    /** Shown with the interaction, such as why a code was refused. */
+    message?: string,
   ) => Effect.Effect<void>;
   readonly verifying: Effect.Effect<void>;
   /** Like `verifying`, with the sentence the user sees while the provider checks ("Checking the code…"). */
@@ -333,7 +335,7 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
               ...(callbackMode ? { callbackMode } : {}),
               ...(interactionKinds ? { interactionKinds } : {}),
               // Terminal sign-in updates this for every output chunk within the auth operation.
-              setInteraction: Effect.fnUntraced(function* (raw, respond, complete) {
+              setInteraction: Effect.fnUntraced(function* (raw, respond, complete, message) {
                 if (active !== flow) return;
                 // Every link the phone opens is a well-formed https URL: never escape bytes.
                 const interaction = readableInteraction(raw);
@@ -358,7 +360,7 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
                       : interaction.type === "code"
                         ? (interaction.url ?? null)
                         : null,
-                  message: "Complete sign-in to continue.",
+                  message: message ?? null,
                 });
               }),
               verifying: Effect.gen(function* () {

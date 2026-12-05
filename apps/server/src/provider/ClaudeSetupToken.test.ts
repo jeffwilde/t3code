@@ -144,7 +144,7 @@ it.live("creates one long-lived sign-in from a page and a code on the user's dev
     // The code, then Enter on its own: Ink takes a chunk ending in Enter as typed text.
     assert.deepStrictEqual(harness.writes, [FIXTURE_CODE, "\r"]);
     const checking = yield* waitFor(controller, (state) => state.phase === "verifying");
-    assert.equal(checking.message, "Checking the code…");
+    assert.equal(checking.message, "Checking code…");
     yield* emit({ token: Redacted.make(FIXTURE_TOKEN) });
     const done = yield* waitFor(controller, (state) => state.phase === "succeeded");
     assert.equal(done.message, "Sign-in complete.");
@@ -325,20 +325,25 @@ it("reads the real setup-token output in any chunking: the whole page link, then
 });
 
 // Live clock: the code and Enter go out 150ms apart.
-it.live("a code Claude refuses reaches the phone as an error, from the real CLI's bytes", () =>
+it.live("a refused code asks again on the phone, from the real CLI's bytes", () =>
   Effect.gen(function* () {
-    // Claude Code 2.1.332 under a pty: the page and prompt, then (after a bogus code was typed and
-    // Enter sent on its own) "OAuth error: That code wasn't accepted … Press Enter to retry".
+    // Claude Code 2.1.332 under a pty: the page and prompt; after a bogus code and Enter,
+    // "OAuth error: That code wasn't accepted … Press Enter to retry"; after Enter,
+    // "Retrying sign-in…", a new page and the prompt again.
     const raw = NodeFS.readFileSync(
       NodePath.join(
         import.meta.dirname,
-        "../../../../packages/shared/src/fixtures/claude-setup-token-wrong-code-2.1.332.bin",
+        "../../../../packages/shared/src/fixtures/claude-setup-token-wrong-code-retry-2.1.332.bin",
       ),
       "utf8",
     );
     const answerAt = raw.indexOf("*****");
+    const retryAt = raw.indexOf("Retrying");
+    const firstPage = /\x1b\]8;[^;]*;(https:\/\/claude\.ai\/oauth\/authorize\?[^\x07\x1b]+)/.exec(
+      raw,
+    )![1];
     const writes: Array<string> = [];
-    const submitted = yield* Deferred.make<void>();
+    const enters = yield* Queue.unbounded<number>();
     const connection: ClaudeSetupTokenConnection = {
       begin: Effect.gen(function* () {
         const notices = yield* Queue.unbounded<ClaudeSetupTokenEvent>();
@@ -356,15 +361,18 @@ it.live("a code Claude refuses reaches the phone as an error, from the real CLI'
             { discard: true },
           );
         yield* replay(raw.slice(0, answerAt));
-        yield* Deferred.await(submitted).pipe(
-          Effect.andThen(replay(raw.slice(answerAt))),
+        // Claude answers each Enter: the refusal after the first, the new page after the second.
+        yield* Queue.take(enters).pipe(
+          Effect.andThen(replay(raw.slice(answerAt, retryAt))),
+          Effect.andThen(Queue.take(enters)),
+          Effect.andThen(replay(raw.slice(retryAt))),
           Effect.forkScoped,
         );
         return {
           observations: Stream.fromQueue(notices),
           write: (data) =>
             Effect.sync(() => writes.push(data)).pipe(
-              Effect.andThen(data === "\r" ? Deferred.succeed(submitted, undefined) : Effect.void),
+              Effect.andThen(data === "\r" ? Queue.offer(enters, writes.length) : Effect.void),
               Effect.asVoid,
             ),
           stop: Queue.shutdown(notices).pipe(Effect.asVoid),
@@ -384,16 +392,27 @@ it.live("a code Claude refuses reaches the phone as an error, from the real CLI'
       undefined,
       ["browser", "code"],
     );
-    yield* waitFor(controller, (state) => state.interaction?.type === "code");
+    const prompted = yield* waitFor(controller, (state) => state.interaction?.type === "code");
+    assert.equal(prompted.message, null);
     yield* controller.respond!("owner", {
       instanceId,
       flowId: started.flowId!,
       interactionId: started.flowId!,
       response: { type: "code", value: "bogusCode0123456789#state-abcdef" },
     });
-    assert.deepStrictEqual(writes, ["bogusCode0123456789#state-abcdef", "\r"]);
-    const failed = yield* waitFor(controller, (state) => state.phase === "failed");
-    assert.equal(failed.message, "That code didn't work. Copy it again from the Claude page.");
+    const again = yield* waitFor(
+      controller,
+      (state) => state.interaction?.type === "code" && state.message !== null,
+    );
+    // The code, Enter on its own, then Enter for Claude's retry.
+    assert.deepStrictEqual(writes, ["bogusCode0123456789#state-abcdef", "\r", "\r"]);
+    assert.equal(
+      again.message,
+      "That code didn't work. Paste it again or open the sign-in page for a new one.",
+    );
+    assert.equal(again.phase, "waiting");
+    // Claude prints the same page again after the retry; it gives a new code.
+    assert.equal(again.authorizationUrl, firstPage);
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 

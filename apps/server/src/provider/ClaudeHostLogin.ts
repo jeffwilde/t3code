@@ -162,6 +162,8 @@ export function observeClaudeLoginChunk(input: {
     event.interrupted ||
     event.expired ||
     event.wrongCode;
+  // A refused code: Enter makes Claude print a new page and ask again, so look for both anew.
+  if (event.wrongCode) return { pending: "", urlFound: false, prompted: false, event };
   return {
     pending: prompted ? "" : urlFound ? raw.slice(-256) : raw,
     urlFound,
@@ -180,7 +182,8 @@ const finishFromStatus = (
   return Effect.succeed(false);
 };
 
-export const CLAUDE_WRONG_CODE = "That code didn't work. Copy it again from the Claude page.";
+export const CLAUDE_WRONG_CODE =
+  "That code didn't work. Paste it again or open the sign-in page for a new one.";
 export const CLAUDE_CODE_SILENT = "Claude did not answer the code. Try again.";
 /** How long the CLI may stay silent after a code before the phone is told. */
 export const CLAUDE_CODE_ANSWER_MS = 30_000;
@@ -198,6 +201,7 @@ export const publishClaudeCodePrompt = (
   page: string,
   write: (data: string) => Effect.Effect<void, ProviderSetupError>,
   onSubmitted: Effect.Effect<void> = Effect.void,
+  message?: string,
 ) =>
   context.interactionKinds?.includes("code")
     ? context.setInteraction(
@@ -207,10 +211,12 @@ export const publishClaudeCodePrompt = (
             ? write(response.value.trim()).pipe(
                 Effect.andThen(Effect.sleep(CODE_SUBMIT_GAP)),
                 Effect.andThen(write("\r")),
-                Effect.andThen(context.checking("Checking the code…")),
+                Effect.andThen(context.checking("Checking code…")),
                 Effect.andThen(onSubmitted),
               )
             : Effect.void,
+        undefined,
+        message,
       )
     : context.setInteraction(
         { type: "terminal", id: context.flowId, output: `${page}\n${PASTE_PROMPT}` },
@@ -238,6 +244,7 @@ export const runClaudeHostLogin = Effect.fn("runClaudeHostLogin")(function* (
   const notices = yield* Queue.unbounded<ClaudeLoginEvent | "poll" | "closed">();
   let page: string | undefined;
   let submittedAt: number | undefined;
+  let rejected = false;
 
   yield* session.observations.pipe(
     Stream.runForEach((event) => Queue.offer(notices, event).pipe(Effect.asVoid)),
@@ -267,18 +274,25 @@ export const runClaudeHostLogin = Effect.fn("runClaudeHostLogin")(function* (
     }
     if (notice.interrupted) return yield* setupError(instanceId, "Sign-in cancelled.");
     if (notice.expired) return yield* setupError(instanceId, "Sign-in expired. Start again.");
-    if (notice.url && page === undefined) {
+    if (notice.url !== undefined && notice.url !== page) {
+      const first = page === undefined;
       page = notice.url;
-      yield* publishClaudeSignInPage(context, notice.url);
+      if (first) yield* publishClaudeSignInPage(context, notice.url);
     }
-    if (notice.wrongCode && submittedAt !== undefined)
-      return yield* setupError(instanceId, CLAUDE_WRONG_CODE);
+    if (notice.wrongCode && submittedAt !== undefined) {
+      // "Press Enter to retry": Claude prints a new page and asks for a code again.
+      submittedAt = undefined;
+      rejected = true;
+      yield* session.write("\r");
+      continue;
+    }
     if (notice.codePrompt && page && submittedAt === undefined)
       yield* publishClaudeCodePrompt(
         context,
         page,
         session.write,
         Clock.currentTimeMillis.pipe(Effect.map((now) => (submittedAt = now))),
+        rejected ? CLAUDE_WRONG_CODE : undefined,
       );
     if (notice.success) {
       if (yield* finishFromStatus(instanceId, yield* connection.readStatus, context.verifying))

@@ -117,6 +117,7 @@ export const runClaudeSetupToken = Effect.fn("runClaudeSetupToken")(function* (
   let page: string | undefined;
   // When the code went in. Claude answers within seconds; silence is reported, not waited out.
   let submittedAt: number | undefined;
+  let rejected = false;
   while (true) {
     const notice =
       submittedAt === undefined
@@ -153,18 +154,25 @@ export const runClaudeSetupToken = Effect.fn("runClaudeSetupToken")(function* (
     if (!login) continue;
     if (login.interrupted) return yield* failure(instanceId, "Sign-in cancelled.");
     if (login.expired) return yield* failure(instanceId, "Sign-in expired. Start again.");
-    if (login.url && page === undefined) {
+    if (login.url !== undefined && login.url !== page) {
+      const first = page === undefined;
       page = login.url;
-      yield* publishClaudeSignInPage(context, login.url);
+      if (first) yield* publishClaudeSignInPage(context, login.url);
     }
-    if (login.wrongCode && submittedAt !== undefined)
-      return yield* failure(instanceId, CLAUDE_WRONG_CODE);
+    if (login.wrongCode && submittedAt !== undefined) {
+      // "Press Enter to retry": Claude prints a new page and asks for a code again.
+      submittedAt = undefined;
+      rejected = true;
+      yield* session.write("\r");
+      continue;
+    }
     if (login.codePrompt && page && submittedAt === undefined)
       yield* publishClaudeCodePrompt(
         context,
         page,
         session.write,
         Queue.offer(notices, "submitted").pipe(Effect.asVoid),
+        rejected ? CLAUDE_WRONG_CODE : undefined,
       );
   }
 });
