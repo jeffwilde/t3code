@@ -1,3 +1,4 @@
+import { compareHostNames } from "@t3tools/client-runtime/fleet";
 import { useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useNavigation } from "@react-navigation/native";
@@ -54,7 +55,10 @@ export function SettingsEnvironmentsRouteScreen() {
     SHOWCASE_ENABLED
       ? applyShowcaseLocalEnvironmentDisplayUrls(environmentSections.localEnvironments)
       : environmentSections.localEnvironments
-  ).filter((environment) => !roboHosts.has(environment.environmentId));
+  )
+    .filter((environment) => !roboHosts.has(environment.environmentId))
+    // One host order everywhere: alphabetical (apex, mack, macked, p1).
+    .sort((left, right) => compareHostNames(left.environmentLabel, right.environmentLabel));
   const connectedCloudEnvironments = SHOWCASE_ENABLED
     ? SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS
     : environmentSections.connectedCloudEnvironments;

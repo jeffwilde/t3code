@@ -21,12 +21,12 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { ControlPill } from "../../components/ui/ControlPill";
-import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { Button } from "../../components/ui/Button";
 import { m } from "../../i18n/messages";
 import { uuidv4 } from "../../lib/uuid";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { keepEntriesWhole } from "./keepEntriesWhole";
 import {
   FLEET_UPDATE_DONE_MS,
   fleetUpdateBrief,
@@ -191,29 +191,34 @@ export function FleetUpdateRow({
         {gt`Updating… ${{ done: phase.done }} of ${{ total: phase.total }} hosts`}
       </Text>
     ) : phase.kind === "failed" ? (
-      <ControlPill
-        variant="pill"
+      <Button
+        fullWidth
+        tone="secondary"
         label={gt`Retry on ${{ host: phase.hosts[0]!.name }}`}
         disabled={starting}
+        loading={starting}
         onPress={() => void start(phase.hosts[0])}
       />
     ) : phase.kind === "rest" ? (
-      <ControlPill
-        variant="pill"
+      <Button
+        fullWidth
+        tone="secondary"
         label={gt`Update all agents on every host`}
         disabled={starting}
+        loading={starting}
         onPress={() => void start()}
       />
     ) : null;
+  // Text first, the button under it at full width: a narrow phone keeps the title on its
+  // lines. The version list breaks only between entries ("Codex 0.174.0 · OpenCode 2.4.5").
   return (
-    <View>
-      <ListRowLayout
-        icon="arrow.down.circle"
-        label={title}
-        {...(subtitle === undefined ? {} : { description: subtitle })}
-        accessory={accessory}
-      />
-      {error !== null ? <Text className="px-4 pb-3 text-sm text-danger">{error}</Text> : null}
+    <View className="gap-2 px-4 py-3">
+      <Text className="text-base text-foreground">{title}</Text>
+      {subtitle !== undefined ? (
+        <Text className="text-sm text-foreground-muted">{keepEntriesWhole(subtitle)}</Text>
+      ) : null}
+      {accessory !== null ? <View className="items-stretch pt-1">{accessory}</View> : null}
+      {error !== null ? <Text className="text-sm text-danger-foreground">{error}</Text> : null}
     </View>
   );
 }
