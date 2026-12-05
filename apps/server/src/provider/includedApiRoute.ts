@@ -78,7 +78,12 @@ export const makeIncludedApiRoute = Effect.fn("makeIncludedApiRoute")(function* 
     if (limits === undefined) return limits;
     const keys = yield* store.read;
     const credit = yield* Ref.get(plan);
-    const state = includedApiRouteState({ planIncludesApi: credit.included, keys });
+    // Codex: what the plan includes is its own route (`credits.balance`, "API usage included
+    // with plan"), so an API key route appears only once a host has a key.
+    const state = includedApiRouteState({
+      planIncludesApi: input.driver === "codex" ? false : credit.included,
+      keys,
+    });
     const window =
       state === undefined
         ? undefined

@@ -354,10 +354,11 @@ describe("codexUsageLimitResetAt", () => {
 // ChatGPT's Codex credits keep Codex running past the plan windows. OpenAI says they are not API
 // credits, so they are a line of the plan route; the API credit route is the instance's own.
 describe("Codex credits", () => {
+  // Dollars of API usage the plan includes, spent at API rates and never reset.
   const included = {
     id: "codex-credits",
-    kind: "monthly" as const,
-    label: "ChatGPT top-up credits",
+    kind: "other" as const,
+    label: "API usage included with plan",
   };
 
   it("keeps a reported credit balance beside the monthly cap and the plan windows", () => {
@@ -381,18 +382,19 @@ describe("Codex credits", () => {
     ).toEqual([
       expect.objectContaining({ id: "primary", kind: "session", usedPercent: 12 }),
       expect.objectContaining({ id: "secondary", kind: "weekly", usedPercent: 47 }),
-      {
-        ...included,
-        usedPercent: 0,
-        meter: "amount",
-        remainingAmount: "62500.00 credits",
-      },
       expect.objectContaining({
         id: "individual",
         label: "Monthly credit limit",
         usedPercent: 1,
         remainingAmount: "963.20",
       }),
+      {
+        ...included,
+        usedPercent: 0,
+        meter: "amount",
+        remainingAmount: 62500,
+        currency: "USD",
+      },
     ]);
     const cap = codexRateLimitsToLimits({
       checkedAt,
@@ -403,7 +405,8 @@ describe("Codex credits", () => {
     }).windows;
     expect(cap.find((window) => window.id === "individual")?.meter).toBeUndefined();
     expect(cap.find((window) => window.id === "codex-credits")).toMatchObject({
-      remainingAmount: "62500 credits",
+      remainingAmount: 62500,
+      currency: "USD",
       meter: "amount",
       usedPercent: 0,
     });
@@ -433,7 +436,8 @@ describe("Codex credits", () => {
       ...included,
       usedPercent: 0,
       meter: "amount",
-      remainingAmount: "0.00 credits",
+      remainingAmount: 0,
+      currency: "USD",
     });
     expect(
       withoutRoutes(
@@ -454,7 +458,7 @@ describe("Codex credits", () => {
         snapshot: { credits },
         rateLimitsByLimitId: { codex: { primary } },
       }).windows.find((window) => window.id === "codex-credits")?.remainingAmount,
-    ).toBe("62500.00 credits");
+    ).toBe(62500);
     expect(
       withoutRoutes(
         codexRateLimitsToLimits({
@@ -492,7 +496,8 @@ describe("Codex credits", () => {
         ...included,
         usedPercent: 0,
         meter: "amount",
-        remainingAmount: "1 credits",
+        remainingAmount: 1,
+        currency: "USD",
       },
     ]);
   });
@@ -564,20 +569,29 @@ describe("burn routes", () => {
     credits: { balance: "62500.00" },
   };
 
-  it("puts plan windows, the monthly credit cap and Codex credits on the plan route", () => {
+  it("puts plan windows and the monthly cap on the plan, and the included balance on its own route", () => {
     const limits = codexRateLimitsToLimits({ checkedAt, snapshot });
     expect(limits.windows.map((window) => [window.id, window.routeId])).toEqual([
       ["primary", "plan"],
       ["secondary", "plan"],
-      ["codex-credits", "plan"],
       ["individual", "plan"],
+      ["codex-credits", "plan-api-usage"],
     ]);
     expect(limits.routes).toEqual([
       {
         id: "plan",
         kind: "plan",
         label: "Plan",
-        windowIds: ["primary", "secondary", "individual", "codex-credits"],
+        windowIds: ["primary", "secondary", "individual"],
+        setup: { state: "ready" },
+        credentialScope: "per-host",
+        selectable: false,
+      },
+      {
+        id: "plan-api-usage",
+        kind: "included-api",
+        label: "API usage included with plan",
+        windowIds: ["codex-credits"],
         setup: { state: "ready" },
         credentialScope: "per-host",
         selectable: false,
@@ -613,7 +627,7 @@ describe("burn routes", () => {
       "plan",
       "plan",
       "plan",
-      "plan",
+      "plan-api-usage",
     ]);
   });
 });

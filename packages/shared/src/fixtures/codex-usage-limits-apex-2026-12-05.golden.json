@@ -1,0 +1,60 @@
+{
+  "checkedAt": "2026-12-05T12:00:00.000Z",
+  "windows": [
+    {
+      "id": "primary",
+      "routeId": "plan",
+      "kind": "weekly",
+      "label": "Weekly",
+      "usedPercent": 91,
+      "windowDurationMins": 10080,
+      "resetsAt": "2026-12-10T07:37:25.000Z"
+    },
+    {
+      "id": "codex-credits",
+      "routeId": "plan-api-usage",
+      "kind": "other",
+      "label": "API usage included with plan",
+      "usedPercent": 0,
+      "meter": "amount",
+      "remainingAmount": 191920.13411325,
+      "currency": "USD"
+    }
+  ],
+  "routes": [
+    {
+      "id": "plan",
+      "kind": "plan",
+      "label": "Plan",
+      "windowIds": [
+        "primary"
+      ],
+      "setup": {
+        "state": "ready"
+      },
+      "credentialScope": "per-host",
+      "selectable": false
+    },
+    {
+      "id": "plan-api-usage",
+      "kind": "included-api",
+      "label": "API usage included with plan",
+      "windowIds": [
+        "codex-credits"
+      ],
+      "setup": {
+        "state": "ready"
+      },
+      "credentialScope": "per-host",
+      "selectable": false
+    }
+  ],
+  "resetCredits": {
+    "availableCount": 2,
+    "nextExpiresAt": "2026-12-12T22:18:56.000Z",
+    "expiresAt": [
+      "2026-12-12T22:18:56.000Z",
+      "2026-12-26T05:50:42.000Z"
+    ]
+  }
+}
