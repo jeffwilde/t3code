@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off - fixtures are read synchronously while the test is defined.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -8,11 +9,13 @@ import type { ProviderAuthController } from "@t3tools/provider-core/server/auth"
 import { CLAUDE_HOST_LOGIN_METHOD_ID } from "@t3tools/shared/subscriptionAccounts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import { ServerSettingsService } from "../serverSettings.ts";
 import { makeClaudeAuth, type ClaudeSharedSignIn } from "./ClaudeAuth.ts";
@@ -102,7 +105,8 @@ const record = (controller: ProviderAuthController) =>
     return seen;
   });
 
-it.effect("creates one long-lived sign-in from a page and a code on the user's device", () =>
+// Live clock: the code and Enter go out 150ms apart.
+it.live("creates one long-lived sign-in from a page and a code on the user's device", () =>
   Effect.gen(function* () {
     const harness = yield* makeHarness();
     const controller = yield* makeClaudeAuth({
@@ -137,7 +141,10 @@ it.effect("creates one long-lived sign-in from a page and a code on the user's d
       interactionId: started.flowId!,
       response: { type: "code", value: FIXTURE_CODE },
     });
-    assert.deepStrictEqual(harness.writes, [`${FIXTURE_CODE}\r`]);
+    // The code, then Enter on its own: Ink takes a chunk ending in Enter as typed text.
+    assert.deepStrictEqual(harness.writes, [FIXTURE_CODE, "\r"]);
+    const checking = yield* waitFor(controller, (state) => state.phase === "verifying");
+    assert.equal(checking.message, "Checking the code…");
     yield* emit({ token: Redacted.make(FIXTURE_TOKEN) });
     const done = yield* waitFor(controller, (state) => state.phase === "succeeded");
     assert.equal(done.message, "Sign-in complete.");
@@ -316,3 +323,116 @@ it("reads the real setup-token output in any chunking: the whole page link, then
     assert.isTrue(prompted, `code prompt seen with ${size}-byte chunks`);
   }
 });
+
+// Live clock: the code and Enter go out 150ms apart.
+it.live("a code Claude refuses reaches the phone as an error, from the real CLI's bytes", () =>
+  Effect.gen(function* () {
+    // Claude Code 2.1.332 under a pty: the page and prompt, then (after a bogus code was typed and
+    // Enter sent on its own) "OAuth error: That code wasn't accepted … Press Enter to retry".
+    const raw = NodeFS.readFileSync(
+      NodePath.join(
+        import.meta.dirname,
+        "../../../../packages/shared/src/fixtures/claude-setup-token-wrong-code-2.1.332.bin",
+      ),
+      "utf8",
+    );
+    const answerAt = raw.indexOf("*****");
+    const writes: Array<string> = [];
+    const submitted = yield* Deferred.make<void>();
+    const connection: ClaudeSetupTokenConnection = {
+      begin: Effect.gen(function* () {
+        const notices = yield* Queue.unbounded<ClaudeSetupTokenEvent>();
+        let observation = initialClaudeSetupTokenObservation;
+        const replay = (bytes: string) =>
+          Effect.forEach(
+            Array.from({ length: Math.ceil(bytes.length / 64) }, (_, index) =>
+              bytes.slice(index * 64, index * 64 + 64),
+            ),
+            (chunk) =>
+              Effect.suspend(() => {
+                observation = observeClaudeSetupTokenChunk(observation, chunk);
+                return observation.event ? Queue.offer(notices, observation.event) : Effect.void;
+              }),
+            { discard: true },
+          );
+        yield* replay(raw.slice(0, answerAt));
+        yield* Deferred.await(submitted).pipe(
+          Effect.andThen(replay(raw.slice(answerAt))),
+          Effect.forkScoped,
+        );
+        return {
+          observations: Stream.fromQueue(notices),
+          write: (data) =>
+            Effect.sync(() => writes.push(data)).pipe(
+              Effect.andThen(data === "\r" ? Deferred.succeed(submitted, undefined) : Effect.void),
+              Effect.asVoid,
+            ),
+          stop: Queue.shutdown(notices).pipe(Effect.asVoid),
+        };
+      }),
+    };
+    const controller = yield* makeClaudeAuth({
+      instanceId,
+      connect: Effect.succeed(unusedHostLogin),
+      shared: { connect: Effect.succeed(connection), save: () => Effect.succeed(true) },
+    });
+    const started = yield* controller.start(
+      "owner",
+      Effect.void,
+      CLAUDE_SETUP_TOKEN_METHOD_ID,
+      undefined,
+      undefined,
+      ["browser", "code"],
+    );
+    yield* waitFor(controller, (state) => state.interaction?.type === "code");
+    yield* controller.respond!("owner", {
+      instanceId,
+      flowId: started.flowId!,
+      interactionId: started.flowId!,
+      response: { type: "code", value: "bogusCode0123456789#state-abcdef" },
+    });
+    assert.deepStrictEqual(writes, ["bogusCode0123456789#state-abcdef", "\r"]);
+    const failed = yield* waitFor(controller, (state) => state.phase === "failed");
+    assert.equal(failed.message, "That code didn't work. Copy it again from the Claude page.");
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("says so when Claude stays silent for 30 seconds after the code", () =>
+  Effect.gen(function* () {
+    const harness = yield* makeHarness();
+    const controller = yield* makeClaudeAuth({
+      instanceId,
+      connect: Effect.succeed(unusedHostLogin),
+      shared: harness.shared,
+    });
+    const started = yield* controller.start(
+      "owner",
+      Effect.void,
+      CLAUDE_SETUP_TOKEN_METHOD_ID,
+      undefined,
+      undefined,
+      ["browser", "code"],
+    );
+    const emit = yield* Deferred.await(harness.opened);
+    yield* emit(login({ url: PAGE }));
+    yield* emit(login({ codePrompt: true }));
+    yield* waitFor(controller, (state) => state.interaction?.type === "code");
+    const answered = yield* controller.respond!("owner", {
+      instanceId,
+      flowId: started.flowId!,
+      interactionId: started.flowId!,
+      response: { type: "code", value: FIXTURE_CODE },
+    }).pipe(Effect.forkScoped);
+    const settle = Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+      discard: true,
+    });
+    yield* settle;
+    yield* TestClock.adjust("150 millis");
+    yield* Fiber.join(answered);
+    yield* waitFor(controller, (state) => state.phase === "verifying");
+    yield* settle;
+    yield* TestClock.adjust("31 seconds");
+    const failed = yield* waitFor(controller, (state) => state.phase === "failed");
+    assert.equal(failed.message, "Claude did not answer the code. Try again.");
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);

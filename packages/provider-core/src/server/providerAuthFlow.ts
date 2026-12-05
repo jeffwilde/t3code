@@ -37,6 +37,8 @@ export interface ProviderAuthFlowContext {
     complete?: (callbackUrl: string) => Effect.Effect<void, ProviderSetupError>,
   ) => Effect.Effect<void>;
   readonly verifying: Effect.Effect<void>;
+  /** Like `verifying`, with the sentence the user sees while the provider checks ("Checking the code…"). */
+  readonly checking: (message: string) => Effect.Effect<void>;
 }
 
 const isSetupError = Schema.is(ProviderSetupError);
@@ -367,6 +369,17 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
                   interaction: null,
                   authorizationUrl: null,
                   message: "Checking provider sign-in.",
+                });
+              }),
+              checking: Effect.fnUntraced(function* (message: string) {
+                if (active !== flow) return;
+                flow.respond = undefined;
+                flow.complete = undefined;
+                yield* publish(flow, {
+                  phase: "verifying",
+                  interaction: null,
+                  authorizationUrl: null,
+                  message,
                 });
               }),
             });

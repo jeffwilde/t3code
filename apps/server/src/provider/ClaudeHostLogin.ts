@@ -7,6 +7,7 @@ import type { ProviderAuthFlowContext } from "@t3tools/provider-core/server/prov
 import { claudeBrowserSignInUrl } from "@t3tools/shared/subscriptionAccounts";
 import { plainTerminalText, terminalLinks } from "@t3tools/shared/terminalLinks";
 import * as Context from "effect/Context";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
@@ -151,7 +152,8 @@ export function observeClaudeLoginChunk(input: {
     success: /login successful/i.test(combined),
     interrupted: /login interrupted/i.test(combined),
     expired: /sign-in code expired/i.test(combined),
-    wrongCode: /that code was (wrong|invalid)/i.test(combined),
+    // 2.1.332–2.1.335: "OAuth error: That code wasn't accepted. … Press Enter to retry".
+    wrongCode: /that code (was (wrong|invalid)|wasn't accepted)/i.test(combined),
   };
   const visible =
     event.url !== undefined ||
@@ -178,19 +180,37 @@ const finishFromStatus = (
   return Effect.succeed(false);
 };
 
+export const CLAUDE_WRONG_CODE = "That code didn't work. Copy it again from the Claude page.";
+export const CLAUDE_CODE_SILENT = "Claude did not answer the code. Try again.";
+/** How long the CLI may stay silent after a code before the phone is told. */
+export const CLAUDE_CODE_ANSWER_MS = 30_000;
+// Ink reads a chunk that ends in Enter as typed text; Enter on its own submits it.
+const CODE_SUBMIT_GAP = "150 millis";
+
 /**
  * Ask for the code Claude's page shows. Clients that render `code` get a field; older ones get the
- * prompt as terminal output. Either answer is typed into the same host prompt.
+ * prompt as terminal output. Either answer is typed into the same host prompt. A code is typed,
+ * then submitted with Enter on its own, and the phone reads "Checking the code…" until Claude
+ * answers (`onSubmitted`).
  */
 export const publishClaudeCodePrompt = (
   context: ProviderAuthFlowContext,
   page: string,
   write: (data: string) => Effect.Effect<void, ProviderSetupError>,
+  onSubmitted: Effect.Effect<void> = Effect.void,
 ) =>
   context.interactionKinds?.includes("code")
     ? context.setInteraction(
         { type: "code", id: context.flowId, url: page, label: "Code from the Claude sign-in page" },
-        (response) => (response.type === "code" ? write(`${response.value}\r`) : Effect.void),
+        (response) =>
+          response.type === "code"
+            ? write(response.value.trim()).pipe(
+                Effect.andThen(Effect.sleep(CODE_SUBMIT_GAP)),
+                Effect.andThen(write("\r")),
+                Effect.andThen(context.checking("Checking the code…")),
+                Effect.andThen(onSubmitted),
+              )
+            : Effect.void,
       )
     : context.setInteraction(
         { type: "terminal", id: context.flowId, output: `${page}\n${PASTE_PROMPT}` },
@@ -217,6 +237,7 @@ export const runClaudeHostLogin = Effect.fn("runClaudeHostLogin")(function* (
   const pollMs = options?.statusPollMs ?? 1000;
   const notices = yield* Queue.unbounded<ClaudeLoginEvent | "poll" | "closed">();
   let page: string | undefined;
+  let submittedAt: number | undefined;
 
   yield* session.observations.pipe(
     Stream.runForEach((event) => Queue.offer(notices, event).pipe(Effect.asVoid)),
@@ -229,6 +250,11 @@ export const runClaudeHostLogin = Effect.fn("runClaudeHostLogin")(function* (
 
   while (true) {
     const notice = yield* Queue.take(notices);
+    if (
+      submittedAt !== undefined &&
+      (yield* Clock.currentTimeMillis) - submittedAt > CLAUDE_CODE_ANSWER_MS
+    )
+      return yield* setupError(instanceId, CLAUDE_CODE_SILENT);
     if (notice === "poll") {
       if (yield* finishFromStatus(instanceId, yield* connection.readStatus, context.verifying))
         return;
@@ -245,8 +271,15 @@ export const runClaudeHostLogin = Effect.fn("runClaudeHostLogin")(function* (
       page = notice.url;
       yield* publishClaudeSignInPage(context, notice.url);
     }
-    if ((notice.codePrompt || notice.wrongCode) && page)
-      yield* publishClaudeCodePrompt(context, page, session.write);
+    if (notice.wrongCode && submittedAt !== undefined)
+      return yield* setupError(instanceId, CLAUDE_WRONG_CODE);
+    if (notice.codePrompt && page && submittedAt === undefined)
+      yield* publishClaudeCodePrompt(
+        context,
+        page,
+        session.write,
+        Clock.currentTimeMillis.pipe(Effect.map((now) => (submittedAt = now))),
+      );
     if (notice.success) {
       if (yield* finishFromStatus(instanceId, yield* connection.readStatus, context.verifying))
         return;

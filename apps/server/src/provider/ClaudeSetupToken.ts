@@ -5,6 +5,8 @@ import {
   type ProviderInstanceEnvironment,
 } from "@t3tools/contracts";
 import type { ProviderAuthFlowContext } from "@t3tools/provider-core/server/providerAuthFlow";
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
@@ -15,6 +17,9 @@ import type { ServerSettingsService } from "../serverSettings.ts";
 import {
   claudeLoginEnvironment,
   observeClaudeLoginChunk,
+  CLAUDE_CODE_ANSWER_MS,
+  CLAUDE_CODE_SILENT,
+  CLAUDE_WRONG_CODE,
   publishClaudeCodePrompt,
   publishClaudeSignInPage,
   spawnClaudeCliPty,
@@ -103,15 +108,32 @@ export const runClaudeSetupToken = Effect.fn("runClaudeSetupToken")(function* (
 ) {
   const session = yield* connection.begin;
   yield* Effect.addFinalizer(() => Effect.uninterruptible(session.stop.pipe(Effect.ignore)));
-  const notices = yield* Queue.unbounded<ClaudeSetupTokenEvent | "closed">();
+  const notices = yield* Queue.unbounded<ClaudeSetupTokenEvent | "closed" | "submitted">();
   yield* session.observations.pipe(
     Stream.runForEach((event) => Queue.offer(notices, event).pipe(Effect.asVoid)),
     Effect.andThen(Queue.offer(notices, "closed").pipe(Effect.asVoid)),
     Effect.forkScoped,
   );
   let page: string | undefined;
+  // When the code went in. Claude answers within seconds; silence is reported, not waited out.
+  let submittedAt: number | undefined;
   while (true) {
-    const notice = yield* Queue.take(notices);
+    const notice =
+      submittedAt === undefined
+        ? yield* Queue.take(notices)
+        : yield* Queue.take(notices).pipe(
+            Effect.timeoutOrElse({
+              duration: Duration.millis(
+                Math.max(0, submittedAt + CLAUDE_CODE_ANSWER_MS - (yield* Clock.currentTimeMillis)),
+              ),
+              orElse: () => Effect.succeed("silent" as const),
+            }),
+          );
+    if (notice === "silent") return yield* failure(instanceId, CLAUDE_CODE_SILENT);
+    if (notice === "submitted") {
+      submittedAt ??= yield* Clock.currentTimeMillis;
+      continue;
+    }
     if (notice === "closed")
       return yield* failure(
         instanceId,
@@ -135,8 +157,15 @@ export const runClaudeSetupToken = Effect.fn("runClaudeSetupToken")(function* (
       page = login.url;
       yield* publishClaudeSignInPage(context, login.url);
     }
-    if ((login.codePrompt || login.wrongCode) && page)
-      yield* publishClaudeCodePrompt(context, page, session.write);
+    if (login.wrongCode && submittedAt !== undefined)
+      return yield* failure(instanceId, CLAUDE_WRONG_CODE);
+    if (login.codePrompt && page && submittedAt === undefined)
+      yield* publishClaudeCodePrompt(
+        context,
+        page,
+        session.write,
+        Queue.offer(notices, "submitted").pipe(Effect.asVoid),
+      );
   }
 });
 
