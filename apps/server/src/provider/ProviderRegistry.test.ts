@@ -5396,3 +5396,43 @@ it.layer(
     );
   });
 });
+
+// mack under load: `codex app-server` did not answer initialize in 20s and `vibe --version` in
+// 10s, and the checks reported "unknown". That is not a sign-out.
+describe("a check that could not tell", () => {
+  const signedIn = {
+    instanceId: ProviderInstanceId.make("codex"),
+    driver: ProviderDriverKind.make("codex"),
+    enabled: true,
+    installed: true,
+    status: "ready" as const,
+    auth: { status: "authenticated" as const, type: "chatgpt", label: "ChatGPT" },
+    version: "0.172.0",
+    checkedAt: "2026-12-05T02:50:00.000Z",
+    models: [],
+    slashCommands: [],
+    skills: [],
+  };
+
+  it("keeps the last known sign-in and version", () => {
+    const merged = ProviderRegistry.mergeProviderSnapshot(signedIn, {
+      ...signedIn,
+      status: "error",
+      auth: { status: "unknown" },
+      version: null,
+      message: "Timed out while checking Codex app-server provider status.",
+      checkedAt: "2026-12-05T02:59:05.182Z",
+    });
+    assert.equal(merged.auth.status, "authenticated");
+    assert.equal(merged.version, "0.172.0");
+  });
+
+  it("still signs out when the agent says it is signed out", () => {
+    const merged = ProviderRegistry.mergeProviderSnapshot(signedIn, {
+      ...signedIn,
+      status: "error",
+      auth: { status: "unauthenticated" },
+    });
+    assert.equal(merged.auth.status, "unauthenticated");
+  });
+});

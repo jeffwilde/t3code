@@ -74,6 +74,40 @@ effectIt.effect("hydrates PATH when the desktop handoff is absent", () =>
   ),
 );
 
+// mack: the fleet service starts with the Nix profile on PATH; the login shell puts an
+// auto-updated ~/.local/bin/claude first. The pinned binary must still win.
+effectIt.effect("keeps the fleet's Nix-pinned PATH ahead of the login shell's PATH", () =>
+  Effect.acquireUseRelease(
+    Effect.sync(() =>
+      vi
+        .spyOn(NodeChildProcess, "execFileSync")
+        .mockReturnValue(
+          "__T3CODE_ENV_PATH_START__\n/Users/jeffwilde/.local/bin:/opt/homebrew/bin:/etc/profiles/per-user/jeffwilde/bin:/usr/bin\n__T3CODE_ENV_PATH_END__\n",
+        ),
+    ),
+    (probe) =>
+      Effect.gen(function* () {
+        const env: NodeJS.ProcessEnv = {
+          SHELL: "/run/current-system/sw/bin/fish",
+          PATH: "/etc/profiles/per-user/jeffwilde/bin:/run/current-system/sw/bin:/usr/bin:/bin",
+        };
+
+        yield* fixPath().pipe(
+          Effect.provideService(HostProcess.Platform, "darwin"),
+          Effect.provideService(HostProcess.Environment, env),
+          Effect.provide(NodeServices.layer),
+        );
+
+        assert.equal(probe.mock.calls.length, 1);
+        assert.equal(
+          env.PATH,
+          "/etc/profiles/per-user/jeffwilde/bin:/run/current-system/sw/bin:/Users/jeffwilde/.local/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        );
+      }),
+    (probe) => Effect.sync(() => probe.mockRestore()),
+  ),
+);
+
 // The inherited PATH already holds the absolute fallback dirs, so each case only
 // depends on whether the fixture HOME has ~/.local/bin, not on this host.
 effectIt.effect("falls back to existing CLI dirs when probes return no PATH", () =>

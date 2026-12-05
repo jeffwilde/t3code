@@ -335,27 +335,38 @@ const mergeProviderModels = (
     : mergedModels;
 };
 
-/** Antigravity health checks only initialize; preserve previously verified Google auth across restarts. */
-const carrySavedAntigravityAccount = (
+/**
+ * A check that could not tell (a timeout on a loaded host, a CLI that did not answer) does not
+ * sign an agent out: the host keeps its last known sign-in and version until a check says
+ * otherwise. Only "unauthenticated" signs an agent out. Antigravity health checks only
+ * initialize, so its retained account also reads as ready.
+ */
+const carryLastKnownSignIn = (
   previousProvider: ServerProvider,
   nextProvider: ServerProvider,
-): Pick<ServerProvider, "auth" | "status"> | undefined => {
-  const antigravity = ProviderDriverKind.make("antigravity");
+): Partial<Pick<ServerProvider, "auth" | "status" | "version">> | undefined => {
   if (
-    nextProvider.driver !== antigravity ||
-    previousProvider.driver !== antigravity ||
+    nextProvider.driver !== previousProvider.driver ||
     !nextProvider.enabled ||
     nextProvider.auth.status !== "unknown" ||
     previousProvider.auth.status !== "authenticated" ||
-    (nextProvider.auth.type !== undefined &&
-      nextProvider.auth.type !== previousProvider.auth.type) ||
-    (!nextProvider.installed && nextProvider.status !== "warning")
+    (nextProvider.auth.type !== undefined && nextProvider.auth.type !== previousProvider.auth.type)
   ) {
     return undefined;
   }
-  const status =
-    nextProvider.installed && nextProvider.status === "warning" ? "ready" : nextProvider.status;
-  return { auth: previousProvider.auth, status };
+  if (nextProvider.driver === ProviderDriverKind.make("antigravity")) {
+    if (!nextProvider.installed && nextProvider.status !== "warning") return undefined;
+    const status =
+      nextProvider.installed && nextProvider.status === "warning" ? "ready" : nextProvider.status;
+    return { auth: previousProvider.auth, status };
+  }
+  if (!nextProvider.installed) return undefined;
+  return {
+    auth: previousProvider.auth,
+    ...(nextProvider.version == null && previousProvider.version != null
+      ? { version: previousProvider.version }
+      : {}),
+  };
 };
 
 /** One failed check after a ready one is often transient, so its retained catalog stays offered. */
@@ -382,7 +393,7 @@ export const mergeProviderSnapshot = (
   if (!previousProvider) {
     return nextProvider;
   }
-  const savedAccount = carrySavedAntigravityAccount(previousProvider, nextProvider);
+  const savedAccount = carryLastKnownSignIn(previousProvider, nextProvider);
   const { message: _uncheckedMessage, ...nextWithoutMessage } = nextProvider;
   const models = mergeProviderModels(nextProvider, previousProvider.models, nextProvider.models);
   // Folder catalogs were compared with the old machine catalog, so every folder rescans.

@@ -52,6 +52,34 @@ function readSlowLoginShellEnvironment(shell: string): Partial<Record<string, st
   );
 }
 
+// The fleet pins each agent's binary through Nix and starts the server with those
+// directories on PATH. They stay ahead of the login shell's PATH, so a stray
+// install (an auto-updated ~/.local/bin/claude) never silently replaces the
+// pinned agent. Other installs are offered on the agent page, picked explicitly.
+const FLEET_PROVIDED_PATH = [
+  /^\/nix\/store\//,
+  /^\/etc\/profiles\/per-user\//,
+  /^\/run\/current-system\/sw\/bin$/,
+  /^\/nix\/var\/nix\/profiles\//,
+  /\/\.nix-profile\/bin$/,
+];
+
+export const isFleetProvidedPathEntry = (entry: string): boolean =>
+  FLEET_PROVIDED_PATH.some((pattern) => pattern.test(entry));
+
+/** Fleet-provided entries of `path`, in order, then everything else. */
+export const splitFleetProvidedPath = (
+  path: string | undefined,
+): { readonly pinned: string | undefined; readonly rest: string | undefined } => {
+  const entries = (path ?? "").split(":").filter(Boolean);
+  const pinned = entries.filter(isFleetProvidedPathEntry);
+  const rest = entries.filter((entry) => !isFleetProvidedPathEntry(entry));
+  return {
+    pinned: pinned.length > 0 ? pinned.join(":") : undefined,
+    rest: rest.length > 0 ? rest.join(":") : undefined,
+  };
+};
+
 function applyLoginShellEnvironment(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
@@ -70,9 +98,10 @@ function applyLoginShellEnvironment(
           .filter((entry) => entry !== staleMultishell && !entry.startsWith(`${staleMultishell}/`))
           .join(":")
       : path;
+  const inherited = splitFleetProvidedPath(withoutStale(env.PATH));
   const mergedPath = mergePathEntries(
-    withoutStale(shellPath ?? fallbackPath),
-    withoutStale(env.PATH),
+    mergePathEntries(inherited.pinned, withoutStale(shellPath ?? fallbackPath), platform),
+    inherited.rest,
     platform,
   );
   if (mergedPath) {
