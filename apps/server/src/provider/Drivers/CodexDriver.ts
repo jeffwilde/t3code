@@ -89,6 +89,7 @@ import * as CodexManagedTokenBroker from "../CodexManagedTokenBroker.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { withOtherInstalls } from "../otherInstalls.ts";
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("codex");
@@ -212,6 +213,8 @@ export const CodexDriver: ProviderDriver<
     const pathService = yield* Path.Path;
     const host = yield* ProviderHost.ProviderHost;
     const httpClient = yield* HttpClient.HttpClient;
+    const hostEnvironment = yield* HostProcess.Environment;
+    const hostPlatform = yield* HostProcess.Platform;
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const installation = yield* CodexInstallation.CodexInstallation;
     const modelCatalog = yield* ModelCatalog.ModelCatalog;
@@ -431,6 +434,15 @@ export const CodexDriver: ProviderDriver<
           ),
           Effect.provideService(HttpClient.HttpClient, httpClient),
           Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
+          Effect.flatMap((enrichedSnapshot) =>
+            withOtherInstalls(enrichedSnapshot, "codex", effectiveConfig.binaryPath).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, pathService),
+              Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+              Effect.provideService(HostProcess.Environment, hostEnvironment),
+              Effect.provideService(HostProcess.Platform, hostPlatform),
+            ),
+          ),
           Effect.flatMap((enrichedSnapshot) => publishSnapshot(enrichedSnapshot)),
         ),
     }).pipe(

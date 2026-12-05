@@ -338,6 +338,20 @@ export const ServerProvider = Schema.Struct({
   /** The route the agent spends unless a thread picks another (`ProviderInstanceConfig.defaultRouteId`). */
   defaultRouteId: Schema.optionalKey(TrimmedNonEmptyString),
   versionAdvisory: Schema.optionalKey(ServerProviderVersionAdvisory),
+  /**
+   * Other copies of the agent's CLI on this host, beside the one it runs (the fleet's pinned
+   * binary unless the user picked another). Listed so the user can pick one explicitly.
+   */
+  otherInstalls: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        path: TrimmedNonEmptyString,
+        /** `path` with the home directory shown as `~`. */
+        label: TrimmedNonEmptyString,
+        version: Schema.NullOr(TrimmedNonEmptyString),
+      }),
+    ),
+  ),
   compatibilityAdvisory: Schema.optionalKey(ServerProviderCompatibilityAdvisory),
   /** Fleet builds: repairs for this provider beyond its version advisory and sign-in. */
   repair: Schema.optionalKey(ForwardCompatibleArray(RepairDescriptor)),
