@@ -3577,6 +3577,62 @@
     ]
   ],
   "97a245c73b43208f": ["Zainstalowano ", ["installed"], ". Wymagana ", ["needs"], " lub nowsza."],
+  "9b7e0a9c62e3d01e": [
+    "Niezalogowano. Zaloguj się raz, a RoboCode udostępni to ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "twojemu hostowi",
+        "other": ["wszystkim ", ["count"], " hostom"]
+      }
+    ],
+    "."
+  ],
+  "a231b70620d97e3f": [
+    "✓ Zalogowano na ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "twoim hoście",
+        "other": ["wszystkich ", ["count"], " hostach"]
+      }
+    ],
+    "."
+  ],
+  "2fa8d4ef083ed77a": [
+    "Zalogowano na ",
+    ["signedIn"],
+    " z ",
+    ["count"],
+    " hostów. Brakuje ",
+    ["host"],
+    "."
+  ],
+  "992bc8675edee06d": [
+    "Zalogowano na ",
+    ["signedIn"],
+    " z ",
+    ["count"],
+    " hostów. Brakuje ",
+    ["hosts"],
+    "."
+  ],
+  "88c14623b91d0686": ["Udostępnij dla ", ["host"]],
+  "8f9ac9bc84d6be6f": ["Udostępnij ", ["count"], " hostom"],
+  "52fa7d91e9d2e569": "Dostępne aktualizacje agentów",
+  "51366965cf4e1cab": "Hosty się różnią",
+  "d14ef8881680cd86": [
+    ["host"],
+    " używa ",
+    ["agent"],
+    " ",
+    ["version"],
+    ". Flota używa ",
+    ["fleetVersion"],
+    "."
+  ],
   "94bf1f38fc8b649e": [["host"], " nie potwierdził wiadomości w ciągu 60 sekund."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -6782,6 +6838,8 @@
     ["label"],
     "."
   ],
+  "af1931d38b5e97ea": "Środki API",
+  "ab7ad55daf47d9c0": ["Plan ", ["plan"]],
   "691c08f08800a319": "Dostawca niedozwolony",
   "7f6dda27bd0ba283": [["message"], " Wybierz inny model."],
   "06e3ce911dc8cc02": "Model wyłączony dla tego projektu",
@@ -10426,8 +10484,8 @@
   "96e7eff0afd7ffac": "Odśwież bieżący diff",
   "dc729a93802e996c": "To połączenie nie może odczytać lokalnych diffów.",
   "10f7496b4760e1b9": "Rozliczenia",
-  "ebe019dad65df4ec": "Używa tego na każdym hoście",
-  "70a590f0b623d5df": "Skonfiguruj środki API",
+  "9bec3129c59f1574": "Skonfiguruj",
+  "6f85b1476095c970": "Domyślnie dla nowych czatów",
   "202d5bce26ab2e05": ["Udostępnij klucz: ", ["hosts"]],
   "c8a3cb72e9d5ff58": "Udostępnij klucz wszystkim hostom",
   "57f1e60b6fd7696f": "Zmień klucz API",
@@ -10442,39 +10500,40 @@
   "b7eaadb76140e2c0": "Klucz administratora jest opcjonalny. Dzięki niemu RoboCode pokaże, ile środków zostało.",
   "7d1139d7e5d45f87": ["Otwórz ", ["console"]],
   "d46a94fbd1a5c395": "Zapisz i udostępnij",
-  "695072b28faa4bb9": "Każdy host używa środków API.",
-  "204d9c87551e6dbc": [
-    "Każdy host używa środków API. Stuknij Limit planu ",
-    ["plan"],
-    ", aby przełączyć."
-  ],
-  "24ee19ea0999c78b": [
-    "Każdy host używa limitu planu ",
-    ["plan"],
-    ". Stuknij Środki API, aby przełączyć."
-  ],
-  "442638e0212f9adb": ["Każdy host używa ", ["route"], "."],
-  "d40b17f71cbc07e7": "Środki API w ramach planu",
-  "af1931d38b5e97ea": "Środki API",
-  "366e1847c09ea607": ["Limit planu ", ["plan"]],
-  "37732f15cac1b6c6": [["total"], " miesięcznie. Jeszcze nie skonfigurowano."],
-  "d9381d22147f78fa": "Jeszcze nie skonfigurowano.",
-  "9cc5b1693651040e": "Niedostępne",
-  "75f3dd4242d53a6c": ["Klucz tylko na ", ["hosts"], ". Udostępnij go, aby przełączyć."],
-  "5dc6d00438082e98": [
-    "Klucz na ",
-    ["ready"],
-    " z ",
-    ["hosts"],
-    " hostów. Udostępnij go, aby przełączyć."
-  ],
+  "8eacea665a81477b": "Nieskonfigurowany",
+  "74370437f7e68aaa": [["total"], " miesięcznie w cenie"],
+  "2da10feda785e931": "Nie zalogowano",
+  "2c5ad3233c3687d6": "Zalogowano",
+  "8f119caa34266aab": ["Zalogowano na wszystkich ", ["count"], " hostach"],
+  "ac1a87aed0f5d296": ["Zalogowano na ", ["ready"], " z ", ["count"], " hostów"],
+  "dec8410dcb9e42f9": ["Skonfigurowano na ", ["ready"], " z ", ["count"], " hostów"],
+  "58b2135f6a69c2d3": [["agent"], " używa jednej formy płatności na czat"],
+  "06ccbd71b0b70931": ["Zostało ", ["left"]],
+  "97a925655fa8b27b": ["W tym tygodniu zostało ", ["left"]],
   "77917d49a24af99c": ["W tym miesiącu zostało ", ["left"]],
-  "75ee59aafc7d0e41": ["W tym miesiącu zostało ", ["left"], " z ", ["total"]],
-  "e406840168f3cb21": [
-    ["total"],
-    " miesięcznie · dodaj klucz administratora, aby zobaczyć, ile zostało"
+  "3d48d91ce38b4340": ["Zalogowano. Udostępnianie ", ["count"], " hostom…"],
+  "c3954dcb0e7665da": "Logowanie nie zostało ukończone. Nic nie udostępniono.",
+  "02e2f35ab64c343c": [
+    "Zalogowano na ",
+    ["signedIn"],
+    " z ",
+    ["count"],
+    " hostów. Nie udało się udostępnić dla ",
+    ["hosts"],
+    "."
   ],
-  "dc2dba10a4ff852d": ["Zostało ", ["percent"], "%"],
+  "d0e591f300bfefff": "Logowanie",
+  "b2ace528dbcf2705": ["Opcje logowania ", ["agent"]],
+  "efe494823426a7f9": "Zaloguj się ponownie",
+  "4f1c5a928c603dae": "Wyloguj wszędzie",
+  "1c9ab54bf4343944": ["Udostępnianie dla ", ["hosts"], "…"],
+  "46537f0d9f731ba8": "Nie udało się otworzyć strony logowania.",
+  "75feec46da046321": "The host prompt is no longer available.",
+  "8b7fa7359bc5eed1": "Rozpoczynanie logowania…",
+  "667cfc8bcb7590ba": "Otwórz stronę logowania",
+  "f31200e9bb4946c0": "Kod ze strony logowania",
+  "f179aa61b21e96c3": ["Wklej kod ze strony logowania ", ["agent"]],
+  "4f5fbf9554425d7a": "Sprawdzanie kodu…",
   "c16daa997ef15f38": "Merge",
   "7649181bd2173f19": "Automatycznie",
   "0fe743b7facf6b61": "Ask first",
@@ -10488,7 +10547,6 @@
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Nie udało się zapisać konta ", ["provider"], "."],
   "2b2a670d42a82cb0": "Wyłączone",
-  "2c5ad3233c3687d6": "Zalogowano",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -10627,11 +10685,8 @@
   "4a1e2623ff0716fb": [["state"], " · Inna wersja niż na pozostałych hostach"],
   "02d7f14b3412ad09": "Zainstaluj RoboCode na innym komputerze i dodaj go tutaj.",
   "969c6dfdfacd5f51": "Needs attention",
-  "ad5d7d2d843d64e5": ["Najnowsza ", ["version"]],
-  "9c452574c4a85471": "Pokaż hosty",
-  "8cf8b56be841cb41": "Pokaż wersję każdego hosta",
-  "34edf2fb9dcd60fa": "Ukryj hosty",
-  "d912fb8e84af5b34": "Ukryj wersję każdego hosta",
+  "23d618bd5afe508a": ["Udostępnianie dla ", ["host"], "…"],
+  "b6b422d68b4a5065": ["Udostępnianie ", ["count"], " hostom…"],
   "eb11d444e2854f6e": ["Usunąć ", ["host"], "?"],
   "a847424001103ce1": [
     "Twoje pozostałe hosty przestaną ufać ",
@@ -10683,11 +10738,24 @@
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
   "893f354963fac322": ["Zaloguj się na ", ["host"], " w sekcji „Hosty” poniżej."],
-  "b6f9d48a09a10af1": "Anuluj udostępnianie",
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "1a72bbbe42a2aaa1": "Wymaga zalogowania",
   "26ea1bc60a71e117": "Czeka na Ciebie",
+  "9a45504ab87cb982": "Nie udało się rozpocząć.",
+  "7c494a1d7db9bcc4": [["host"], " nie ma kopii nixfig do aktualizacji."],
+  "28dcf9c6a99a3b4d": ["Najpierw wybierz domyślny model na ", ["host"], "."],
+  "aaa27aa3d6b85da2": "Aktualizuj agentów",
+  "3a41258ba9490551": "✓ Wszyscy agenci są aktualni na każdym hoście",
+  "ae042374c5c34d0e": [
+    "Aktualizacja nie powiodła się na ",
+    ["hosts"],
+    ". Pozostałe hosty są aktualne."
+  ],
+  "4289d6fb5d4141f9": ["Wdrażanie na ", ["host"]],
+  "3565196b3916dc1d": ["Aktualizowanie… ", ["done"], " z ", ["total"], " hostów"],
+  "6aca2729eb112853": ["Spróbuj ponownie na ", ["host"]],
+  "b69be50cceeb72cd": "Zaktualizuj wszystkich agentów na każdym hoście",
   "27466aeeff56956a": ["Zaktualizować ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Instaluje ",
@@ -10748,70 +10816,13 @@
     ["agent"],
     " zostaną zatrzymane na wszystkich hostach. Historia zostanie zachowana."
   ],
-  "ffa62702bd034651": "Sprawdzanie logowania…",
-  "1a8af101c95059e7": "Nie udało się sprawdzić Twoich hostów.",
-  "60f7c964f71844af": "Ten agent nie ma logowania, które można uruchomić z tego telefonu.",
-  "058d0a123c0b1da8": "Ten agent ma osobne logowanie na każdym hoście. Zaloguj się na każdym hoście poniżej.",
-  "4e63c966644749b4": [
-    "Zaloguj się raz. RoboCode udostępni logowanie ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Twojemu hostowi",
-        "few": ["wszystkim ", ["count"], " hostom"],
-        "many": ["wszystkim ", ["count"], " hostom"],
-        "one": ["wszystkim ", ["count"], " hostom"],
-        "other": ["wszystkim ", ["count"], " hosta"]
-      }
-    ],
-    "."
-  ],
-  "6f4e10f9e4434fd3": ["Zalogowano na ", ["signedIn"], " z ", ["count"], " hostów."],
-  "aa571e342c7ca601": [
-    "Zalogowano na ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Twoim hoście",
-        "few": [["count"], " hostach"],
-        "many": [["count"], " hostach"],
-        "one": [["count"], " hoście"],
-        "other": [["count"], " hosta"]
-      }
-    ],
-    "."
-  ],
-  "d0e591f300bfefff": "Logowanie",
-  "e3149348ae6d1a75": "Cancel sign-in",
-  "173661b658bcef5b": ["Zaloguj się do ", ["agent"]],
-  "69a884e0636c4ba8": ["Zalogowano jako ", ["account"]],
-  "1e420480cb2f588f": ["Opcje konta ", ["agent"]],
-  "dee7577532a78229": "Zmień konto",
-  "4f1c5a928c603dae": "Wyloguj wszędzie",
-  "9aabce176577c41e": [
-    "Udostępnij ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "drugiemu hostowi",
-        "few": ["pozostałym ", ["remaining"], " hostom"],
-        "many": ["pozostałym ", ["remaining"], " hostom"],
-        "one": ["pozostałym ", ["remaining"], " hostom"],
-        "other": ["pozostałym ", ["remaining"], " hosta"]
-      }
-    ]
-  ],
   "7c5e20af4d15e183": "Wyłączono na wszystkich hostach.",
   "38ac8d91f283b883": "Brak instalacji na żadnym hoście.",
-  "15707317837bb6bb": "Host niesparowany z tym telefonem",
-  "69f087e74f1a57d1": [["state"], " · host not paired with this phone"],
-  "51678ee5d2eb88be": [["state"], " · Dostępna aktualizacja"],
+  "51362d7bf9b2c9b9": ["Hosty · ", ["version"]],
   "e0ba31a8b02bd1a8": "Włącz",
-  "84bdb37756fc85ee": "Zaktualizuj",
-  "764970e991605739": [["state"], " · ", ["version"]],
+  "6a03d8429dd0704f": ["Inne instalacje na ", ["host"]],
+  "26cc47f035b7d28e": "Użyj wersji floty",
+  "d1be3a5c9800aecb": [["state"], " · używa ", ["path"]],
   "e9e160f51c99f025": "Więcej kont",
   "c4656fded679d0ac": [
     "Użyj drugiego konta ",
@@ -10825,7 +10836,11 @@
   "b651df47085d6e9d": ["Wyłączyć ", ["agent"], "?"],
   "688280f8a1e75025": "Wyłącz",
   "649baa54e0408cb8": ["Włącz ", ["agent"]],
-  "f9ebe181dff803e4": "Stan logowania nieznany",
+  "9bb4e26ba2a170a7": "Udostępnianie…",
+  "0fad9e6f687a9ca4": "Nie udało się udostępnić",
+  "cf246d5297ffb6fd": "Nie odpowiada",
+  "5ba3e71e8de88383": ["Nie odpowiada · ostatnio widziany ", ["time"]],
+  "461bab384a2bde8e": ["Zalogowano · ", ["version"], ", inna niż we flocie"],
   "89607fc089432360": ["Wyczyścić pamięć podręczną ", ["environment"], "?"],
   "439396cf73bd66d6": "Usuwa to wątki offline, metadane serwera i zapisane w pamięci podręcznej gałęzie dla tego środowiska. Zachowane połączenie i dane uwierzytelniające pozostają nienaruszone.",
   "8c213eeb0e2cd68e": "Wyczyść pamięć podręczną",
@@ -11083,12 +11098,9 @@
   "89c5ab924f851b78": "Usuń checkout",
   "af1699bdaeb752c6": "Agenci działają na Twoich hostach. Połącz host, aby ich skonfigurować.",
   "71b40b0f90b9c9b5": "Otwórz hosty",
-  "8eacea665a81477b": "Nieskonfigurowany",
   "4ccf81be12905ab8": "Pokaż nieskonfigurowanych agentów",
   "ee222ed0d0912241": "Niektóre hosty nie są wyświetlane: ta sesja widzi ich agentów, ale nie może ich zmieniać.",
-  "46537f0d9f731ba8": "Nie udało się otworzyć strony logowania.",
   "caa7d94f4b91f896": "Nie udało się zaktualizować logowania dostawcy.",
-  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Wykrywanie metod logowania…",
   "5a7fc2a11f70ca93": "Checking this host's sign-in.",
   "0656957353430883": "This host does not offer device-code sign-in from the phone.",
@@ -11097,7 +11109,6 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "Brak obsługi logowania w aplikacji. Skorzystaj z dokumentacji dostawcy, aby dokończyć konfigurację.",
   "e127a4080352792f": "Połącz, aby wczytać modele",
-  "2da10feda785e931": "Nie zalogowano",
   "4a5edce8eacf5f5a": "Usuń niekompletne połączenie",
   "5f8eaa146e285169": "Wylogować się?",
   "8f1fce0f4909c836": [
@@ -11105,6 +11116,7 @@
     ["environment"],
     " zatrzymają się. Historia wątków jest zachowana."
   ],
+  "dee7577532a78229": "Zmień konto",
   "06d3ece653f15dc6": "Dokumentacja",
   "76a590ec14e574b9": "Nie udało się otworzyć dokumentacji dostawcy.",
   "d65c9ce2327b587d": ["Anuluj logowanie ", ["provider"]],
@@ -11114,7 +11126,6 @@
   "54696ff0d5fe1b8e": "Połącz",
   "ee2a86b9e8fc959c": ["Połącz z ", ["provider"]],
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
-  "667cfc8bcb7590ba": "Otwórz stronę logowania",
   "300a8d4657b21c0b": "Dokończ logowanie w oknie poniżej.",
   "2b172aae1f0dbe39": "Ten telefon nie może wyświetlić okna logowania. Dokończ je na hoście.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
@@ -11473,13 +11484,7 @@
   "de8c535b20542f32": "Zapomnij",
   "c067130b3f0daf9d": ["Zapomnij ", ["title"]],
   "a71ffae963a09dca": "Wybierz ustawienie",
-  "f87c779b0424f764": [["hosts"], " zachowały starsze logowanie"],
-  "9e2ef9c2c54127ea": [["hosts"], " zachowały starsze logowanie do ", ["agent"]],
-  "7f01076d0109641d": ["Nie udostępniono dla ", ["hosts"]],
-  "dd6015936729669e": [["agent"], " nie jest udostępniony dla ", ["hosts"]],
-  "2aa50aeb41a77de5": "Zastąp je tym, które udostępnił ten telefon.",
-  "44b35526644a4fe0": "Zastąp",
-  "cd95cea031e0937f": "Udostępnij ponownie",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Góra",
   "0406a08168fb1f93": "Środek",
   "a115c2a37255cde3": "Dół",
@@ -11578,6 +11583,8 @@
     },
     "% błędu)"
   ],
+  "e59d4dd6fc0453af": "Żaden host osiągalny z tego telefonu nie jest zalogowany, by udostępnić.",
+  "19c321b7b32dde96": "Logowania tego agenta nie można udostępnić. Zaloguj się na każdym hoście.",
   "1fb72ef67210fc7b": "Wprowadź nazwę dla tego konta.",
   "a51bc05af73b61af": [
     "Wprowadź folder konfiguracji ",
@@ -11836,11 +11843,7 @@
   "fcb54082db0cc3b1": "prywatność",
   "d6707b91ee1c9dbe": "warunki",
   "580025218a9dbc7d": "licencje open source",
-  "7eb1224f0e21c438": "Logowanie nie zostało ukończone",
-  "1753f4afcea60954": "Nic nie zostało udostępnione. Zaloguj się ponownie, aby udostępnić logowanie swoim hostom.",
-  "3c030f8616bb13ba": "Nie udało się udostępnić logowania",
   "bd2264b53acbf028": "Logowanie zakończyło się tylko na jednym hoście. Spróbuj udostępnić je ponownie.",
-  "5c0bb05e28929f67": "Logowanie nie zostało zakończone.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Nie udało się zapisać ustawień",
   "ccebb91c05069165": "Nie udało się zaimportować udostępnionej treści.",
@@ -13379,123 +13382,32 @@
     },
     ". Otwórz ChatGPT na połączonym koncie."
   ],
-  "17afe87699dcf3c0": "Zmień rozliczenia",
-  "b00acc791a8e0a29": "Powyżej tempa",
-  "552e139c0166cffe": "W tempie",
+  "d5a1e9cb52add527": ["Zostało ", ["percent"]],
+  "b2e726ef35875612": ["Zostało ", ["amount"]],
   "e9a32d3bc6c4b17d": "Poniżej tempa",
-  "b6ce3d3b43671157": "Konto",
-  "ab1e5c251a7e98be": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", pozostało ",
-    ["remaining"],
-    "%"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", pozostało ",
-    ["remaining"],
-    "%, pozostało ",
-    ["timeLeft"],
-    "% okna"
-  ],
-  "94cdb67e3a37baf6": "Pokaż szczegóły konta",
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", pozostało ",
-    ["remaining"],
-    "%, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "few": ["zgromadzono ", ["credits"], " kredyty resetu"],
-        "many": ["zgromadzono ", ["credits"], " kredytów resetu"],
-        "one": ["zgromadzono ", ["credits"], " kredyt resetu"],
-        "other": ["zgromadzono ", ["credits"], " kredytów resetu"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", pozostało ",
-    ["remaining"],
-    "%, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", pozostało ",
-    ["remaining"],
-    "%, ",
-    [
-      "credits",
-      "plural",
-      {
-        "few": ["zgromadzono ", ["credits"], " kredyty resetu"],
-        "many": ["zgromadzono ", ["credits"], " kredytów resetu"],
-        "one": ["zgromadzono ", ["credits"], " kredyt resetu"],
-        "other": ["zgromadzono ", ["credits"], " kredytów resetu"]
-      }
-    ]
-  ],
+  "b00acc791a8e0a29": "Powyżej tempa",
+  "e5e8ba5c8b18773d": ["Odnowienie za ", ["duration"]],
+  "f1926fcec49999ba": "Doładowane kredyty",
+  "6f5928281016fb22": ["Zostało ", ["credits"], " kredytów"],
+  "c3d8d2c3bec5635f": "Skonfiguruj",
+  "d28a2cd326c7f367": "Limit planu",
+  "9cc5b1693651040e": "Niedostępne",
+  "e17139f15519da7a": "Różni się między hostami",
+  "39d20f13f1a97afb": "Zaloguj się, by zobaczyć użycie",
   "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
   "51aa0219340d940c": "Żaden dostawca w wybranych środowiskach nie zgłasza limitów subskrypcji.",
-  "ad3c31fced43f7ba": [
-    ["host"],
-    " is not signed in. Included allowance and an API key are separate from this account."
-  ],
+  "d0dc9743595c7b5d": "5 godzin",
+  "b3f11f03195b5d6b": "Tygodniowo",
+  "9cdef6d684681d39": "Miesięcznie",
+  "e55b6868eba798d4": "Sesja",
+  "6685aaf0bd3877df": [["amount"], " miesięcznie w cenie"],
+  "32f807b94ed02c14": [["host"], " · Kredyt API · ", ["state"]],
+  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Konto",
   "d0fa717d49d42313": "Ukryj adres e-mail konta",
   "9028c87074e02483": "Odkryj adres e-mail konta",
   "fb2fe827fc0ce688": "Zalogowano",
   "689e6589f69aad05": "Źródło",
-  "15e5138588b1ae1d": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "pozostało"
-  ],
-  "3ff81a3f874ebb4b": "left",
-  "6672ca5d2b59f467": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " remaining"
-  ],
-  "ef6f24ec951d5f6b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " nie udało się odświeżyć limitów. Wyświetlam ostatnie znane wartości."
-  ],
   "726ece0c7139ce8a": "To konto nie zgłasza już limitów w wybranych środowiskach.",
   "3ef5c308620f2dd2": [
     {
@@ -13545,6 +13457,13 @@
   "79846f578813afa9": "Ukryj etykietę konta",
   "405bf172f0f71621": "Odkryj etykietę konta",
   "5994784ab1680709": "Korzystanie…",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
+  ],
   "fd121a8a212b5242": "To połączenie nie może zarządzać kontami dostawców.",
   "b8e877bba55ea3a9": "Koszt",
   "dab15818ceaf3daa": "Tokeny",
@@ -14083,6 +14002,7 @@
     ". Jest skopiowany. Serwer dokończy logowanie, nawet jeśli wyjdziesz z aplikacji."
   ],
   "b7dba7405298738a": "Nie udało się rozpocząć logowania",
+  "7eb1224f0e21c438": "Logowanie nie zostało ukończone",
   "cfd279766f78330b": [
     "Zalogowano. Żądania do ",
     ["host"],

@@ -3001,6 +3001,62 @@
     ["needs"],
     " ou plus récent."
   ],
+  "9b7e0a9c62e3d01e": [
+    "Non connecté. Connecte-toi une fois et RoboCode le partage avec ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "ton hôte",
+        "other": ["les ", ["count"], " hôtes"]
+      }
+    ],
+    "."
+  ],
+  "a231b70620d97e3f": [
+    "✓ Connecté sur ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "ton hôte",
+        "other": ["les ", ["count"], " hôtes"]
+      }
+    ],
+    "."
+  ],
+  "2fa8d4ef083ed77a": [
+    "Connecté sur ",
+    ["signedIn"],
+    " hôtes sur ",
+    ["count"],
+    ". Il manque ",
+    ["host"],
+    "."
+  ],
+  "992bc8675edee06d": [
+    "Connecté sur ",
+    ["signedIn"],
+    " hôtes sur ",
+    ["count"],
+    ". Il manque ",
+    ["hosts"],
+    "."
+  ],
+  "88c14623b91d0686": ["Partager avec ", ["host"]],
+  "8f9ac9bc84d6be6f": ["Partager avec ", ["count"], " hôtes"],
+  "52fa7d91e9d2e569": "Mises à jour des agents disponibles",
+  "51366965cf4e1cab": "Les hôtes ne correspondent pas",
+  "d14ef8881680cd86": [
+    ["host"],
+    " utilise ",
+    ["agent"],
+    " ",
+    ["version"],
+    ". La flotte utilise ",
+    ["fleetVersion"],
+    "."
+  ],
   "94bf1f38fc8b649e": [["host"], " n’a pas confirmé le message dans les 60 secondes."],
   "43f8b64a91308514": "URL Git",
   "6e7f53f8debf9323": "URL",
@@ -12911,7 +12967,7 @@
   "ec4be2140cc4c76d": "Sign-in did not finish. Try again.",
   "144d072a63c10fa1": [["provider"], " on ", ["host"]],
   "50528e41401a698f": "Méthode de connexion",
-  "efe494823426a7f9": "Sign in again",
+  "efe494823426a7f9": "Se reconnecter",
   "44f1c008744de51a": "Pays through",
   "bfeb10aa59dd7dea": "From Sharing & access there",
   "d7417ba9f3a49bf5": "Depuis Partage et accès sur cette machine, ou t3 pair",

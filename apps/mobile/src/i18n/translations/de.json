@@ -3020,6 +3020,62 @@
     " zu alt und kann nicht ausgeführt werden"
   ],
   "97a245c73b43208f": ["Installiert: ", ["installed"], ". Benötigt ", ["needs"], " oder neuer."],
+  "9b7e0a9c62e3d01e": [
+    "Nicht angemeldet. Melde dich einmal an, und RoboCode teilt es mit ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "deinem Host",
+        "other": ["allen ", ["count"], " Hosts"]
+      }
+    ],
+    "."
+  ],
+  "a231b70620d97e3f": [
+    "✓ Angemeldet auf ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "deinem Host",
+        "other": ["allen ", ["count"], " Hosts"]
+      }
+    ],
+    "."
+  ],
+  "2fa8d4ef083ed77a": [
+    "Angemeldet auf ",
+    ["signedIn"],
+    " von ",
+    ["count"],
+    " Hosts. ",
+    ["host"],
+    " fehlt."
+  ],
+  "992bc8675edee06d": [
+    "Angemeldet auf ",
+    ["signedIn"],
+    " von ",
+    ["count"],
+    " Hosts. ",
+    ["hosts"],
+    " fehlen."
+  ],
+  "88c14623b91d0686": ["Mit ", ["host"], " teilen"],
+  "8f9ac9bc84d6be6f": ["Mit ", ["count"], " Hosts teilen"],
+  "52fa7d91e9d2e569": "Agent-Updates verfügbar",
+  "51366965cf4e1cab": "Hosts stimmen nicht überein",
+  "d14ef8881680cd86": [
+    ["host"],
+    " nutzt ",
+    ["agent"],
+    " ",
+    ["version"],
+    ". Die Flotte nutzt ",
+    ["fleetVersion"],
+    "."
+  ],
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
@@ -6207,6 +6263,8 @@
     ["label"],
     " nicht."
   ],
+  "af1931d38b5e97ea": "API-Guthaben",
+  "ab7ad55daf47d9c0": [["plan"], "-Abo"],
   "691c08f08800a319": "Anbieter nicht erlaubt",
   "7f6dda27bd0ba283": [["message"], " Wähle ein anderes Modell."],
   "06e3ce911dc8cc02": "Modell für dieses Projekt ausgeschaltet",
@@ -9484,8 +9542,8 @@
   "96e7eff0afd7ffac": "Aktuellen Diff aktualisieren",
   "dc729a93802e996c": "Diese Verbindung kann keine lokalen Diffs lesen.",
   "10f7496b4760e1b9": "Abrechnung",
-  "ebe019dad65df4ec": "Nutzt dies auf jedem Host",
-  "70a590f0b623d5df": "API-Guthaben einrichten",
+  "9bec3129c59f1574": "Einrichten",
+  "6f85b1476095c970": "Standard für neue Chats",
   "202d5bce26ab2e05": ["Schlüssel mit ", ["hosts"], " teilen"],
   "c8a3cb72e9d5ff58": "Schlüssel mit allen Hosts teilen",
   "57f1e60b6fd7696f": "API-Schlüssel ändern",
@@ -9500,39 +9558,40 @@
   "b7eaadb76140e2c0": "Der Admin-Schlüssel ist optional. Damit zeigt RoboCode, wie viel Guthaben übrig ist.",
   "7d1139d7e5d45f87": [["console"], " öffnen"],
   "d46a94fbd1a5c395": "Speichern und teilen",
-  "695072b28faa4bb9": "Jeder Host nutzt API-Guthaben.",
-  "204d9c87551e6dbc": [
-    "Jeder Host nutzt API-Guthaben. Tippe auf ",
-    ["plan"],
-    "-Tarifkontingent, um zu wechseln."
-  ],
-  "24ee19ea0999c78b": [
-    "Jeder Host nutzt dein ",
-    ["plan"],
-    "-Tarifkontingent. Tippe auf API-Guthaben, um zu wechseln."
-  ],
-  "442638e0212f9adb": ["Jeder Host nutzt ", ["route"], "."],
-  "d40b17f71cbc07e7": "Im Tarif enthaltenes API-Guthaben",
-  "af1931d38b5e97ea": "API-Guthaben",
-  "366e1847c09ea607": [["plan"], "-Tarifkontingent"],
-  "37732f15cac1b6c6": [["total"], " pro Monat. Noch nicht eingerichtet."],
-  "d9381d22147f78fa": "Noch nicht eingerichtet.",
-  "9cc5b1693651040e": "Nicht verfügbar",
-  "75f3dd4242d53a6c": ["Schlüssel nur auf ", ["hosts"], ". Teile ihn, um zu wechseln."],
-  "5dc6d00438082e98": [
-    "Schlüssel auf ",
-    ["ready"],
-    " von ",
-    ["hosts"],
-    " Hosts. Teile ihn, um zu wechseln."
-  ],
+  "8eacea665a81477b": "Nicht eingerichtet",
+  "74370437f7e68aaa": [["total"], " pro Monat inklusive"],
+  "2da10feda785e931": "Nicht angemeldet",
+  "2c5ad3233c3687d6": "Angemeldet",
+  "8f119caa34266aab": ["Angemeldet auf allen ", ["count"], " Hosts"],
+  "ac1a87aed0f5d296": ["Angemeldet auf ", ["ready"], " von ", ["count"], " Hosts"],
+  "dec8410dcb9e42f9": ["Eingerichtet auf ", ["ready"], " von ", ["count"], " Hosts"],
+  "58b2135f6a69c2d3": [["agent"], " nutzt eine Zahlungsart pro Chat"],
+  "06ccbd71b0b70931": ["Noch ", ["left"]],
+  "97a925655fa8b27b": ["Noch ", ["left"], " diese Woche"],
   "77917d49a24af99c": ["Diesen Monat noch ", ["left"]],
-  "75ee59aafc7d0e41": ["Diesen Monat noch ", ["left"], " von ", ["total"]],
-  "e406840168f3cb21": [
-    ["total"],
-    " pro Monat · füge einen Admin-Schlüssel hinzu, um den Rest zu sehen"
+  "3d48d91ce38b4340": ["Angemeldet. Wird mit ", ["count"], " Hosts geteilt…"],
+  "c3954dcb0e7665da": "Die Anmeldung wurde nicht abgeschlossen. Nichts wurde geteilt.",
+  "02e2f35ab64c343c": [
+    "Angemeldet auf ",
+    ["signedIn"],
+    " von ",
+    ["count"],
+    " Hosts. Teilen mit ",
+    ["hosts"],
+    " fehlgeschlagen."
   ],
-  "dc2dba10a4ff852d": ["Noch ", ["percent"], " %"],
+  "d0e591f300bfefff": "Anmeldung",
+  "b2ace528dbcf2705": ["Anmeldeoptionen für ", ["agent"]],
+  "efe494823426a7f9": "Erneut anmelden",
+  "4f1c5a928c603dae": "Überall abmelden",
+  "1c9ab54bf4343944": ["Wird mit ", ["hosts"], " geteilt…"],
+  "46537f0d9f731ba8": "Die Anmeldeseite konnte nicht geöffnet werden.",
+  "75feec46da046321": "The host prompt is no longer available.",
+  "8b7fa7359bc5eed1": "Anmeldung wird gestartet…",
+  "667cfc8bcb7590ba": "Anmeldeseite öffnen",
+  "f31200e9bb4946c0": "Code von der Anmeldeseite",
+  "f179aa61b21e96c3": ["Füge den Code von der ", ["agent"], "-Anmeldeseite ein"],
+  "4f5fbf9554425d7a": "Code wird geprüft…",
   "c16daa997ef15f38": "Merge",
   "7649181bd2173f19": "Automatisch",
   "0fe743b7facf6b61": "Ask first",
@@ -9546,7 +9605,6 @@
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Das ", ["provider"], "-Konto konnte nicht gespeichert werden."],
   "2b2a670d42a82cb0": "Ausgeschaltet",
-  "2c5ad3233c3687d6": "Angemeldet",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -9685,11 +9743,8 @@
   "4a1e2623ff0716fb": [["state"], " · Andere Version als die übrigen Hosts"],
   "02d7f14b3412ad09": "Installiere RoboCode auf einem anderen Rechner und füge ihn hier hinzu.",
   "969c6dfdfacd5f51": "Needs attention",
-  "ad5d7d2d843d64e5": ["Neueste Version ", ["version"]],
-  "9c452574c4a85471": "Hosts anzeigen",
-  "8cf8b56be841cb41": "Version jedes Hosts anzeigen",
-  "34edf2fb9dcd60fa": "Hosts ausblenden",
-  "d912fb8e84af5b34": "Version jedes Hosts ausblenden",
+  "23d618bd5afe508a": ["Wird mit ", ["host"], " geteilt…"],
+  "b6b422d68b4a5065": ["Wird mit ", ["count"], " Hosts geteilt…"],
   "eb11d444e2854f6e": [["host"], " entfernen?"],
   "a847424001103ce1": [
     "Deine anderen Hosts vertrauen ",
@@ -9739,11 +9794,24 @@
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
   "893f354963fac322": ["Melde dich unten unter „Hosts“ auf ", ["host"], " an."],
-  "b6f9d48a09a10af1": "Teilen abbrechen",
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "1a72bbbe42a2aaa1": "Anmeldung erforderlich",
   "26ea1bc60a71e117": "Wartet auf dich",
+  "9a45504ab87cb982": "Konnte nicht starten.",
+  "7c494a1d7db9bcc4": [["host"], " hat keinen nixfig-Checkout zum Aktualisieren."],
+  "28dcf9c6a99a3b4d": ["Wähle zuerst ein Standardmodell auf ", ["host"], "."],
+  "aaa27aa3d6b85da2": "Agenten aktualisieren",
+  "3a41258ba9490551": "✓ Alle Agenten sind auf jedem Host aktuell",
+  "ae042374c5c34d0e": [
+    "Update auf ",
+    ["hosts"],
+    " fehlgeschlagen. Die anderen Hosts sind aktuell."
+  ],
+  "4289d6fb5d4141f9": ["Wird auf ", ["host"], " ausgerollt"],
+  "3565196b3916dc1d": ["Wird aktualisiert… ", ["done"], " von ", ["total"], " Hosts"],
+  "6aca2729eb112853": ["Auf ", ["host"], " erneut versuchen"],
+  "b69be50cceeb72cd": "Alle Agenten auf jedem Host aktualisieren",
   "27466aeeff56956a": [["environment"], " aktualisieren?"],
   "c3e3275eb18a9258": [
     ["product"],
@@ -9807,63 +9875,13 @@
     ["agent"],
     "-Threads werden auf allen Hosts gestoppt. Der Verlauf bleibt erhalten."
   ],
-  "ffa62702bd034651": "Anmeldung wird geprüft…",
-  "1a8af101c95059e7": "Deine Hosts konnten nicht geprüft werden.",
-  "60f7c964f71844af": "Dieser Agent hat keine Anmeldung, die auf diesem Telefon laufen kann.",
-  "058d0a123c0b1da8": "Dieser Agent hat auf jedem Host eine eigene Anmeldung. Melde dich unten auf jedem Host an.",
-  "4e63c966644749b4": [
-    "Melde dich einmal an. RoboCode teilt die Anmeldung mit ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "deinem Host",
-        "other": ["allen ", ["count"], " Hosts"]
-      }
-    ],
-    "."
-  ],
-  "6f4e10f9e4434fd3": ["Auf ", ["signedIn"], " von ", ["count"], " Hosts angemeldet."],
-  "aa571e342c7ca601": [
-    "Angemeldet auf ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "deinem Host",
-        "one": [["count"], " Host"],
-        "other": [["count"], " Hosts"]
-      }
-    ],
-    "."
-  ],
-  "d0e591f300bfefff": "Anmeldung",
-  "e3149348ae6d1a75": "Cancel sign-in",
-  "173661b658bcef5b": ["Bei ", ["agent"], " anmelden"],
-  "69a884e0636c4ba8": ["Angemeldet als ", ["account"]],
-  "1e420480cb2f588f": ["Optionen für das ", ["agent"], "-Konto"],
-  "dee7577532a78229": "Konto wechseln",
-  "4f1c5a928c603dae": "Überall abmelden",
-  "9aabce176577c41e": [
-    "Mit ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "dem anderen Host",
-        "other": ["den anderen ", ["remaining"], " Hosts"]
-      }
-    ],
-    " teilen"
-  ],
   "7c5e20af4d15e183": "Auf allen Hosts deaktiviert.",
   "38ac8d91f283b883": "Auf keinem Host installiert.",
-  "15707317837bb6bb": "Host nicht mit diesem Telefon gekoppelt",
-  "69f087e74f1a57d1": [["state"], " · host not paired with this phone"],
-  "51678ee5d2eb88be": [["state"], " · Update verfügbar"],
+  "51362d7bf9b2c9b9": ["Hosts · ", ["version"]],
   "e0ba31a8b02bd1a8": "Aktivieren",
-  "84bdb37756fc85ee": "Aktualisieren",
-  "764970e991605739": [["state"], " · ", ["version"]],
+  "6a03d8429dd0704f": ["Andere Installationen auf ", ["host"]],
+  "26cc47f035b7d28e": "Version der Flotte verwenden",
+  "d1be3a5c9800aecb": [["state"], " · nutzt ", ["path"]],
   "e9e160f51c99f025": "Weitere Konten",
   "c4656fded679d0ac": [
     "Nutze ein zweites ",
@@ -9877,7 +9895,11 @@
   "b651df47085d6e9d": [["agent"], " deaktivieren?"],
   "688280f8a1e75025": "Deaktivieren",
   "649baa54e0408cb8": [["agent"], " aktivieren"],
-  "f9ebe181dff803e4": "Anmeldung unbekannt",
+  "9bb4e26ba2a170a7": "Wird geteilt…",
+  "0fad9e6f687a9ca4": "Teilen fehlgeschlagen",
+  "cf246d5297ffb6fd": "Antwortet nicht",
+  "5ba3e71e8de88383": ["Antwortet nicht · zuletzt gesehen ", ["time"]],
+  "461bab384a2bde8e": ["Angemeldet · ", ["version"], ", weicht von der Flotte ab"],
   "89607fc089432360": ["Cache für ", ["environment"], " leeren?"],
   "439396cf73bd66d6": "Dadurch werden Offline-Threads, Server-Metadaten und zwischengespeicherte Branches dieser Umgebung entfernt. Die gespeicherte Verbindung und die Anmeldedaten bleiben erhalten.",
   "8c213eeb0e2cd68e": "Cache leeren",
@@ -10131,12 +10153,9 @@
   "89c5ab924f851b78": "Checkout entfernen",
   "af1699bdaeb752c6": "Agenten laufen auf deinen Hosts. Verbinde einen Host, um sie einzurichten.",
   "71b40b0f90b9c9b5": "Hosts öffnen",
-  "8eacea665a81477b": "Nicht eingerichtet",
   "4ccf81be12905ab8": "Nicht eingerichtete Agenten anzeigen",
   "ee222ed0d0912241": "Einige Hosts sind nicht aufgeführt: Diese Sitzung kann ihre Agenten sehen, aber nicht ändern.",
-  "46537f0d9f731ba8": "Die Anmeldeseite konnte nicht geöffnet werden.",
   "caa7d94f4b91f896": "Anbieter-Anmeldung konnte nicht aktualisiert werden.",
-  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Anmeldemethoden werden ermittelt…",
   "5a7fc2a11f70ca93": "Checking this host's sign-in.",
   "0656957353430883": "This host does not offer device-code sign-in from the phone.",
@@ -10145,7 +10164,6 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "Keine In-App-Anmeldung angeboten. Folge der Dokumentation des Anbieters, um die Einrichtung abzuschließen.",
   "e127a4080352792f": "Verbinden, um Modelle zu laden",
-  "2da10feda785e931": "Nicht angemeldet",
   "4a5edce8eacf5f5a": "Unvollständige Verbindung entfernen",
   "5f8eaa146e285169": "Abmelden?",
   "8f1fce0f4909c836": [
@@ -10153,6 +10171,7 @@
     ["environment"],
     " werden beendet. Der Thread-Verlauf bleibt erhalten."
   ],
+  "dee7577532a78229": "Konto wechseln",
   "06d3ece653f15dc6": "Doku",
   "76a590ec14e574b9": "Die Anbieter-Dokumentation konnte nicht geöffnet werden.",
   "d65c9ce2327b587d": ["Anmeldung bei ", ["provider"], " abbrechen"],
@@ -10162,7 +10181,6 @@
   "54696ff0d5fe1b8e": "Verbinden",
   "ee2a86b9e8fc959c": ["Mit ", ["provider"], " verbinden"],
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
-  "667cfc8bcb7590ba": "Anmeldeseite öffnen",
   "300a8d4657b21c0b": "Schließe die Anmeldung in der Abfrage unten ab.",
   "2b172aae1f0dbe39": "Dieses Telefon kann die Anmeldeabfrage nicht anzeigen. Schließe sie auf dem Host ab.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
@@ -10518,13 +10536,7 @@
   "de8c535b20542f32": "Vergessen",
   "c067130b3f0daf9d": [["title"], " vergessen"],
   "a71ffae963a09dca": "Einstellung auswählen",
-  "f87c779b0424f764": [["hosts"], " haben eine ältere Anmeldung behalten"],
-  "9e2ef9c2c54127ea": [["hosts"], " haben eine ältere Anmeldung für ", ["agent"], " behalten"],
-  "7f01076d0109641d": ["Nicht geteilt mit ", ["hosts"]],
-  "dd6015936729669e": [["agent"], " ist nicht mit ", ["hosts"], " geteilt"],
-  "2aa50aeb41a77de5": "Ersetze sie durch die, die dieses Telefon geteilt hat.",
-  "44b35526644a4fe0": "Ersetzen",
-  "cd95cea031e0937f": "Erneut teilen",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Oben",
   "0406a08168fb1f93": "Mitte",
   "a115c2a37255cde3": "Unten",
@@ -10624,6 +10636,8 @@
     },
     " % Fehler)"
   ],
+  "e59d4dd6fc0453af": "Kein Host, den dieses Telefon erreicht, ist angemeldet, um von dort zu teilen.",
+  "19c321b7b32dde96": "Die Anmeldung dieses Agenten kann nicht geteilt werden. Melde dich auf jedem Host an.",
   "1fb72ef67210fc7b": "Gib einen Namen für dieses Konto ein.",
   "a51bc05af73b61af": [
     "Gib den ",
@@ -10872,11 +10886,7 @@
   "fcb54082db0cc3b1": "datenschutz",
   "d6707b91ee1c9dbe": "nutzungsbedingungen",
   "580025218a9dbc7d": "open-source-lizenzen",
-  "7eb1224f0e21c438": "Die Anmeldung wurde nicht abgeschlossen",
-  "1753f4afcea60954": "Es wurde nichts geteilt. Melde dich erneut an, um die Anmeldung mit deinen Hosts zu teilen.",
-  "3c030f8616bb13ba": "Die Anmeldung konnte nicht geteilt werden",
   "bd2264b53acbf028": "Die Anmeldung wurde nur auf einem Host abgeschlossen. Versuche erneut, sie zu teilen.",
-  "5c0bb05e28929f67": "Die Anmeldung wurde nicht abgeschlossen.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Einstellungen konnten nicht gespeichert werden",
   "ccebb91c05069165": "Geteilte Inhalte konnten nicht importiert werden.",
@@ -12391,111 +12401,32 @@
     },
     ". Öffne ChatGPT mit dem verbundenen Konto."
   ],
-  "17afe87699dcf3c0": "Abrechnung ändern",
-  "b00acc791a8e0a29": "Über dem Tempo",
-  "552e139c0166cffe": "Im Tempo",
+  "d5a1e9cb52add527": ["Noch ", ["percent"]],
+  "b2e726ef35875612": ["Noch ", ["amount"]],
   "e9a32d3bc6c4b17d": "Unter dem Tempo",
-  "b6ce3d3b43671157": "Konto",
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % übrig"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["timeLeft"],
-    " % des Zeitfensters übrig"
-  ],
-  "94cdb67e3a37baf6": "Kontodetails anzeigen",
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " Reset-Guthaben angespart"],
-        "other": [["credits"], " Reset-Guthaben angespart"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " Reset-Guthaben angespart"],
-        "other": [["credits"], " Reset-Guthaben angespart"]
-      }
-    ]
-  ],
+  "b00acc791a8e0a29": "Über dem Tempo",
+  "e5e8ba5c8b18773d": ["Zurückgesetzt in ", ["duration"]],
+  "f1926fcec49999ba": "Aufladeguthaben",
+  "6f5928281016fb22": ["Noch ", ["credits"], " Credits"],
+  "c3d8d2c3bec5635f": "Einrichten",
+  "d28a2cd326c7f367": "Abo-Kontingent",
+  "9cc5b1693651040e": "Nicht verfügbar",
+  "e17139f15519da7a": "Unterscheidet sich je Host",
+  "39d20f13f1a97afb": "Melde dich an, um die Nutzung zu sehen",
   "748868c96e771b99": "Wähle eine Umgebung, um Limits zu sehen.",
   "51aa0219340d940c": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
-  "ad3c31fced43f7ba": [
-    ["host"],
-    " is not signed in. Included allowance and an API key are separate from this account."
-  ],
+  "d0dc9743595c7b5d": "5 Stunden",
+  "b3f11f03195b5d6b": "Wöchentlich",
+  "9cdef6d684681d39": "Monatlich",
+  "e55b6868eba798d4": "Sitzung",
+  "6685aaf0bd3877df": [["amount"], " pro Monat inklusive"],
+  "32f807b94ed02c14": [["host"], " · API-Guthaben · ", ["state"]],
+  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Konto",
   "d0fa717d49d42313": "Konto-E-Mail ausblenden",
   "9028c87074e02483": "Konto-E-Mail anzeigen",
   "fb2fe827fc0ce688": "Angemeldet",
   "689e6589f69aad05": "Quelle",
-  "15e5138588b1ae1d": [
-    "noch",
-    " ",
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " %"
-      ]
-    }
-  ],
-  "3ff81a3f874ebb4b": "left",
-  "6672ca5d2b59f467": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " remaining"
-  ],
-  "ef6f24ec951d5f6b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."
-  ],
   "726ece0c7139ce8a": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
   "3ef5c308620f2dd2": [
     {
@@ -12545,6 +12476,13 @@
   "79846f578813afa9": "Kontobezeichnung ausblenden",
   "405bf172f0f71621": "Kontobezeichnung anzeigen",
   "5994784ab1680709": "Wird verwendet…",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
+  ],
   "fd121a8a212b5242": "Diese Verbindung kann keine Anbieterkonten verwalten.",
   "b8e877bba55ea3a9": "Kosten",
   "dab15818ceaf3daa": "Tokens",
@@ -13087,6 +13025,7 @@
     ". Er wurde kopiert. Der Server schließt die Anmeldung ab, auch wenn du die App verlässt."
   ],
   "b7dba7405298738a": "Die Anmeldung konnte nicht gestartet werden",
+  "7eb1224f0e21c438": "Die Anmeldung wurde nicht abgeschlossen",
   "cfd279766f78330b": [
     "Angemeldet. ",
     ["host"],

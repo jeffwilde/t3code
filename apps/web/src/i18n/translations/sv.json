@@ -2983,6 +2983,62 @@
     ]
   ],
   "97a245c73b43208f": ["Installerad: ", ["installed"], ". Kräver ", ["needs"], " eller senare."],
+  "9b7e0a9c62e3d01e": [
+    "Inte inloggad. Logga in en gång så delar RoboCode det med ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "din värd",
+        "other": ["alla ", ["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
+  "a231b70620d97e3f": [
+    "✓ Inloggad på ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "din värd",
+        "other": ["alla ", ["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
+  "2fa8d4ef083ed77a": [
+    "Inloggad på ",
+    ["signedIn"],
+    " av ",
+    ["count"],
+    " värdar. ",
+    ["host"],
+    " saknas."
+  ],
+  "992bc8675edee06d": [
+    "Inloggad på ",
+    ["signedIn"],
+    " av ",
+    ["count"],
+    " värdar. ",
+    ["hosts"],
+    " saknas."
+  ],
+  "88c14623b91d0686": ["Dela till ", ["host"]],
+  "8f9ac9bc84d6be6f": ["Dela till ", ["count"], " värdar"],
+  "52fa7d91e9d2e569": "Agentuppdateringar finns",
+  "51366965cf4e1cab": "Värdarna stämmer inte överens",
+  "d14ef8881680cd86": [
+    ["host"],
+    " kör ",
+    ["agent"],
+    " ",
+    ["version"],
+    ". Flottan kör ",
+    ["fleetVersion"],
+    "."
+  ],
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
@@ -12787,7 +12843,7 @@
   "ec4be2140cc4c76d": "Sign-in did not finish. Try again.",
   "144d072a63c10fa1": [["provider"], " on ", ["host"]],
   "50528e41401a698f": "Inloggningsmetod",
-  "efe494823426a7f9": "Sign in again",
+  "efe494823426a7f9": "Logga in igen",
   "44f1c008744de51a": "Pays through",
   "bfeb10aa59dd7dea": "From Sharing & access there",
   "d7417ba9f3a49bf5": "Från Delning och åtkomst där, eller t3 pair",

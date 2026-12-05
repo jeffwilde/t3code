@@ -2924,6 +2924,62 @@
     ]
   ],
   "97a245c73b43208f": ["Installed ", ["installed"], ". Needs ", ["needs"], " or newer."],
+  "9b7e0a9c62e3d01e": [
+    "Not signed in. Sign in once and RoboCode shares it to ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "your host",
+        "other": ["all ", ["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
+  "a231b70620d97e3f": [
+    "✓ Signed in on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "your host",
+        "other": ["all ", ["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
+  "2fa8d4ef083ed77a": [
+    "Signed in on ",
+    ["signedIn"],
+    " of ",
+    ["count"],
+    " hosts. ",
+    ["host"],
+    " is missing."
+  ],
+  "992bc8675edee06d": [
+    "Signed in on ",
+    ["signedIn"],
+    " of ",
+    ["count"],
+    " hosts. ",
+    ["hosts"],
+    " are missing."
+  ],
+  "88c14623b91d0686": ["Share to ", ["host"]],
+  "8f9ac9bc84d6be6f": ["Share to ", ["count"], " hosts"],
+  "52fa7d91e9d2e569": "Agent updates available",
+  "51366965cf4e1cab": "Hosts don't match",
+  "d14ef8881680cd86": [
+    ["host"],
+    " runs ",
+    ["agent"],
+    " ",
+    ["version"],
+    ". The fleet runs ",
+    ["fleetVersion"],
+    "."
+  ],
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",

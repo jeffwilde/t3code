@@ -2983,6 +2983,62 @@
     ]
   ],
   "97a245c73b43208f": ["Installerad: ", ["installed"], ". Kräver ", ["needs"], " eller senare."],
+  "9b7e0a9c62e3d01e": [
+    "Inte inloggad. Logga in en gång så delar RoboCode det med ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "din värd",
+        "other": ["alla ", ["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
+  "a231b70620d97e3f": [
+    "✓ Inloggad på ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "din värd",
+        "other": ["alla ", ["count"], " värdar"]
+      }
+    ],
+    "."
+  ],
+  "2fa8d4ef083ed77a": [
+    "Inloggad på ",
+    ["signedIn"],
+    " av ",
+    ["count"],
+    " värdar. ",
+    ["host"],
+    " saknas."
+  ],
+  "992bc8675edee06d": [
+    "Inloggad på ",
+    ["signedIn"],
+    " av ",
+    ["count"],
+    " värdar. ",
+    ["hosts"],
+    " saknas."
+  ],
+  "88c14623b91d0686": ["Dela till ", ["host"]],
+  "8f9ac9bc84d6be6f": ["Dela till ", ["count"], " värdar"],
+  "52fa7d91e9d2e569": "Agentuppdateringar finns",
+  "51366965cf4e1cab": "Värdarna stämmer inte överens",
+  "d14ef8881680cd86": [
+    ["host"],
+    " kör ",
+    ["agent"],
+    " ",
+    ["version"],
+    ". Flottan kör ",
+    ["fleetVersion"],
+    "."
+  ],
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
@@ -6095,6 +6151,8 @@
     ["label"],
     "."
   ],
+  "af1931d38b5e97ea": "API-kredit",
+  "ab7ad55daf47d9c0": [["plan"], "-abonnemang"],
   "691c08f08800a319": "Leverantören är inte tillåten",
   "7f6dda27bd0ba283": [["message"], " Välj en annan modell."],
   "06e3ce911dc8cc02": "Modellen är avstängd för det här projektet",
@@ -9377,8 +9435,8 @@
   "96e7eff0afd7ffac": "Uppdatera aktuell diff",
   "dc729a93802e996c": "Den här anslutningen kan inte läsa lokala diffar.",
   "10f7496b4760e1b9": "Fakturering",
-  "ebe019dad65df4ec": "Använder detta på varje värd",
-  "70a590f0b623d5df": "Konfigurera API-kredit",
+  "9bec3129c59f1574": "Konfigurera",
+  "6f85b1476095c970": "Standard för nya chattar",
   "202d5bce26ab2e05": ["Dela nyckeln med ", ["hosts"]],
   "c8a3cb72e9d5ff58": "Dela nyckeln med alla värdar",
   "57f1e60b6fd7696f": "Byt API-nyckel",
@@ -9393,39 +9451,40 @@
   "b7eaadb76140e2c0": "Administratörsnyckeln är valfri. Med den kan RoboCode visa hur mycket kredit som finns kvar.",
   "7d1139d7e5d45f87": ["Öppna ", ["console"]],
   "d46a94fbd1a5c395": "Spara och dela",
-  "695072b28faa4bb9": "Alla värdar använder API-kredit.",
-  "204d9c87551e6dbc": [
-    "Alla värdar använder API-kredit. Tryck på ",
-    ["plan"],
-    "-planens kvot för att byta."
-  ],
-  "24ee19ea0999c78b": [
-    "Alla värdar använder kvoten i din ",
-    ["plan"],
-    "-plan. Tryck på API-kredit för att byta."
-  ],
-  "442638e0212f9adb": ["Alla värdar använder ", ["route"], "."],
-  "d40b17f71cbc07e7": "API-kredit som ingår i planen",
-  "af1931d38b5e97ea": "API-kredit",
-  "366e1847c09ea607": [["plan"], "-planens kvot"],
-  "37732f15cac1b6c6": [["total"], " i månaden. Inte konfigurerat än."],
-  "d9381d22147f78fa": "Inte konfigurerat än.",
-  "9cc5b1693651040e": "Inte tillgängligt",
-  "75f3dd4242d53a6c": ["Nyckeln finns bara på ", ["hosts"], ". Dela den för att byta."],
-  "5dc6d00438082e98": [
-    "Nyckeln finns på ",
-    ["ready"],
-    " av ",
-    ["hosts"],
-    " värdar. Dela den för att byta."
-  ],
+  "8eacea665a81477b": "Inte konfigurerad",
+  "74370437f7e68aaa": [["total"], " i månaden ingår"],
+  "2da10feda785e931": "Inte inloggad",
+  "2c5ad3233c3687d6": "Inloggad",
+  "8f119caa34266aab": ["Inloggad på alla ", ["count"], " värdar"],
+  "ac1a87aed0f5d296": ["Inloggad på ", ["ready"], " av ", ["count"], " värdar"],
+  "dec8410dcb9e42f9": ["Konfigurerad på ", ["ready"], " av ", ["count"], " värdar"],
+  "58b2135f6a69c2d3": [["agent"], " använder ett betalsätt per chatt"],
+  "06ccbd71b0b70931": [["left"], " kvar"],
+  "97a925655fa8b27b": [["left"], " kvar denna vecka"],
   "77917d49a24af99c": [["left"], " kvar den här månaden"],
-  "75ee59aafc7d0e41": [["left"], " kvar av ", ["total"], " den här månaden"],
-  "e406840168f3cb21": [
-    ["total"],
-    " i månaden · lägg till en administratörsnyckel för att se vad som är kvar"
+  "3d48d91ce38b4340": ["Inloggad. Delar till ", ["count"], " värdar…"],
+  "c3954dcb0e7665da": "Inloggningen slutfördes inte. Inget delades.",
+  "02e2f35ab64c343c": [
+    "Inloggad på ",
+    ["signedIn"],
+    " av ",
+    ["count"],
+    " värdar. Kunde inte dela till ",
+    ["hosts"],
+    "."
   ],
-  "dc2dba10a4ff852d": [["percent"], " % kvar"],
+  "d0e591f300bfefff": "Inloggning",
+  "b2ace528dbcf2705": ["Inloggningsalternativ för ", ["agent"]],
+  "efe494823426a7f9": "Logga in igen",
+  "4f1c5a928c603dae": "Logga ut överallt",
+  "1c9ab54bf4343944": ["Delar till ", ["hosts"], "…"],
+  "46537f0d9f731ba8": "Kunde inte öppna inloggningssidan.",
+  "75feec46da046321": "The host prompt is no longer available.",
+  "8b7fa7359bc5eed1": "Startar inloggning…",
+  "667cfc8bcb7590ba": "Öppna inloggningssidan",
+  "f31200e9bb4946c0": "Kod från inloggningssidan",
+  "f179aa61b21e96c3": ["Klistra in koden från ", ["agent"], "s inloggningssida"],
+  "4f5fbf9554425d7a": "Kontrollerar koden…",
   "c16daa997ef15f38": "Merge",
   "7649181bd2173f19": "Automatisk",
   "0fe743b7facf6b61": "Ask first",
@@ -9439,7 +9498,6 @@
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Kunde inte spara ", ["provider"], "-kontot."],
   "2b2a670d42a82cb0": "Avstängd",
-  "2c5ad3233c3687d6": "Inloggad",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -9574,11 +9632,8 @@
   "4a1e2623ff0716fb": [["state"], " · Annan version än övriga värdar"],
   "02d7f14b3412ad09": "Installera RoboCode på en annan dator och lägg till den här.",
   "969c6dfdfacd5f51": "Needs attention",
-  "ad5d7d2d843d64e5": ["Senaste ", ["version"]],
-  "9c452574c4a85471": "Visa värdar",
-  "8cf8b56be841cb41": "Visa varje värds version",
-  "34edf2fb9dcd60fa": "Dölj värdar",
-  "d912fb8e84af5b34": "Dölj varje värds version",
+  "23d618bd5afe508a": ["Delar till ", ["host"], "…"],
+  "b6b422d68b4a5065": ["Delar till ", ["count"], " värdar…"],
   "eb11d444e2854f6e": ["Ta bort ", ["host"], "?"],
   "a847424001103ce1": [
     "Dina andra värdar slutar lita på ",
@@ -9628,11 +9683,24 @@
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
   "893f354963fac322": ["Logga in på ", ["host"], " under ”Värdar” nedan."],
-  "b6f9d48a09a10af1": "Avbryt delning",
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "1a72bbbe42a2aaa1": "Kräver inloggning",
   "26ea1bc60a71e117": "Väntar på dig",
+  "9a45504ab87cb982": "Kunde inte starta.",
+  "7c494a1d7db9bcc4": [["host"], " har ingen nixfig-utcheckning att uppdatera."],
+  "28dcf9c6a99a3b4d": ["Välj först en standardmodell på ", ["host"], "."],
+  "aaa27aa3d6b85da2": "Uppdatera agenter",
+  "3a41258ba9490551": "✓ Alla agenter är uppdaterade på varje värd",
+  "ae042374c5c34d0e": [
+    "Uppdateringen misslyckades på ",
+    ["hosts"],
+    ". Övriga värdar är uppdaterade."
+  ],
+  "4289d6fb5d4141f9": ["Rullar ut till ", ["host"]],
+  "3565196b3916dc1d": ["Uppdaterar… ", ["done"], " av ", ["total"], " värdar"],
+  "6aca2729eb112853": ["Försök igen på ", ["host"]],
+  "b69be50cceeb72cd": "Uppdatera alla agenter på varje värd",
   "27466aeeff56956a": ["Uppdatera ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Installera ",
@@ -9693,62 +9761,13 @@
     ["agent"],
     "-trådar stoppas på alla värdar. Historiken sparas."
   ],
-  "ffa62702bd034651": "Kontrollerar inloggning…",
-  "1a8af101c95059e7": "Kunde inte kontrollera dina värdar.",
-  "60f7c964f71844af": "Den här agenten har ingen inloggning att köra från den här telefonen.",
-  "058d0a123c0b1da8": "Den här agenten har en egen inloggning på varje värd. Logga in på varje värd nedan.",
-  "4e63c966644749b4": [
-    "Logga in en gång. RoboCode delar inloggningen med ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "din värd",
-        "other": ["alla ", ["count"], " värdar"]
-      }
-    ],
-    "."
-  ],
-  "6f4e10f9e4434fd3": ["Inloggad på ", ["signedIn"], " av ", ["count"], " värdar."],
-  "aa571e342c7ca601": [
-    "Inloggad på ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "din värd",
-        "one": [["count"], " värd"],
-        "other": [["count"], " värdar"]
-      }
-    ],
-    "."
-  ],
-  "d0e591f300bfefff": "Inloggning",
-  "e3149348ae6d1a75": "Cancel sign-in",
-  "173661b658bcef5b": ["Logga in på ", ["agent"]],
-  "69a884e0636c4ba8": ["Inloggad som ", ["account"]],
-  "1e420480cb2f588f": ["Alternativ för ", ["agent"], "-konto"],
-  "dee7577532a78229": "Byt konto",
-  "4f1c5a928c603dae": "Logga ut överallt",
-  "9aabce176577c41e": [
-    "Dela med ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "den andra värden",
-        "other": ["de ", ["remaining"], " andra värdarna"]
-      }
-    ]
-  ],
   "7c5e20af4d15e183": "Avstängd på alla värdar.",
   "38ac8d91f283b883": "Inte installerad på någon värd.",
-  "15707317837bb6bb": "Värden är inte parkopplad med telefonen",
-  "69f087e74f1a57d1": [["state"], " · host not paired with this phone"],
-  "51678ee5d2eb88be": [["state"], " · Uppdatering tillgänglig"],
+  "51362d7bf9b2c9b9": ["Värdar · ", ["version"]],
   "e0ba31a8b02bd1a8": "Slå på",
-  "84bdb37756fc85ee": "Uppdatera",
-  "764970e991605739": [["state"], " · ", ["version"]],
+  "6a03d8429dd0704f": ["Andra installationer på ", ["host"]],
+  "26cc47f035b7d28e": "Använd flottans version",
+  "d1be3a5c9800aecb": [["state"], " · använder ", ["path"]],
   "e9e160f51c99f025": "Fler konton",
   "c4656fded679d0ac": [
     "Använd ett andra ",
@@ -9762,7 +9781,11 @@
   "b651df47085d6e9d": ["Stäng av ", ["agent"], "?"],
   "688280f8a1e75025": "Stäng av",
   "649baa54e0408cb8": ["Slå på ", ["agent"]],
-  "f9ebe181dff803e4": "Inloggning okänd",
+  "9bb4e26ba2a170a7": "Delar…",
+  "0fad9e6f687a9ca4": "Kunde inte dela",
+  "cf246d5297ffb6fd": "Svarar inte",
+  "5ba3e71e8de88383": ["Svarar inte · senast sedd ", ["time"]],
+  "461bab384a2bde8e": ["Inloggad · ", ["version"], ", skiljer sig från flottan"],
   "89607fc089432360": ["Rensa cache för ", ["environment"], "?"],
   "439396cf73bd66d6": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
   "8c213eeb0e2cd68e": "Rensa cache",
@@ -10018,12 +10041,9 @@
   "89c5ab924f851b78": "Ta bort utcheckning",
   "af1699bdaeb752c6": "Agenter körs på dina värdar. Anslut en värd för att konfigurera dem.",
   "71b40b0f90b9c9b5": "Öppna värdar",
-  "8eacea665a81477b": "Inte konfigurerad",
   "4ccf81be12905ab8": "Visa agenter som inte är konfigurerade",
   "ee222ed0d0912241": "Vissa värdar visas inte: den här sessionen kan se deras agenter men inte ändra dem.",
-  "46537f0d9f731ba8": "Kunde inte öppna inloggningssidan.",
   "caa7d94f4b91f896": "Kunde inte uppdatera leverantörsinloggningen.",
-  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Söker efter inloggningsmetoder…",
   "5a7fc2a11f70ca93": "Checking this host's sign-in.",
   "0656957353430883": "This host does not offer device-code sign-in from the phone.",
@@ -10032,7 +10052,6 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "Ingen inloggning i appen erbjuds. Följ leverantörens dokumentation för att slutföra konfigurationen.",
   "e127a4080352792f": "Anslut för att läsa in modeller",
-  "2da10feda785e931": "Inte inloggad",
   "4a5edce8eacf5f5a": "Ta bort ofullständig anslutning",
   "5f8eaa146e285169": "Logga ut?",
   "8f1fce0f4909c836": [
@@ -10040,6 +10059,7 @@
     ["environment"],
     " stoppas. Trådhistoriken behålls."
   ],
+  "dee7577532a78229": "Byt konto",
   "06d3ece653f15dc6": "Dokumentation",
   "76a590ec14e574b9": "Kunde inte öppna leverantörens dokumentation.",
   "d65c9ce2327b587d": ["Avbryt inloggning i ", ["provider"]],
@@ -10049,7 +10069,6 @@
   "54696ff0d5fe1b8e": "Anslut",
   "ee2a86b9e8fc959c": ["Anslut till ", ["provider"]],
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
-  "667cfc8bcb7590ba": "Öppna inloggningssidan",
   "300a8d4657b21c0b": "Slutför inloggningen i rutan nedan.",
   "2b172aae1f0dbe39": "Den här telefonen kan inte visa inloggningsrutan. Slutför den på värden.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
@@ -10405,13 +10424,7 @@
   "de8c535b20542f32": "Glöm",
   "c067130b3f0daf9d": ["Glöm ", ["title"]],
   "a71ffae963a09dca": "Välj en inställning",
-  "f87c779b0424f764": [["hosts"], " behöll en äldre inloggning"],
-  "9e2ef9c2c54127ea": [["hosts"], " behöll en äldre inloggning för ", ["agent"]],
-  "7f01076d0109641d": ["Inte delad med ", ["hosts"]],
-  "dd6015936729669e": [["agent"], " är inte delad med ", ["hosts"]],
-  "2aa50aeb41a77de5": "Ersätt den med den som den här telefonen delade.",
-  "44b35526644a4fe0": "Ersätt",
-  "cd95cea031e0937f": "Dela igen",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Överst",
   "0406a08168fb1f93": "Mitten",
   "a115c2a37255cde3": "Nederst",
@@ -10510,6 +10523,8 @@
     },
     " % fel)"
   ],
+  "e59d4dd6fc0453af": "Ingen värd som telefonen når är inloggad att dela från.",
+  "19c321b7b32dde96": "Agentens inloggning kan inte delas. Logga in på varje värd.",
   "1fb72ef67210fc7b": "Ange ett namn för kontot.",
   "a51bc05af73b61af": ["Ange ", ["provider"], "-konfigurationsmappen som kontot är inloggat med."],
   "ac6e291d0364e865": ["Kunde inte kontrollera versioner (", ["status"], "). Försök igen."],
@@ -10750,11 +10765,7 @@
   "fcb54082db0cc3b1": "integritet",
   "d6707b91ee1c9dbe": "villkor",
   "580025218a9dbc7d": "licenser för öppen källkod",
-  "7eb1224f0e21c438": "Inloggningen slutfördes inte",
-  "1753f4afcea60954": "Inget delades. Logga in igen för att dela inloggningen med dina värdar.",
-  "3c030f8616bb13ba": "Kunde inte dela inloggningen",
   "bd2264b53acbf028": "Inloggningen slutfördes bara på en värd. Försök dela den igen.",
-  "5c0bb05e28929f67": "Inloggningen slutfördes inte.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Kunde inte spara inställningarna",
   "ccebb91c05069165": "Kunde inte importera delat innehåll.",
@@ -12238,111 +12249,32 @@
     },
     ". Öppna ChatGPT med kontot du anslöt."
   ],
-  "17afe87699dcf3c0": "Ändra fakturering",
-  "b00acc791a8e0a29": "Före takten",
-  "552e139c0166cffe": "I takt",
+  "d5a1e9cb52add527": [["percent"], " kvar"],
+  "b2e726ef35875612": [["amount"], " kvar"],
   "e9a32d3bc6c4b17d": "Under takten",
-  "b6ce3d3b43671157": "Konto",
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % kvar"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["timeLeft"],
-    " % av fönstret kvar"
-  ],
-  "94cdb67e3a37baf6": "Visa kontodetaljer",
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
+  "b00acc791a8e0a29": "Före takten",
+  "e5e8ba5c8b18773d": ["Återställs om ", ["duration"]],
+  "f1926fcec49999ba": "Påfyllda krediter",
+  "6f5928281016fb22": [["credits"], " krediter kvar"],
+  "c3d8d2c3bec5635f": "Konfigurera",
+  "d28a2cd326c7f367": "Abonnemangets kvot",
+  "9cc5b1693651040e": "Inte tillgängligt",
+  "e17139f15519da7a": "Skiljer sig mellan värdar",
+  "39d20f13f1a97afb": "Logga in för att se användning",
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "51aa0219340d940c": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
-  "ad3c31fced43f7ba": [
-    ["host"],
-    " is not signed in. Included allowance and an API key are separate from this account."
-  ],
+  "d0dc9743595c7b5d": "5 timmar",
+  "b3f11f03195b5d6b": "Veckovis",
+  "9cdef6d684681d39": "Månadsvis",
+  "e55b6868eba798d4": "Session",
+  "6685aaf0bd3877df": [["amount"], " i månaden ingår"],
+  "32f807b94ed02c14": [["host"], " · API-kredit · ", ["state"]],
+  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Konto",
   "d0fa717d49d42313": "Dölj kontots e-postadress",
   "9028c87074e02483": "Visa kontots e-postadress",
   "fb2fe827fc0ce688": "Inloggad",
   "689e6589f69aad05": "Källa",
-  "15e5138588b1ae1d": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " %"
-      ]
-    },
-    " ",
-    "kvar"
-  ],
-  "3ff81a3f874ebb4b": "left",
-  "6672ca5d2b59f467": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " remaining"
-  ],
-  "ef6f24ec951d5f6b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " kunde inte uppdatera gränserna. Visar de senast kända värdena."
-  ],
   "726ece0c7139ce8a": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
   "3ef5c308620f2dd2": [
     {
@@ -12392,6 +12324,13 @@
   "79846f578813afa9": "Dölj kontoetikett",
   "405bf172f0f71621": "Visa kontoetikett",
   "5994784ab1680709": "Använder…",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
+  ],
   "fd121a8a212b5242": "Den här anslutningen kan inte hantera leverantörskonton.",
   "b8e877bba55ea3a9": "Kostnad",
   "dab15818ceaf3daa": "Token",
@@ -12902,6 +12841,7 @@
     ". Den är kopierad. Servern slutför inloggningen även om du lämnar appen."
   ],
   "b7dba7405298738a": "Kunde inte starta inloggningen",
+  "7eb1224f0e21c438": "Inloggningen slutfördes inte",
   "cfd279766f78330b": [
     "Inloggad. Begäranden till ",
     ["host"],

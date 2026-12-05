@@ -2629,6 +2629,60 @@
     "에서 실행할 수 없습니다"
   ],
   "97a245c73b43208f": ["설치됨: ", ["installed"], ". ", ["needs"], " 이상이 필요합니다."],
+  "9b7e0a9c62e3d01e": [
+    "로그인되지 않았습니다. 한 번 로그인하면 RoboCode가 ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "호스트",
+        "other": [["count"], "개 호스트 모두"]
+      }
+    ],
+    "에 공유합니다."
+  ],
+  "a231b70620d97e3f": [
+    "✓ ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "호스트",
+        "other": [["count"], "개 호스트 모두"]
+      }
+    ],
+    "에 로그인됨."
+  ],
+  "2fa8d4ef083ed77a": [
+    ["count"],
+    "개 중 ",
+    ["signedIn"],
+    "개 호스트에 로그인됨. ",
+    ["host"],
+    "이(가) 빠져 있습니다."
+  ],
+  "992bc8675edee06d": [
+    ["count"],
+    "개 중 ",
+    ["signedIn"],
+    "개 호스트에 로그인됨. ",
+    ["hosts"],
+    "이(가) 빠져 있습니다."
+  ],
+  "88c14623b91d0686": [["host"], "에 공유"],
+  "8f9ac9bc84d6be6f": [["count"], "개 호스트에 공유"],
+  "52fa7d91e9d2e569": "에이전트 업데이트 있음",
+  "51366965cf4e1cab": "호스트가 일치하지 않습니다",
+  "d14ef8881680cd86": [
+    ["host"],
+    "은(는) ",
+    ["agent"],
+    " ",
+    ["version"],
+    "을(를) 실행합니다. 플릿은 ",
+    ["fleetVersion"],
+    "입니다."
+  ],
   "94bf1f38fc8b649e": [["host"], "이(가) 60초 안에 메시지를 확인하지 않았습니다."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -12148,7 +12202,7 @@
   "ec4be2140cc4c76d": "Sign-in did not finish. Try again.",
   "144d072a63c10fa1": [["provider"], " on ", ["host"]],
   "50528e41401a698f": "로그인 방법",
-  "efe494823426a7f9": "Sign in again",
+  "efe494823426a7f9": "다시 로그인",
   "44f1c008744de51a": "Pays through",
   "bfeb10aa59dd7dea": "From Sharing & access there",
   "d7417ba9f3a49bf5": "그곳의 공유 및 액세스 또는 t3 pair에서",

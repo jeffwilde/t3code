@@ -2924,6 +2924,62 @@
     ]
   ],
   "97a245c73b43208f": ["Installed ", ["installed"], ". Needs ", ["needs"], " or newer."],
+  "9b7e0a9c62e3d01e": [
+    "Not signed in. Sign in once and RoboCode shares it to ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "your host",
+        "other": ["all ", ["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
+  "a231b70620d97e3f": [
+    "✓ Signed in on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "your host",
+        "other": ["all ", ["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
+  "2fa8d4ef083ed77a": [
+    "Signed in on ",
+    ["signedIn"],
+    " of ",
+    ["count"],
+    " hosts. ",
+    ["host"],
+    " is missing."
+  ],
+  "992bc8675edee06d": [
+    "Signed in on ",
+    ["signedIn"],
+    " of ",
+    ["count"],
+    " hosts. ",
+    ["hosts"],
+    " are missing."
+  ],
+  "88c14623b91d0686": ["Share to ", ["host"]],
+  "8f9ac9bc84d6be6f": ["Share to ", ["count"], " hosts"],
+  "52fa7d91e9d2e569": "Agent updates available",
+  "51366965cf4e1cab": "Hosts don't match",
+  "d14ef8881680cd86": [
+    ["host"],
+    " runs ",
+    ["agent"],
+    " ",
+    ["version"],
+    ". The fleet runs ",
+    ["fleetVersion"],
+    "."
+  ],
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -6012,6 +6068,8 @@
   "e86433b0366d0b28": "Details",
   "d7bdf02787f3c1b2": ["Your organization policy does not allow the ", ["label"], " provider."],
   "d97bd583d69dc5a9": [["organization"], "'s policy does not allow the ", ["label"], " provider."],
+  "af1931d38b5e97ea": "API credit",
+  "ab7ad55daf47d9c0": [["plan"], " plan"],
   "691c08f08800a319": "Provider not allowed",
   "7f6dda27bd0ba283": [["message"], " Choose another model."],
   "06e3ce911dc8cc02": "Model turned off for this project",
@@ -9302,8 +9360,8 @@
   "96e7eff0afd7ffac": "Refresh current diff",
   "dc729a93802e996c": "This connection cannot read local diffs.",
   "10f7496b4760e1b9": "Billing",
-  "ebe019dad65df4ec": "Uses this on every host",
-  "70a590f0b623d5df": "Set up API credit",
+  "9bec3129c59f1574": "Set up",
+  "6f85b1476095c970": "Default for new chats",
   "202d5bce26ab2e05": ["Share the key with ", ["hosts"]],
   "c8a3cb72e9d5ff58": "Share the key with every host",
   "57f1e60b6fd7696f": "Change API key",
@@ -9318,26 +9376,40 @@
   "b7eaadb76140e2c0": "The admin key is optional. It lets RoboCode show how much credit is left.",
   "7d1139d7e5d45f87": ["Open ", ["console"]],
   "d46a94fbd1a5c395": "Save and share",
-  "695072b28faa4bb9": "Every host uses API credit.",
-  "204d9c87551e6dbc": ["Every host uses API credit. Tap ", ["plan"], " plan allowance to switch."],
-  "24ee19ea0999c78b": [
-    "Every host uses your ",
-    ["plan"],
-    " plan allowance. Tap API credit to switch."
-  ],
-  "442638e0212f9adb": ["Every host uses ", ["route"], "."],
-  "d40b17f71cbc07e7": "API credit included with plan",
-  "af1931d38b5e97ea": "API credit",
-  "366e1847c09ea607": [["plan"], " plan allowance"],
-  "37732f15cac1b6c6": [["total"], " a month. Not set up yet."],
-  "d9381d22147f78fa": "Not set up yet.",
-  "9cc5b1693651040e": "Not available",
-  "75f3dd4242d53a6c": ["Key on ", ["hosts"], " only. Share it to switch."],
-  "5dc6d00438082e98": ["Key on ", ["ready"], " of ", ["hosts"], " hosts. Share it to switch."],
+  "8eacea665a81477b": "Not set up",
+  "74370437f7e68aaa": [["total"], " a month included"],
+  "2da10feda785e931": "Not signed in",
+  "2c5ad3233c3687d6": "Signed in",
+  "8f119caa34266aab": ["Signed in on all ", ["count"], " hosts"],
+  "ac1a87aed0f5d296": ["Signed in on ", ["ready"], " of ", ["count"], " hosts"],
+  "dec8410dcb9e42f9": ["Set up on ", ["ready"], " of ", ["count"], " hosts"],
+  "58b2135f6a69c2d3": [["agent"], " uses one route per chat"],
+  "06ccbd71b0b70931": [["left"], " left"],
+  "97a925655fa8b27b": [["left"], " left this week"],
   "77917d49a24af99c": [["left"], " left this month"],
-  "75ee59aafc7d0e41": [["left"], " left of ", ["total"], " this month"],
-  "e406840168f3cb21": [["total"], " a month · add an admin key to see what's left"],
-  "dc2dba10a4ff852d": [["percent"], "% left"],
+  "3d48d91ce38b4340": ["Signed in. Sharing to ", ["count"], " hosts…"],
+  "c3954dcb0e7665da": "Sign-in didn't finish. Nothing was shared.",
+  "02e2f35ab64c343c": [
+    "Signed in on ",
+    ["signedIn"],
+    " of ",
+    ["count"],
+    " hosts. Couldn't share to ",
+    ["hosts"],
+    "."
+  ],
+  "d0e591f300bfefff": "Sign-in",
+  "b2ace528dbcf2705": [["agent"], " sign-in options"],
+  "efe494823426a7f9": "Sign in again",
+  "4f1c5a928c603dae": "Sign out everywhere",
+  "1c9ab54bf4343944": ["Sharing to ", ["hosts"], "…"],
+  "46537f0d9f731ba8": "Could not open the sign-in page.",
+  "75feec46da046321": "The host prompt is no longer available.",
+  "8b7fa7359bc5eed1": "Starting sign-in…",
+  "667cfc8bcb7590ba": "Open sign-in page",
+  "f31200e9bb4946c0": "Code from the sign-in page",
+  "f179aa61b21e96c3": ["Paste the code from the ", ["agent"], " sign-in page"],
+  "4f5fbf9554425d7a": "Checking code…",
   "c16daa997ef15f38": "Merge",
   "7649181bd2173f19": "Automatic",
   "0fe743b7facf6b61": "Ask first",
@@ -9351,7 +9423,6 @@
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Could not save the ", ["provider"], " account."],
   "2b2a670d42a82cb0": "Turned off",
-  "2c5ad3233c3687d6": "Signed in",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -9482,11 +9553,8 @@
   "4a1e2623ff0716fb": [["state"], " · Different version from other hosts"],
   "02d7f14b3412ad09": "Install RoboCode on another machine and add it here.",
   "969c6dfdfacd5f51": "Needs attention",
-  "ad5d7d2d843d64e5": ["Latest ", ["version"]],
-  "9c452574c4a85471": "Show hosts",
-  "8cf8b56be841cb41": "Show each host's version",
-  "34edf2fb9dcd60fa": "Hide hosts",
-  "d912fb8e84af5b34": "Hide each host's version",
+  "23d618bd5afe508a": ["Sharing to ", ["host"], "…"],
+  "b6b422d68b4a5065": ["Sharing to ", ["count"], " hosts…"],
   "eb11d444e2854f6e": ["Remove ", ["host"], "?"],
   "a847424001103ce1": [
     "Your other hosts stop trusting ",
@@ -9535,11 +9603,20 @@
   "d92ae1e9c77fe303": ["Applies to ", ["hosts"]],
   "b3b64259d6648e1d": "Decline",
   "893f354963fac322": ["Sign in on ", ["host"], " under Hosts below."],
-  "b6f9d48a09a10af1": "Cancel sharing",
   "3621b68bdaed7854": "Skipped",
   "df86d0973b334280": "Needs your approval",
   "1a72bbbe42a2aaa1": "Needs sign-in",
   "26ea1bc60a71e117": "Waiting on you",
+  "9a45504ab87cb982": "Could not start.",
+  "7c494a1d7db9bcc4": [["host"], " has no nixfig checkout to update."],
+  "28dcf9c6a99a3b4d": ["Pick a default model on ", ["host"], " first."],
+  "aaa27aa3d6b85da2": "Update agents",
+  "3a41258ba9490551": "✓ All agents up to date on every host",
+  "ae042374c5c34d0e": ["Update failed on ", ["hosts"], ". Other hosts are up to date."],
+  "4289d6fb5d4141f9": ["Rolling out to ", ["host"]],
+  "3565196b3916dc1d": ["Updating… ", ["done"], " of ", ["total"], " hosts"],
+  "6aca2729eb112853": ["Retry on ", ["host"]],
+  "b69be50cceeb72cd": "Update all agents on every host",
   "27466aeeff56956a": ["Update ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Install ",
@@ -9596,61 +9673,13 @@
   "3768526a35f10d32": "No connected host has this agent.",
   "a1aff329bb9db1ab": ["Sign out of ", ["agent"], " everywhere?"],
   "ac974a6ee236c004": ["Running ", ["agent"], " threads stop on every host. History is kept."],
-  "ffa62702bd034651": "Checking sign-in…",
-  "1a8af101c95059e7": "Could not check your hosts.",
-  "60f7c964f71844af": "This agent has no sign-in to run from this phone.",
-  "058d0a123c0b1da8": "This agent keeps its sign-in on each host. Sign in on each host below.",
-  "4e63c966644749b4": [
-    "Sign in once. RoboCode shares it with ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "your host",
-        "other": ["all ", ["count"], " hosts"]
-      }
-    ],
-    "."
-  ],
-  "6f4e10f9e4434fd3": ["Signed in on ", ["signedIn"], " of ", ["count"], " hosts."],
-  "aa571e342c7ca601": [
-    "Signed in on ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "your host",
-        "other": [["count"], " hosts"]
-      }
-    ],
-    "."
-  ],
-  "d0e591f300bfefff": "Sign-in",
-  "e3149348ae6d1a75": "Cancel sign-in",
-  "173661b658bcef5b": ["Sign in to ", ["agent"]],
-  "69a884e0636c4ba8": ["Signed in as ", ["account"]],
-  "1e420480cb2f588f": [["agent"], " account options"],
-  "dee7577532a78229": "Change account",
-  "4f1c5a928c603dae": "Sign out everywhere",
-  "9aabce176577c41e": [
-    "Share with the other ",
-    [
-      "remaining",
-      "plural",
-      {
-        "=1": "host",
-        "other": [["remaining"], " hosts"]
-      }
-    ]
-  ],
   "7c5e20af4d15e183": "Turned off on all hosts.",
   "38ac8d91f283b883": "Not installed on any host.",
-  "15707317837bb6bb": "Host not paired with this phone",
-  "69f087e74f1a57d1": [["state"], " · host not paired with this phone"],
-  "51678ee5d2eb88be": [["state"], " · Update available"],
+  "51362d7bf9b2c9b9": ["Hosts · ", ["version"]],
   "e0ba31a8b02bd1a8": "Turn on",
-  "84bdb37756fc85ee": "Update",
-  "764970e991605739": [["state"], " · ", ["version"]],
+  "6a03d8429dd0704f": ["Other installs on ", ["host"]],
+  "26cc47f035b7d28e": "Use the fleet's version",
+  "d1be3a5c9800aecb": [["state"], " · uses ", ["path"]],
   "e9e160f51c99f025": "More accounts",
   "c4656fded679d0ac": [
     "Use a second ",
@@ -9664,7 +9693,11 @@
   "b651df47085d6e9d": ["Turn off ", ["agent"], "?"],
   "688280f8a1e75025": "Turn off",
   "649baa54e0408cb8": ["Turn on ", ["agent"]],
-  "f9ebe181dff803e4": "Sign-in unknown",
+  "9bb4e26ba2a170a7": "Sharing…",
+  "0fad9e6f687a9ca4": "Couldn't share",
+  "cf246d5297ffb6fd": "Not responding",
+  "5ba3e71e8de88383": ["Not responding · last seen ", ["time"]],
+  "461bab384a2bde8e": ["Signed in · ", ["version"], ", differs from fleet"],
   "89607fc089432360": ["Clear cache for ", ["environment"], "?"],
   "439396cf73bd66d6": "This removes offline threads, server metadata, and cached branches for this environment. The saved connection and credentials stay intact.",
   "8c213eeb0e2cd68e": "Clear Cache",
@@ -9906,12 +9939,9 @@
   "89c5ab924f851b78": "Remove checkout",
   "af1699bdaeb752c6": "Agents run on your hosts. Connect a host to set them up.",
   "71b40b0f90b9c9b5": "Open hosts",
-  "8eacea665a81477b": "Not set up",
   "4ccf81be12905ab8": "Show agents that are not set up",
   "ee222ed0d0912241": "Some hosts are not listed: this session can view their agents but can't change them.",
-  "46537f0d9f731ba8": "Could not open the sign-in page.",
   "caa7d94f4b91f896": "Could not update provider sign-in.",
-  "75feec46da046321": "The host prompt is no longer available.",
   "87db335d17f1a59a": "Discovering sign-in methods…",
   "5a7fc2a11f70ca93": "Checking this host's sign-in.",
   "0656957353430883": "This host does not offer device-code sign-in from the phone.",
@@ -9920,7 +9950,6 @@
   "d85345aef7c88dbd": "This host has no sign-in the app can run yet.",
   "706a381ab54273c1": "No in-app sign-in advertised. Follow the provider's docs to finish setup.",
   "e127a4080352792f": "Connect to load models",
-  "2da10feda785e931": "Not signed in",
   "4a5edce8eacf5f5a": "Remove incomplete connection",
   "5f8eaa146e285169": "Sign out?",
   "8f1fce0f4909c836": [
@@ -9928,6 +9957,7 @@
     ["environment"],
     " will stop. Thread history is kept."
   ],
+  "dee7577532a78229": "Change account",
   "06d3ece653f15dc6": "Docs",
   "76a590ec14e574b9": "Could not open the provider docs.",
   "d65c9ce2327b587d": ["Cancel ", ["provider"], " sign-in"],
@@ -9937,7 +9967,6 @@
   "54696ff0d5fe1b8e": "Connect",
   "ee2a86b9e8fc959c": ["Connect to ", ["provider"]],
   "7dd68cfbec174b48": "Open the sign-in page, then enter the code it shows.",
-  "667cfc8bcb7590ba": "Open sign-in page",
   "300a8d4657b21c0b": "Finish sign-in in the prompt below.",
   "2b172aae1f0dbe39": "This phone can't show the sign-in prompt. Finish it on the host.",
   "71dfabcb6bdc910a": "API key fallback. This is not a subscription account.",
@@ -10290,13 +10319,7 @@
   "de8c535b20542f32": "Forget",
   "c067130b3f0daf9d": ["Forget ", ["title"]],
   "a71ffae963a09dca": "Select a setting",
-  "f87c779b0424f764": [["hosts"], " kept an older sign-in"],
-  "9e2ef9c2c54127ea": [["hosts"], " kept an older ", ["agent"], " sign-in"],
-  "7f01076d0109641d": ["Not shared with ", ["hosts"]],
-  "dd6015936729669e": [["agent"], " is not shared with ", ["hosts"]],
-  "2aa50aeb41a77de5": "Replace it with the one this phone shared.",
-  "44b35526644a4fe0": "Replace",
-  "cd95cea031e0937f": "Share again",
+  "e3149348ae6d1a75": "Cancel sign-in",
   "75ade74292559f5e": "Top",
   "0406a08168fb1f93": "Middle",
   "a115c2a37255cde3": "Bottom",
@@ -10390,6 +10413,8 @@
     },
     "% error)"
   ],
+  "e59d4dd6fc0453af": "No host this phone reaches is signed in to share from.",
+  "19c321b7b32dde96": "This agent's sign-in can't be shared. Sign in on each host.",
   "1fb72ef67210fc7b": "Enter a name for this account.",
   "a51bc05af73b61af": [
     "Enter the ",
@@ -10634,11 +10659,7 @@
   "fcb54082db0cc3b1": "privacy",
   "d6707b91ee1c9dbe": "terms",
   "580025218a9dbc7d": "open source licenses",
-  "7eb1224f0e21c438": "Sign-in did not finish",
-  "1753f4afcea60954": "Nothing was shared. Sign in again to share it with your hosts.",
-  "3c030f8616bb13ba": "Could not share the sign-in",
   "bd2264b53acbf028": "The sign-in finished on one host only. Try sharing it again.",
-  "5c0bb05e28929f67": "Sign-in did not finish.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Could not save settings",
   "ccebb91c05069165": "Could not import shared content.",
@@ -12117,111 +12138,32 @@
     },
     ". Open ChatGPT with the account you connected."
   ],
-  "17afe87699dcf3c0": "Change billing",
-  "b00acc791a8e0a29": "Ahead of pace",
-  "552e139c0166cffe": "On pace",
+  "d5a1e9cb52add527": [["percent"], " left"],
+  "b2e726ef35875612": [["amount"], " left"],
   "e9a32d3bc6c4b17d": "Under pace",
-  "b6ce3d3b43671157": "Account",
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], "% left"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% left, ",
-    ["timeLeft"],
-    "% of the window left"
-  ],
-  "94cdb67e3a37baf6": "Show account details",
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% left, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " reset credit banked"],
-        "other": [["credits"], " reset credits banked"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% left, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% left, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " reset credit banked"],
-        "other": [["credits"], " reset credits banked"]
-      }
-    ]
-  ],
+  "b00acc791a8e0a29": "Ahead of pace",
+  "e5e8ba5c8b18773d": ["Resets in ", ["duration"]],
+  "f1926fcec49999ba": "Top-up credits",
+  "6f5928281016fb22": [["credits"], " credits left"],
+  "c3d8d2c3bec5635f": "Set up",
+  "d28a2cd326c7f367": "Plan allowance",
+  "9cc5b1693651040e": "Not available",
+  "e17139f15519da7a": "Differs by host",
+  "39d20f13f1a97afb": "Sign in to see usage",
   "748868c96e771b99": "Select an environment to see limits.",
   "51aa0219340d940c": "No provider on the selected environments reports subscription limits.",
-  "ad3c31fced43f7ba": [
-    ["host"],
-    " is not signed in. Included allowance and an API key are separate from this account."
-  ],
+  "d0dc9743595c7b5d": "5-hour",
+  "b3f11f03195b5d6b": "Weekly",
+  "9cdef6d684681d39": "Monthly",
+  "e55b6868eba798d4": "Session",
+  "6685aaf0bd3877df": [["amount"], " a month included"],
+  "32f807b94ed02c14": [["host"], " · API credit · ", ["state"]],
+  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Account",
   "d0fa717d49d42313": "Hide account email",
   "9028c87074e02483": "Reveal account email",
   "fb2fe827fc0ce688": "Signed in",
   "689e6589f69aad05": "Source",
-  "15e5138588b1ae1d": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "left"
-  ],
-  "3ff81a3f874ebb4b": "left",
-  "6672ca5d2b59f467": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " remaining"
-  ],
-  "ef6f24ec951d5f6b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " could not refresh limits. Showing the last known values."
-  ],
   "726ece0c7139ce8a": "This account is no longer reporting limits on the selected environments.",
   "3ef5c308620f2dd2": [
     {
@@ -12271,6 +12213,13 @@
   "79846f578813afa9": "Hide account label",
   "405bf172f0f71621": "Reveal account label",
   "5994784ab1680709": "Using…",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
+  ],
   "fd121a8a212b5242": "This connection cannot manage provider accounts.",
   "b8e877bba55ea3a9": "Cost",
   "dab15818ceaf3daa": "Tokens",
@@ -12806,6 +12755,7 @@
     ". It is copied. The server finishes signing in even if you leave the app."
   ],
   "b7dba7405298738a": "Could not start the sign-in",
+  "7eb1224f0e21c438": "Sign-in did not finish",
   "cfd279766f78330b": [
     "Signed in. ",
     ["host"],

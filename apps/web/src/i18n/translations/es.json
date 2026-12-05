@@ -2994,6 +2994,62 @@
     ]
   ],
   "97a245c73b43208f": ["Instalado: ", ["installed"], ". Requiere ", ["needs"], " o posterior."],
+  "9b7e0a9c62e3d01e": [
+    "Sin sesión. Inicia sesión una vez y RoboCode la comparte con ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "tu host",
+        "other": ["los ", ["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
+  "a231b70620d97e3f": [
+    "✓ Sesión iniciada en ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "tu host",
+        "other": ["los ", ["count"], " hosts"]
+      }
+    ],
+    "."
+  ],
+  "2fa8d4ef083ed77a": [
+    "Sesión iniciada en ",
+    ["signedIn"],
+    " de ",
+    ["count"],
+    " hosts. Falta ",
+    ["host"],
+    "."
+  ],
+  "992bc8675edee06d": [
+    "Sesión iniciada en ",
+    ["signedIn"],
+    " de ",
+    ["count"],
+    " hosts. Faltan ",
+    ["hosts"],
+    "."
+  ],
+  "88c14623b91d0686": ["Compartir con ", ["host"]],
+  "8f9ac9bc84d6be6f": ["Compartir con ", ["count"], " hosts"],
+  "52fa7d91e9d2e569": "Actualizaciones de agentes disponibles",
+  "51366965cf4e1cab": "Los hosts no coinciden",
+  "d14ef8881680cd86": [
+    ["host"],
+    " usa ",
+    ["agent"],
+    " ",
+    ["version"],
+    ". La flota usa ",
+    ["fleetVersion"],
+    "."
+  ],
   "94bf1f38fc8b649e": [["host"], " no confirmó el mensaje en 60 segundos."],
   "43f8b64a91308514": "URL de Git",
   "6e7f53f8debf9323": "URL",
@@ -12841,7 +12897,7 @@
   "ec4be2140cc4c76d": "Sign-in did not finish. Try again.",
   "144d072a63c10fa1": [["provider"], " on ", ["host"]],
   "50528e41401a698f": "Método de inicio de sesión",
-  "efe494823426a7f9": "Sign in again",
+  "efe494823426a7f9": "Iniciar sesión de nuevo",
   "44f1c008744de51a": "Pays through",
   "bfeb10aa59dd7dea": "From Sharing & access there",
   "d7417ba9f3a49bf5": "Desde Compartir y acceso allí, o t3 pair",

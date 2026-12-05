@@ -2561,6 +2561,62 @@
     "上运行"
   ],
   "97a245c73b43208f": ["已安装 ", ["installed"], "。需要 ", ["needs"], " 或更高版本。"],
+  "9b7e0a9c62e3d01e": [
+    "未登录。登录一次，RoboCode 会共享到",
+    [
+      "count",
+      "plural",
+      {
+        "one": "你的主机",
+        "other": ["全部 ", ["count"], " 台主机"]
+      }
+    ],
+    "。"
+  ],
+  "a231b70620d97e3f": [
+    "✓ 已在",
+    [
+      "count",
+      "plural",
+      {
+        "one": "你的主机",
+        "other": ["全部 ", ["count"], " 台主机"]
+      }
+    ],
+    "上登录。"
+  ],
+  "2fa8d4ef083ed77a": [
+    "已在 ",
+    ["count"],
+    " 台主机中的 ",
+    ["signedIn"],
+    " 台上登录。缺少 ",
+    ["host"],
+    "。"
+  ],
+  "992bc8675edee06d": [
+    "已在 ",
+    ["count"],
+    " 台主机中的 ",
+    ["signedIn"],
+    " 台上登录。缺少 ",
+    ["hosts"],
+    "。"
+  ],
+  "88c14623b91d0686": ["共享到 ", ["host"]],
+  "8f9ac9bc84d6be6f": ["共享到 ", ["count"], " 台主机"],
+  "52fa7d91e9d2e569": "有可用的代理更新",
+  "51366965cf4e1cab": "主机不一致",
+  "d14ef8881680cd86": [
+    ["host"],
+    " 运行 ",
+    ["agent"],
+    " ",
+    ["version"],
+    "。机群运行 ",
+    ["fleetVersion"],
+    "。"
+  ],
   "94bf1f38fc8b649e": [["host"], " 在 60 秒内未确认该消息。"],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -11884,7 +11940,7 @@
   "ec4be2140cc4c76d": "Sign-in did not finish. Try again.",
   "144d072a63c10fa1": [["provider"], " on ", ["host"]],
   "50528e41401a698f": "登录方式",
-  "efe494823426a7f9": "Sign in again",
+  "efe494823426a7f9": "重新登录",
   "44f1c008744de51a": "Pays through",
   "bfeb10aa59dd7dea": "From Sharing & access there",
   "d7417ba9f3a49bf5": "从远端“共享与访问”页面或 t3 pair 获取",
