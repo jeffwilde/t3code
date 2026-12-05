@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { part, plural, T, useGT, Var } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Dialog from "../../components/ui/Dialog";
 import { recordSignInPhase } from "../observability/roboDiagnostics";
@@ -40,11 +40,12 @@ import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilt
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { agentStatus, fleetAgents, splitAgents, type Agent, type AgentStatus } from "./agents";
+import { agentStatus, fleetAgents, splitAgents, type Agent } from "./agents";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { FleetAttentionSection } from "./FleetAttentionSection";
 import { FleetOperationCard, useFleetOperationStarter } from "./FleetOperations";
 import { useFleet } from "../connection/useFleetView";
+import { agentStatusText } from "@t3tools/client-runtime/fleet";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
 import { openSignInPageWhenReady, takeSignInPageAutoOpen } from "./signInPageAutoOpen";
@@ -70,6 +71,7 @@ import {
 /** Settings > Agents: what needs attention, then one row per agent, then the ones not set up. */
 export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
   const environmentMenu = useSettingsEnvironmentMenu();
   const filter = useSettingsEnvironmentFilter();
@@ -119,7 +121,11 @@ export function SettingsProviderAccountsRouteScreen() {
       key={agent.key}
       leading={<ProviderIcon provider={agent.driver} iconUrl={agent.iconUrl} size={20} />}
       label={agent.label}
-      description={agentStatusLabel(agentStatus(agent, elsewhere(agent)), gt)}
+      description={agentStatusText(
+        agentStatus(agent, elsewhere(agent)),
+        fleet.view?.model.hosts.length,
+        messages,
+      )}
       onPress={() => navigation.navigate("SettingsAgentDetail", { agentKey: agent.key })}
     />
   );
@@ -187,30 +193,6 @@ export function SettingsProviderAccountsRouteScreen() {
       </ScreenScrollView>
     </SettingsScreen>
   );
-}
-
-/** An agent row's one status line. */
-export function agentStatusLabel(status: AgentStatus, gt: ReturnType<typeof useGT>): string {
-  switch (status.kind) {
-    case "signed-in":
-      return gt`Signed in · ${plural(
-        { count: status.hosts },
-        { "=1": "1 host", other: part`${{ count: status.hosts }} hosts` },
-      )}`;
-    case "partly-signed-in":
-      return gt`Signed in on ${{ signedIn: status.signedIn }} of ${{ count: status.hosts }} hosts`;
-    case "signed-out":
-      return gt`Not signed in`;
-    case "api-key":
-      return gt`Using an API key · ${plural(
-        { count: status.hosts },
-        { "=1": "1 host", other: part`${{ count: status.hosts }} hosts` },
-      )}`;
-    case "off":
-      return gt`Turned off`;
-    case "not-installed":
-      return gt`Not installed on any host`;
-  }
 }
 
 /** Static host-prompt text. Keystrokes stay out of this snapshot and go straight to the host. */

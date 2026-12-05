@@ -64,7 +64,7 @@ it("puts the fleet update first, then one sign-in row per agent, in the spec's w
   await using screen = await render(<Attention fleet={fleet} />);
 
   await expect.element(screen.getByText("Agent updates available")).toBeVisible();
-  await expect.element(screen.getByText("Codex 0.174.0")).toBeVisible();
+  await expect.element(screen.getByText("Codex 0.172.0 → 0.174.0")).toBeVisible();
   await expect
     .element(screen.getByRole("button", { name: "Update all agents on every host" }))
     .toBeVisible();

@@ -61,7 +61,7 @@ describe("the fleet update row", () => {
     const model = view(() => "0.172.0");
     expect(fleetUpdateText(fleetUpdateRow(model)!)).toEqual({
       title: "Agent updates available",
-      subtitle: "Codex 0.174.0",
+      subtitle: "Codex 0.172.0 → 0.174.0",
     });
     expect(fleetUpdatePhase(model, null, 0)).toEqual({ kind: "rest" });
   });

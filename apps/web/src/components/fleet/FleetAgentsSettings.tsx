@@ -2,14 +2,15 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   agentStatus,
+  agentStatusText,
   fleetAgents,
+  hostsHeaderText,
   runsOn,
   splitAgents,
   withAgentEnabled,
   type Agent,
   type AgentCell,
   type AgentHostTarget,
-  type AgentStatus,
 } from "@t3tools/client-runtime/fleet";
 import {
   isAtomCommandInterrupted,
@@ -26,7 +27,7 @@ import { limitRoutes, routeCoverage } from "@t3tools/shared/subscriptionRoutes";
 import { isApiKeyAuth } from "@t3tools/shared/subscriptionAccounts";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon } from "lucide-react";
-import { part, plural, T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { fleetPrivateWeb } from "../../fleetPrivate";
@@ -240,7 +241,12 @@ function AgentList({
           }
         >
           {setUp.map((agent) => (
-            <AgentLinkRow key={agent.key} agent={agent} elsewhere={elsewhere(agent)} />
+            <AgentLinkRow
+              key={agent.key}
+              agent={agent}
+              elsewhere={elsewhere(agent)}
+              fleetHosts={fleet.view?.hosts.length}
+            />
           ))}
         </SettingsSection>
       ) : null}
@@ -248,7 +254,12 @@ function AgentList({
         <SettingsSection id="agents-not-set-up" title={gt`Not set up`}>
           {showNotSetUp ? (
             notSetUp.map((agent) => (
-              <AgentLinkRow key={agent.key} agent={agent} elsewhere={elsewhere(agent)} />
+              <AgentLinkRow
+                key={agent.key}
+                agent={agent}
+                elsewhere={elsewhere(agent)}
+                fleetHosts={fleet.view?.hosts.length}
+              />
             ))
           ) : (
             <button
@@ -273,11 +284,14 @@ function AgentList({
 function AgentLinkRow({
   agent,
   elsewhere,
+  fleetHosts,
 }: {
   readonly agent: WebAgent;
   readonly elsewhere: ReadonlyArray<AgentCell>;
+  /** How many hosts the fleet has, so an agent on some of them says "it's installed on". */
+  readonly fleetHosts: number | undefined;
 }) {
-  const gt = useGT();
+  const messages = useMessages();
   const status = agentStatus(agent, elsewhere);
   const icon = (
     <ProviderInstanceIcon
@@ -294,7 +308,9 @@ function AgentLinkRow({
         {icon}
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className="truncate text-sm font-medium text-foreground">{agent.label}</span>
-          <span className="text-xs text-muted-foreground">{agentStatusLabel(status, gt)}</span>
+          <span className="text-xs text-muted-foreground">
+            {agentStatusText(status, fleetHosts, messages)}
+          </span>
         </span>
       </div>
     );
@@ -316,36 +332,12 @@ function AgentLinkRow({
               : "text-xs text-muted-foreground"
           }
         >
-          {agentStatusLabel(status, gt)}
+          {agentStatusText(status, fleetHosts, messages)}
         </span>
       </span>
       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
     </Link>
   );
-}
-
-/** An agent row's one status line. */
-export function agentStatusLabel(status: AgentStatus, gt: ReturnType<typeof useGT>): string {
-  switch (status.kind) {
-    case "signed-in":
-      return gt`Signed in · ${plural(
-        { count: status.hosts },
-        { "=1": "1 host", other: part`${{ count: status.hosts }} hosts` },
-      )}`;
-    case "partly-signed-in":
-      return gt`Signed in on ${{ signedIn: status.signedIn }} of ${{ count: status.hosts }} hosts`;
-    case "signed-out":
-      return gt`Not signed in`;
-    case "api-key":
-      return gt`Using an API key · ${plural(
-        { count: status.hosts },
-        { "=1": "1 host", other: part`${{ count: status.hosts }} hosts` },
-      )}`;
-    case "off":
-      return gt`Turned off`;
-    case "not-installed":
-      return gt`Not installed on any host`;
-  }
 }
 
 /**
@@ -497,7 +489,7 @@ function AgentHostsSection({
   readonly agent: WebAgent;
   readonly signIn: AgentSignIn;
 }) {
-  const gt = useGT();
+  const messages = useMessages();
   const version = fleetVersionOf(
     signIn.hosts.flatMap((host) =>
       host.version !== undefined && host.state !== "not-installed" ? [host.version] : [],
@@ -509,7 +501,17 @@ function AgentHostsSection({
   return (
     <SettingsSection
       id="agent-hosts"
-      title={version === undefined ? gt`Hosts` : gt`Hosts · ${{ version }}`}
+      title={hostsHeaderText(
+        agent.label,
+        version,
+        agent.hosts.flatMap((host) =>
+          host.provider.versionAdvisory?.status === "behind_latest" &&
+          host.provider.versionAdvisory.latestVersion
+            ? [host.provider.versionAdvisory.latestVersion]
+            : [],
+        ),
+        messages,
+      )}
     >
       {signIn.hosts.map((row) => {
         const host = connected.get(row.environmentId);
@@ -607,75 +609,79 @@ function AgentHostRow({
   const configured = (instanceConfig?.config as { binaryPath?: unknown } | undefined)?.binaryPath;
   const picked = typeof configured === "string" && configured.startsWith("/") ? configured : null;
   const state = hostRowText(row, fleetVersion, gt);
-  return (
-    <SettingsRow
-      title={row.name}
-      description={picked !== null ? gt`${{ state }} · uses ${{ path: picked }}` : state}
-      control={
-        row.state === "share-failed" ? (
-          <Button size="sm" variant="outline" onClick={onRetry}>
-            {gt`Retry`}
-          </Button>
-        ) : row.state === "off" && instanceConfig !== undefined ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() => void save(withAgentEnabled(instanceConfig, true))}
-          >
-            <T>Turn on</T>
-          </Button>
-        ) : (others.length > 0 || picked !== null) && instanceConfig !== undefined ? (
-          // Other copies of the agent on this host: offered, never switched to on their own.
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost-muted"
-                  disabled={pending}
-                  aria-label={gt`Other installs on ${{ host: row.name }}`}
-                />
+  // One line per host, every row alike: the name left, its state right, then the one thing
+  // that fixes it here.
+  const control =
+    row.state === "share-failed" ? (
+      <Button size="sm" variant="outline" onClick={onRetry}>
+        {gt`Retry`}
+      </Button>
+    ) : row.state === "off" && instanceConfig !== undefined ? (
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={pending}
+        onClick={() => void save(withAgentEnabled(instanceConfig, true))}
+      >
+        <T>Turn on</T>
+      </Button>
+    ) : (others.length > 0 || picked !== null) && instanceConfig !== undefined ? (
+      // Other copies of the agent on this host: offered, never switched to on their own.
+      <Menu>
+        <MenuTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost-muted"
+              disabled={pending}
+              aria-label={gt`Other installs on ${{ host: row.name }}`}
+            />
+          }
+        >
+          <EllipsisIcon className="size-4" />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          {others.map((install) => (
+            <MenuItem
+              key={install.path}
+              onClick={() =>
+                void save({
+                  ...instanceConfig,
+                  config: {
+                    ...(instanceConfig.config as Record<string, unknown> | undefined),
+                    binaryPath: install.path,
+                  },
+                })
               }
             >
-              <EllipsisIcon className="size-4" />
-            </MenuTrigger>
-            <MenuPopup align="end">
-              {others.map((install) => (
-                <MenuItem
-                  key={install.path}
-                  onClick={() =>
-                    void save({
-                      ...instanceConfig,
-                      config: {
-                        ...(instanceConfig.config as Record<string, unknown> | undefined),
-                        binaryPath: install.path,
-                      },
-                    })
-                  }
-                >
-                  {install.version === null ? install.label : `${install.label} ${install.version}`}
-                </MenuItem>
-              ))}
-              {picked !== null ? (
-                <MenuItem
-                  onClick={() => {
-                    const config = {
-                      ...(instanceConfig.config as Record<string, unknown> | undefined),
-                    };
-                    delete config.binaryPath;
-                    void save({ ...instanceConfig, config });
-                  }}
-                >
-                  {gt`Use the fleet's version`}
-                </MenuItem>
-              ) : null}
-            </MenuPopup>
-          </Menu>
-        ) : undefined
-      }
-    />
+              {install.version === null ? install.label : `${install.label} ${install.version}`}
+            </MenuItem>
+          ))}
+          {picked !== null ? (
+            <MenuItem
+              onClick={() => {
+                const config = {
+                  ...(instanceConfig.config as Record<string, unknown> | undefined),
+                };
+                delete config.binaryPath;
+                void save({ ...instanceConfig, config });
+              }}
+            >
+              {gt`Use the fleet's version`}
+            </MenuItem>
+          ) : null}
+        </MenuPopup>
+      </Menu>
+    ) : undefined;
+  return (
+    <div data-slot="settings-row" className="flex min-h-10 items-center gap-3 px-3 py-1.5 sm:px-4">
+      <span className="shrink-0 text-sm font-medium text-foreground">{row.name}</span>
+      <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">
+        {picked !== null ? gt`${{ state }} · uses ${{ path: picked }}` : state}
+      </span>
+      {control}
+    </div>
   );
 }
 
@@ -694,6 +700,8 @@ function AgentBillingSection({
 }) {
   const gt = useGT();
   const [settingUp, setSettingUp] = useState(open);
+  // When the page opened, for "resets in 4d 14h".
+  const [openedAt] = useState(() => Date.now());
   const running = agent.hosts.filter(runsOn);
   const main =
     running.find((host) => host.environment.environmentId === fleet.coordinator) ?? running[0];
@@ -730,19 +738,28 @@ function AgentBillingSection({
             ready: routeCoverage(route).ready.length,
             needsSetup: route.setup.state === "needs-setup",
             windows: route.windows,
+            now: openedAt,
           },
           gt,
         );
+        // The way to pay on the left, what is left on it on the right.
         return (
           <SettingsRow
             key={route.id}
-            title={row.text}
+            title={row.label}
             control={
-              row.setUp ? (
-                <Button size="sm" variant="outline" onClick={() => setSettingUp(true)}>
-                  {gt({ context: "button, sets up a way to pay" })`Set up`}
-                </Button>
-              ) : undefined
+              <span className="flex items-center gap-3">
+                {row.value !== undefined ? (
+                  <span className="whitespace-nowrap text-sm text-muted-foreground">
+                    {row.value}
+                  </span>
+                ) : null}
+                {row.setUp ? (
+                  <Button size="sm" variant="outline" onClick={() => setSettingUp(true)}>
+                    {gt({ context: "button, sets up a way to pay" })`Set up`}
+                  </Button>
+                ) : null}
+              </span>
             }
           />
         );
@@ -800,8 +817,8 @@ function AgentUsageSection({ agent }: { readonly agent: WebAgent }) {
   return (
     <SettingsSection id="agent-usage" title={gt({ context: "settings section title" })`Usage`}>
       <SettingsRow
-        title={gt`Show usage for this agent`}
-        description={gt`RoboCode reads this agent's session history on your hosts to chart tokens and cost.`}
+        title={gt`Count ${{ agent: agent.label }} in Usage`}
+        description={gt`Read from session history on your hosts.`}
         control={
           <Switch
             checked={on}

@@ -361,6 +361,7 @@ export * from "./attention.ts";
 export * from "./environmentFleetRpc.ts";
 export * from "./fleetUpdate.ts";
 export * from "./hosts.ts";
+export * from "./hostsHeader.ts";
 export * from "./joinAttachedHosts.ts";
 export * from "./liveFleet.ts";
 export * from "./models.ts";

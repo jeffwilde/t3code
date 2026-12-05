@@ -18,6 +18,7 @@ import {
   shareButtonLabel,
   signInCardState,
   signInCardText,
+  signInRowText,
 } from "./needsAttention.ts";
 
 // Members arrive in join order, not by name.
@@ -113,6 +114,46 @@ describe("sign-in, 3 of 4 hosts", () => {
   });
 });
 
+describe("hosts without the agent", () => {
+  // OpenCode on apex and p1 only: mack and macked do not have it, so they miss nothing.
+  const model = view((host) =>
+    host === "apex" || host === "p1"
+      ? [
+          agent("opencode", {
+            auth: { status: host === "p1" ? "unauthenticated" : "authenticated" },
+          }),
+        ]
+      : [agent("opencode", { installed: false, auth: { status: "unauthenticated" } })],
+  );
+
+  it("are never missing a sign-in, and never offered a share", () => {
+    const [row] = fleetNeedsAttention(model).signIns;
+    expect(row!.missing.map((host) => host.name)).toEqual(["p1"]);
+    expect(row!.total).toBe(2);
+    expect(shareButtonLabel(row!.missing.map((host) => host.name))).toBe("Share to p1");
+  });
+
+  it("leave no row when every host that has the agent is signed in", () => {
+    const signedIn = view((host) =>
+      host === "apex" || host === "p1"
+        ? [agent("opencode")]
+        : [agent("opencode", { installed: false, auth: { status: "unauthenticated" } })],
+    );
+    expect(fleetNeedsAttention(signedIn).signIns).toEqual([]);
+  });
+});
+
+describe("the Needs attention sign-in row", () => {
+  it("says no host is signed in on one line, and keeps the share sentence for the card", () => {
+    expect(
+      signInRowText(signInCardState({ total: 4, missing: ["a", "b", "c", "d"] }), { locale: "en" }),
+    ).toBe("Not signed in on any host");
+    expect(signInRowText(signInCardState({ total: 4, missing: ["mack"] }), { locale: "en" })).toBe(
+      "Signed in on 3 of 4 hosts. mack is missing.",
+    );
+  });
+});
+
 describe("the fleet update row", () => {
   const latest = (driver: string, version: string, upstreamLatest: string) =>
     agent(driver, { version, upstreamLatest });
@@ -126,7 +167,7 @@ describe("the fleet update row", () => {
     const row = fleetUpdateRow(model)!;
     expect(fleetUpdateText(row)).toEqual({
       title: "Agent updates available",
-      subtitle: "Claude 2.1.337 · Codex 0.174.0 · Pi 1.8.0",
+      subtitle: "Claude 2.1.332 → 2.1.337 · Codex 0.172.0 → 0.174.0 · Pi 1.7.0 → 1.8.0",
     });
     expect(needsAttentionCount(fleetNeedsAttention(model))).toBe(1);
   });

@@ -11,7 +11,7 @@ import {
   needsAttentionCount,
   shareButtonLabel,
   signInCardState,
-  signInCardText,
+  signInRowText,
   type FleetSignInRow,
   type FleetUpdateRow as FleetUpdateModel,
   type FleetUpdateRun,
@@ -129,7 +129,11 @@ function SignInRow({
           <span className="min-w-0">{row.agent}</span>
         </span>
       }
-      description={signInCardText(state, { locale }, messages)}
+      description={
+        <span className={state.kind === "none" ? "block truncate" : undefined}>
+          {signInRowText(state, { locale }, messages)}
+        </span>
+      }
       control={
         signIn.shareRunning ? (
           <span className="text-sm text-muted-foreground">
@@ -315,7 +319,15 @@ export function FleetUpdateRow({
   return (
     <SettingsRow
       title={title}
-      description={subtitle}
+      description={
+        // The version list wraps only between entries ("Codex 0.172.0 → 0.174.0").
+        subtitle?.split(" · ").map((entry, index) => (
+          <span key={entry}>
+            {index > 0 ? " · " : null}
+            <span className="whitespace-nowrap">{entry}</span>
+          </span>
+        ))
+      }
       status={
         error !== null ? (
           <p role="alert" className="text-destructive">

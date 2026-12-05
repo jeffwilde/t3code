@@ -2,6 +2,7 @@ import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import { routeCoverage, type LimitRoute } from "@t3tools/shared/subscriptionRoutes";
 import type { useGT } from "gt-react-native";
 import {
+  formatDuration,
   formatMoney,
   formatPercentLeft as formatShareLeft,
   percentLeft,
@@ -35,6 +36,8 @@ const isApiRoute = (route: RouteWords) =>
  * host's own name for it.
  */
 export function routeName(driver: string, route: RouteWords, gt: Gt): string {
+  // Codex's plan includes dollars of API usage, paid by the same sign-in (`credits.balance`).
+  if (route.id === "plan-api-usage") return gt`API usage included with plan`;
   const harness = harnessRouteName(route.id, gt);
   if (harness !== undefined) return harness;
   if (isApiRoute(route)) return gt`API credit`;
@@ -138,44 +141,62 @@ export interface RouteInventoryInput {
    * The plan's allowance as the Usage tab shows it (the tightest window across hosts), so both
    * screens give the same number.
    */
-  readonly allowance?: { readonly left: number; readonly label: string };
+  readonly allowance?: {
+    readonly left: number;
+    readonly label: string;
+    /** When the tightest window resets, epoch ms. */
+    readonly resetsAt?: number | null;
+  };
+  /** Now, epoch ms, for "resets in 4d 14h". */
+  readonly now?: number;
 }
 
 export interface RouteInventoryRow {
+  /** The way to pay: "ChatGPT plan", "API credit". */
+  readonly label: string;
+  /** What is left on it, right-aligned: "9% left · resets in 4d 14h", "Not set up". */
+  readonly value: string | undefined;
+  /** Both, as one line, for screen readers and tests. */
   readonly text: string;
   readonly setUp: boolean;
 }
 
 /**
- * One line of the agent's Billing inventory, such as "ChatGPT plan · Signed in on all 4 hosts ·
- * 31% left this week" or "API credit · Not set up". It describes the route; it never switches it.
+ * One row of the agent's Billing inventory: the way to pay on the left, what is left on it on the
+ * right ("ChatGPT plan" | "9% left · resets in 4d 14h", "API credit" | "Not set up"). Sign-in
+ * state belongs to the Sign-in card; the row only says when a way to pay cannot pay at all.
  */
 export function routeInventoryRow(input: RouteInventoryInput, gt: Gt): RouteInventoryRow {
-  const name = routeName(input.driver, input.route, gt);
+  const label = routeName(input.driver, input.route, gt);
+  const row = (value: string | undefined, setUp = false): RouteInventoryRow => ({
+    label,
+    value,
+    text: value === undefined ? label : `${label} · ${value}`,
+    setUp,
+  });
   const { hosts, ready } = input;
   if (ready === 0) {
     // Nothing more is known about a way to pay that is not set up.
-    if (input.needsSetup || isApiRoute(input.route))
-      return { text: [name, gt`Not set up`].join(" · "), setUp: true };
-    return { text: [name, gt`Not signed in`].join(" · "), setUp: false };
+    if (input.needsSetup || isApiRoute(input.route)) return row(gt`Not set up`, true);
+    return row(gt`Not signed in`);
   }
-  const coverage = isPlanRoute(input.route)
-    ? hosts <= 1
-      ? gt`Signed in`
-      : ready === hosts
-        ? gt`Signed in on all ${{ count: hosts }} hosts`
-        : gt`Signed in on ${{ ready }} of ${{ count: hosts }} hosts`
-    : hosts > 1 && ready < hosts
+  if (input.allowance !== undefined && isPlanRoute(input.route)) {
+    const left = gt`${{ left: formatShareLeft(input.allowance.left) }} left`;
+    const resetsAt = input.allowance.resetsAt;
+    return row(
+      resetsAt !== null && resetsAt !== undefined && input.now !== undefined
+        ? `${left} · ${gt`resets in ${{ duration: formatDuration(resetsAt - input.now) }}`}`
+        : left,
+    );
+  }
+  const left = routeLeftText(input.windows, gt);
+  // A key on only some hosts is a billing fact: the rest cannot pay that way.
+  const coverage =
+    !isPlanRoute(input.route) && hosts > 1 && ready < hosts
       ? gt`Set up on ${{ ready }} of ${{ count: hosts }} hosts`
       : undefined;
-  const left =
-    input.allowance !== undefined && isPlanRoute(input.route)
-      ? allowanceLeftText(input.allowance, gt)
-      : routeLeftText(input.windows, gt);
-  return {
-    text: [name, coverage, left].filter((part): part is string => part !== undefined).join(" · "),
-    setUp: false,
-  };
+  const value = [left, coverage].filter((part): part is string => part !== undefined).join(" · ");
+  return row(value.length > 0 ? value : undefined);
 }
 
 /**
@@ -185,9 +206,14 @@ export function routeInventoryRow(input: RouteInventoryInput, gt: Gt): RouteInve
  */
 export const PER_AGENT_ROUTE_DRIVERS: ReadonlySet<string> = new Set(["opencode"]);
 
-/** Said on the page of an agent that cannot route a subagent or tool call apart from its chat. */
-export function oneRoutePerChatText(agent: string, gt: Gt): string {
-  return gt`${{ agent }} pays one way per chat`;
+/**
+ * Said under Billing only when a chat has a choice: two or more ways to pay are set up. With one,
+ * there is nothing to say.
+ */
+export function perChatChoiceText(setUpRoutes: number, gt: Gt): string | undefined {
+  return setUpRoutes >= 2
+    ? gt`Each chat uses the plan or API credit. Pick it in the model picker.`
+    : undefined;
 }
 
 /**

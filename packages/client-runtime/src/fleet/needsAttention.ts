@@ -86,6 +86,20 @@ export function signInCardText(
   }
 }
 
+/**
+ * A Needs attention row's one line: "Not signed in on any host" when no host has it; otherwise
+ * the card's sentence. "Sign in once and RoboCode shares it…" belongs to the agent page only.
+ */
+export function signInRowText(
+  state: SignInCardState,
+  options: { readonly locale: string },
+  resolve: M = mFallback,
+): string {
+  return state.kind === "none"
+    ? resolve(msg`Not signed in on any host`)
+    : signInCardText(state, options, resolve);
+}
+
 /** "Share to mack", or "Share to 2 hosts" when two or more miss it. */
 export function shareButtonLabel(missing: ReadonlyArray<string>, resolve: M = mFallback): string {
   if (missing.length === 1) return resolve(msg`Share to ${{ host: missing[0]! }}`);
@@ -97,6 +111,8 @@ export interface AgentVersion {
   readonly agentKey: string;
   readonly agent: string;
   readonly version: string;
+  /** The version the fleet runs now, for an update ("0.172.0 → 0.174.0"). */
+  readonly from?: string;
 }
 
 export interface HostMismatch {
@@ -176,7 +192,8 @@ export function fleetUpdateRow(view: FleetViewModel): FleetUpdateRow | undefined
       latest !== undefined && cells.some((cell) => compareVersions(latest, cell.version) > 0)
         ? latest
         : undefined;
-    if (newer !== undefined) updates.push({ agentKey: agent.key, agent: label, version: newer });
+    if (newer !== undefined)
+      updates.push({ agentKey: agent.key, agent: label, version: newer, from: fleetVersion });
     targets.push({ agentKey: agent.key, agent: label, version: newer ?? fleetVersion });
     for (const cell of cells) {
       if (cell.version === fleetVersion) continue;
@@ -234,7 +251,13 @@ export function fleetUpdateText(
   if (row.mode === "updates") {
     return {
       title: resolve(msg`Agent updates available`),
-      subtitle: row.updates.map((update) => `${update.agent} ${update.version}`).join(" · "),
+      subtitle: row.updates
+        .map((update) =>
+          update.from === undefined
+            ? `${update.agent} ${update.version}`
+            : `${update.agent} ${update.from} → ${update.version}`,
+        )
+        .join(" · "),
     };
   }
   return {
@@ -258,22 +281,29 @@ export interface FleetNeedsAttention {
 export function fleetNeedsAttention(view: FleetViewModel): FleetNeedsAttention {
   const signIns = fleetAttention(view)
     .filter((item) => item.problem === "sign-in")
-    .map((item): FleetSignInRow => {
+    .flatMap((item): FleetSignInRow[] => {
       const cells = view.agents.find((agent) => agent.key === item.agentKey)?.hosts ?? [];
-      const total = cells.filter(
-        ({ provider }) => provider?.installed === true && provider.enabled,
-      ).length;
-      return {
-        key: item.key,
-        agentKey: item.agentKey,
-        agent: item.agent ?? item.agentKey,
-        item,
-        total,
-        missing: [...item.hosts]
-          .map((host) => ({ environmentId: host.environmentId, name: host.name }))
-          .sort((left, right) => compareHostNames(left.name, right.name)),
-        signedIn: sortHostNames(item.signedIn),
-      };
+      // Only a host that has the agent installed and turned on counts, or misses a sign-in.
+      const runs = new Set(
+        cells
+          .filter(({ provider }) => provider?.installed === true && provider.enabled)
+          .map(({ environmentId }) => environmentId as string),
+      );
+      const missing = item.hosts.filter((host) => runs.has(host.environmentId));
+      if (missing.length === 0) return [];
+      return [
+        {
+          key: item.key,
+          agentKey: item.agentKey,
+          agent: item.agent ?? item.agentKey,
+          item,
+          total: runs.size,
+          missing: missing
+            .map((host) => ({ environmentId: host.environmentId, name: host.name }))
+            .sort((left, right) => compareHostNames(left.name, right.name)),
+          signedIn: sortHostNames(item.signedIn),
+        },
+      ];
     })
     .sort((left, right) => compareAgentLabels(left.agent, right.agent));
   return { update: fleetUpdateRow(view), signIns };

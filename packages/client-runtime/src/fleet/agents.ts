@@ -10,6 +10,7 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { isApiKeyAuth } from "@t3tools/shared/subscriptionAccounts";
+import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
 import { resolveProviderInstanceDisplayName } from "../state/providerInstanceDisplay.ts";
 import { compareAgentLabels, compareHostNames } from "./order.ts";
@@ -190,4 +191,50 @@ export function withAgentEnabled(
       ? {}
       : { config: { ...(config as Record<string, unknown>), enabled } }),
   };
+}
+
+/**
+ * An agent row's one status line. Only hosts with the agent installed are counted; when that is
+ * fewer than the fleet's hosts the line says so ("Signed in on both hosts it's installed on").
+ * `fleetHosts`: how many hosts the fleet has, or undefined outside a fleet.
+ */
+export function agentStatusText(
+  status: AgentStatus,
+  fleetHosts: number | undefined,
+  resolve: M = mFallback,
+): string {
+  switch (status.kind) {
+    case "signed-in": {
+      const count = status.hosts;
+      if (fleetHosts === undefined || count >= fleetHosts) {
+        return count === 1
+          ? resolve(msg`Signed in`)
+          : resolve(msg`Signed in on all ${{ count }} hosts`);
+      }
+      return count === 1
+        ? resolve(msg`Signed in on the one host it's installed on`)
+        : count === 2
+          ? resolve(msg`Signed in on both hosts it's installed on`)
+          : resolve(msg`Signed in on all ${{ count }} hosts it's installed on`);
+    }
+    case "partly-signed-in": {
+      const { signedIn, hosts: count } = status;
+      return fleetHosts === undefined || count >= fleetHosts
+        ? resolve(msg`Signed in on ${{ signedIn }} of ${{ count }} hosts`)
+        : resolve(msg`Signed in on ${{ signedIn }} of ${{ count }} hosts it's installed on`);
+    }
+    case "signed-out":
+      return resolve(msg`Not signed in on any host`);
+    case "api-key":
+      return resolve(
+        msg`Using an API key · ${plural(
+          { count: status.hosts },
+          { one: part`1 host`, other: part`${{ count: status.hosts }} hosts` },
+        )}`,
+      );
+    case "off":
+      return resolve(msg`Turned off`);
+    case "not-installed":
+      return resolve(msg`Not installed on any host`);
+  }
 }

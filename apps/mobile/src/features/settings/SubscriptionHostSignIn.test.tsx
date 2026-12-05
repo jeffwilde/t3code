@@ -106,7 +106,13 @@ vi.mock("gt-react-native", async (importOriginal) => {
   };
 });
 vi.mock("react-native", () => ({
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({
+    children,
+    accessibilityLabel,
+  }: {
+    children?: ReactNode;
+    accessibilityLabel?: string;
+  }) => <div aria-label={accessibilityLabel}>{children}</div>,
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Pressable: ({
     children,
@@ -807,9 +813,9 @@ describe("Android host sign-in", () => {
       mocks.fleetView = { model: fleetViewModel(members, records as never) };
     }
     const hostOrder = (container: HTMLElement) =>
-      [...container.querySelectorAll("[data-row-label]")]
-        .map((row) => row.getAttribute("data-row-label"))
-        .filter((label) => ["apex", "mack", "macked", "p1"].includes(label ?? ""));
+      [...container.querySelectorAll("div[aria-label]")]
+        .map((row) => /^([a-z0-9]+): /.exec(row.getAttribute("aria-label") ?? "")?.[1])
+        .filter((name) => ["apex", "mack", "macked", "p1"].includes(name ?? ""));
 
     it("offers one Sign in when no host is signed in", async () => {
       fleetOfFour([]);

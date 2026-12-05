@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off - the golden usage is read as plain JSON.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -7,7 +10,7 @@ import {
   withNewChatDefault,
   formatDollars,
   formatPercentLeft,
-  oneRoutePerChatText,
+  perChatChoiceText,
   routeInventoryRow,
   routeName,
 } from "./routeWording";
@@ -60,7 +63,9 @@ describe("numbers", () => {
 });
 
 describe("the Billing inventory", () => {
-  it("says where the plan is signed in and what is left this week", () => {
+  const NOW = Date.parse("2026-12-05T08:00:00.000Z");
+
+  it("puts the way to pay left and what is left right, with the reset, and no sign-in state", () => {
     expect(
       routeInventoryRow(
         {
@@ -69,12 +74,16 @@ describe("the Billing inventory", () => {
           hosts: 4,
           ready: 4,
           needsSetup: false,
-          windows: [weekly(68.6)],
+          windows: [weekly(91)],
+          allowance: { left: 9, label: "weekly", resetsAt: NOW + (4 * 24 + 14) * 3_600_000 },
+          now: NOW,
         },
         say,
       ),
     ).toEqual({
-      text: "ChatGPT plan · Signed in on all 4 hosts · 31% left this week",
+      label: "ChatGPT plan",
+      value: "9% left · resets in 4d 14h",
+      text: "ChatGPT plan · 9% left · resets in 4d 14h",
       setUp: false,
     });
   });
@@ -92,7 +101,12 @@ describe("the Billing inventory", () => {
         },
         say,
       ),
-    ).toEqual({ text: "API credit · Not set up", setUp: true });
+    ).toEqual({
+      label: "API credit",
+      value: "Not set up",
+      text: "API credit · Not set up",
+      setUp: true,
+    });
   });
 
   it("shows what is left of API credit that is set up everywhere", () => {
@@ -118,11 +132,11 @@ describe("the Billing inventory", () => {
           ],
         },
         say,
-      ),
-    ).toEqual({ text: "API credit · $412.50 left", setUp: false });
+      ).value,
+    ).toBe("$412.50 left");
   });
 
-  it("says a plan signed in on some hosts only", () => {
+  it("does not repeat where the plan is signed in", () => {
     expect(
       routeInventoryRow(
         {
@@ -135,11 +149,14 @@ describe("the Billing inventory", () => {
         },
         say,
       ).text,
-    ).toBe("Claude plan · Signed in on 3 of 4 hosts");
+    ).toBe("Claude plan");
   });
 
-  it("says plainly that each harness pays one way per chat", () => {
-    expect(oneRoutePerChatText("Pi", say)).toBe("Pi pays one way per chat");
+  it("explains the per-chat choice only when there is one", () => {
+    expect(perChatChoiceText(1, say)).toBeUndefined();
+    expect(perChatChoiceText(2, say)).toBe(
+      "Each chat uses the plan or API credit. Pick it in the model picker.",
+    );
   });
 });
 
@@ -199,5 +216,42 @@ describe("changing the default for new chats", () => {
       driver: "codex",
       unstampedRouteId: "plan",
     });
+  });
+});
+
+// apex's real `account/rateLimits/read`, through the server (codexUsageGolden.test.ts): the Codex
+// page's Billing has the plan and the API usage the plan includes, and no API key row.
+describe("Codex Billing from apex's real answer", () => {
+  const golden = JSON.parse(
+    NodeFS.readFileSync(
+      NodePath.join(
+        import.meta.dirname,
+        "../../../../../packages/shared/src/fixtures/codex-usage-limits-apex-2026-12-05.golden.json",
+      ),
+      "utf8",
+    ),
+  ) as {
+    readonly windows: ServerProviderUsageWindow[];
+    readonly routes: { id: string; label: string; kind: string; windowIds: string[] }[];
+  };
+  it("lists ChatGPT plan and API usage included with plan, both set up", () => {
+    const rows = golden.routes.map((route) =>
+      routeInventoryRow(
+        {
+          driver: "codex",
+          route,
+          hosts: 1,
+          ready: 1,
+          needsSetup: false,
+          windows: golden.windows.filter((window) => route.windowIds.includes(window.id)),
+        },
+        say,
+      ),
+    );
+    expect(rows.map((row) => [row.label, row.value])).toEqual([
+      ["ChatGPT plan", "9% left this week"],
+      ["API usage included with plan", "$191,920.13 left"],
+    ]);
+    expect(rows.some((row) => row.setUp)).toBe(false);
   });
 });

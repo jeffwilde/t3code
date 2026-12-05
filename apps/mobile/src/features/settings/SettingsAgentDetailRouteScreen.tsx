@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { hostsHeaderText } from "@t3tools/client-runtime/fleet";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -12,14 +13,13 @@ import {
   type ProviderInstanceConfig,
 } from "@t3tools/contracts";
 import { isApiKeyAuth } from "@t3tools/shared/subscriptionAccounts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
-import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Menu } from "../../components/ui/Menu";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import * as Dialog from "../../components/ui/Dialog";
@@ -262,7 +262,7 @@ function AgentHostsSection({
   readonly agent: Agent;
   readonly signIn: AgentSignIn;
 }) {
-  const gt = useGT();
+  const messages = useMessages();
   const version = fleetVersionOf(
     signIn.hosts.flatMap((host) =>
       host.version !== undefined && host.state !== "not-installed" ? [host.version] : [],
@@ -271,8 +271,15 @@ function AgentHostsSection({
   const connected = new Map(
     agent.hosts.map((host) => [host.environment.environmentId as string, host]),
   );
+  // A newer version any host knows of: its advisory, or the fleet record's upstream latest.
+  const latest = agent.hosts.flatMap((host) =>
+    host.provider.versionAdvisory?.status === "behind_latest" &&
+    host.provider.versionAdvisory.latestVersion
+      ? [host.provider.versionAdvisory.latestVersion]
+      : [],
+  );
   return (
-    <SettingsSection title={version === undefined ? gt`Hosts` : gt`Hosts · ${{ version }}`}>
+    <SettingsSection title={hostsHeaderText(agent.label, version, latest, messages)}>
       {signIn.hosts.map((row) => {
         const host = connected.get(row.environmentId);
         return signIn.perHost && host !== undefined && runsOn(host) ? (
@@ -367,14 +374,21 @@ function AgentHostRow({
   const picked = typeof configured === "string" && configured.startsWith("/") ? configured : null;
   const accessory =
     row.state === "share-failed" ? (
-      <ControlPill variant="pill" label={gt`Retry`} onPress={onRetry} />
+      <Text
+        accessibilityRole="button"
+        className="text-sm font-t3-medium text-primary"
+        onPress={onRetry}
+      >
+        {gt`Retry`}
+      </Text>
     ) : row.state === "off" && instanceConfig !== undefined ? (
-      <ControlPill
-        variant="pill"
-        label={gt`Turn on`}
-        disabled={pending}
-        onPress={() => void save(withEnabled(instanceConfig, true))}
-      />
+      <Text
+        accessibilityRole="button"
+        className="text-sm font-t3-medium text-primary"
+        onPress={pending ? undefined : () => void save(withEnabled(instanceConfig, true))}
+      >
+        {gt`Turn on`}
+      </Text>
     ) : (others.length > 0 || picked !== null) && instanceConfig !== undefined ? (
       // Other copies of the agent on this host: offered, never switched to on their own.
       <Menu
@@ -403,17 +417,26 @@ function AgentHostRow({
         />
       </Menu>
     ) : null;
+  // One line per host, every row alike: the name left, its state right, then a fixed slot for
+  // the one thing that fixes it here.
+  const state =
+    picked !== null
+      ? gt`${{ state: hostRowText(row, fleetVersion, gt) }} · uses ${{ path: picked }}`
+      : hostRowText(row, fleetVersion, gt);
   return (
-    <ListRowLayout
-      icon="server.rack"
-      label={row.name}
-      description={
-        picked !== null
-          ? gt`${{ state: hostRowText(row, fleetVersion, gt) }} · uses ${{ path: picked }}`
-          : hostRowText(row, fleetVersion, gt)
-      }
-      accessory={accessory}
-    />
+    <View
+      accessible
+      accessibilityLabel={`${row.name}: ${state}`}
+      className="min-h-11 flex-row items-center gap-3 px-4 py-1.5"
+    >
+      <Text className="shrink-0 text-base text-foreground" numberOfLines={1}>
+        {row.name}
+      </Text>
+      <Text className="min-w-0 flex-1 text-right text-sm text-foreground-muted" numberOfLines={1}>
+        {state}
+      </Text>
+      {accessory}
+    </View>
   );
 }
 

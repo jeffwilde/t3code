@@ -27,7 +27,7 @@ import type { useFleetOperationStarter } from "./FleetOperations";
 import {
   defaultRouteChoices,
   harnessRouteName,
-  oneRoutePerChatText,
+  perChatChoiceText,
   PER_AGENT_ROUTE_DRIVERS,
   routeInventoryRow,
   routeName,
@@ -68,7 +68,7 @@ export function AgentBillingSection({
     ?.lines.find((line) => line.kind === "allowance");
   const allowance =
     usageLine?.kind === "allowance" && usageLine.value.kind === "percent"
-      ? { left: usageLine.value.left, label: usageLine.label }
+      ? { left: usageLine.value.left, label: usageLine.label, resetsAt: usageLine.resetsAt }
       : undefined;
   const mutate = useAtomCommand(serverEnvironment.mutateProviderInstance, {
     reportFailure: false,
@@ -182,6 +182,7 @@ export function AgentBillingSection({
             ready: readyOn.length,
             needsSetup: route.setup.state === "needs-setup",
             windows: route.windows,
+            now: openedAt,
             ...(allowance === undefined ? {} : { allowance }),
           },
           gt,
@@ -193,19 +194,30 @@ export function AgentBillingSection({
           shared !== undefined &&
           !ready.signingIn;
         return (
-          <ListRowLayout
+          // The way to pay on the left, what is left on it on the right.
+          <View
             key={route.id}
-            label={row.text}
-            accessory={
-              setsUp ? (
-                <ControlPill
-                  variant="pill"
-                  label={gt({ context: "button, sets up a way to pay" })`Set up`}
-                  onPress={() => void ready?.signIn()}
-                />
-              ) : null
-            }
-          />
+            accessible
+            accessibilityLabel={row.text}
+            className="min-h-12 flex-row items-center gap-3 px-4 py-2.5"
+          >
+            <Text className="shrink-0 text-base text-foreground" numberOfLines={1}>
+              {row.label}
+            </Text>
+            <Text
+              className="min-w-0 flex-1 text-right text-sm text-foreground-muted"
+              numberOfLines={1}
+            >
+              {row.value ?? ""}
+            </Text>
+            {setsUp ? (
+              <ControlPill
+                variant="pill"
+                label={gt({ context: "button, sets up a way to pay" })`Set up`}
+                onPress={() => void ready?.signIn()}
+              />
+            ) : null}
+          </View>
         );
       })}
       {choices.length > 1 && defaultRoute !== undefined ? (
@@ -305,11 +317,11 @@ export function AgentBillingSection({
       ) : null}
       {PER_AGENT_ROUTE_DRIVERS.has(agent.driver) ? (
         <OpenCodeAgentRoutes agent={agent} main={main} />
-      ) : (
+      ) : perChatChoiceText(choices.length, gt) !== undefined ? (
         <Text className="px-4 pb-3 pt-2 text-sm text-foreground-muted">
-          {oneRoutePerChatText(agent.label, gt)}
+          {perChatChoiceText(choices.length, gt)}
         </Text>
-      )}
+      ) : null}
     </SettingsSection>
   );
 }

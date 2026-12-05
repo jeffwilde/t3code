@@ -6,7 +6,13 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentStatus, fleetAgents, splitAgents, type AgentHostTarget } from "./agents.ts";
+import {
+  agentStatus,
+  agentStatusText,
+  fleetAgents,
+  splitAgents,
+  type AgentHostTarget,
+} from "./agents.ts";
 
 const target = (name: string, providerInstances: Record<string, unknown> = {}) =>
   ({
@@ -120,5 +126,24 @@ describe("fleet agents", () => {
     const notHere = agentsOf(() => [provider("grokBuild", { installed: false })])[0]!;
     expect(splitAgents([notHere]).notSetUp).toHaveLength(1);
     expect(splitAgents([notHere], () => unfollowed).setUp).toHaveLength(1);
+  });
+});
+
+describe("an agent row's status line", () => {
+  it("counts only hosts the agent is installed on", () => {
+    expect(agentStatusText({ kind: "signed-in", hosts: 4 }, 4)).toBe("Signed in on all 4 hosts");
+    expect(agentStatusText({ kind: "partly-signed-in", signedIn: 2, hosts: 4 }, 4)).toBe(
+      "Signed in on 2 of 4 hosts",
+    );
+    expect(agentStatusText({ kind: "signed-in", hosts: 2 }, 4)).toBe(
+      "Signed in on both hosts it's installed on",
+    );
+    expect(agentStatusText({ kind: "signed-in", hosts: 3 }, 4)).toBe(
+      "Signed in on all 3 hosts it's installed on",
+    );
+    expect(agentStatusText({ kind: "partly-signed-in", signedIn: 1, hosts: 2 }, 4)).toBe(
+      "Signed in on 1 of 2 hosts it's installed on",
+    );
+    expect(agentStatusText({ kind: "signed-out" }, 4)).toBe("Not signed in on any host");
   });
 });
