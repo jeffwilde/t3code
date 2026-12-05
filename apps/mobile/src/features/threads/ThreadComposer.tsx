@@ -94,6 +94,7 @@ import { composerAttachmentUploadKey } from "../../lib/composerAttachmentUploadQ
 import {
   buildModelOptions,
   isModelSelectionUnavailable,
+  modelOptionMatches,
   serverConfigForCwd,
 } from "../../lib/modelOptions";
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
@@ -638,11 +639,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     props.selectedThread.projectId,
   );
   const currentModelOption =
-    modelOptions.find(
-      (option) =>
-        option.selection.instanceId === currentModelSelection.instanceId &&
-        option.selection.model === currentModelSelection.model,
-    ) ?? null;
+    modelOptions.find((option) => modelOptionMatches(option, currentModelSelection)) ?? null;
   const openSettings = () => {
     settingsSheetPresentation.open();
   };

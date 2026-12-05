@@ -67,6 +67,7 @@ import { useReduceMotionEnabled } from "../../lib/appState";
 import {
   buildModelOptions,
   groupByProvider,
+  modelOptionMatches,
   serverConfigForCwd,
   type ModelOption,
   type ProviderGroup,
@@ -522,9 +523,7 @@ function ThreadSettingsSessionProvider(
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const displayedPrompt = pendingModel ? (pendingPrompt ?? props.prompt) : props.prompt;
 
-  const isApplied = (option: ModelOption) =>
-    option.selection.instanceId === props.selectedModel?.instanceId &&
-    option.selection.model === props.selectedModel.model;
+  const isApplied = (option: ModelOption) => modelOptionMatches(option, props.selectedModel);
   const isDisplayed = (option: ModelOption) =>
     pendingModel ? option.key === pendingModel.key : isApplied(option);
 
@@ -1613,11 +1612,7 @@ export function ExistingThreadSettingsRouteScreen({
     selectedThread.projectId,
   );
   const currentModelOption =
-    modelOptions.find(
-      (option) =>
-        option.selection.instanceId === modelSelection.instanceId &&
-        option.selection.model === modelSelection.model,
-    ) ?? null;
+    modelOptions.find((option) => modelOptionMatches(option, modelSelection)) ?? null;
   const updateModelSelection = (selection: ModelSelection) =>
     selectThreadModel(route.params, selection);
 

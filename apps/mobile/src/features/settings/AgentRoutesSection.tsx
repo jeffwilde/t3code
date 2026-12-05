@@ -1,31 +1,36 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { ProviderInstanceConfig } from "@t3tools/contracts";
 import {
   limitRoutes,
   providerDefaultRouteId,
   routeCoverage,
   routeKeyMethodId,
-  routeMeter,
-  type LimitRoute,
-  type RouteMeter,
 } from "@t3tools/shared/subscriptionRoutes";
 import { useGT } from "gt-react-native";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
-
-import { SymbolView } from "../../components/ui/AppSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
-import { ListActionRow } from "../../components/ui/ListActionRow";
 import * as WebBrowser from "expo-web-browser";
+
+import { AppText as Text } from "../../components/ui/AppText";
+import { ControlPill } from "../../components/ui/ControlPill";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { Menu } from "../../components/ui/Menu";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import type { useFleet } from "../connection/useFleetView";
 import { runsOn, type Agent } from "./agents";
 import { SettingsSection } from "./components/SettingsSection";
 import type { useFleetOperationStarter } from "./FleetOperations";
-import { routeInUseText, routeName } from "./routeWording";
-
-export { routeName } from "./routeWording";
+import {
+  defaultRouteChoices,
+  oneRoutePerChatText,
+  routeInventoryRow,
+  routeName,
+} from "./routeWording";
 import { ProviderAccount } from "./SettingsProviderAccountsRouteScreen";
 import { useAgentFleetSignIn } from "./useAgentFleetSignIn";
 
-type Gt = ReturnType<typeof useGT>;
+export { routeName } from "./routeWording";
 
 /** Where each provider's keys are made, and what that account is called. */
 const KEY_CONSOLE: Readonly<Record<string, { readonly name: string; readonly url: string }>> = {
@@ -34,61 +39,12 @@ const KEY_CONSOLE: Readonly<Record<string, { readonly name: string; readonly url
   mistral: { name: "Mistral AI Studio", url: "https://console.mistral.ai/api-keys" },
 };
 
-const money = (amount: number, currency: string | undefined) =>
-  new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: currency ?? "USD",
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount);
-
-function meterText(meter: RouteMeter | undefined, gt: Gt): string | undefined {
-  if (meter === undefined) return undefined;
-  switch (meter.kind) {
-    case "left":
-      return meter.of === undefined
-        ? gt`${{ left: money(meter.left, meter.currency) }} left this month`
-        : gt`${{ left: money(meter.left, meter.currency) }} left of ${{ total: money(meter.of, meter.currency) }} this month`;
-    case "allowance":
-      return gt`${{ total: money(meter.of, meter.currency) }} a month · add an admin key to see what's left`;
-    case "percent-left":
-      return gt`${{ percent: meter.percent }}% left`;
-    case "text":
-      return meter.text;
-    case "unlimited":
-      return gt`Unlimited`;
-  }
-}
-
-/** Where the key is when only some hosts have it, and how to fix that: said only where hosts differ. */
-function coverageText(route: LimitRoute, gt: Gt): string | undefined {
-  const { ready, missing } = routeCoverage(route);
-  if (ready.length === 0 || missing.length === 0) return undefined;
-  return ready.length <= 2
-    ? gt`Key on ${{ hosts: ready.join(" and ") }} only. Share it to switch.`
-    : gt`Key on ${{ ready: ready.length }} of ${{ hosts: route.hosts.length }} hosts. Share it to switch.`;
-}
-
-/** One line about a way to pay: where it works, what is left; or that it is not set up. */
-export function routeStateText(route: LimitRoute, gt: Gt): string {
-  const meter = routeMeter(route.windows);
-  const { ready } = routeCoverage(route);
-  if (ready.length === 0 && route.setup.state === "needs-setup") {
-    return meter?.kind === "allowance"
-      ? gt`${{ total: money(meter.of, meter.currency) }} a month. Not set up yet.`
-      : gt`Not set up yet.`;
-  }
-  if (ready.length === 0 && route.setup.state !== "ready") return gt`Not available`;
-  // The checkmark says which one is in use.
-  return [coverageText(route, gt), meterText(meter, gt)]
-    .filter((part): part is string => part !== undefined)
-    .join(" · ");
-}
-
 /**
- * How one agent pays: its plan and the API credit bundled with it. Choosing a way applies on every
- * host, and only once every host can pay that way; the key is entered once and shared.
+ * Agent page > Billing: every way this agent can pay, as an inventory with no switch. The route a
+ * chat spends is picked in the composer's model picker; this section only sets the default for
+ * new chats when the agent has more than one route.
  */
-export function AgentRoutesSection({
+export function AgentBillingSection({
   agent,
   fleet,
   operations,
@@ -98,6 +54,11 @@ export function AgentRoutesSection({
   readonly operations: ReturnType<typeof useFleetOperationStarter>;
 }) {
   const gt = useGT();
+  const mutate = useAtomCommand(serverEnvironment.mutateProviderInstance, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const [savingDefault, setSavingDefault] = useState(false);
   const running = agent.hosts.filter(runsOn);
   const main =
     running.find((host) => host.environment.environmentId === fleet.coordinator) ?? running[0];
@@ -131,24 +92,7 @@ export function AgentRoutesSection({
     instanceId: main?.provider.instanceId,
     methodId,
   });
-  if (main === undefined || routes.length < 2) return null;
-  const paying = providerDefaultRouteId(main.provider);
-  const payingRoute = routes.find((route) => route.id === paying);
-  const instanceId = main.provider.instanceId;
-  const targets: EnvironmentId[] = [
-    ...new Set([
-      ...running.map((host) => host.environment.environmentId),
-      ...(fleet.view?.model.agents
-        .find((entry) => entry.key === agent.key)
-        ?.hosts.filter((cell) => cell.provider?.installed === true && cell.provider.enabled)
-        .map((cell) => cell.environmentId) ?? []),
-    ]),
-  ];
-  const payWith = (route: LimitRoute) =>
-    void operations.startOperation(
-      { kind: "route.setup", instanceId, routeId: route.id, makeDefault: true },
-      targets,
-    );
+  if (main === undefined || routes.length === 0) return null;
   const ready = keySignIn?.status === "ready" ? keySignIn : undefined;
   const shared = ready?.plan.kind === "shared" ? ready.plan : undefined;
   const coverage = keyRoute ? routeCoverage(keyRoute) : undefined;
@@ -156,56 +100,97 @@ export function AgentRoutesSection({
     keyRoute?.hosts.find((host) => host.environmentId === main.environment.environmentId)?.setup
       .state === "ready";
   const console = KEY_CONSOLE[agent.driver];
+  const choices = defaultRouteChoices(routes);
+  const defaultId = providerDefaultRouteId(main.provider);
+  const defaultRoute = choices.find((route) => route.id === defaultId) ?? choices[0];
+
+  // The default is each host's own setting: every running host gets the same one.
+  const setDefault = async (routeId: string) => {
+    setSavingDefault(true);
+    await Promise.all(
+      running.map((host) => {
+        const instance: ProviderInstanceConfig = host.environment.serverConfig.settings
+          .providerInstances[host.provider.instanceId] ?? { driver: host.provider.driver };
+        return mutate({
+          environmentId: host.environment.environmentId,
+          input: {
+            patch: {},
+            providerInstanceMutation: {
+              operation: "upsert",
+              instanceId: host.provider.instanceId,
+              instance: { ...instance, defaultRouteId: routeId },
+            },
+          },
+        });
+      }),
+    );
+    setSavingDefault(false);
+    fleet.refresh();
+  };
+
   return (
     <SettingsSection title={gt`Billing`}>
-      {payingRoute !== undefined ? (
-        <Text className="px-4 pt-3 text-sm text-foreground-muted">
-          {routeInUseText(agent.driver, payingRoute, gt)}
-        </Text>
-      ) : null}
       {routes.map((route) => {
-        const isPaying = route.id === paying;
-        const choosable =
-          !isPaying &&
-          route.selectable &&
-          route.kind !== "via-harness" &&
-          routeCoverage(route).everywhere;
-        // A way that is not set up anywhere starts its setup when tapped.
+        const { ready: readyOn } = routeCoverage(route);
+        const row = routeInventoryRow(
+          {
+            driver: agent.driver,
+            route,
+            hosts: route.hosts.length,
+            ready: readyOn.length,
+            needsSetup: route.setup.state === "needs-setup",
+            windows: route.windows,
+          },
+          gt,
+        );
         const setsUp =
+          row.setUp &&
           route === keyRoute &&
-          routeCoverage(route).ready.length === 0 &&
           ready !== undefined &&
           shared !== undefined &&
           !ready.signingIn;
         return (
-          <Pressable
+          <ListRowLayout
             key={route.id}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: isPaying, disabled: !choosable && !isPaying }}
-            accessibilityLabel={routeName(agent.driver, route, gt)}
-            accessibilityHint={
-              choosable ? gt`Uses this on every host` : setsUp ? gt`Set up API credit` : undefined
+            label={row.text}
+            accessory={
+              setsUp ? (
+                <ControlPill
+                  variant="pill"
+                  label={gt({ context: "button, sets up a way to pay" })`Set up`}
+                  onPress={() => void ready?.signIn()}
+                />
+              ) : null
             }
-            disabled={!choosable && !setsUp}
-            onPress={() => (setsUp ? void ready?.signIn() : payWith(route))}
-            className="min-h-16 flex-row items-center gap-3 px-4 py-3"
-          >
-            <View className="size-6 items-center justify-center">
-              <SymbolView
-                name={isPaying ? "checkmark.circle.fill" : "circle"}
-                size={22}
-                tintColorClassName="accent-icon"
-              />
-            </View>
-            <View className="min-w-0 flex-1">
-              <Text className="text-base text-foreground">
-                {routeName(agent.driver, route, gt)}
-              </Text>
-              <Text className="text-sm text-foreground-muted">{routeStateText(route, gt)}</Text>
-            </View>
-          </Pressable>
+          />
         );
       })}
+      {choices.length > 1 && defaultRoute !== undefined ? (
+        <ListRowLayout
+          label={gt`Default for new chats`}
+          accessory={
+            <Menu
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={gt`Default for new chats`}
+              actions={choices.map((route) => ({
+                id: route.id,
+                title: routeName(agent.driver, route, gt),
+                state: route.id === defaultRoute.id ? ("on" as const) : ("off" as const),
+              }))}
+              onPressAction={({ nativeEvent }) => {
+                if (nativeEvent.event !== defaultRoute.id) void setDefault(nativeEvent.event);
+              }}
+            >
+              <ControlPill
+                variant="pill"
+                disabled={savingDefault}
+                label={routeName(agent.driver, defaultRoute, gt)}
+              />
+            </Menu>
+          }
+        />
+      ) : null}
       {shared !== undefined &&
       ready !== undefined &&
       !ready.signingIn &&
@@ -222,10 +207,10 @@ export function AgentRoutesSection({
           onPress={ready.shareNow}
         />
       ) : null}
-      {shared !== undefined && ready !== undefined && !ready.signingIn ? (
+      {shared !== undefined && ready !== undefined && !ready.signingIn && coverage?.ready.length ? (
         <ListActionRow
-          icon={coverage?.ready.length ? "pencil" : "plus"}
-          label={coverage?.ready.length ? gt`Change API key` : gt`Set up API credit`}
+          icon="pencil"
+          label={gt`Change API key`}
           onPress={() => void ready.signIn()}
         />
       ) : null}
@@ -254,7 +239,7 @@ export function AgentRoutesSection({
         </View>
       ) : null}
       {shared !== undefined ? (
-        // The key form of the sign-in started above, on the host that keeps it.
+        // The key form of the setup started above, on the host that keeps it.
         <ProviderAccount
           environment={main.environment}
           provider={main.provider}
@@ -269,6 +254,12 @@ export function AgentRoutesSection({
       {shared !== undefined && ready?.signingIn ? (
         <ListActionRow icon="xmark.circle.fill" label={gt`Cancel`} onPress={ready.cancel} />
       ) : null}
+      {ready?.failure ? (
+        <Text className="px-4 pt-2 text-sm text-danger">{ready.failure}</Text>
+      ) : null}
+      <Text className="px-4 pb-3 pt-2 text-sm text-foreground-muted">
+        {oneRoutePerChatText(agent.label, gt)}
+      </Text>
     </SettingsSection>
   );
 }

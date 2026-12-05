@@ -24,6 +24,7 @@ import {
 } from "@t3tools/shared/model";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
+import { providerDefaultRouteId, usageRoutes } from "@t3tools/shared/subscriptionRoutes";
 
 /** The contracts `disallowedProviderMessage` English, as translatable sentences. */
 function disallowedProviderText(organization: string | undefined, label: string): string {
@@ -53,6 +54,10 @@ export type ModelOption = {
   readonly canHide?: boolean;
   readonly capabilities: ModelCapabilities | null;
   readonly selection: ModelSelection;
+  /** The route this row spends ("API credit") when the provider offers more than one. */
+  readonly routeLabel?: string;
+  /** The route a selection without its own `routeId` spends on this provider. */
+  readonly defaultRouteId?: string;
   readonly providerUpdateRequired?: ProviderUpdateRequired;
   readonly providerSubProviders?: T3ServerConfig["providers"][number]["subProviders"];
 };
@@ -151,8 +156,9 @@ function normalizeSelectionOptions(
   if (!capabilities) {
     return selection;
   }
+  const route = selection.routeId === undefined ? {} : { routeId: selection.routeId };
   if (!selection.options?.length) {
-    return { instanceId: selection.instanceId, model: selection.model };
+    return { instanceId: selection.instanceId, model: selection.model, ...route };
   }
   const options = buildExplicitProviderOptionSelectionsFromDescriptors(
     getProviderOptionDescriptors({
@@ -166,7 +172,54 @@ function normalizeSelectionOptions(
     : {
         instanceId: selection.instanceId,
         model: selection.model,
+        ...route,
       };
+}
+
+/** The plan each provider's allowance comes with, as the Billing section names it. */
+const PLAN_NAME: Readonly<Record<string, string>> = {
+  claudeAgent: "Claude",
+  codex: "ChatGPT",
+  mistral: "Mistral Vibe",
+};
+
+type PickerRoute = ReturnType<typeof usageRoutes>[number];
+
+/** "ChatGPT plan" or "API credit": the same words as the agent page's Billing section. */
+function pickerRouteName(driver: string, route: PickerRoute): string {
+  if (route.kind === "included-api" || route.kind === "payg") return m(msg`API credit`);
+  const plan = PLAN_NAME[driver];
+  if (route.kind === "plan" && plan !== undefined) return m(msg`${{ plan }} plan`);
+  return route.label;
+}
+
+/**
+ * The routes a chat on this provider can spend, when there is a choice: set up, applied by the
+ * host per chat, and paid by this agent itself. Empty when there is one way to pay.
+ */
+export function pickerRoutes(
+  provider: T3ServerConfig["providers"][number],
+): ReadonlyArray<PickerRoute> {
+  if (provider.burnRoutes !== true) return [];
+  const routes = usageRoutes(provider.usageLimits).filter(
+    (route) => route.selectable && route.setup.state === "ready" && route.kind !== "via-harness",
+  );
+  return routes.length > 1 ? routes : [];
+}
+
+/** Whether a row is the one a selection spends: same model, and same route where rows differ. */
+export function modelOptionMatches(
+  option: Pick<ModelOption, "selection" | "defaultRouteId">,
+  selection: Pick<ModelSelection, "instanceId" | "model" | "routeId"> | null | undefined,
+): boolean {
+  if (
+    !selection ||
+    option.selection.instanceId !== selection.instanceId ||
+    option.selection.model !== selection.model
+  )
+    return false;
+  if (option.selection.routeId === undefined) return true;
+  return option.selection.routeId === (selection.routeId ?? option.defaultRouteId);
 }
 
 /** The config as a project at `cwd` sees it, with that project's own provider models. */
@@ -405,38 +458,58 @@ export function buildModelOptions(
     );
     if (order.size > 0)
       models.sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity));
-    for (const model of models) {
-      const key = `${provider.instanceId}:${model.slug}`;
-      const shortName = resolveModelShortName(model, provider.driver);
-      options.set(key, {
-        key,
-        label: model.name,
-        ...(shortName ? { shortName } : {}),
-        subtitle: model.subProvider ?? "",
-        providerKey: provider.instanceId,
-        providerLabel,
-        providerDriver: provider.driver,
-        providerBadge,
-        ...(provider.supportedRuntimeModes === undefined
-          ? {}
-          : { supportedRuntimeModes: provider.supportedRuntimeModes }),
-        ...(provider.iconUrl ? { providerIconUrl: provider.iconUrl } : {}),
-        isHidden: !model.isCustom && hiddenModels.has(model.slug),
-        canHide: !model.isCustom,
-        isDefault: model.isDefault === true,
-        isLegacy: model.isLegacy === true,
-        ...(updateRequired ? { providerUpdateRequired: updateRequired } : {}),
-        ...(provider.subProviders?.length ? { providerSubProviders: provider.subProviders } : {}),
-        capabilities: model.capabilities,
-        selection: normalizeSelectionOptions(
-          {
-            instanceId: provider.instanceId,
-            model: model.slug,
-          },
-          model.capabilities,
-        ),
-      });
-    }
+    const routes = pickerRoutes(provider);
+    const defaultRouteId = providerDefaultRouteId(provider);
+    // With more than one way to pay, each model is listed once per route ("GPT-6.2 · API credit").
+    const modelRoutes = (slug: string) =>
+      routes.length === 0
+        ? [undefined]
+        : routes.filter((route) => route.models === undefined || route.models.includes(slug));
+    for (const model of models)
+      for (const route of modelRoutes(model.slug)) {
+        const key =
+          route === undefined
+            ? `${provider.instanceId}:${model.slug}`
+            : `${provider.instanceId}:${model.slug}@${route.id}`;
+        const routeLabel =
+          route === undefined ? undefined : pickerRouteName(provider.driver, route);
+        const baseShortName = resolveModelShortName(model, provider.driver);
+        const shortName =
+          routeLabel === undefined || !baseShortName
+            ? baseShortName
+            : `${baseShortName} · ${routeLabel}`;
+        options.set(key, {
+          key,
+          label: routeLabel === undefined ? model.name : `${model.name} · ${routeLabel}`,
+          ...(routeLabel === undefined ? {} : { routeLabel, defaultRouteId }),
+          ...(shortName ? { shortName } : {}),
+          subtitle: model.subProvider ?? "",
+          providerKey: provider.instanceId,
+          providerLabel,
+          providerDriver: provider.driver,
+          providerBadge,
+          ...(provider.supportedRuntimeModes === undefined
+            ? {}
+            : { supportedRuntimeModes: provider.supportedRuntimeModes }),
+          ...(provider.iconUrl ? { providerIconUrl: provider.iconUrl } : {}),
+          isHidden: !model.isCustom && hiddenModels.has(model.slug),
+          canHide: !model.isCustom,
+          isDefault:
+            model.isDefault === true && (route === undefined || route.id === defaultRouteId),
+          isLegacy: model.isLegacy === true,
+          ...(updateRequired ? { providerUpdateRequired: updateRequired } : {}),
+          ...(provider.subProviders?.length ? { providerSubProviders: provider.subProviders } : {}),
+          capabilities: model.capabilities,
+          selection: normalizeSelectionOptions(
+            {
+              instanceId: provider.instanceId,
+              model: model.slug,
+              ...(route === undefined ? {} : { routeId: route.id }),
+            },
+            model.capabilities,
+          ),
+        });
+      }
   }
 
   if (
@@ -451,8 +524,30 @@ export function buildModelOptions(
         ?.models.find((model) => model.slug === fallbackModelSelection.model)?.isCustom)
   ) {
     const key = `${fallbackModelSelection.instanceId}:${fallbackModelSelection.model}`;
-    const existing = options.get(key);
-    if (existing) {
+    // A provider with several routes lists the model per route; the selection's row is its route's.
+    const routed = [...options.values()].find(
+      (option) =>
+        option.selection.routeId !== undefined &&
+        modelOptionMatches(option, fallbackModelSelection),
+    );
+    const routedAny = [...options.values()].some(
+      (option) =>
+        option.selection.routeId !== undefined &&
+        option.selection.instanceId === fallbackModelSelection.instanceId &&
+        option.selection.model === fallbackModelSelection.model,
+    );
+    const existing = routed ?? options.get(key);
+    if (routed) {
+      options.set(routed.key, {
+        ...routed,
+        selection: normalizeSelectionOptions(
+          { ...fallbackModelSelection, routeId: routed.selection.routeId! },
+          routed.capabilities,
+        ),
+      });
+    } else if (routedAny) {
+      // Its route is not offered here (not set up): the routed rows stand for the model.
+    } else if (existing) {
       options.set(key, {
         ...existing,
         selection:

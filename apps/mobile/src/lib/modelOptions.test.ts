@@ -15,6 +15,7 @@ import {
   describeUnavailableModelSelection,
   groupByProvider,
   isModelSelectionUnavailable,
+  modelOptionMatches,
   resolveDefaultableModelSelection,
   resolveNewTaskModelSelection,
   resolveSelectableModelSelection,
@@ -939,5 +940,96 @@ describe("synchronized mobile model visibility", () => {
         detail: "Example Corp's policy does not allow the Claude provider. Choose another model.",
       });
     });
+  });
+});
+
+describe("one row per way to pay", () => {
+  const codex = (apiState: "ready" | "needs-setup") =>
+    ({
+      providers: [
+        {
+          instanceId: "codex",
+          driver: "codex",
+          enabled: true,
+          installed: true,
+          burnRoutes: true,
+          auth: { status: "authenticated" },
+          models: [
+            {
+              slug: "gpt-6.2",
+              name: "GPT-6.2",
+              isCustom: false,
+              isDefault: true,
+              capabilities: null,
+            },
+          ],
+          usageLimits: {
+            checkedAt: "2026-12-04T00:00:00.000Z",
+            windows: [],
+            routes: [
+              {
+                id: "plan",
+                kind: "plan",
+                label: "ChatGPT plan",
+                windowIds: [],
+                setup: { state: "ready" },
+                credentialScope: "fleet-replicable",
+                selectable: true,
+              },
+              {
+                id: "included-api",
+                kind: "included-api",
+                label: "API",
+                windowIds: [],
+                setup: { state: apiState },
+                credentialScope: "fleet-replicable",
+                selectable: true,
+              },
+            ],
+          },
+        },
+      ],
+    }) as unknown as ServerConfig;
+
+  it("lists a model once per route that is set up, and picking one sets the thread's route", () => {
+    const options = buildModelOptions(codex("ready"), null, undefined, null);
+    expect(options.map((option) => [option.label, option.selection])).toEqual([
+      ["GPT-6.2 · ChatGPT plan", { instanceId: "codex", model: "gpt-6.2", routeId: "plan" }],
+      ["GPT-6.2 · API credit", { instanceId: "codex", model: "gpt-6.2", routeId: "included-api" }],
+    ]);
+    // Only the default route's row is the default model.
+    expect(options.map((option) => option.isDefault)).toEqual([true, false]);
+  });
+
+  it("leaves out a route that is not set up", () => {
+    const options = buildModelOptions(codex("needs-setup"), null, undefined, null);
+    expect(options.map((option) => option.label)).toEqual(["GPT-6.2"]);
+    expect(options[0]!.selection.routeId).toBeUndefined();
+  });
+
+  it("finds the thread's row by its route, or the default route without one", () => {
+    const options = buildModelOptions(codex("ready"), null, undefined, null);
+    const api = {
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-6.2",
+      routeId: "included-api",
+    };
+    expect(options.find((option) => modelOptionMatches(option, api))?.label).toBe(
+      "GPT-6.2 · API credit",
+    );
+    const plain = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.2" };
+    expect(options.find((option) => modelOptionMatches(option, plain))?.label).toBe(
+      "GPT-6.2 · ChatGPT plan",
+    );
+  });
+
+  it("keeps a selected route's row instead of adding the model again", () => {
+    const selected = {
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-6.2",
+      routeId: "included-api",
+    };
+    const options = buildModelOptions(codex("ready"), selected, undefined, null);
+    expect(options).toHaveLength(2);
   });
 });
