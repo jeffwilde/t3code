@@ -2844,6 +2844,36 @@
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
   "d3136d981487784d": "Your DNS or firewall may be blocking T3 Connect. Try another network, such as a different Wi-Fi or mobile data.",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
+  "2c5ad3233c3687d6": "Signed in",
+  "8f119caa34266aab": ["Signed in on all ", ["count"], " hosts"],
+  "6e470207ef05ea88": "Signed in on the one host it's installed on",
+  "c57805779bfa7621": "Signed in on both hosts it's installed on",
+  "1f83113f26a8138c": ["Signed in on all ", ["count"], " hosts it's installed on"],
+  "09ef0d6113d6ca7c": ["Signed in on ", ["signedIn"], " of ", ["count"], " hosts"],
+  "094eaa221571561a": [
+    "Signed in on ",
+    ["signedIn"],
+    " of ",
+    ["count"],
+    " hosts it's installed on"
+  ],
+  "f21d3d1b3ce03969": "Not signed in on any host",
+  "56d34e5abd798c8d": [
+    "Using an API key · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 host",
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "2b2a670d42a82cb0": "Turned off",
+  "6b67ce92c6785bcf": "Not installed on any host",
+  "8d4d8703385830cb": "Hosts",
+  "079a30f51370fa24": ["Hosts · ", ["agent"], " ", ["version"], " · ", ["latest"], " available"],
+  "37ac1535736f52a8": ["Hosts · ", ["agent"], " ", ["version"]],
   "9b7e0a9c62e3d01e": [
     "Not signed in. Sign in once and RoboCode shares it to ",
     [
@@ -9308,18 +9338,16 @@
   "53aaa39ff4274975": "Same as the chat",
   "8eacea665a81477b": "Not set up",
   "2da10feda785e931": "Not signed in",
-  "2c5ad3233c3687d6": "Signed in",
-  "8f119caa34266aab": ["Signed in on all ", ["count"], " hosts"],
-  "ac1a87aed0f5d296": ["Signed in on ", ["ready"], " of ", ["count"], " hosts"],
+  "06ccbd71b0b70931": [["left"], " left"],
   "dec8410dcb9e42f9": ["Set up on ", ["ready"], " of ", ["count"], " hosts"],
-  "047d70d66ddae907": [["agent"], " pays one way per chat"],
+  "49526dd6e1569dfe": "API usage included with plan",
+  "a35897667a29a8be": "Each chat uses the plan or API credit. Pick it in the model picker.",
   "0e412d5e4249e434": "OpenAI API credit",
   "23d5af9af9e4f935": "Anthropic API credit",
   "706a0a6ee7207cad": "Mistral API credit",
+  "74370437f7e68aaa": [["total"], " a month included"],
   "97a925655fa8b27b": [["left"], " left this week"],
   "77917d49a24af99c": [["left"], " left this month"],
-  "06ccbd71b0b70931": [["left"], " left"],
-  "74370437f7e68aaa": [["total"], " a month included"],
   "3d48d91ce38b4340": ["Signed in. Sharing to ", ["count"], " hosts…"],
   "c3954dcb0e7665da": "Sign-in didn't finish. Nothing was shared.",
   "02e2f35ab64c343c": [
@@ -9356,7 +9384,6 @@
   "8c6b6554b00ce27d": "default",
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Could not save the ", ["provider"], " account."],
-  "2b2a670d42a82cb0": "Turned off",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -9482,7 +9509,6 @@
   "e5e50e2a05f24cde": "Finds your hosts and connects to all of them.",
   "5dc17904095a0019": ["Sign-out did not finish: ", ["reason"]],
   "bdef678abf91f8d7": "Sign-out did not finish. Try again.",
-  "8d4d8703385830cb": "Hosts",
   "a86d90a58468e910": "Could not reach the Robo directory. Showing the hosts this device already knows.",
   "4a1e2623ff0716fb": [["state"], " · Different version from other hosts"],
   "02d7f14b3412ad09": "Install RoboCode on another machine and add it here.",
@@ -9610,7 +9636,6 @@
   "ac974a6ee236c004": ["Running ", ["agent"], " threads stop on every host. History is kept."],
   "7c5e20af4d15e183": "Turned off on all hosts.",
   "38ac8d91f283b883": "Not installed on any host.",
-  "51362d7bf9b2c9b9": ["Hosts · ", ["version"]],
   "e0ba31a8b02bd1a8": "Turn on",
   "6a03d8429dd0704f": ["Other installs on ", ["host"]],
   "26cc47f035b7d28e": "Use the fleet's version",
@@ -9908,30 +9933,6 @@
   "5124470f73c12ee5": "Final localhost URL",
   "f40cc9d7837350f8": "Hides the account email",
   "0adc7b8dee7ac46e": "Reveals the account email",
-  "f16e4e833e0de39c": [
-    "Signed in · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 host",
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "09ef0d6113d6ca7c": ["Signed in on ", ["signedIn"], " of ", ["count"], " hosts"],
-  "0037c0ac99d6e19b": [
-    "Using an API key · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 host",
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "6b67ce92c6785bcf": "Not installed on any host",
   "4072ed310308636f": [
     "Enter code ",
     {
@@ -10299,12 +10300,8 @@
   "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "1f8486f9b5a75976": "Could not save usage access",
   "1840a3aa1d438dd9": "Usage",
-  "94649200cf2de9d2": "Show usage for this agent",
-  "0d9ede321a894b93": [
-    ["product"],
-    " reads this agent's session history on your hosts to chart tokens and cost."
-  ],
-  "a7f5f2ee808668f3": ["Show usage for ", ["agent"]],
+  "d2be2a4ea54a53ac": ["Count ", ["agent"], " in Usage"],
+  "58b97eb6be330d0e": "Read from session history on your hosts.",
   "dd96626316161779": ["Download ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12073,26 +12070,37 @@
     },
     ". Open ChatGPT with the account you connected."
   ],
-  "d5a1e9cb52add527": [["percent"], " left"],
   "b2e726ef35875612": [["amount"], " left"],
-  "e9a32d3bc6c4b17d": "Under pace",
-  "b00acc791a8e0a29": "Ahead of pace",
-  "e5e8ba5c8b18773d": ["Resets in ", ["duration"]],
-  "f1926fcec49999ba": "Top-up credits",
-  "6f5928281016fb22": [["credits"], " credits left"],
+  "d650fba28727910c": "Free limit resets",
+  "8c3256af7b73b2bb": [["count"], " available"],
   "c3d8d2c3bec5635f": "Set up",
-  "d28a2cd326c7f367": "Plan allowance",
-  "a9f39924b8d93656": [["agent"], " doesn't report it"],
+  "67a3ce4fde4e03a4": "This week",
   "e17139f15519da7a": "Differs by host",
-  "39d20f13f1a97afb": "Sign in to see usage",
+  "3db924ad1f25318b": "Limit",
+  "f5fbdebd9d0cfc73": "Left",
+  "070eb7485f679cb5": "Resets",
+  "b817a53ef335d9b6": "Forecast",
+  "ead83520e3f7a5f6": [["agent"], " doesn't report a plan limit."],
+  "360bcd8aaf8ce72c": [["agents"], " don't report a plan limit."],
   "748868c96e771b99": "Select an environment to see limits.",
   "51aa0219340d940c": "No provider on the selected environments reports subscription limits.",
+  "d5a1e9cb52add527": [["percent"], " left"],
+  "e5e8ba5c8b18773d": ["Resets in ", ["duration"]],
+  "faed5b11eafbd1e0": ["Runs out in about ", ["in"], ", ", ["before"], " before reset"],
+  "af168210ca5e782e": "Enough to last until reset",
+  "ea54380a121fd48a": "Used up",
   "d0dc9743595c7b5d": "5-hour",
   "b3f11f03195b5d6b": "Weekly",
   "9cdef6d684681d39": "Monthly",
   "e55b6868eba798d4": "Session",
+  "d28a2cd326c7f367": "Plan allowance",
+  "31ba28a382a2bc73": "Used at standard API rates. Doesn't reset.",
+  "6bf87fca46236b1e": ["Each refills the weekly limit once. Expires ", ["dates"], "."],
+  "8a1674f8d050eadb": ["Each refills the weekly limit once. Expire ", ["dates"], "."],
   "6685aaf0bd3877df": [["amount"], " a month included"],
   "9cc5b1693651040e": "Not available",
+  "9d05c136ee950b16": "No use this week",
+  "99e82e9ac7465e18": [["tokens"], " tokens · ", ["cost"]],
   "32f807b94ed02c14": [["host"], " · API credit · ", ["state"]],
   "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Account",

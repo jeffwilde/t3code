@@ -2915,6 +2915,36 @@
   "65dacd78e64ee408": "Ce navigateur ne peut pas décoder le flux de cet appareil (WebCodecs indisponible).",
   "d3136d981487784d": "Votre DNS ou votre pare-feu bloque peut-être T3 Connect. Essayez un autre réseau, comme un autre Wi-Fi ou les données mobiles.",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
+  "2c5ad3233c3687d6": "Connecté",
+  "8f119caa34266aab": ["Connecté sur les ", ["count"], " hôtes"],
+  "6e470207ef05ea88": "Connecté sur le seul hôte où il est installé",
+  "c57805779bfa7621": "Connecté sur les deux hôtes où il est installé",
+  "1f83113f26a8138c": ["Connecté sur les ", ["count"], " hôtes où il est installé"],
+  "09ef0d6113d6ca7c": ["Connecté sur ", ["signedIn"], " hôtes sur ", ["count"]],
+  "094eaa221571561a": [
+    "Connecté sur ",
+    ["signedIn"],
+    " des ",
+    ["count"],
+    " hôtes où il est installé"
+  ],
+  "f21d3d1b3ce03969": "Connecté sur aucun hôte",
+  "56d34e5abd798c8d": [
+    "Utilise une clé API · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 hôte",
+        "other": [["count"], " hôtes"]
+      }
+    ]
+  ],
+  "2b2a670d42a82cb0": "Désactivé",
+  "6b67ce92c6785bcf": "Installé sur aucun hôte",
+  "8d4d8703385830cb": "Hôtes",
+  "079a30f51370fa24": ["Hôtes · ", ["agent"], " ", ["version"], " · ", ["latest"], " disponible"],
+  "37ac1535736f52a8": ["Hôtes · ", ["agent"], " ", ["version"]],
   "9b7e0a9c62e3d01e": [
     "Non connecté. Connecte-toi une fois et RoboCode le partage avec ",
     [
@@ -9498,18 +9528,16 @@
   "53aaa39ff4274975": "Comme la discussion",
   "8eacea665a81477b": "Non configuré",
   "2da10feda785e931": "Non connecté",
-  "2c5ad3233c3687d6": "Connecté",
-  "8f119caa34266aab": ["Connecté sur les ", ["count"], " hôtes"],
-  "ac1a87aed0f5d296": ["Connecté sur ", ["ready"], " hôtes sur ", ["count"]],
+  "06ccbd71b0b70931": ["Il reste ", ["left"]],
   "dec8410dcb9e42f9": ["Configuré sur ", ["ready"], " hôtes sur ", ["count"]],
-  "047d70d66ddae907": [["agent"], " paie d'une seule façon par discussion"],
+  "49526dd6e1569dfe": "Utilisation de l'API incluse dans l'abonnement",
+  "a35897667a29a8be": "Chaque discussion utilise l'abonnement ou le crédit API. Choisis-le dans le sélecteur de modèle.",
   "0e412d5e4249e434": "Crédit API OpenAI",
   "23d5af9af9e4f935": "Crédit API Anthropic",
   "706a0a6ee7207cad": "Crédit API Mistral",
+  "74370437f7e68aaa": [["total"], " par mois inclus"],
   "97a925655fa8b27b": ["Il reste ", ["left"], " cette semaine"],
   "77917d49a24af99c": [["left"], " restants ce mois-ci"],
-  "06ccbd71b0b70931": ["Il reste ", ["left"]],
-  "74370437f7e68aaa": [["total"], " par mois inclus"],
   "3d48d91ce38b4340": ["Connecté. Partage avec ", ["count"], " hôtes…"],
   "c3954dcb0e7665da": "La connexion n'a pas abouti. Rien n'a été partagé.",
   "02e2f35ab64c343c": [
@@ -9546,7 +9574,6 @@
   "8c6b6554b00ce27d": "default",
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Impossible d’enregistrer le compte ", ["provider"], "."],
-  "2b2a670d42a82cb0": "Désactivé",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -9676,7 +9703,6 @@
   "e5e50e2a05f24cde": "Trouve vos hôtes et se connecte à chacun d’eux.",
   "5dc17904095a0019": ["La déconnexion n'a pas abouti : ", ["reason"]],
   "bdef678abf91f8d7": "La déconnexion n’a pas abouti. Réessayez.",
-  "8d4d8703385830cb": "Hôtes",
   "a86d90a58468e910": "Impossible de joindre l’annuaire Robo. Affichage des hôtes que cet appareil connaît déjà.",
   "4a1e2623ff0716fb": [["state"], " · Version différente des autres hôtes"],
   "02d7f14b3412ad09": "Installez RoboCode sur une autre machine et ajoutez-la ici.",
@@ -9817,7 +9843,6 @@
   ],
   "7c5e20af4d15e183": "Désactivé sur tous les hôtes.",
   "38ac8d91f283b883": "Installé sur aucun hôte.",
-  "51362d7bf9b2c9b9": ["Hôtes · ", ["version"]],
   "e0ba31a8b02bd1a8": "Activer",
   "6a03d8429dd0704f": ["Autres installations sur ", ["host"]],
   "26cc47f035b7d28e": "Utiliser la version de la flotte",
@@ -10129,30 +10154,6 @@
   "5124470f73c12ee5": "URL localhost finale",
   "f40cc9d7837350f8": "Masque l’e-mail du compte",
   "0adc7b8dee7ac46e": "Affiche l’e-mail du compte",
-  "f16e4e833e0de39c": [
-    "Connecté · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 hôte",
-        "other": [["count"], " hôtes"]
-      }
-    ]
-  ],
-  "09ef0d6113d6ca7c": ["Connecté sur ", ["signedIn"], " hôtes sur ", ["count"]],
-  "0037c0ac99d6e19b": [
-    "Clé API utilisée · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 hôte",
-        "other": [["count"], " hôtes"]
-      }
-    ]
-  ],
-  "6b67ce92c6785bcf": "Installé sur aucun hôte",
   "4072ed310308636f": [
     "Saisissez le code ",
     {
@@ -10527,12 +10528,8 @@
   "3a260203f2c67208": "Les rapports sont envoyés à l'équipe T3. Un rapport demandé vous est d'abord présenté dans une carte, avec un résumé des derniers tours. Activez « Inclure la conversation » dans cette carte pour ajouter les messages des tours concernés par le rapport.",
   "1f8486f9b5a75976": "Impossible d'enregistrer l'accès à l'utilisation",
   "1840a3aa1d438dd9": "Utilisation",
-  "94649200cf2de9d2": "Afficher l’utilisation de cet agent",
-  "0d9ede321a894b93": [
-    ["product"],
-    " lit l’historique des sessions de cet agent sur vos hôtes pour afficher les tokens et le coût."
-  ],
-  "a7f5f2ee808668f3": ["Afficher l’utilisation de ", ["agent"]],
+  "d2be2a4ea54a53ac": ["Compter ", ["agent"], " dans Utilisation"],
+  "58b97eb6be330d0e": "Lu dans l'historique des sessions de tes hôtes.",
   "dd96626316161779": ["Télécharger ", ["model"], " ?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12323,26 +12320,51 @@
     },
     ". Ouvrez ChatGPT avec le compte que vous avez connecté."
   ],
-  "d5a1e9cb52add527": ["Il reste ", ["percent"]],
   "b2e726ef35875612": ["Il reste ", ["amount"]],
-  "e9a32d3bc6c4b17d": "En dessous du rythme",
-  "b00acc791a8e0a29": "En avance sur le rythme",
-  "e5e8ba5c8b18773d": ["Réinitialisation dans ", ["duration"]],
-  "f1926fcec49999ba": "Crédits de recharge",
-  "6f5928281016fb22": ["Il reste ", ["credits"], " crédits"],
+  "d650fba28727910c": "Réinitialisations gratuites de la limite",
+  "8c3256af7b73b2bb": [["count"], " disponibles"],
   "c3d8d2c3bec5635f": "Configurer",
-  "d28a2cd326c7f367": "Quota de l'abonnement",
-  "a9f39924b8d93656": [["agent"], " ne l'indique pas"],
+  "67a3ce4fde4e03a4": "Cette semaine",
   "e17139f15519da7a": "Diffère selon l'hôte",
-  "39d20f13f1a97afb": "Connecte-toi pour voir l'utilisation",
+  "3db924ad1f25318b": "Limite",
+  "f5fbdebd9d0cfc73": "Restant",
+  "070eb7485f679cb5": "Réinitialisation",
+  "b817a53ef335d9b6": "Prévision",
+  "ead83520e3f7a5f6": [["agent"], " n'indique pas de limite d'abonnement."],
+  "360bcd8aaf8ce72c": [["agents"], " n'indiquent pas de limite d'abonnement."],
   "748868c96e771b99": "Sélectionnez un environnement pour voir les limites.",
   "51aa0219340d940c": "Aucun fournisseur des environnements sélectionnés ne signale de limites d’abonnement.",
+  "d5a1e9cb52add527": ["Il reste ", ["percent"]],
+  "e5e8ba5c8b18773d": ["Réinitialisation dans ", ["duration"]],
+  "faed5b11eafbd1e0": [
+    "Épuisé dans environ ",
+    ["in"],
+    ", ",
+    ["before"],
+    " avant la réinitialisation"
+  ],
+  "af168210ca5e782e": "Suffit jusqu'à la réinitialisation",
+  "ea54380a121fd48a": "Épuisé",
   "d0dc9743595c7b5d": "5 heures",
   "b3f11f03195b5d6b": "Hebdomadaire",
   "9cdef6d684681d39": "Mensuel",
   "e55b6868eba798d4": "Session",
+  "d28a2cd326c7f367": "Quota de l'abonnement",
+  "31ba28a382a2bc73": "Consommé aux tarifs API standard. Ne se réinitialise pas.",
+  "6bf87fca46236b1e": [
+    "Chacune recharge une fois la limite hebdomadaire. Expire : ",
+    ["dates"],
+    "."
+  ],
+  "8a1674f8d050eadb": [
+    "Chacune recharge une fois la limite hebdomadaire. Expirent : ",
+    ["dates"],
+    "."
+  ],
   "6685aaf0bd3877df": [["amount"], " par mois inclus"],
   "9cc5b1693651040e": "Indisponible",
+  "9d05c136ee950b16": "Aucune utilisation cette semaine",
+  "99e82e9ac7465e18": [["tokens"], " jetons · ", ["cost"]],
   "32f807b94ed02c14": [["host"], " · Crédit API · ", ["state"]],
   "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Compte",

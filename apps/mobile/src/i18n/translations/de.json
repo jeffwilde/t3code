@@ -2932,6 +2932,36 @@
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
+  "2c5ad3233c3687d6": "Angemeldet",
+  "8f119caa34266aab": ["Angemeldet auf allen ", ["count"], " Hosts"],
+  "6e470207ef05ea88": "Angemeldet auf dem einen Host, auf dem er installiert ist",
+  "c57805779bfa7621": "Angemeldet auf beiden Hosts, auf denen er installiert ist",
+  "1f83113f26a8138c": ["Angemeldet auf allen ", ["count"], " Hosts, auf denen er installiert ist"],
+  "09ef0d6113d6ca7c": ["Auf ", ["signedIn"], " von ", ["count"], " Hosts angemeldet"],
+  "094eaa221571561a": [
+    "Angemeldet auf ",
+    ["signedIn"],
+    " von ",
+    ["count"],
+    " Hosts, auf denen er installiert ist"
+  ],
+  "f21d3d1b3ce03969": "Auf keinem Host angemeldet",
+  "56d34e5abd798c8d": [
+    "Nutzt einen API-Schlüssel · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Host",
+        "other": [["count"], " Hosts"]
+      }
+    ]
+  ],
+  "2b2a670d42a82cb0": "Ausgeschaltet",
+  "6b67ce92c6785bcf": "Auf keinem Host installiert",
+  "8d4d8703385830cb": "Hosts",
+  "079a30f51370fa24": ["Hosts · ", ["agent"], " ", ["version"], " · ", ["latest"], " verfügbar"],
+  "37ac1535736f52a8": ["Hosts · ", ["agent"], " ", ["version"]],
   "9b7e0a9c62e3d01e": [
     "Nicht angemeldet. Melde dich einmal an, und RoboCode teilt es mit ",
     [
@@ -9482,18 +9512,16 @@
   "53aaa39ff4274975": "Wie im Chat",
   "8eacea665a81477b": "Nicht eingerichtet",
   "2da10feda785e931": "Nicht angemeldet",
-  "2c5ad3233c3687d6": "Angemeldet",
-  "8f119caa34266aab": ["Angemeldet auf allen ", ["count"], " Hosts"],
-  "ac1a87aed0f5d296": ["Angemeldet auf ", ["ready"], " von ", ["count"], " Hosts"],
+  "06ccbd71b0b70931": ["Noch ", ["left"]],
   "dec8410dcb9e42f9": ["Eingerichtet auf ", ["ready"], " von ", ["count"], " Hosts"],
-  "047d70d66ddae907": [["agent"], " zahlt pro Chat auf eine Art"],
+  "49526dd6e1569dfe": "Im Abo enthaltene API-Nutzung",
+  "a35897667a29a8be": "Jeder Chat nutzt das Abo oder API-Guthaben. Wähle es in der Modellauswahl.",
   "0e412d5e4249e434": "OpenAI-API-Guthaben",
   "23d5af9af9e4f935": "Anthropic-API-Guthaben",
   "706a0a6ee7207cad": "Mistral-API-Guthaben",
+  "74370437f7e68aaa": [["total"], " pro Monat inklusive"],
   "97a925655fa8b27b": ["Noch ", ["left"], " diese Woche"],
   "77917d49a24af99c": ["Diesen Monat noch ", ["left"]],
-  "06ccbd71b0b70931": ["Noch ", ["left"]],
-  "74370437f7e68aaa": [["total"], " pro Monat inklusive"],
   "3d48d91ce38b4340": ["Angemeldet. Wird mit ", ["count"], " Hosts geteilt…"],
   "c3954dcb0e7665da": "Die Anmeldung wurde nicht abgeschlossen. Nichts wurde geteilt.",
   "02e2f35ab64c343c": [
@@ -9530,7 +9558,6 @@
   "8c6b6554b00ce27d": "default",
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Das ", ["provider"], "-Konto konnte nicht gespeichert werden."],
-  "2b2a670d42a82cb0": "Ausgeschaltet",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -9664,7 +9691,6 @@
   "e5e50e2a05f24cde": "Findet deine Hosts und verbindet sich mit allen.",
   "5dc17904095a0019": ["Die Abmeldung wurde nicht abgeschlossen: ", ["reason"]],
   "bdef678abf91f8d7": "Die Abmeldung wurde nicht abgeschlossen. Versuche es erneut.",
-  "8d4d8703385830cb": "Hosts",
   "a86d90a58468e910": "Das Robo-Verzeichnis war nicht erreichbar. Es werden die Hosts angezeigt, die dieses Gerät bereits kennt.",
   "4a1e2623ff0716fb": [["state"], " · Andere Version als die übrigen Hosts"],
   "02d7f14b3412ad09": "Installiere RoboCode auf einem anderen Rechner und füge ihn hier hinzu.",
@@ -9804,7 +9830,6 @@
   ],
   "7c5e20af4d15e183": "Auf allen Hosts deaktiviert.",
   "38ac8d91f283b883": "Auf keinem Host installiert.",
-  "51362d7bf9b2c9b9": ["Hosts · ", ["version"]],
   "e0ba31a8b02bd1a8": "Aktivieren",
   "6a03d8429dd0704f": ["Andere Installationen auf ", ["host"]],
   "26cc47f035b7d28e": "Version der Flotte verwenden",
@@ -10114,30 +10139,6 @@
   "5124470f73c12ee5": "Abschließende localhost-URL",
   "f40cc9d7837350f8": "Blendet die Konto-E-Mail aus",
   "0adc7b8dee7ac46e": "Zeigt die Konto-E-Mail an",
-  "f16e4e833e0de39c": [
-    "Angemeldet · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 Host",
-        "other": [["count"], " Hosts"]
-      }
-    ]
-  ],
-  "09ef0d6113d6ca7c": ["Auf ", ["signedIn"], " von ", ["count"], " Hosts angemeldet"],
-  "0037c0ac99d6e19b": [
-    "API-Schlüssel wird verwendet · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 Host",
-        "other": [["count"], " Hosts"]
-      }
-    ]
-  ],
-  "6b67ce92c6785bcf": "Auf keinem Host installiert",
   "4072ed310308636f": [
     "Gib den Code ",
     {
@@ -10508,12 +10509,8 @@
   "3a260203f2c67208": "Berichte gehen an das T3-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
   "1840a3aa1d438dd9": "Nutzung",
-  "94649200cf2de9d2": "Nutzung für diesen Agenten anzeigen",
-  "0d9ede321a894b93": [
-    ["product"],
-    " liest den Sitzungsverlauf dieses Agenten auf deinen Hosts, um Tokens und Kosten darzustellen."
-  ],
-  "a7f5f2ee808668f3": ["Nutzung für ", ["agent"], " anzeigen"],
+  "d2be2a4ea54a53ac": [["agent"], " in der Nutzung zählen"],
+  "58b97eb6be330d0e": "Aus dem Sitzungsverlauf auf deinen Hosts gelesen.",
   "dd96626316161779": [["model"], " herunterladen?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12328,26 +12325,37 @@
     },
     ". Öffne ChatGPT mit dem verbundenen Konto."
   ],
-  "d5a1e9cb52add527": ["Noch ", ["percent"]],
   "b2e726ef35875612": ["Noch ", ["amount"]],
-  "e9a32d3bc6c4b17d": "Unter dem Tempo",
-  "b00acc791a8e0a29": "Über dem Tempo",
-  "e5e8ba5c8b18773d": ["Zurückgesetzt in ", ["duration"]],
-  "f1926fcec49999ba": "Aufladeguthaben",
-  "6f5928281016fb22": ["Noch ", ["credits"], " Credits"],
+  "d650fba28727910c": "Kostenlose Limit-Zurücksetzungen",
+  "8c3256af7b73b2bb": [["count"], " verfügbar"],
   "c3d8d2c3bec5635f": "Einrichten",
-  "d28a2cd326c7f367": "Abo-Kontingent",
-  "a9f39924b8d93656": [["agent"], " meldet es nicht"],
+  "67a3ce4fde4e03a4": "Diese Woche",
   "e17139f15519da7a": "Unterscheidet sich je Host",
-  "39d20f13f1a97afb": "Melde dich an, um die Nutzung zu sehen",
+  "3db924ad1f25318b": "Limit",
+  "f5fbdebd9d0cfc73": "Übrig",
+  "070eb7485f679cb5": "Zurückgesetzt",
+  "b817a53ef335d9b6": "Prognose",
+  "ead83520e3f7a5f6": [["agent"], " meldet kein Abo-Limit."],
+  "360bcd8aaf8ce72c": [["agents"], " melden kein Abo-Limit."],
   "748868c96e771b99": "Wähle eine Umgebung, um Limits zu sehen.",
   "51aa0219340d940c": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
+  "d5a1e9cb52add527": ["Noch ", ["percent"]],
+  "e5e8ba5c8b18773d": ["Zurückgesetzt in ", ["duration"]],
+  "faed5b11eafbd1e0": ["Reicht noch etwa ", ["in"], ", ", ["before"], " vor dem Zurücksetzen"],
+  "af168210ca5e782e": "Reicht bis zum Zurücksetzen",
+  "ea54380a121fd48a": "Aufgebraucht",
   "d0dc9743595c7b5d": "5 Stunden",
   "b3f11f03195b5d6b": "Wöchentlich",
   "9cdef6d684681d39": "Monatlich",
   "e55b6868eba798d4": "Sitzung",
+  "d28a2cd326c7f367": "Abo-Kontingent",
+  "31ba28a382a2bc73": "Wird zu normalen API-Preisen verbraucht. Wird nicht zurückgesetzt.",
+  "6bf87fca46236b1e": ["Jede füllt das Wochenlimit einmal auf. Läuft ab: ", ["dates"], "."],
+  "8a1674f8d050eadb": ["Jede füllt das Wochenlimit einmal auf. Laufen ab: ", ["dates"], "."],
   "6685aaf0bd3877df": [["amount"], " pro Monat inklusive"],
   "9cc5b1693651040e": "Nicht verfügbar",
+  "9d05c136ee950b16": "Diese Woche nicht genutzt",
+  "99e82e9ac7465e18": [["tokens"], " Tokens · ", ["cost"]],
   "32f807b94ed02c14": [["host"], " · API-Guthaben · ", ["state"]],
   "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Konto",

@@ -2903,6 +2903,36 @@
   "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
   "d3136d981487784d": "Din DNS eller brandvägg kanske blockerar T3 Connect. Prova ett annat nätverk, till exempel ett annat wifi eller mobildata.",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
+  "2c5ad3233c3687d6": "Inloggad",
+  "8f119caa34266aab": ["Inloggad på alla ", ["count"], " värdar"],
+  "6e470207ef05ea88": "Inloggad på den enda värd där den är installerad",
+  "c57805779bfa7621": "Inloggad på båda värdarna där den är installerad",
+  "1f83113f26a8138c": ["Inloggad på alla ", ["count"], " värdar där den är installerad"],
+  "09ef0d6113d6ca7c": ["Inloggad på ", ["signedIn"], " av ", ["count"], " värdar"],
+  "094eaa221571561a": [
+    "Inloggad på ",
+    ["signedIn"],
+    " av ",
+    ["count"],
+    " värdar där den är installerad"
+  ],
+  "f21d3d1b3ce03969": "Inte inloggad på någon värd",
+  "56d34e5abd798c8d": [
+    "Använder en API-nyckel · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 värd",
+        "other": [["count"], " värdar"]
+      }
+    ]
+  ],
+  "2b2a670d42a82cb0": "Avstängd",
+  "6b67ce92c6785bcf": "Inte installerad på någon värd",
+  "8d4d8703385830cb": "Värdar",
+  "079a30f51370fa24": ["Värdar · ", ["agent"], " ", ["version"], " · ", ["latest"], " finns"],
+  "37ac1535736f52a8": ["Värdar · ", ["agent"], " ", ["version"]],
   "9b7e0a9c62e3d01e": [
     "Inte inloggad. Logga in en gång så delar RoboCode det med ",
     [
@@ -9383,18 +9413,16 @@
   "53aaa39ff4274975": "Samma som chatten",
   "8eacea665a81477b": "Inte konfigurerad",
   "2da10feda785e931": "Inte inloggad",
-  "2c5ad3233c3687d6": "Inloggad",
-  "8f119caa34266aab": ["Inloggad på alla ", ["count"], " värdar"],
-  "ac1a87aed0f5d296": ["Inloggad på ", ["ready"], " av ", ["count"], " värdar"],
+  "06ccbd71b0b70931": [["left"], " kvar"],
   "dec8410dcb9e42f9": ["Konfigurerad på ", ["ready"], " av ", ["count"], " värdar"],
-  "047d70d66ddae907": [["agent"], " betalar på ett sätt per chatt"],
+  "49526dd6e1569dfe": "API-användning som ingår i abonnemanget",
+  "a35897667a29a8be": "Varje chatt använder abonnemanget eller API-krediten. Välj i modellväljaren.",
   "0e412d5e4249e434": "OpenAI API-kredit",
   "23d5af9af9e4f935": "Anthropic API-kredit",
   "706a0a6ee7207cad": "Mistral API-kredit",
+  "74370437f7e68aaa": [["total"], " i månaden ingår"],
   "97a925655fa8b27b": [["left"], " kvar denna vecka"],
   "77917d49a24af99c": [["left"], " kvar den här månaden"],
-  "06ccbd71b0b70931": [["left"], " kvar"],
-  "74370437f7e68aaa": [["total"], " i månaden ingår"],
   "3d48d91ce38b4340": ["Inloggad. Delar till ", ["count"], " värdar…"],
   "c3954dcb0e7665da": "Inloggningen slutfördes inte. Inget delades.",
   "02e2f35ab64c343c": [
@@ -9431,7 +9459,6 @@
   "8c6b6554b00ce27d": "default",
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Kunde inte spara ", ["provider"], "-kontot."],
-  "2b2a670d42a82cb0": "Avstängd",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -9561,7 +9588,6 @@
   "e5e50e2a05f24cde": "Hittar dina värdar och ansluter till alla.",
   "5dc17904095a0019": ["Utloggningen slutfördes inte: ", ["reason"]],
   "bdef678abf91f8d7": "Utloggningen slutfördes inte. Försök igen.",
-  "8d4d8703385830cb": "Värdar",
   "a86d90a58468e910": "Kunde inte nå Robo-katalogen. Visar de värdar som den här enheten redan känner till.",
   "4a1e2623ff0716fb": [["state"], " · Annan version än övriga värdar"],
   "02d7f14b3412ad09": "Installera RoboCode på en annan dator och lägg till den här.",
@@ -9698,7 +9724,6 @@
   ],
   "7c5e20af4d15e183": "Avstängd på alla värdar.",
   "38ac8d91f283b883": "Inte installerad på någon värd.",
-  "51362d7bf9b2c9b9": ["Värdar · ", ["version"]],
   "e0ba31a8b02bd1a8": "Slå på",
   "6a03d8429dd0704f": ["Andra installationer på ", ["host"]],
   "26cc47f035b7d28e": "Använd flottans version",
@@ -10010,30 +10035,6 @@
   "5124470f73c12ee5": "Slutlig localhost-URL",
   "f40cc9d7837350f8": "Döljer kontots e-postadress",
   "0adc7b8dee7ac46e": "Visar kontots e-postadress",
-  "f16e4e833e0de39c": [
-    "Inloggad · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 värd",
-        "other": [["count"], " värdar"]
-      }
-    ]
-  ],
-  "09ef0d6113d6ca7c": ["Inloggad på ", ["signedIn"], " av ", ["count"], " värdar"],
-  "0037c0ac99d6e19b": [
-    "Använder en API-nyckel · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 värd",
-        "other": [["count"], " värdar"]
-      }
-    ]
-  ],
-  "6b67ce92c6785bcf": "Inte installerad på någon värd",
   "4072ed310308636f": [
     "Ange koden ",
     {
@@ -10404,12 +10405,8 @@
   "3a260203f2c67208": "Rapporter skickas till T3-teamet. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
   "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
   "1840a3aa1d438dd9": "Användning",
-  "94649200cf2de9d2": "Visa användning för den här agenten",
-  "0d9ede321a894b93": [
-    ["product"],
-    " läser den här agentens sessionshistorik på dina värdar för att visa token och kostnad i diagram."
-  ],
-  "a7f5f2ee808668f3": ["Visa användning för ", ["agent"]],
+  "d2be2a4ea54a53ac": ["Räkna ", ["agent"], " i Användning"],
+  "58b97eb6be330d0e": "Läses från sessionshistoriken på dina värdar.",
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12184,26 +12181,37 @@
     },
     ". Öppna ChatGPT med kontot du anslöt."
   ],
-  "d5a1e9cb52add527": [["percent"], " kvar"],
   "b2e726ef35875612": [["amount"], " kvar"],
-  "e9a32d3bc6c4b17d": "Under takten",
-  "b00acc791a8e0a29": "Före takten",
-  "e5e8ba5c8b18773d": ["Återställs om ", ["duration"]],
-  "f1926fcec49999ba": "Påfyllda krediter",
-  "6f5928281016fb22": [["credits"], " krediter kvar"],
+  "d650fba28727910c": "Gratis gränsåterställningar",
+  "8c3256af7b73b2bb": [["count"], " tillgängliga"],
   "c3d8d2c3bec5635f": "Konfigurera",
-  "d28a2cd326c7f367": "Abonnemangets kvot",
-  "a9f39924b8d93656": [["agent"], " rapporterar det inte"],
+  "67a3ce4fde4e03a4": "Denna vecka",
   "e17139f15519da7a": "Skiljer sig mellan värdar",
-  "39d20f13f1a97afb": "Logga in för att se användning",
+  "3db924ad1f25318b": "Gräns",
+  "f5fbdebd9d0cfc73": "Kvar",
+  "070eb7485f679cb5": "Återställs",
+  "b817a53ef335d9b6": "Prognos",
+  "ead83520e3f7a5f6": [["agent"], " rapporterar ingen abonnemangsgräns."],
+  "360bcd8aaf8ce72c": [["agents"], " rapporterar ingen abonnemangsgräns."],
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "51aa0219340d940c": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
+  "d5a1e9cb52add527": [["percent"], " kvar"],
+  "e5e8ba5c8b18773d": ["Återställs om ", ["duration"]],
+  "faed5b11eafbd1e0": ["Tar slut om cirka ", ["in"], ", ", ["before"], " före återställning"],
+  "af168210ca5e782e": "Räcker till återställningen",
+  "ea54380a121fd48a": "Förbrukat",
   "d0dc9743595c7b5d": "5 timmar",
   "b3f11f03195b5d6b": "Veckovis",
   "9cdef6d684681d39": "Månadsvis",
   "e55b6868eba798d4": "Session",
+  "d28a2cd326c7f367": "Abonnemangets kvot",
+  "31ba28a382a2bc73": "Förbrukas till vanliga API-priser. Återställs inte.",
+  "6bf87fca46236b1e": ["Var och en fyller på veckogränsen en gång. Går ut: ", ["dates"], "."],
+  "8a1674f8d050eadb": ["Var och en fyller på veckogränsen en gång. Går ut: ", ["dates"], "."],
   "6685aaf0bd3877df": [["amount"], " i månaden ingår"],
   "9cc5b1693651040e": "Inte tillgängligt",
+  "9d05c136ee950b16": "Ingen användning denna vecka",
+  "99e82e9ac7465e18": [["tokens"], " tokens · ", ["cost"]],
   "32f807b94ed02c14": [["host"], " · API-kredit · ", ["state"]],
   "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Konto",

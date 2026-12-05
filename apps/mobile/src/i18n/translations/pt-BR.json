@@ -2900,6 +2900,36 @@
   "65dacd78e64ee408": "Este navegador não consegue decodificar o stream deste dispositivo (WebCodecs indisponível).",
   "d3136d981487784d": "Seu DNS ou firewall pode estar bloqueando o T3 Connect. Tente outra rede, como outro Wi-Fi ou dados móveis.",
   "6fe2a1d2cdd2b639": "Ele pode estar sobrecarregado, em repouso ou fora da rede.",
+  "2c5ad3233c3687d6": "Conectado",
+  "8f119caa34266aab": ["Conectado em todos os ", ["count"], " hosts"],
+  "6e470207ef05ea88": "Conectado no único host em que está instalado",
+  "c57805779bfa7621": "Conectado nos dois hosts em que está instalado",
+  "1f83113f26a8138c": ["Conectado em todos os ", ["count"], " hosts em que está instalado"],
+  "09ef0d6113d6ca7c": ["Conectado em ", ["signedIn"], " de ", ["count"], " hosts"],
+  "094eaa221571561a": [
+    "Conectado em ",
+    ["signedIn"],
+    " de ",
+    ["count"],
+    " hosts em que está instalado"
+  ],
+  "f21d3d1b3ce03969": "Sem login em nenhum host",
+  "56d34e5abd798c8d": [
+    "Usando uma chave de API · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 host",
+        "other": [["count"], " hosts"]
+      }
+    ]
+  ],
+  "2b2a670d42a82cb0": "Desativado",
+  "6b67ce92c6785bcf": "Não instalado em nenhum host",
+  "8d4d8703385830cb": "Hosts",
+  "079a30f51370fa24": ["Hosts · ", ["agent"], " ", ["version"], " · ", ["latest"], " disponível"],
+  "37ac1535736f52a8": ["Hosts · ", ["agent"], " ", ["version"]],
   "9b7e0a9c62e3d01e": [
     "Sem login. Entre uma vez e o RoboCode compartilha com ",
     [
@@ -9462,18 +9492,16 @@
   "53aaa39ff4274975": "Igual ao chat",
   "8eacea665a81477b": "Não configurado",
   "2da10feda785e931": "Não conectado",
-  "2c5ad3233c3687d6": "Conectado",
-  "8f119caa34266aab": ["Conectado em todos os ", ["count"], " hosts"],
-  "ac1a87aed0f5d296": ["Conectado em ", ["ready"], " de ", ["count"], " hosts"],
+  "06ccbd71b0b70931": ["Restam ", ["left"]],
   "dec8410dcb9e42f9": ["Configurado em ", ["ready"], " de ", ["count"], " hosts"],
-  "047d70d66ddae907": [["agent"], " paga de uma só forma por chat"],
+  "49526dd6e1569dfe": "Uso de API incluído no plano",
+  "a35897667a29a8be": "Cada chat usa o plano ou o crédito de API. Escolha no seletor de modelo.",
   "0e412d5e4249e434": "Crédito de API da OpenAI",
   "23d5af9af9e4f935": "Crédito de API da Anthropic",
   "706a0a6ee7207cad": "Crédito de API da Mistral",
+  "74370437f7e68aaa": [["total"], " por mês incluídos"],
   "97a925655fa8b27b": ["Restam ", ["left"], " nesta semana"],
   "77917d49a24af99c": ["Restam ", ["left"], " este mês"],
-  "06ccbd71b0b70931": ["Restam ", ["left"]],
-  "74370437f7e68aaa": [["total"], " por mês incluídos"],
   "3d48d91ce38b4340": ["Conectado. Compartilhando com ", ["count"], " hosts…"],
   "c3954dcb0e7665da": "O login não terminou. Nada foi compartilhado.",
   "02e2f35ab64c343c": [
@@ -9510,7 +9538,6 @@
   "8c6b6554b00ce27d": "default",
   "ecfa87e1570db25a": ["Deploy ", ["kind"], ": ", ["mode"]],
   "14e2cedff2cdec36": ["Não foi possível salvar a conta do ", ["provider"], "."],
-  "2b2a670d42a82cb0": "Desativado",
   "39038306c945e8b7": [
     "Not signed in on ",
     ["environment"],
@@ -9641,7 +9668,6 @@
   "e5e50e2a05f24cde": "Encontra seus hosts e se conecta a todos eles.",
   "5dc17904095a0019": ["A saída não foi concluída: ", ["reason"]],
   "bdef678abf91f8d7": "A saída não foi concluída. Tente novamente.",
-  "8d4d8703385830cb": "Hosts",
   "a86d90a58468e910": "Não foi possível acessar o diretório do Robo. Mostrando os hosts que este dispositivo já conhece.",
   "4a1e2623ff0716fb": [["state"], " · Versão diferente dos outros hosts"],
   "02d7f14b3412ad09": "Instale o RoboCode em outra máquina e adicione-a aqui.",
@@ -9782,7 +9808,6 @@
   ],
   "7c5e20af4d15e183": "Desativado em todos os hosts.",
   "38ac8d91f283b883": "Não instalado em nenhum host.",
-  "51362d7bf9b2c9b9": ["Hosts · ", ["version"]],
   "e0ba31a8b02bd1a8": "Ativar",
   "6a03d8429dd0704f": ["Outras instalações em ", ["host"]],
   "26cc47f035b7d28e": "Usar a versão da frota",
@@ -10090,30 +10115,6 @@
   "5124470f73c12ee5": "URL final em localhost",
   "f40cc9d7837350f8": "Oculta o e-mail da conta",
   "0adc7b8dee7ac46e": "Mostra o e-mail da conta",
-  "f16e4e833e0de39c": [
-    "Conectado · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 host",
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "09ef0d6113d6ca7c": ["Conectado em ", ["signedIn"], " de ", ["count"], " hosts"],
-  "0037c0ac99d6e19b": [
-    "Usando uma chave de API · ",
-    [
-      "count",
-      "plural",
-      {
-        "=1": "1 host",
-        "other": [["count"], " hosts"]
-      }
-    ]
-  ],
-  "6b67ce92c6785bcf": "Não instalado em nenhum host",
   "4072ed310308636f": [
     "Digite o código ",
     {
@@ -10481,13 +10482,8 @@
   "3a260203f2c67208": "Os relatórios vão para a equipe do T3. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "1f8486f9b5a75976": "Não foi possível salvar o acesso ao uso",
   "1840a3aa1d438dd9": "Uso",
-  "94649200cf2de9d2": "Mostrar uso deste agente",
-  "0d9ede321a894b93": [
-    "O ",
-    ["product"],
-    " lê o histórico de sessões deste agente nos seus hosts para mostrar gráficos de tokens e custo."
-  ],
-  "a7f5f2ee808668f3": ["Mostrar uso do ", ["agent"]],
+  "d2be2a4ea54a53ac": ["Contar ", ["agent"], " em Uso"],
+  "58b97eb6be330d0e": "Lido do histórico de sessões dos seus hosts.",
   "dd96626316161779": ["Baixar ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12279,26 +12275,37 @@
     },
     ". Abra o ChatGPT com a conta que você conectou."
   ],
-  "d5a1e9cb52add527": ["Restam ", ["percent"]],
   "b2e726ef35875612": ["Restam ", ["amount"]],
-  "e9a32d3bc6c4b17d": "Abaixo do ritmo",
-  "b00acc791a8e0a29": "Acima do ritmo",
-  "e5e8ba5c8b18773d": ["Reinicia em ", ["duration"]],
-  "f1926fcec49999ba": "Créditos de recarga",
-  "6f5928281016fb22": ["Restam ", ["credits"], " créditos"],
+  "d650fba28727910c": "Reinícios gratuitos do limite",
+  "8c3256af7b73b2bb": [["count"], " disponíveis"],
   "c3d8d2c3bec5635f": "Configurar",
-  "d28a2cd326c7f367": "Cota do plano",
-  "a9f39924b8d93656": [["agent"], " não informa"],
+  "67a3ce4fde4e03a4": "Esta semana",
   "e17139f15519da7a": "Varia por host",
-  "39d20f13f1a97afb": "Entre para ver o uso",
+  "3db924ad1f25318b": "Limite",
+  "f5fbdebd9d0cfc73": "Restante",
+  "070eb7485f679cb5": "Reinicia",
+  "b817a53ef335d9b6": "Previsão",
+  "ead83520e3f7a5f6": [["agent"], " não informa um limite do plano."],
+  "360bcd8aaf8ce72c": [["agents"], " não informam um limite do plano."],
   "748868c96e771b99": "Selecione um ambiente para ver os limites.",
   "51aa0219340d940c": "Nenhum provedor nos ambientes selecionados informa limites de assinatura.",
+  "d5a1e9cb52add527": ["Restam ", ["percent"]],
+  "e5e8ba5c8b18773d": ["Reinicia em ", ["duration"]],
+  "faed5b11eafbd1e0": ["Acaba em cerca de ", ["in"], ", ", ["before"], " antes do reinício"],
+  "af168210ca5e782e": "Dá até o reinício",
+  "ea54380a121fd48a": "Esgotado",
   "d0dc9743595c7b5d": "5 horas",
   "b3f11f03195b5d6b": "Semanal",
   "9cdef6d684681d39": "Mensal",
   "e55b6868eba798d4": "Sessão",
+  "d28a2cd326c7f367": "Cota do plano",
+  "31ba28a382a2bc73": "Usado nas tarifas padrão de API. Não reinicia.",
+  "6bf87fca46236b1e": ["Cada um recarrega o limite semanal uma vez. Expira: ", ["dates"], "."],
+  "8a1674f8d050eadb": ["Cada um recarrega o limite semanal uma vez. Expiram: ", ["dates"], "."],
   "6685aaf0bd3877df": [["amount"], " por mês incluídos"],
   "9cc5b1693651040e": "Indisponível",
+  "9d05c136ee950b16": "Sem uso nesta semana",
+  "99e82e9ac7465e18": [["tokens"], " tokens · ", ["cost"]],
   "32f807b94ed02c14": [["host"], " · Crédito de API · ", ["state"]],
   "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Conta",
