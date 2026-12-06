@@ -36,8 +36,6 @@ const isApiRoute = (route: RouteWords) =>
  * host's own name for it.
  */
 export function routeName(driver: string, route: RouteWords, gt: Gt): string {
-  // Codex's plan includes dollars of API usage, paid by the same sign-in (`credits.balance`).
-  if (route.id === "plan-api-usage") return gt`API usage included with plan`;
   const harness = harnessRouteName(route.id, gt);
   if (harness !== undefined) return harness;
   if (isApiRoute(route)) return gt`API credit`;

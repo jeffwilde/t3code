@@ -234,7 +234,7 @@ describe("CLIProxyAPI built-in management API", () => {
       }),
   );
 
-  it.effect("reads the Codex included API usage in dollars, apart from the monthly credit cap", () =>
+  it.effect("reads the Codex credit balance separately from the monthly credit cap", () =>
     Effect.gen(function* () {
       const test = fixture({
         accounts: [accounts[0]!],
@@ -272,14 +272,13 @@ describe("CLIProxyAPI built-in management API", () => {
           usedPercent: 1,
           remainingAmount: "963.20",
         }),
-        // The balance is dollars of API usage the plan includes, with no reset.
+        // Codex credits: a balance in credits, beyond the plan limits.
         expect.objectContaining({
           id: "codex-credits",
-          routeId: "plan-api-usage",
-          label: "API usage included with plan",
+          routeId: "plan",
+          label: "Credits",
           meter: "amount",
-          remainingAmount: 62500,
-          currency: "USD",
+          remainingAmount: "62500.00 credits",
           usedPercent: 0,
         }),
       ]);

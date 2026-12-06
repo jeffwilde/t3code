@@ -220,7 +220,7 @@ describe("changing the default for new chats", () => {
 });
 
 // apex's real `account/rateLimits/read`, through the server (codexUsageGolden.test.ts): the Codex
-// page's Billing has the plan and the API usage the plan includes, and no API key row.
+// page's Billing has the ChatGPT plan only. Credits extend usage; they are no way to pay or key.
 describe("Codex Billing from apex's real answer", () => {
   const golden = JSON.parse(
     NodeFS.readFileSync(
@@ -234,7 +234,7 @@ describe("Codex Billing from apex's real answer", () => {
     readonly windows: ServerProviderUsageWindow[];
     readonly routes: { id: string; label: string; kind: string; windowIds: string[] }[];
   };
-  it("lists ChatGPT plan and API usage included with plan, both set up", () => {
+  it("lists the ChatGPT plan, and no dollars or API key row for Codex credits", () => {
     const rows = golden.routes.map((route) =>
       routeInventoryRow(
         {
@@ -250,8 +250,8 @@ describe("Codex Billing from apex's real answer", () => {
     );
     expect(rows.map((row) => [row.label, row.value])).toEqual([
       ["ChatGPT plan", "9% left this week"],
-      ["API usage included with plan", "$191,920.13 left"],
     ]);
+    expect(rows.map((row) => row.text).join(" ")).not.toMatch(/\$|API usage included/);
     expect(rows.some((row) => row.setUp)).toBe(false);
   });
 });

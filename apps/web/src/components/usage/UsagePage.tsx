@@ -88,7 +88,6 @@ import {
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { useSaveUsageAccess, type UsageAccessTarget } from "./UsageAccessDialog";
-import { weekUsageByDriver } from "@t3tools/client-runtime/usage";
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageProviderChart } from "./UsageProviderChart";
@@ -231,13 +230,6 @@ export function UsagePage() {
     refresh,
   } = useUsage(window, selectedEnvironmentIds, hiddenProviders);
   const merged = shown?.merged ?? answeredUsage;
-  // Agents with no plan limit show this week's tokens and cost, whatever window Cost shows.
-  const [weekWindow] = useState(() => makeWindow(7));
-  const weekUsage = useUsage(weekWindow, selectedEnvironmentIds, hiddenProviders);
-  const week = weekUsageByDriver(
-    (weekUsage.shown?.merged ?? weekUsage.merged).daily,
-    weekWindow.untilDay,
-  );
   const shownWindow = shown?.window ?? window;
   const shownHourly = shownWindow.resolution === "hour";
   const refreshingUsage = isRefreshing && !showingLimits;
@@ -566,7 +558,6 @@ export function UsagePage() {
                 selectedEnvironmentIds={selectedEnvironmentIds}
                 hiddenProviders={hiddenProviders}
                 now={limitsNow}
-                week={week}
               />
             ) : usageOff ? (
               <UsageOffEmptyState />

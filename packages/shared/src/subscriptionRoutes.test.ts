@@ -45,10 +45,6 @@ describe("route lines", () => {
       "included-api-key",
     );
     expect(routeKeyMethodId(ProviderDriverKind.make("mistral"), ready)).toBe("studio-api-key");
-    // Codex's included API usage comes with the ChatGPT plan: no key to set or change.
-    expect(
-      routeKeyMethodId(ProviderDriverKind.make("codex"), { ...ready, id: "plan-api-usage" }),
-    ).toBeUndefined();
     expect(
       routeKeyMethodId(ProviderDriverKind.make("codex"), {
         kind: "plan",

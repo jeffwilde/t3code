@@ -39,8 +39,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import type { WeekUsage } from "@t3tools/client-runtime/usage";
-import { UsageAgents } from "./UsageAgents";
+import { UsageLimitsPooled } from "./UsageLimitsPooled";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -136,6 +135,7 @@ function WindowBar({
   const m = useMessages();
   const remainder = usageRemainder(window);
   const remaining = remainder.kind === "percent" ? remainder.remaining : null;
+  const percentRemaining = remaining ?? 0;
   const timeLeft = remaining === null ? null : paceRemainingPercent(window, now);
   const [barRef, paceMark] = usePaceMark(timeLeft);
   const resetsIn = formatResetsIn(window, now, m);
@@ -403,12 +403,10 @@ export function UsageLimitsSection({
   selectedEnvironmentIds,
   hiddenProviders,
   now,
-  week,
 }: {
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
   readonly now: number;
-  readonly week?: ReadonlyMap<string, WeekUsage>;
 }) {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const hiddenDrivers = new Set<ServerProvider["driver"]>(
@@ -440,5 +438,5 @@ export function UsageLimitsSection({
       ];
     }),
   );
-  return <UsageAgents presentations={selected} now={now} {...(week ? { week } : {})} />;
+  return <UsageLimitsPooled presentations={selected} now={now} />;
 }
