@@ -12,13 +12,12 @@
     },
     {
       "id": "codex-credits",
-      "routeId": "plan-api-usage",
+      "routeId": "plan",
       "kind": "other",
-      "label": "API usage included with plan",
+      "label": "Credits",
       "usedPercent": 0,
       "meter": "amount",
-      "remainingAmount": 191920.13411325,
-      "currency": "USD"
+      "remainingAmount": "191920.1341132500 credits"
     }
   ],
   "routes": [
@@ -27,19 +26,7 @@
       "kind": "plan",
       "label": "Plan",
       "windowIds": [
-        "primary"
-      ],
-      "setup": {
-        "state": "ready"
-      },
-      "credentialScope": "per-host",
-      "selectable": false
-    },
-    {
-      "id": "plan-api-usage",
-      "kind": "included-api",
-      "label": "API usage included with plan",
-      "windowIds": [
+        "primary",
         "codex-credits"
       ],
       "setup": {

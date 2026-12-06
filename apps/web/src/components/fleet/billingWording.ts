@@ -33,8 +33,6 @@ const isApiRoute = (route: RouteWords) =>
   route.kind === "included-api" || route.kind === "payg" || API_ROUTES.has(route.id);
 
 export function routeName(driver: string, route: RouteWords, gt: Gt): string {
-  // Codex's plan includes dollars of API usage, paid by the same sign-in (`credits.balance`).
-  if (route.id === "plan-api-usage") return gt`API usage included with plan`;
   if (isApiRoute(route)) return gt`API credit`;
   const plan = PLAN_NAME[driver];
   if (isPlanRoute(route) && plan !== undefined) return gt`${{ plan }} plan`;

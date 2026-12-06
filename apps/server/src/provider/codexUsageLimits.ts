@@ -99,32 +99,28 @@ function reportedAmount(value: string | number | null | undefined): string | und
 }
 
 /**
- * `credits.balance`: dollars of API usage the ChatGPT plan includes, spent at standard API rates
- * and never reset (the account owner's statement; the app-server names no unit). It is its own
- * way to pay, beside the plan's weekly limit.
+ * Codex credits (`credits.balance`): a balance that extends usage beyond the plan limits, counted
+ * in credits like the Codex app shows it ("191,904 Credits"). Not money, and not a plan limit.
  */
 export const CODEX_CREDITS_WINDOW_ID = "codex-credits";
-export const CODEX_INCLUDED_USAGE_ROUTE_ID = "plan-api-usage";
 
 function codexCreditsWindow(
   credits: CodexCreditsSnapshot | null | undefined,
 ): ServerProviderUsageWindow | undefined {
   if (!credits) return undefined;
-  // A balance with no reset: it never reads as used up and carries no reset time.
+  // A balance, not a limit: the plan windows say when the plan is spent, so it never reads as used up.
   const base = {
     id: CODEX_CREDITS_WINDOW_ID,
-    routeId: CODEX_INCLUDED_USAGE_ROUTE_ID,
+    routeId: PLAN_ROUTE_ID,
     kind: "other" as const,
-    label: "API usage included with plan",
+    label: "Credits",
     usedPercent: 0,
   };
   if (credits.unlimited === true) return { ...base, meter: "unlimited" };
   const balance = reportedAmount(credits.balance);
-  if (balance === undefined) return undefined;
-  const dollars = Number(balance);
-  return Number.isFinite(dollars)
-    ? { ...base, meter: "amount", remainingAmount: dollars, currency: "USD" }
-    : { ...base, meter: "amount", remainingAmount: balance };
+  return balance === undefined
+    ? undefined
+    : { ...base, meter: "amount", remainingAmount: `${balance} credits` };
 }
 
 /** primary/secondary are positions; without windowDurationMins, paid plans use 5-hour/weekly windows and Free/Go use monthly. */
@@ -222,23 +218,6 @@ function codexBurnRoutes(
       setup: states?.plan?.setup ?? { state: "ready" },
       credentialScope: states?.plan?.credentialScope ?? "per-host",
       selectable: states?.plan?.selectable ?? false,
-    });
-  }
-  const includedUsage = windows.filter((window) => window.routeId === CODEX_INCLUDED_USAGE_ROUTE_ID);
-  if (includedUsage.length > 0) {
-    const left = includedUsage[0]!;
-    const ready =
-      left.meter === "unlimited" ||
-      (typeof left.remainingAmount === "number" ? left.remainingAmount > 0 : true);
-    routes.push({
-      id: CODEX_INCLUDED_USAGE_ROUTE_ID,
-      kind: "included-api",
-      label: "API usage included with plan",
-      windowIds: includedUsage.map((window) => window.id),
-      // The same ChatGPT sign-in pays it: Codex spends it once the weekly limit is used.
-      setup: { state: ready ? "ready" : "unreported" },
-      credentialScope: states?.plan?.credentialScope ?? "per-host",
-      selectable: false,
     });
   }
   if (states?.includedApi) {

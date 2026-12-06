@@ -65,7 +65,6 @@ import { useRefreshLimits } from "./UsageLimitsSection";
 import { UsageLimitsSection } from "./UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
 import { PROVIDER_LABEL, useProviderColors, useUsageMixColors } from "./usageProviders";
-import { weekUsageByDriver } from "./usageAgents";
 
 type UsageView = UsageChartMetric | "limits";
 const VIEW_OPTIONS = [
@@ -152,10 +151,6 @@ function UsageScreen(props: {
     selectedEnvironmentIds,
     !headerOnly,
   );
-  // Agents with no plan limit show this week's tokens and cost, whatever window Cost shows.
-  const [weekWindow] = useState(() => makeWindow(7));
-  const weekUsage = useUsage(weekWindow, selectedEnvironmentIds, !headerOnly && view === "limits");
-  const week = weekUsageByDriver(weekUsage.merged.daily, weekWindow.untilDay);
   const isFocused = useIsFocused();
   const limits = useRefreshLimits(
     selectedEnvironmentIds,
@@ -332,9 +327,9 @@ function UsageScreen(props: {
               {showingLimits ? (
                 <UsageLimitsSection
                   now={limits.now}
+                  failedLabels={limits.failedLabels}
                   selectedEnvironmentIds={selectedEnvironmentIds}
                   wide={wide}
-                  week={week}
                 />
               ) : (
                 <>

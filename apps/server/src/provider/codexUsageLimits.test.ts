@@ -354,11 +354,11 @@ describe("codexUsageLimitResetAt", () => {
 // ChatGPT's Codex credits keep Codex running past the plan windows. OpenAI says they are not API
 // credits, so they are a line of the plan route; the API credit route is the instance's own.
 describe("Codex credits", () => {
-  // Dollars of API usage the plan includes, spent at API rates and never reset.
+  // Codex credits: a balance that extends usage beyond the plan limits, in credits.
   const included = {
     id: "codex-credits",
     kind: "other" as const,
-    label: "API usage included with plan",
+    label: "Credits",
   };
 
   it("keeps a reported credit balance beside the monthly cap and the plan windows", () => {
@@ -392,8 +392,7 @@ describe("Codex credits", () => {
         ...included,
         usedPercent: 0,
         meter: "amount",
-        remainingAmount: 62500,
-        currency: "USD",
+        remainingAmount: "62500.00 credits",
       },
     ]);
     const cap = codexRateLimitsToLimits({
@@ -405,8 +404,7 @@ describe("Codex credits", () => {
     }).windows;
     expect(cap.find((window) => window.id === "individual")?.meter).toBeUndefined();
     expect(cap.find((window) => window.id === "codex-credits")).toMatchObject({
-      remainingAmount: 62500,
-      currency: "USD",
+      remainingAmount: "62500 credits",
       meter: "amount",
       usedPercent: 0,
     });
@@ -436,8 +434,7 @@ describe("Codex credits", () => {
       ...included,
       usedPercent: 0,
       meter: "amount",
-      remainingAmount: 0,
-      currency: "USD",
+      remainingAmount: "0.00 credits",
     });
     expect(
       withoutRoutes(
@@ -458,7 +455,7 @@ describe("Codex credits", () => {
         snapshot: { credits },
         rateLimitsByLimitId: { codex: { primary } },
       }).windows.find((window) => window.id === "codex-credits")?.remainingAmount,
-    ).toBe(62500);
+    ).toBe("62500.00 credits");
     expect(
       withoutRoutes(
         codexRateLimitsToLimits({
@@ -496,8 +493,7 @@ describe("Codex credits", () => {
         ...included,
         usedPercent: 0,
         meter: "amount",
-        remainingAmount: 1,
-        currency: "USD",
+        remainingAmount: "1 credits",
       },
     ]);
   });
@@ -569,29 +565,20 @@ describe("burn routes", () => {
     credits: { balance: "62500.00" },
   };
 
-  it("puts plan windows and the monthly cap on the plan, and the included balance on its own route", () => {
+  it("puts plan windows, the monthly credit cap and Codex credits on the plan route", () => {
     const limits = codexRateLimitsToLimits({ checkedAt, snapshot });
     expect(limits.windows.map((window) => [window.id, window.routeId])).toEqual([
       ["primary", "plan"],
       ["secondary", "plan"],
       ["individual", "plan"],
-      ["codex-credits", "plan-api-usage"],
+      ["codex-credits", "plan"],
     ]);
     expect(limits.routes).toEqual([
       {
         id: "plan",
         kind: "plan",
         label: "Plan",
-        windowIds: ["primary", "secondary", "individual"],
-        setup: { state: "ready" },
-        credentialScope: "per-host",
-        selectable: false,
-      },
-      {
-        id: "plan-api-usage",
-        kind: "included-api",
-        label: "API usage included with plan",
-        windowIds: ["codex-credits"],
+        windowIds: ["primary", "secondary", "individual", "codex-credits"],
         setup: { state: "ready" },
         credentialScope: "per-host",
         selectable: false,
@@ -627,7 +614,7 @@ describe("burn routes", () => {
       "plan",
       "plan",
       "plan",
-      "plan-api-usage",
+      "plan",
     ]);
   });
 });
