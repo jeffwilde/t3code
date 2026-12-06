@@ -12732,7 +12732,6 @@
   "461bab384a2bde8e": ["Connecté · ", ["version"], ", différent de la flotte"],
   "06ccbd71b0b70931": ["Il reste ", ["left"]],
   "dec8410dcb9e42f9": ["Configuré sur ", ["ready"], " hôtes sur ", ["count"]],
-  "49526dd6e1569dfe": "Utilisation de l'API incluse dans l'abonnement",
   "af1931d38b5e97ea": "Crédit API",
   "ab7ad55daf47d9c0": ["Abonnement ", ["plan"]],
   "74370437f7e68aaa": [["total"], " par mois inclus"],
@@ -21983,50 +21982,6 @@
   "4df2e13f35e55bb7": "T3 Code lit l’historique des sessions de cet agent sur vos hôtes pour afficher les tokens et le coût.",
   "d0eb90f0a42166b7": "Ne pas autoriser",
   "c23c1f8ee3808edb": "Autoriser",
-  "e17139f15519da7a": "Diffère selon l'hôte",
-  "3db924ad1f25318b": "Limite",
-  "f5fbdebd9d0cfc73": "Restant",
-  "070eb7485f679cb5": "Réinitialisation",
-  "b817a53ef335d9b6": "Prévision",
-  "ead83520e3f7a5f6": [["agent"], " n'indique pas de limite d'abonnement."],
-  "360bcd8aaf8ce72c": [["agents"], " n'indiquent pas de limite d'abonnement."],
-  "748868c96e771b99": "Sélectionnez un environnement pour voir les limites.",
-  "51aa0219340d940c": "Aucun fournisseur des environnements sélectionnés ne signale de limites d'abonnement.",
-  "d5a1e9cb52add527": ["Il reste ", ["percent"]],
-  "e5e8ba5c8b18773d": ["Réinitialisation dans ", ["duration"]],
-  "faed5b11eafbd1e0": [
-    "Épuisé dans environ ",
-    ["in"],
-    ", ",
-    ["before"],
-    " avant la réinitialisation"
-  ],
-  "af168210ca5e782e": "Suffit jusqu'à la réinitialisation",
-  "ea54380a121fd48a": "Épuisé",
-  "d0dc9743595c7b5d": "5 heures",
-  "b3f11f03195b5d6b": "Hebdomadaire",
-  "9cdef6d684681d39": "Mensuel",
-  "d28a2cd326c7f367": "Quota de l'abonnement",
-  "b2e726ef35875612": ["Il reste ", ["amount"]],
-  "31ba28a382a2bc73": "Consommé aux tarifs API standard. Ne se réinitialise pas.",
-  "6bf87fca46236b1e": [
-    "Chacune recharge une fois la limite hebdomadaire. Expire : ",
-    ["dates"],
-    "."
-  ],
-  "8a1674f8d050eadb": [
-    "Chacune recharge une fois la limite hebdomadaire. Expirent : ",
-    ["dates"],
-    "."
-  ],
-  "d650fba28727910c": "Réinitialisations gratuites de la limite",
-  "67a3ce4fde4e03a4": "Cette semaine",
-  "8c3256af7b73b2bb": [["count"], " disponibles"],
-  "32f807b94ed02c14": [["host"], " · Crédit API · ", ["state"]],
-  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
-  "6685aaf0bd3877df": [["amount"], " par mois inclus"],
-  "9d05c136ee950b16": "Aucune utilisation cette semaine",
-  "99e82e9ac7465e18": [["tokens"], " jetons · ", ["cost"]],
   "7c9ec5cf59c9dbda": "En avance : consommation plus rapide que l’écoulement de la fenêtre",
   "5c8b7faca2aff2b3": "Au rythme de la fenêtre",
   "3ea87db0d6b77043": "En dessous du rythme : de la marge pour le reste de la fenêtre",
@@ -22061,6 +22016,56 @@
   "59e6cdf357f52c19": "La ligne indique où en serait une consommation régulière.",
   "82f94ffdb2c10992": "Utiliser un crédit de réinitialisation ?",
   "2ddc8e12899a5f25": "Utiliser le crédit",
+  "41f3328940bf1211": ["Compte ", ["initials"]],
+  "21fbd82ecb2862c7": "Forfait",
+  "542b6cc324265cb6": "Via",
+  "b542cf2e60ab1a0a": "Restant",
+  "d842db45f35ec58e": "Réinitialisation",
+  "e686e0ac1986b577": "Rythme régulier",
+  "9915572f1f5d2fac": [["timeLeft"], " % restant à ce stade"],
+  "1c882890d60a10ff": "Restaure",
+  "978ddc74c8ebe025": ["+", ["percent"], " % du quota"],
+  "1d276746d73a51bd": "Utilisation du crédit de réinitialisation…",
+  "06ec0d8964fa64d8": [["name"], " : ", ["remaining"], " % restant"],
+  "807caaf73c009109": [["name"], ": ", ["value"]],
+  "a8a79aa2f38c0d46": "Segment",
+  "6bbf019322d4310a": "Plafond de 0 $",
+  "ec862d197fafa23c": "Crédits",
+  "e12d18c39977c2c4": [["credits"], " crédits"],
+  "ac9cda5799d330e2": "Les crédits prolongent l'utilisation au-delà des limites de ton abonnement.",
+  "34b3e99b1a343db6": ["Réinitialisations complètes : ", ["count"]],
+  "4fe08e810166e3fa": ["Réinitialisations complètes : ", ["count"], ", expire le ", ["date"]],
+  "809a44f7d19a7a67": "Gérer l’utilisation",
+  "a00e74aaa421c524": "restant",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
+  ],
+  "79dc57b3b1a40f91": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": [
+        "↻ +",
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "dans ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "8bd6f07136317c8f": "Aucun fournisseur des environnements sélectionnés ne signale de limites d'abonnement.",
+  "87f5d0c61b335f38": "Consultez l’utilisation dans ChatGPT avec votre compte connecté.",
   "d57eef71f53204b9": "Coût",
   "794c799ae95f95cd": "Sans prix",
   "f22f04439026c7a9": "Tokens",
@@ -22102,6 +22107,7 @@
   "956bbf714c7aa12a": "Actualiser l’utilisation",
   "d2da9b34a4ad54f6": "Connectez un environnement pour voir les limites.",
   "7c77c69eb7aa0d05": "Connectez un environnement pour voir l’utilisation.",
+  "748868c96e771b99": "Sélectionnez un environnement pour voir les limites.",
   "9f69134e21a5865e": "Sélectionnez un environnement pour voir l’utilisation.",
   "451292eabe8e5d5a": [["environment"], " : ", ["error"]],
   "fb8d1b27c581abb5": [

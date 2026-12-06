@@ -9501,7 +9501,6 @@
   "2da10feda785e931": "Sin sesión iniciada",
   "06ccbd71b0b70931": ["Quedan ", ["left"]],
   "dec8410dcb9e42f9": ["Configurado en ", ["ready"], " de ", ["count"], " hosts"],
-  "49526dd6e1569dfe": "Uso de API incluido en el plan",
   "a35897667a29a8be": "Cada chat usa el plan o el crédito de API. Elígelo en el selector de modelo.",
   "0e412d5e4249e434": "Crédito de API de OpenAI",
   "23d5af9af9e4f935": "Crédito de API de Anthropic",
@@ -12278,44 +12277,112 @@
     },
     ". Abre ChatGPT con la cuenta que conectaste."
   ],
-  "b2e726ef35875612": ["Quedan ", ["amount"]],
-  "d650fba28727910c": "Reinicios gratuitos del límite",
-  "8c3256af7b73b2bb": [["count"], " disponibles"],
-  "c3d8d2c3bec5635f": "Configurar",
-  "67a3ce4fde4e03a4": "Esta semana",
-  "e17139f15519da7a": "Varía según el host",
-  "3db924ad1f25318b": "Límite",
-  "f5fbdebd9d0cfc73": "Restante",
-  "070eb7485f679cb5": "Se restablece",
-  "b817a53ef335d9b6": "Previsión",
-  "ead83520e3f7a5f6": [["agent"], " no informa un límite del plan."],
-  "360bcd8aaf8ce72c": [["agents"], " no informan un límite del plan."],
+  "b00acc791a8e0a29": "Por encima del ritmo",
+  "552e139c0166cffe": "Al ritmo",
+  "e9a32d3bc6c4b17d": "Por debajo del ritmo",
+  "b6ce3d3b43671157": "Cuenta",
+  "ec862d197fafa23c": "Créditos",
+  "e12d18c39977c2c4": [["credits"], " créditos"],
+  "ac9cda5799d330e2": "Los créditos amplían el uso más allá de los límites de tu plan.",
+  "34b3e99b1a343db6": ["Reinicios completos del límite: ", ["count"]],
+  "4fe08e810166e3fa": ["Reinicios completos del límite: ", ["count"], ", caduca el ", ["date"]],
+  "ab1e5c251a7e98be": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", queda un ",
+    ["remaining"],
+    "%"
+  ],
+  "10dd7f02db88e9bd": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", queda un ",
+    ["remaining"],
+    "%, queda un ",
+    ["timeLeft"],
+    "% de la ventana"
+  ],
+  "94cdb67e3a37baf6": "Mostrar detalles de la cuenta",
+  "4dc2eff55b627972": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", queda un ",
+    ["remaining"],
+    "%, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " crédito de restablecimiento acumulado"],
+        "other": [["credits"], " créditos de restablecimiento acumulados"]
+      }
+    ]
+  ],
+  "b25a746a5575150c": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", queda un ",
+    ["remaining"],
+    "%, ",
+    ["resetsIn"]
+  ],
+  "c305b8ae86a6c84e": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", queda un ",
+    ["remaining"],
+    "%, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " crédito de restablecimiento acumulado"],
+        "other": [["credits"], " créditos de restablecimiento acumulados"]
+      }
+    ]
+  ],
   "748868c96e771b99": "Selecciona un entorno para ver los límites.",
   "51aa0219340d940c": "Ningún proveedor de los entornos seleccionados informa de límites de suscripción.",
-  "d5a1e9cb52add527": ["Queda ", ["percent"]],
-  "e5e8ba5c8b18773d": ["Se restablece en ", ["duration"]],
-  "faed5b11eafbd1e0": ["Se agota en unas ", ["in"], ", ", ["before"], " antes del reinicio"],
-  "af168210ca5e782e": "Alcanza hasta el reinicio",
-  "ea54380a121fd48a": "Agotado",
-  "d0dc9743595c7b5d": "5 horas",
-  "b3f11f03195b5d6b": "Semanal",
-  "9cdef6d684681d39": "Mensual",
-  "e55b6868eba798d4": "Sesión",
-  "d28a2cd326c7f367": "Cuota del plan",
-  "31ba28a382a2bc73": "Se gasta a tarifas estándar de API. No se restablece.",
-  "6bf87fca46236b1e": ["Cada uno rellena una vez el límite semanal. Caduca: ", ["dates"], "."],
-  "8a1674f8d050eadb": ["Cada uno rellena una vez el límite semanal. Caducan: ", ["dates"], "."],
-  "6685aaf0bd3877df": [["amount"], " al mes incluidos"],
-  "9cc5b1693651040e": "No disponible",
-  "9d05c136ee950b16": "Sin uso esta semana",
-  "99e82e9ac7465e18": [["tokens"], " tokens · ", ["cost"]],
-  "32f807b94ed02c14": [["host"], " · Crédito de API · ", ["state"]],
-  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Cuenta",
   "d0fa717d49d42313": "Ocultar el correo de la cuenta",
   "9028c87074e02483": "Mostrar el correo de la cuenta",
   "fb2fe827fc0ce688": "Sesión iniciada",
   "689e6589f69aad05": "Origen",
+  "15e5138588b1ae1d": [
+    "Queda un",
+    " ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        " %"
+      ]
+    }
+  ],
+  "3ff81a3f874ebb4b": "restante",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
+  ],
   "726ece0c7139ce8a": "Esta cuenta ya no informa de límites en los entornos seleccionados.",
   "3ef5c308620f2dd2": [
     "Queda un ",
@@ -12366,13 +12433,6 @@
   "79846f578813afa9": "Ocultar la etiqueta de la cuenta",
   "405bf172f0f71621": "Mostrar la etiqueta de la cuenta",
   "5994784ab1680709": "Usando…",
-  "6672ca5d2b59f467": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " remaining"
-  ],
   "fd121a8a212b5242": "Esta conexión no puede gestionar las cuentas de proveedores.",
   "b8e877bba55ea3a9": "Coste",
   "dab15818ceaf3daa": "Tokens",
