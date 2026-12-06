@@ -135,7 +135,6 @@ function WindowBar({
   const m = useMessages();
   const remainder = usageRemainder(window);
   const remaining = remainder.kind === "percent" ? remainder.remaining : null;
-  const percentRemaining = remaining ?? 0;
   const timeLeft = remaining === null ? null : paceRemainingPercent(window, now);
   const [barRef, paceMark] = usePaceMark(timeLeft);
   const resetsIn = formatResetsIn(window, now, m);

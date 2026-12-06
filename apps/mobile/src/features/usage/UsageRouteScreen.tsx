@@ -327,7 +327,6 @@ function UsageScreen(props: {
               {showingLimits ? (
                 <UsageLimitsSection
                   now={limits.now}
-                  failedLabels={limits.failedLabels}
                   selectedEnvironmentIds={selectedEnvironmentIds}
                   wide={wide}
                 />

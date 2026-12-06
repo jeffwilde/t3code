@@ -17,10 +17,10 @@ import {
   usagePoolRemainder,
   usageRemainder,
 } from "@t3tools/shared/usageLimits";
-import { T, Var, useGT, useMessages, plural, part } from "gt-react";
+import { T, Var, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { AlertTriangleIcon, ExternalLinkIcon, TicketIcon } from "lucide-react";
+import { ExternalLinkIcon, TicketIcon } from "lucide-react";
 import {
   createContext,
   Fragment,
@@ -41,13 +41,17 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
-import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
-import { accountsWithRoutes, cardRouteIds, SubscriptionRoutesCard } from "./SubscriptionRoutes";
+import {
+  CODEX_CREDITS_WINDOW_ID,
+  creditsCount,
+  limitAgentLabel,
+  limitResetsSummary,
+  sortLimitPools,
+} from "@t3tools/client-runtime/usage";
 import {
   collectExternalUsageLinks,
-  collectLimitNotices,
   cursorUsageWindowDetails,
   MISTRAL_SPEND_POOL_COPY,
   formatDuration,
@@ -640,10 +644,35 @@ function PoolWindowCard({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const locale = useLocale();
   const pooled = usagePoolRemainder(pool);
   const headline = remainderText(pooled, gt);
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   const currencyAmount = pooled.kind === "percent" ? pooledAllowanceAmount(pool) : undefined;
+  // Codex's credits: a balance that extends usage past the plan limits, counted in credits.
+  const creditsWindow = pool.columns.find(
+    (member) => member.window?.id === CODEX_CREDITS_WINDOW_ID,
+  )?.window;
+  const credits = creditsWindow ? creditsCount(creditsWindow) : undefined;
+  // "Full limit resets: 1, expires Dec 26", from the accounts' banked resets.
+  const fullResets = limitResetsSummary(
+    pool.columns.map((member) => member.account.limits.resetCredits),
+  );
+  if (credits !== undefined) {
+    return (
+      <div className="grid items-center gap-x-6 gap-y-1 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-foreground">{gt`Credits`}</span>
+          <span className="text-3xl font-semibold text-foreground tabular-nums">
+            {gt`${{ credits: credits.toLocaleString(locale) }} credits`}
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {gt`Credits extend usage beyond your plan limits.`}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-1">
@@ -680,6 +709,13 @@ function PoolWindowCard({
             </T>
           </span>
         ) : null}
+        {fullResets !== undefined ? (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {fullResets.expiresAt === undefined
+              ? gt`Full limit resets: ${{ count: fullResets.count }}`
+              : gt`Full limit resets: ${{ count: fullResets.count }}, expires ${{ date: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(fullResets.expiresAt) }}`}
+          </span>
+        ) : null}
       </div>
       <PoolBar pool={pool} color={color} now={now} />
       {description ? (
@@ -691,11 +727,9 @@ function PoolWindowCard({
 
 function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
   const color = barColor(pool.driver);
-  const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
-  // A route beyond the plan, such as API credits, is a line of its subscription's card.
-  const inCard = cardRouteIds(pool.accounts);
-  const windows = displayLimitWindows(pool).filter((window) => !inCard.has(window.routeId));
-  const routed = accountsWithRoutes(pool.accounts);
+  // Each agent under its own name ("Grok Build", never "grok").
+  const label = limitAgentLabel(pool.driver);
+  const windows = displayLimitWindows(pool);
   const m = useMessages();
   return (
     <section className="flex flex-col gap-3">
@@ -726,9 +760,6 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
           />
         );
       })}
-      {routed.map((account) => (
-        <SubscriptionRoutesCard key={account.key} account={account} />
-      ))}
     </section>
   );
 }
@@ -744,16 +775,13 @@ export function UsageLimitsPooled({
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
-  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  // Agents in the fixed order; no warnings here (setup belongs on each agent's page).
+  const pools = sortLimitPools(collectLimitPools(collectLimitAccounts(presentations), now));
   const quotaSources = collectHttpQuotaSources(presentations);
-  const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   return (
     <div className="flex flex-col gap-8">
-      {pools.length === 0 &&
-      notices.length === 0 &&
-      externalLinks.length === 0 &&
-      quotaSources.length === 0 ? (
+      {pools.length === 0 && externalLinks.length === 0 && quotaSources.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           <T>No provider on the selected environments reports subscription limits.</T>
         </p>
@@ -836,21 +864,6 @@ export function UsageLimitsPooled({
           </Button>
         </section>
       ))}
-      <LimitNotices notices={notices} />
     </div>
-  );
-}
-
-function LimitNotices({ notices }: { readonly notices: readonly string[] }) {
-  if (notices.length === 0) return null;
-  return (
-    <Alert variant="warning" controlAlignment="first-line">
-      <AlertTriangleIcon />
-      {notices.map((notice) => (
-        <AlertTitle key={notice} className="break-words">
-          {notice}
-        </AlertTitle>
-      ))}
-    </Alert>
   );
 }

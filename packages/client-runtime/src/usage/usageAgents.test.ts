@@ -195,7 +195,7 @@ describe("Usage agents", () => {
     expect(agents.map((agent) => agent.driver)).toEqual(["claudeAgent", "codex", "pi"]);
   });
 
-  it("shows the tightest allowance and the API usage the plan includes, in dollars", () => {
+  it("shows the tightest allowance, and never the credits balance as a limit", () => {
     const [codex] = usageAgents(
       hosts([["apex", [provider("codex", { usageLimits: codexLimits("needs-setup") })]]]),
       NOW,
@@ -215,8 +215,7 @@ describe("Usage agents", () => {
           beforeResetMs: expect.closeTo(124 * 3_600_000 - (31 * 44 * 3_600_000) / 69, -3),
         },
       },
-      // `credits.balance`: dollars of included API usage, even worded as credits by an older host.
-      { kind: "included-usage", left: "$191,920.13" },
+      { kind: "api", value: { kind: "not-set-up" } },
     ]);
     // Both limits, the tightest first: weekly at 31% left, then the 5-hour one at 88%.
     expect(codex!.limits.map((limit) => [limit.label, limit.value])).toEqual([

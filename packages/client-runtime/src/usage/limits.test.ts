@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { creditsCount, limitAgentLabel, limitResetsSummary, sortLimitPools } from "./limits.ts";
+
+describe("Limits", () => {
+  it("names each agent and keeps the fixed order", () => {
+    expect(limitAgentLabel("grok")).toBe("Grok Build");
+    expect(
+      sortLimitPools(
+        ["pi", "grok", "opencode", "codex", "mistral", "claudeAgent"].map((driver) => ({
+          driver,
+        })) as never,
+      ).map((pool: { driver: string }) => pool.driver),
+    ).toEqual(["claudeAgent", "codex", "grok", "mistral", "opencode", "pi"]);
+  });
+
+  it("counts Codex credits as whole credits, never dollars", () => {
+    expect(creditsCount({ remainingAmount: "191920.1341132500 credits" })).toBe(191920);
+    expect(creditsCount({ remainingAmount: 62500 })).toBe(62500);
+    expect(creditsCount(undefined)).toBeUndefined();
+  });
+
+  it("sums banked resets and finds the soonest expiry", () => {
+    expect(
+      limitResetsSummary([
+        {
+          availableCount: 2,
+          expiresAt: ["2026-12-26T05:50:42.000Z", "2026-12-12T22:18:56.000Z"],
+        },
+        undefined,
+      ]),
+    ).toEqual({ count: 2, expiresAt: Date.parse("2026-12-12T22:18:56.000Z") });
+    expect(limitResetsSummary([{ availableCount: 0 }])).toBeUndefined();
+  });
+});

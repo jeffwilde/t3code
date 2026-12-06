@@ -17,19 +17,20 @@ import {
   type UsageRemainder,
   usagePoolRemainder,
   usageRemainder,
-  type LimitPresentations,
 } from "@t3tools/shared/usageLimits";
 import {
-  isSubscriptionDriver,
-  subscriptionAccountLinks,
-} from "@t3tools/shared/subscriptionAccounts";
-import {
   collectExternalUsageLinks,
-  collectLimitNotices,
   cursorUsageWindowDetails,
   MISTRAL_SPEND_POOL_COPY,
 } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
+import {
+  CODEX_CREDITS_WINDOW_ID,
+  creditsCount,
+  limitAgentLabel,
+  limitResetsSummary,
+  sortLimitPools,
+} from "@t3tools/client-runtime/usage";
+import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode, use, useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -48,7 +49,6 @@ import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-con
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { refillLabel, ResetCredits, resetLabels } from "./UsageLimitsSection";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
-import { accountsWithRoutes, cardRouteIds, SubscriptionRouteLines } from "./SubscriptionRoutes";
 
 function amountLabel(remainder: UsageRemainder, gt: ReturnType<typeof useGT>): string | null {
   switch (remainder.kind) {
@@ -218,6 +218,7 @@ function PoolWindowCard({
   const navigation = useNavigation();
   const gt = useGT();
   const m = useMessages();
+  const locale = useLocale();
   const [barWidth, setBarWidth] = useState(0);
   // Each segment needs room for its account, percent and reset to label itself.
   const segmentWidth = barWidth / Math.max(pool.columns.length, 1);
@@ -226,6 +227,16 @@ function PoolWindowCard({
   const inlineName = wide && segmentWidth >= 220;
   const pooled = usagePoolRemainder(pool);
   const headline = amountLabel(pooled, gt);
+  // Codex's credits: a balance that extends usage past the plan limits, counted in credits.
+  const credits = pool.columns.some((member) => member.window?.id === CODEX_CREDITS_WINDOW_ID)
+    ? creditsCount(
+        pool.columns.find((member) => member.window?.id === CODEX_CREDITS_WINDOW_ID)?.window,
+      )
+    : undefined;
+  // "Full limit resets: 1, expires Dec 26", from the account's banked resets.
+  const fullResets = limitResetsSummary(
+    pool.columns.map((member) => member.account.limits.resetCredits),
+  );
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   const amount = pooledAllowanceAmount(pool);
   const openAccount = (account: LimitAccount) =>
@@ -235,6 +246,31 @@ function PoolWindowCard({
       windowKind: pool.kind,
       environmentIds,
     });
+  if (credits !== undefined) {
+    return (
+      <View
+        className={
+          wide
+            ? "flex-row items-center gap-6 rounded-[24px] border-continuous bg-grouped-card p-4"
+            : "gap-1 rounded-[24px] border-continuous bg-grouped-card p-4"
+        }
+      >
+        <View className={wide ? "w-44 gap-1" : "gap-1"}>
+          <Text className="text-sm font-t3-medium text-foreground">{gt`Credits`}</Text>
+          <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
+            {gt`${{ credits: credits.toLocaleString(locale) }} credits`}
+          </Text>
+        </View>
+        <Text
+          className={
+            wide ? "min-w-0 flex-1 text-sm text-foreground-muted" : "text-xs text-foreground-muted"
+          }
+        >
+          {gt`Credits extend usage beyond your plan limits.`}
+        </Text>
+      </View>
+    );
+  }
   const summary = (
     <>
       <View className={wide ? "gap-1" : "flex-row items-start justify-between gap-3"}>
@@ -276,6 +312,13 @@ function PoolWindowCard({
       {nextRefill ? (
         <Text className="text-xs tabular-nums text-foreground-muted">
           {refillLabel(nextRefill.member.window, now, nextRefill.restoresPercent, m)}
+        </Text>
+      ) : null}
+      {fullResets !== undefined ? (
+        <Text className="text-xs tabular-nums text-foreground-muted">
+          {fullResets.expiresAt === undefined
+            ? gt`Full limit resets: ${{ count: fullResets.count }}`
+            : gt`Full limit resets: ${{ count: fullResets.count }}, expires ${{ date: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(fullResets.expiresAt) }}`}
         </Text>
       ) : null}
     </>
@@ -488,14 +531,16 @@ function PoolWindowCard({
   );
 }
 
+/**
+ * Limits: one card per limit, agents in the fixed order. Any window a host reports gets the same
+ * card (a share left, an amount of a total, or credits), so new limit sources plug in as windows.
+ */
 export function UsageLimitsSection({
   now,
-  failedLabels,
   selectedEnvironmentIds,
   wide = false,
 }: {
   readonly now: number;
-  readonly failedLabels: readonly string[];
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly wide?: boolean;
 }) {
@@ -507,21 +552,15 @@ export function UsageLimitsSection({
     selectedEnvironmentIds === null
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
-  const pools = collectLimitPools(collectLimitAccounts(selected), now);
+  const pools = sortLimitPools(collectLimitPools(collectLimitAccounts(selected), now));
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
-  const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
   const colors = useProviderColors();
   const gt = useGT();
   return (
     <View className="gap-6">
-      <MissingSubscriptionSignIn presentations={selected} />
-      {pools.length === 0 &&
-      notices.length === 0 &&
-      failedLabels.length === 0 &&
-      externalLinks.length === 0 &&
-      quotaSources.length === 0 ? (
+      {pools.length === 0 && externalLinks.length === 0 && quotaSources.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
@@ -551,20 +590,21 @@ export function UsageLimitsSection({
         </View>
       ))}
       {pools.map((pool) => {
-        // A route beyond the plan, such as API credits, is a line of its subscription's card.
-        const inCard = cardRouteIds(pool.accounts);
-        const windows = displayLimitWindows(pool).filter((window) => !inCard.has(window.routeId));
-        const routed = accountsWithRoutes(pool.accounts);
+        const color =
+          String(pool.driver) === "mistral"
+            ? "#ff6b1a"
+            : colors[usageProviderKind(pool.driver) ?? "codex"];
         return (
           <Fragment key={pool.driver}>
             <View className="gap-3">
+              {/* Each agent under its own name and icon ("Grok Build", never "grok"). */}
               <View className="flex-row items-center gap-2 px-1">
                 <ProviderIcon provider={pool.driver} size={18} />
                 <Text className="text-base font-t3-medium text-foreground">
-                  {providerClients.get(pool.driver)?.label ?? pool.driver}
+                  {limitAgentLabel(pool.driver)}
                 </Text>
               </View>
-              {windows.map((window) => {
+              {displayLimitWindows(pool).map((window) => {
                 const details =
                   pool.driver === "cursor"
                     ? cursorUsageWindowDetails(window.id, pool, m)
@@ -574,11 +614,7 @@ export function UsageLimitsSection({
                   <PoolWindowCard
                     key={`${window.kind}:${window.id}`}
                     pool={window}
-                    color={
-                      String(pool.driver) === "mistral"
-                        ? "#ff6b1a"
-                        : colors[usageProviderKind(pool.driver) ?? "codex"]
-                    }
+                    color={color}
                     now={now}
                     environmentIds={
                       selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds]
@@ -592,17 +628,6 @@ export function UsageLimitsSection({
                   />
                 );
               })}
-              {routed.map((account) => (
-                <SubscriptionRouteLines
-                  key={account.key}
-                  account={account}
-                  color={
-                    String(pool.driver) === "mistral"
-                      ? "#ff6b1a"
-                      : colors[usageProviderKind(pool.driver) ?? "codex"]
-                  }
-                />
-              ))}
             </View>
           </Fragment>
         );
@@ -624,93 +649,6 @@ export function UsageLimitsSection({
             </Text>
           </Pressable>
         </View>
-      ))}
-      {notices.length > 0 || failedLabels.length > 0 ? (
-        <View
-          accessible
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          className="flex-row items-start gap-2 rounded-xl border border-warning-border bg-warning px-3.5 py-3"
-        >
-          <SymbolView
-            name="exclamationmark.triangle"
-            size={16}
-            tintColorClassName="accent-warning-foreground"
-          />
-          <View className="min-w-0 flex-1 gap-0.5">
-            {notices.map((notice) => (
-              <Text key={notice} className="text-sm font-t3-medium text-warning-foreground">
-                {notice}
-              </Text>
-            ))}
-            {failedLabels.length > 0 ? (
-              <Text className="text-sm font-t3-medium text-warning-foreground">
-                <T>
-                  <Var>{failedLabels.join(", ")}</Var> could not refresh limits. Showing the last
-                  known values.
-                </T>
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function MissingSubscriptionSignIn({
-  presentations,
-}: {
-  readonly presentations: LimitPresentations;
-}) {
-  const navigation = useNavigation();
-  const gt = useGT();
-  const snapshots = [...presentations].flatMap(([environmentId, presentation]) =>
-    (presentation.serverConfig?.providers ?? [])
-      .filter((provider) => isSubscriptionDriver(provider.driver))
-      .map((provider) => ({
-        environmentId,
-        environmentLabel: presentation.entry.target.label,
-        instanceId: provider.instanceId,
-        driver: provider.driver,
-        displayName: provider.displayName,
-        enabled: provider.enabled,
-        installed: provider.installed,
-        auth: {
-          status: provider.auth.status,
-          ...(provider.auth.type ? { type: provider.auth.type } : {}),
-          ...(provider.auth.email ? { email: provider.auth.email } : {}),
-          ...(provider.auth.label ? { label: provider.auth.label } : {}),
-          ...(provider.auth.profileId ? { profileId: provider.auth.profileId } : {}),
-        },
-      })),
-  );
-  const missing = subscriptionAccountLinks(snapshots).filter(
-    (link) => link.kind === "account" && link.hosts.some((host) => host.status === "missing"),
-  );
-  if (missing.length === 0) return null;
-  return (
-    <View className="gap-3">
-      {missing.map((link) => (
-        <Pressable
-          key={link.key}
-          accessibilityRole="button"
-          accessibilityLabel={gt`Sign in to ${{ provider: link.label }}`}
-          className="gap-1 rounded-[24px] bg-grouped-card p-4"
-          onPress={() => navigation.navigate("SettingsProviderAccounts")}
-        >
-          <Text className="text-base font-t3-medium text-foreground">
-            {gt`Sign in to ${{ provider: link.label }}`}
-          </Text>
-          <Text className="text-sm text-foreground-muted">
-            {gt`${{
-              host: link.hosts
-                .filter((host) => host.status === "missing")
-                .map((host) => host.environmentLabel)
-                .join(", "),
-            }} is not signed in. Included allowance and an API key are separate from this account.`}
-          </Text>
-        </Pressable>
       ))}
     </View>
   );
