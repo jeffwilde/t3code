@@ -9514,7 +9514,6 @@
   "2da10feda785e931": "Nicht angemeldet",
   "06ccbd71b0b70931": ["Noch ", ["left"]],
   "dec8410dcb9e42f9": ["Eingerichtet auf ", ["ready"], " von ", ["count"], " Hosts"],
-  "49526dd6e1569dfe": "Im Abo enthaltene API-Nutzung",
   "a35897667a29a8be": "Jeder Chat nutzt das Abo oder API-Guthaben. Wähle es in der Modellauswahl.",
   "0e412d5e4249e434": "OpenAI-API-Guthaben",
   "23d5af9af9e4f935": "Anthropic-API-Guthaben",
@@ -12325,44 +12324,104 @@
     },
     ". Öffne ChatGPT mit dem verbundenen Konto."
   ],
-  "b2e726ef35875612": ["Noch ", ["amount"]],
-  "d650fba28727910c": "Kostenlose Limit-Zurücksetzungen",
-  "8c3256af7b73b2bb": [["count"], " verfügbar"],
-  "c3d8d2c3bec5635f": "Einrichten",
-  "67a3ce4fde4e03a4": "Diese Woche",
-  "e17139f15519da7a": "Unterscheidet sich je Host",
-  "3db924ad1f25318b": "Limit",
-  "f5fbdebd9d0cfc73": "Übrig",
-  "070eb7485f679cb5": "Zurückgesetzt",
-  "b817a53ef335d9b6": "Prognose",
-  "ead83520e3f7a5f6": [["agent"], " meldet kein Abo-Limit."],
-  "360bcd8aaf8ce72c": [["agents"], " melden kein Abo-Limit."],
+  "b00acc791a8e0a29": "Über dem Tempo",
+  "552e139c0166cffe": "Im Tempo",
+  "e9a32d3bc6c4b17d": "Unter dem Tempo",
+  "b6ce3d3b43671157": "Konto",
+  "ec862d197fafa23c": "Guthaben",
+  "e12d18c39977c2c4": [["credits"], " Credits"],
+  "ac9cda5799d330e2": "Guthaben verlängert die Nutzung über die Grenzen deines Abos hinaus.",
+  "34b3e99b1a343db6": ["Volle Limit-Zurücksetzungen: ", ["count"]],
+  "4fe08e810166e3fa": ["Volle Limit-Zurücksetzungen: ", ["count"], ", läuft ab am ", ["date"]],
+  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % übrig"],
+  "10dd7f02db88e9bd": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    " % übrig, ",
+    ["timeLeft"],
+    " % des Zeitfensters übrig"
+  ],
+  "94cdb67e3a37baf6": "Kontodetails anzeigen",
+  "4dc2eff55b627972": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    " % übrig, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " Reset-Guthaben angespart"],
+        "other": [["credits"], " Reset-Guthaben angespart"]
+      }
+    ]
+  ],
+  "b25a746a5575150c": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    " % übrig, ",
+    ["resetsIn"]
+  ],
+  "c305b8ae86a6c84e": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    " % übrig, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " Reset-Guthaben angespart"],
+        "other": [["credits"], " Reset-Guthaben angespart"]
+      }
+    ]
+  ],
   "748868c96e771b99": "Wähle eine Umgebung, um Limits zu sehen.",
   "51aa0219340d940c": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
-  "d5a1e9cb52add527": ["Noch ", ["percent"]],
-  "e5e8ba5c8b18773d": ["Zurückgesetzt in ", ["duration"]],
-  "faed5b11eafbd1e0": ["Reicht noch etwa ", ["in"], ", ", ["before"], " vor dem Zurücksetzen"],
-  "af168210ca5e782e": "Reicht bis zum Zurücksetzen",
-  "ea54380a121fd48a": "Aufgebraucht",
-  "d0dc9743595c7b5d": "5 Stunden",
-  "b3f11f03195b5d6b": "Wöchentlich",
-  "9cdef6d684681d39": "Monatlich",
-  "e55b6868eba798d4": "Sitzung",
-  "d28a2cd326c7f367": "Abo-Kontingent",
-  "31ba28a382a2bc73": "Wird zu normalen API-Preisen verbraucht. Wird nicht zurückgesetzt.",
-  "6bf87fca46236b1e": ["Jede füllt das Wochenlimit einmal auf. Läuft ab: ", ["dates"], "."],
-  "8a1674f8d050eadb": ["Jede füllt das Wochenlimit einmal auf. Laufen ab: ", ["dates"], "."],
-  "6685aaf0bd3877df": [["amount"], " pro Monat inklusive"],
-  "9cc5b1693651040e": "Nicht verfügbar",
-  "9d05c136ee950b16": "Diese Woche nicht genutzt",
-  "99e82e9ac7465e18": [["tokens"], " Tokens · ", ["cost"]],
-  "32f807b94ed02c14": [["host"], " · API-Guthaben · ", ["state"]],
-  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Konto",
   "d0fa717d49d42313": "Konto-E-Mail ausblenden",
   "9028c87074e02483": "Konto-E-Mail anzeigen",
   "fb2fe827fc0ce688": "Angemeldet",
   "689e6589f69aad05": "Quelle",
+  "15e5138588b1ae1d": [
+    "noch",
+    " ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        " %"
+      ]
+    }
+  ],
+  "3ff81a3f874ebb4b": "übrig",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
+  ],
   "726ece0c7139ce8a": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
   "3ef5c308620f2dd2": [
     {
@@ -12412,13 +12471,6 @@
   "79846f578813afa9": "Kontobezeichnung ausblenden",
   "405bf172f0f71621": "Kontobezeichnung anzeigen",
   "5994784ab1680709": "Wird verwendet…",
-  "6672ca5d2b59f467": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " remaining"
-  ],
   "fd121a8a212b5242": "Diese Verbindung kann keine Anbieterkonten verwalten.",
   "b8e877bba55ea3a9": "Kosten",
   "dab15818ceaf3daa": "Tokens",

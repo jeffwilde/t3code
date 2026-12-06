@@ -9340,7 +9340,6 @@
   "2da10feda785e931": "Not signed in",
   "06ccbd71b0b70931": [["left"], " left"],
   "dec8410dcb9e42f9": ["Set up on ", ["ready"], " of ", ["count"], " hosts"],
-  "49526dd6e1569dfe": "API usage included with plan",
   "a35897667a29a8be": "Each chat uses the plan or API credit. Pick it in the model picker.",
   "0e412d5e4249e434": "OpenAI API credit",
   "23d5af9af9e4f935": "Anthropic API credit",
@@ -12070,44 +12069,104 @@
     },
     ". Open ChatGPT with the account you connected."
   ],
-  "b2e726ef35875612": [["amount"], " left"],
-  "d650fba28727910c": "Free limit resets",
-  "8c3256af7b73b2bb": [["count"], " available"],
-  "c3d8d2c3bec5635f": "Set up",
-  "67a3ce4fde4e03a4": "This week",
-  "e17139f15519da7a": "Differs by host",
-  "3db924ad1f25318b": "Limit",
-  "f5fbdebd9d0cfc73": "Left",
-  "070eb7485f679cb5": "Resets",
-  "b817a53ef335d9b6": "Forecast",
-  "ead83520e3f7a5f6": [["agent"], " doesn't report a plan limit."],
-  "360bcd8aaf8ce72c": [["agents"], " don't report a plan limit."],
+  "b00acc791a8e0a29": "Ahead of pace",
+  "552e139c0166cffe": "On pace",
+  "e9a32d3bc6c4b17d": "Under pace",
+  "b6ce3d3b43671157": "Account",
+  "ec862d197fafa23c": "Credits",
+  "e12d18c39977c2c4": [["credits"], " credits"],
+  "ac9cda5799d330e2": "Credits extend usage beyond your plan limits.",
+  "34b3e99b1a343db6": ["Full limit resets: ", ["count"]],
+  "4fe08e810166e3fa": ["Full limit resets: ", ["count"], ", expires ", ["date"]],
+  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], "% left"],
+  "10dd7f02db88e9bd": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
+  "94cdb67e3a37baf6": "Show account details",
+  "4dc2eff55b627972": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "b25a746a5575150c": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    ["resetsIn"]
+  ],
+  "c305b8ae86a6c84e": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["remaining"],
+    "% left, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
   "748868c96e771b99": "Select an environment to see limits.",
   "51aa0219340d940c": "No provider on the selected environments reports subscription limits.",
-  "d5a1e9cb52add527": [["percent"], " left"],
-  "e5e8ba5c8b18773d": ["Resets in ", ["duration"]],
-  "faed5b11eafbd1e0": ["Runs out in about ", ["in"], ", ", ["before"], " before reset"],
-  "af168210ca5e782e": "Enough to last until reset",
-  "ea54380a121fd48a": "Used up",
-  "d0dc9743595c7b5d": "5-hour",
-  "b3f11f03195b5d6b": "Weekly",
-  "9cdef6d684681d39": "Monthly",
-  "e55b6868eba798d4": "Session",
-  "d28a2cd326c7f367": "Plan allowance",
-  "31ba28a382a2bc73": "Used at standard API rates. Doesn't reset.",
-  "6bf87fca46236b1e": ["Each refills the weekly limit once. Expires ", ["dates"], "."],
-  "8a1674f8d050eadb": ["Each refills the weekly limit once. Expire ", ["dates"], "."],
-  "6685aaf0bd3877df": [["amount"], " a month included"],
-  "9cc5b1693651040e": "Not available",
-  "9d05c136ee950b16": "No use this week",
-  "99e82e9ac7465e18": [["tokens"], " tokens · ", ["cost"]],
-  "32f807b94ed02c14": [["host"], " · API credit · ", ["state"]],
-  "66b9c99ddfdcdfc5": [["host"], " · ", ["account"]],
   "1d27750e85c2b8dc": "Account",
   "d0fa717d49d42313": "Hide account email",
   "9028c87074e02483": "Reveal account email",
   "fb2fe827fc0ce688": "Signed in",
   "689e6589f69aad05": "Source",
+  "15e5138588b1ae1d": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "left"
+  ],
+  "3ff81a3f874ebb4b": "left",
+  "6672ca5d2b59f467": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " remaining"
+  ],
   "726ece0c7139ce8a": "This account is no longer reporting limits on the selected environments.",
   "3ef5c308620f2dd2": [
     {
@@ -12157,13 +12216,6 @@
   "79846f578813afa9": "Hide account label",
   "405bf172f0f71621": "Reveal account label",
   "5994784ab1680709": "Using…",
-  "6672ca5d2b59f467": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " remaining"
-  ],
   "fd121a8a212b5242": "This connection cannot manage provider accounts.",
   "b8e877bba55ea3a9": "Cost",
   "dab15818ceaf3daa": "Tokens",
