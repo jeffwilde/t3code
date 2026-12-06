@@ -9,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import "~/index.css";
 
+import golden from "../../../../../packages/shared/src/fixtures/codex-usage-limits-apex-2026-12-05.golden.json";
 import { render } from "../../../test/render";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 
@@ -102,4 +103,39 @@ describe("UsageLimitsPooled next refill", () => {
     );
     await expect.element(screen.getByText(/^↻ \+\d+%$/)).not.toBeInTheDocument();
   });
+});
+
+// apex's real `account/rateLimits/read`, through the server (codexUsageGolden.test.ts).
+it("renders apex's real Codex answer as the Codex app does: weekly, resets, credits", async () => {
+  const codex: ServerProvider = {
+    ...managedChatGpt("codex", "Codex"),
+    auth: { status: "authenticated", email: "jeff@example.com" },
+    usageLimits: golden as unknown as ServerProvider["usageLimits"],
+  };
+  const presentations = new Map([
+    [
+      EnvironmentId.make("apex"),
+      {
+        entry: { target: { label: "apex" } },
+        serverConfig: { providers: [codex], usageLimitSources: [] },
+      },
+    ],
+  ]);
+  await using screen = await render(
+    <UsageLimitsPooled
+      presentations={presentations}
+      now={Date.parse("2026-12-05T12:00:00.000Z")}
+    />,
+  );
+  await expect.element(screen.getByText("Weekly")).toBeVisible();
+  await expect.element(screen.getByText("Full limit resets: 2, expires Dec 12")).toBeVisible();
+  await expect.element(screen.getByText("191,920 credits")).toBeVisible();
+  await expect
+    .element(screen.getByText("Credits extend usage beyond your plan limits."))
+    .toBeVisible();
+  const text = screen.container.textContent ?? "";
+  expect(text).toContain("9%");
+  expect(text).not.toContain("$");
+  expect(text).not.toContain("API usage included");
+  expect(text).not.toContain("Studio API key");
 });

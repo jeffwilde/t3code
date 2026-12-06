@@ -21,12 +21,8 @@ import {
 import { usageForecast, type UsageForecast } from "./usageForecast.ts";
 import { formatMoney as money, parseAmount, percentLeft } from "./usageNumbers.ts";
 
-/**
- * Codex's `credits.balance` window (codexUsageLimits.ts on the server): dollars of API usage the
- * ChatGPT plan includes, spent at API rates, never reset. Its route is its own way to pay.
- */
+/** Codex's credits balance window: not a plan limit, so never the allowance line. */
 const TOP_UP_WINDOW_ID = "codex-credits";
-export const INCLUDED_USAGE_ROUTE_ID = "plan-api-usage";
 
 /** Agents always read in this order; any other agent follows, by name. */
 const AGENT_ORDER = ["claudeAgent", "codex", "grok", "mistral", "opencode", "pi"];
@@ -61,14 +57,6 @@ export interface WeekUsage {
 
 export type UsageLine =
   | ({ readonly kind: "allowance" } & AllowanceLimit)
-  /** "API usage included with plan" | "$191,920.13 left": no reset, no "credits". */
-  | { readonly kind: "included-usage"; readonly left: string }
-  /** "Free limit resets" | "2 available", each expiring on its own date. */
-  | {
-      readonly kind: "limit-resets";
-      readonly available: number;
-      readonly expiresAt: readonly number[];
-    }
   | { readonly kind: "api"; readonly value: ApiCreditValue }
   /** For an agent that reports no plan limit: what it used this week, or nothing. */
   | { readonly kind: "this-week"; readonly usage: WeekUsage | null };
@@ -209,7 +197,6 @@ const apiRoute = (accounts: readonly LimitAccount[]) =>
     .find(
       (route) =>
         (route.kind === "included-api" || route.kind === "payg") &&
-        route.id !== INCLUDED_USAGE_ROUTE_ID &&
         route.setup.state !== "unreported",
     );
 
@@ -301,19 +288,6 @@ export function usageAgents(
           (window.routeId !== route.id &&
             !memberIds(window).some((id) => route.windowIds.includes(id)))),
     );
-    const topUpWindow = pool?.windows.find((window) =>
-      memberIds(window).includes(TOP_UP_WINDOW_ID),
-    );
-    const topUpAmount =
-      topUpWindow?.meter === "amount"
-        ? (topUpWindow.remainingAmount ?? topUpWindow.members[0]?.window.remainingAmount)
-        : undefined;
-    const includedLeft = parseAmount(
-      typeof topUpAmount === "number" ? String(topUpAmount) : topUpAmount,
-    );
-    const resets = accounts
-      .map((account) => account.limits.resetCredits)
-      .find((credits) => credits !== undefined && credits.availableCount > 0);
     const limits = allowanceLimits(planWindows, now, locale);
     const lines: UsageLine[] = [];
     if (!signedOut) {
@@ -323,21 +297,9 @@ export function usageAgents(
           ? { kind: "this-week", usage: weekOf(week?.get(driver)) }
           : { kind: "allowance", ...tightest },
       );
-      if (includedLeft !== undefined)
-        lines.push({ kind: "included-usage", left: money(includedLeft, "USD", locale) });
-      if (resets !== undefined)
-        lines.push({
-          kind: "limit-resets",
-          available: resets.availableCount,
-          expiresAt: (resets.expiresAt ?? (resets.nextExpiresAt ? [resets.nextExpiresAt] : []))
-            .map((iso) => Date.parse(iso))
-            .filter((time) => Number.isFinite(time)),
-        });
       // An API key's credit shows only where a host has a key for it.
       const api = route === undefined ? undefined : apiValue(route, locale);
-      // A key not yet set up is not shown beside the API usage the plan already includes.
-      if (api !== undefined && !(api.kind === "not-set-up" && includedLeft !== undefined))
-        lines.push({ kind: "api", value: api });
+      if (api !== undefined) lines.push({ kind: "api", value: api });
     }
     return {
       key: driver,
