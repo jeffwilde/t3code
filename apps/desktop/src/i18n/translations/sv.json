@@ -39,6 +39,38 @@
     ". T3 Code försöker igen i bakgrunden. Loggar: ",
     ["logDir"]
   ],
+  "4798da359a66024f": "Använda nyckelringen i macOS?",
+  "1cf617f5fde9fbb0": [
+    ["appName"],
+    " startar om och sparar dina värdar och din Robo-inloggning i nyckelringen i macOS. macOS ber om tillåtelse och kan fråga igen efter uppdateringar av ",
+    ["appName"],
+    "."
+  ],
+  "58b1a752261c012b": "Starta om och använd nyckelringen",
+  "744985ab3a0d1e4e": "Avbryt",
+  "4048e69d9892ba72": "Sluta använda nyckelringen i macOS?",
+  "0d9d7b4300b09116": [
+    ["appName"],
+    " flyttar ut dina sparade värdar och din Robo-inloggning ur nyckelringen och startar om. macOS frågar inte om tillåtelse igen."
+  ],
+  "9f7e11e10f43ec0f": "Starta om",
+  "98f127a195c86d80": "Dina sparade data kunde inte läsas från nyckelringen.",
+  "1cfe2b47212f4bfa": [
+    "Om du ändå slutar använda nyckelringen startar ",
+    ["appName"],
+    " om utan dina sparade värdar och du behöver logga in på Robo igen."
+  ],
+  "843f2281f0324c05": "Sluta använda nyckelringen ändå",
+  "14f6bf841ca549d9": "Använd nyckelringen i macOS",
+  "f33bdb640633be5c": "Inställningen för nyckelringen kunde inte ändras.",
+  "a99f682d78e6d4e2": [["appName"], " kan inte använda nyckelringen i macOS."],
+  "daa0bd3422654b70": [
+    "Utan den kan ",
+    ["appName"],
+    " inte spara dina värdar eller din Robo-inloggning. Tillåt åtkomst när macOS frågar, eller sluta använda nyckelringen."
+  ],
+  "b2e27afe973ffffd": "Sluta använda nyckelringen",
+  "0a67cdadfb793425": "Inte nu",
   "4f12f349194f1c68": "WSL-backend är fortfarande inte tillgänglig",
   "1f0546c43b56fda7": "T3 Code använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
@@ -92,7 +124,6 @@
   "124158efd50f261b": "macOS har blockerat T3 Code från att använda din mikrofon",
   "f000bce73720651f": "macOS har blockerat T3 Code från att använda din kamera",
   "c345d00924a92be1": "Öppna",
-  "744985ab3a0d1e4e": "Avbryt",
   "7fbe6d61df6b59b8": ["Öppna den här ", ["protocol"], "-länken?"],
   "e2bde7802b0fb8b2": ["En sida i webbläsaren vill öppna ett annat program:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Lita på och kom ihåg",

@@ -22,6 +22,10 @@ import { attachMissingFleetHosts } from "../app/fleetAutoAttach.ts";
 import { openFleetAuthBrowser, signInAndAttachFleet } from "../app/fleetSignInFlow.ts";
 import { submitFleetPairings } from "../app/fleetPairingSubmit.ts";
 import { currentFleetIdentity } from "../app/fleetRoboSession.ts";
+import {
+  fleetKeychainMenuItem,
+  warnIfFleetKeychainUnavailable,
+} from "../app/fleetKeychainMenu.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
@@ -191,6 +195,7 @@ export const make = Effect.gen(function* () {
   const runPromise = Effect.runPromiseWith(context);
   const runFork = Effect.runForkWith(context);
   const runSync = Effect.runSyncWith(context);
+  let keychainChecked = false;
 
   const runMenuEffect = <E>(
     action: string,
@@ -230,6 +235,12 @@ export const make = Effect.gen(function* () {
           Electron.dialog.showErrorBox(environment.displayName, "Fleet sign-in failed. Try again.");
         });
     };
+    if (fleetPrivateBuild && environment.platform === "darwin" && !keychainChecked) {
+      keychainChecked = true;
+      void warnIfFleetKeychainUnavailable(environment.stateDir, environment.displayName).catch(
+        () => undefined,
+      );
+    }
     if (fleetPrivateBuild && fleetConfig !== null) {
       const audience = fleetConfig.audience;
       yield* Effect.tryPromise({
@@ -312,6 +323,9 @@ export const make = Effect.gen(function* () {
             click: settingsClick,
           },
           ...fleetSignInItem(),
+          ...(fleetPrivateBuild
+            ? [fleetKeychainMenuItem(environment.stateDir, environment.displayName)]
+            : []),
           { type: "separator" },
           { role: "services", label: m(msg({ context: "macOS app menu item" })`Services`) },
           { type: "separator" },

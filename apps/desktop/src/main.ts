@@ -12,6 +12,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 // @effect-diagnostics-next-line nodeBuiltinImport:off - Version output must flush before Electron exits, without acquiring the runtime.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
+
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
+import { fleetLaunchNeedsMockKeychain } from "./app/fleetKeychainMode.ts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -81,6 +84,12 @@ import * as DesktopWindow from "./window/DesktopWindow.ts";
 import * as DesktopWslBackend from "./wsl/DesktopWslBackend.ts";
 import * as DesktopWslEnvironment from "./wsl/DesktopWslEnvironment.ts";
 import * as DesktopWslServerTree from "./wsl/DesktopWslServerTree.ts";
+
+// A fleet Mac app stays off the macOS login keychain, and so never prompts, unless the person
+// turned on "Use macOS Keychain" in the app menu. This must be chosen before the app is ready.
+if (fleetLaunchNeedsMockKeychain(fleetPrivateBuild)) {
+  Electron.app.commandLine.appendSwitch("use-mock-keychain");
+}
 
 if (process.argv.includes("--version")) {
   try {

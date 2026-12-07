@@ -39,6 +39,38 @@
     ". T3 Code lo vuelve a intentar en segundo plano. Registros: ",
     ["logDir"]
   ],
+  "4798da359a66024f": "¿Usar el llavero de macOS?",
+  "1cf617f5fde9fbb0": [
+    ["appName"],
+    " se reiniciará y guardará tus hosts y tu inicio de sesión de Robo en el llavero de macOS. macOS te pedirá permiso y puede volver a pedirlo después de que ",
+    ["appName"],
+    " se actualice."
+  ],
+  "58b1a752261c012b": "Reiniciar y usar el llavero",
+  "744985ab3a0d1e4e": "Cancelar",
+  "4048e69d9892ba72": "¿Dejar de usar el llavero de macOS?",
+  "0d9d7b4300b09116": [
+    ["appName"],
+    " sacará tus hosts y tu inicio de sesión de Robo del llavero y se reiniciará. macOS no volverá a pedirte permiso."
+  ],
+  "9f7e11e10f43ec0f": "Reiniciar",
+  "98f127a195c86d80": "No se pudieron leer tus datos guardados del llavero.",
+  "1cfe2b47212f4bfa": [
+    "Si dejas de usar el llavero de todos modos, ",
+    ["appName"],
+    " se reiniciará sin tus hosts guardados y tendrás que volver a iniciar sesión en Robo."
+  ],
+  "843f2281f0324c05": "Dejar de usar el llavero de todos modos",
+  "14f6bf841ca549d9": "Usar el llavero de macOS",
+  "f33bdb640633be5c": "No se pudo cambiar el ajuste del llavero.",
+  "a99f682d78e6d4e2": [["appName"], " no puede usar el llavero de macOS."],
+  "daa0bd3422654b70": [
+    "Sin él, ",
+    ["appName"],
+    " no puede guardar tus hosts ni tu inicio de sesión de Robo. Permite el acceso cuando macOS te lo pida o deja de usar el llavero."
+  ],
+  "b2e27afe973ffffd": "Dejar de usar el llavero",
+  "0a67cdadfb793425": "Ahora no",
   "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
   "1f0546c43b56fda7": "T3 Code usará el backend de Windows en este inicio y volverá a intentar WSL la próxima vez que se abra la app.",
   "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
@@ -92,7 +124,6 @@
   "124158efd50f261b": "macOS ha impedido que T3 Code use tu micrófono",
   "f000bce73720651f": "macOS ha impedido que T3 Code use tu cámara",
   "c345d00924a92be1": "Abrir",
-  "744985ab3a0d1e4e": "Cancelar",
   "7fbe6d61df6b59b8": ["¿Abrir este enlace ", ["protocol"], "?"],
   "e2bde7802b0fb8b2": ["Una página del navegador quiere abrir otra aplicación:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Confiar y recordar",

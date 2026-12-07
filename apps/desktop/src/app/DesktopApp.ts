@@ -22,7 +22,6 @@ import {
   ciphertextHidesPlaintext,
   FLEET_STORAGE_CANARY_FILE,
   FLEET_STORAGE_CANARY_PLAINTEXT,
-  mockStorageArgument,
 } from "./fleetStorageCanary.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
 import * as DesktopClerk from "./DesktopClerk.ts";
@@ -434,20 +433,6 @@ const startup = Effect.gen(function* () {
     Effect.catchCause((cause) => fatalStartupCause("whenReady", cause)),
   );
   yield* logStartupInfo("app ready");
-  const launchArguments = yield* HostProcess.Arguments;
-  const mockStorageFlag = mockStorageArgument(launchArguments);
-  // Fleet secrets are sealed by the OS keychain. A mock keychain's key is public, so only a
-  // synthetic test launch (see electron-launcher.mjs) may select one.
-  if (
-    fleetPrivateBuild &&
-    mockStorageFlag !== null &&
-    (yield* HostProcess.Environment).T3CODE_FLEET_SYNTHETIC_KEYCHAIN !== "1"
-  ) {
-    return yield* fatalStartupCause(
-      "fleet-storage",
-      Cause.fail(new Error(`Fleet desktop refused mock storage flag ${mockStorageFlag}.`)),
-    );
-  }
   if ((yield* HostProcess.Environment).T3CODE_FLEET_STORAGE_CANARY === "1") {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;

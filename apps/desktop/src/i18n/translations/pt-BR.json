@@ -35,6 +35,38 @@
     ". O T3 Code tenta novamente em segundo plano. Logs: ",
     ["logDir"]
   ],
+  "4798da359a66024f": "Usar as Chaves do macOS?",
+  "1cf617f5fde9fbb0": [
+    ["appName"],
+    " será reiniciado e guardará seus hosts e seu login do Robo nas Chaves do macOS. O macOS pedirá permissão e poderá pedir de novo depois de atualizações do ",
+    ["appName"],
+    "."
+  ],
+  "58b1a752261c012b": "Reiniciar e Usar as Chaves",
+  "744985ab3a0d1e4e": "Cancelar",
+  "4048e69d9892ba72": "Parar de usar as Chaves do macOS?",
+  "0d9d7b4300b09116": [
+    ["appName"],
+    " vai tirar seus hosts e seu login do Robo das Chaves e reiniciar. O macOS não pedirá permissão de novo."
+  ],
+  "9f7e11e10f43ec0f": "Reiniciar",
+  "98f127a195c86d80": "Não foi possível ler seus dados salvos das Chaves.",
+  "1cfe2b47212f4bfa": [
+    "Se você parar de usar as Chaves mesmo assim, o ",
+    ["appName"],
+    " reiniciará sem seus hosts salvos e você precisará entrar no Robo de novo."
+  ],
+  "843f2281f0324c05": "Parar de Usar as Chaves Mesmo Assim",
+  "14f6bf841ca549d9": "Usar as Chaves do macOS",
+  "f33bdb640633be5c": "Não foi possível alterar o ajuste das Chaves.",
+  "a99f682d78e6d4e2": [["appName"], " não consegue usar as Chaves do macOS."],
+  "daa0bd3422654b70": [
+    "Sem elas, o ",
+    ["appName"],
+    " não consegue salvar seus hosts nem seu login do Robo. Permita o acesso quando o macOS pedir ou pare de usar as Chaves."
+  ],
+  "b2e27afe973ffffd": "Parar de Usar as Chaves",
+  "0a67cdadfb793425": "Agora Não",
   "4f12f349194f1c68": "O backend do WSL continua indisponível",
   "1f0546c43b56fda7": "O T3 Code vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
@@ -88,7 +120,6 @@
   "124158efd50f261b": "O macOS impediu o T3 Code de usar seu microfone",
   "f000bce73720651f": "O macOS impediu o T3 Code de usar sua câmera",
   "c345d00924a92be1": "Abrir",
-  "744985ab3a0d1e4e": "Cancelar",
   "7fbe6d61df6b59b8": ["Abrir este link ", ["protocol"], "?"],
   "e2bde7802b0fb8b2": ["Uma página no navegador quer abrir outro aplicativo:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Confiar e lembrar",

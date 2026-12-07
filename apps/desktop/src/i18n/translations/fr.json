@@ -39,6 +39,38 @@
     ". T3 Code réessaie en arrière-plan. Journaux : ",
     ["logDir"]
   ],
+  "4798da359a66024f": "Utiliser le trousseau macOS ?",
+  "1cf617f5fde9fbb0": [
+    ["appName"],
+    " va redémarrer et conserver vos hôtes et votre connexion Robo dans votre trousseau macOS. macOS vous demandera l’autorisation, et pourra la redemander après les mises à jour de ",
+    ["appName"],
+    "."
+  ],
+  "58b1a752261c012b": "Redémarrer et utiliser le trousseau",
+  "744985ab3a0d1e4e": "Annuler",
+  "4048e69d9892ba72": "Ne plus utiliser le trousseau macOS ?",
+  "0d9d7b4300b09116": [
+    ["appName"],
+    " va retirer vos hôtes et votre connexion Robo du trousseau, puis redémarrer. macOS ne vous demandera plus l’autorisation."
+  ],
+  "9f7e11e10f43ec0f": "Redémarrer",
+  "98f127a195c86d80": "Vos données enregistrées n’ont pas pu être lues depuis le trousseau.",
+  "1cfe2b47212f4bfa": [
+    "Si vous arrêtez quand même d’utiliser le trousseau, ",
+    ["appName"],
+    " redémarre sans vos hôtes enregistrés et vous devrez vous reconnecter à Robo."
+  ],
+  "843f2281f0324c05": "Arrêter quand même d’utiliser le trousseau",
+  "14f6bf841ca549d9": "Utiliser le trousseau macOS",
+  "f33bdb640633be5c": "Le réglage du trousseau n’a pas pu être modifié.",
+  "a99f682d78e6d4e2": [["appName"], " ne peut pas utiliser le trousseau macOS."],
+  "daa0bd3422654b70": [
+    "Sans lui, ",
+    ["appName"],
+    " ne peut pas enregistrer vos hôtes ni votre connexion Robo. Autorisez l’accès quand macOS le demande, ou n’utilisez plus le trousseau."
+  ],
+  "b2e27afe973ffffd": "Ne plus utiliser le trousseau",
+  "0a67cdadfb793425": "Plus tard",
   "4f12f349194f1c68": "Le backend WSL est toujours indisponible",
   "1f0546c43b56fda7": "T3 Code utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
@@ -92,7 +124,6 @@
   "124158efd50f261b": "macOS a empêché T3 Code d’utiliser votre micro",
   "f000bce73720651f": "macOS a empêché T3 Code d’utiliser votre caméra",
   "c345d00924a92be1": "Ouvrir",
-  "744985ab3a0d1e4e": "Annuler",
   "7fbe6d61df6b59b8": ["Ouvrir ce lien ", ["protocol"], " ?"],
   "e2bde7802b0fb8b2": ["Une page du navigateur veut ouvrir une autre application :\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Faire confiance et mémoriser",

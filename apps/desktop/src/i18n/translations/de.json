@@ -37,6 +37,38 @@
     ". T3 Code versucht es im Hintergrund erneut. Logs: ",
     ["logDir"]
   ],
+  "4798da359a66024f": "Den macOS-Schlüsselbund verwenden?",
+  "1cf617f5fde9fbb0": [
+    ["appName"],
+    " startet neu und speichert deine Hosts und deine Robo-Anmeldung in deinem macOS-Schlüsselbund. macOS fragt nach der Erlaubnis und fragt nach Updates von ",
+    ["appName"],
+    " eventuell erneut."
+  ],
+  "58b1a752261c012b": "Neu starten und Schlüsselbund verwenden",
+  "744985ab3a0d1e4e": "Abbrechen",
+  "4048e69d9892ba72": "Den macOS-Schlüsselbund nicht mehr verwenden?",
+  "0d9d7b4300b09116": [
+    ["appName"],
+    " holt deine Hosts und deine Robo-Anmeldung aus dem Schlüsselbund und startet neu. macOS fragt danach nicht mehr nach der Erlaubnis."
+  ],
+  "9f7e11e10f43ec0f": "Neu starten",
+  "98f127a195c86d80": "Deine gespeicherten Daten konnten nicht aus dem Schlüsselbund gelesen werden.",
+  "1cfe2b47212f4bfa": [
+    "Wenn du den Schlüsselbund trotzdem nicht mehr verwendest, startet ",
+    ["appName"],
+    " ohne deine gespeicherten Hosts neu, und du musst dich erneut bei Robo anmelden."
+  ],
+  "843f2281f0324c05": "Schlüsselbund trotzdem nicht mehr verwenden",
+  "14f6bf841ca549d9": "macOS-Schlüsselbund verwenden",
+  "f33bdb640633be5c": "Die Schlüsselbund-Einstellung konnte nicht geändert werden.",
+  "a99f682d78e6d4e2": [["appName"], " kann den macOS-Schlüsselbund nicht verwenden."],
+  "daa0bd3422654b70": [
+    "Ohne ihn kann ",
+    ["appName"],
+    " deine Hosts und deine Robo-Anmeldung nicht speichern. Erlaube den Zugriff, wenn macOS fragt, oder verwende den Schlüsselbund nicht mehr."
+  ],
+  "b2e27afe973ffffd": "Schlüsselbund nicht mehr verwenden",
+  "0a67cdadfb793425": "Nicht jetzt",
   "4f12f349194f1c68": "Das WSL-Backend ist weiterhin nicht verfügbar",
   "1f0546c43b56fda7": "T3 Code verwendet für diesen Start das Windows-Backend und versucht es beim nächsten App-Start erneut mit WSL.",
   "1d2cdba7f33a334f": "Das WSL-Backend konnte nicht starten",
@@ -90,7 +122,6 @@
   "124158efd50f261b": "macOS hat T3 Code den Zugriff auf dein Mikrofon verweigert",
   "f000bce73720651f": "macOS hat T3 Code den Zugriff auf deine Kamera verweigert",
   "c345d00924a92be1": "Öffnen",
-  "744985ab3a0d1e4e": "Abbrechen",
   "7fbe6d61df6b59b8": ["Diesen ", ["protocol"], "-Link öffnen?"],
   "e2bde7802b0fb8b2": ["Eine Seite im Browser möchte eine andere Anwendung öffnen:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Vertrauen und merken",

@@ -35,6 +35,38 @@
     ". T3 Code spróbuje ponownie w tle. Dzienniki: ",
     ["logDir"]
   ],
+  "4798da359a66024f": "Używać pęku kluczy macOS?",
+  "1cf617f5fde9fbb0": [
+    ["appName"],
+    " uruchomi się ponownie i zachowa zapisane hosty oraz logowanie do Robo w pęku kluczy macOS. macOS poprosi o zgodę i może poprosić ponownie po aktualizacjach ",
+    ["appName"],
+    "."
+  ],
+  "58b1a752261c012b": "Uruchom ponownie i używaj pęku kluczy",
+  "744985ab3a0d1e4e": "Anuluj",
+  "4048e69d9892ba72": "Przestać używać pęku kluczy macOS?",
+  "0d9d7b4300b09116": [
+    ["appName"],
+    " przeniesie zapisane hosty i logowanie do Robo poza pęk kluczy i uruchomi się ponownie. macOS nie będzie już prosić o zgodę."
+  ],
+  "9f7e11e10f43ec0f": "Uruchom ponownie",
+  "98f127a195c86d80": "Nie udało się odczytać zapisanych danych z pęku kluczy.",
+  "1cfe2b47212f4bfa": [
+    "Jeśli mimo to przestaniesz używać pęku kluczy, ",
+    ["appName"],
+    " uruchomi się ponownie bez zapisanych hostów i trzeba będzie ponownie zalogować się do Robo."
+  ],
+  "843f2281f0324c05": "Mimo to przestań używać pęku kluczy",
+  "14f6bf841ca549d9": "Używaj pęku kluczy macOS",
+  "f33bdb640633be5c": "Nie udało się zmienić ustawienia pęku kluczy.",
+  "a99f682d78e6d4e2": [["appName"], " nie może używać pęku kluczy macOS."],
+  "daa0bd3422654b70": [
+    "Bez niego ",
+    ["appName"],
+    " nie może zapisać hostów ani logowania do Robo. Zezwól na dostęp, gdy macOS o to poprosi, albo przestań używać pęku kluczy."
+  ],
+  "b2e27afe973ffffd": "Przestań używać pęku kluczy",
+  "0a67cdadfb793425": "Nie teraz",
   "4f12f349194f1c68": "Backend WSL nadal jest niedostępny",
   "1f0546c43b56fda7": "Przy tym uruchomieniu T3 Code użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",
@@ -88,7 +120,6 @@
   "124158efd50f261b": "macOS zablokował T3 Code możliwość korzystania z mikrofonu",
   "f000bce73720651f": "macOS zablokował T3 Code możliwość korzystania z kamery",
   "c345d00924a92be1": "Otwórz",
-  "744985ab3a0d1e4e": "Anuluj",
   "7fbe6d61df6b59b8": ["Otworzyć ten link ", ["protocol"], "?"],
   "e2bde7802b0fb8b2": ["Strona w przeglądarce chce otworzyć inną aplikację:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Zaufaj i zapamiętaj",

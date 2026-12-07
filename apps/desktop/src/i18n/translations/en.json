@@ -35,6 +35,38 @@
     ". T3 Code tries again in the background. Logs: ",
     ["logDir"]
   ],
+  "4798da359a66024f": "Use the macOS Keychain?",
+  "1cf617f5fde9fbb0": [
+    ["appName"],
+    " will restart and keep your saved hosts and Robo sign-in in your macOS Keychain. macOS will ask for permission, and may ask again after ",
+    ["appName"],
+    " updates."
+  ],
+  "58b1a752261c012b": "Restart and Use Keychain",
+  "744985ab3a0d1e4e": "Cancel",
+  "4048e69d9892ba72": "Stop using the macOS Keychain?",
+  "0d9d7b4300b09116": [
+    ["appName"],
+    " will move your saved hosts and Robo sign-in out of the Keychain and restart. macOS won't ask for permission again."
+  ],
+  "9f7e11e10f43ec0f": "Restart",
+  "98f127a195c86d80": "Your saved data couldn't be read from the Keychain.",
+  "1cfe2b47212f4bfa": [
+    "If you stop using the Keychain anyway, ",
+    ["appName"],
+    " restarts without your saved hosts and you'll need to sign into Robo again."
+  ],
+  "843f2281f0324c05": "Stop Using Keychain Anyway",
+  "14f6bf841ca549d9": "Use macOS Keychain",
+  "f33bdb640633be5c": "The Keychain setting couldn't be changed.",
+  "a99f682d78e6d4e2": [["appName"], " can't use the macOS Keychain."],
+  "daa0bd3422654b70": [
+    "Without it, ",
+    ["appName"],
+    " can't save your hosts or Robo sign-in. Allow access when macOS asks, or stop using the Keychain."
+  ],
+  "b2e27afe973ffffd": "Stop Using Keychain",
+  "0a67cdadfb793425": "Not Now",
   "4f12f349194f1c68": "WSL backend is still unavailable",
   "1f0546c43b56fda7": "T3 Code will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
@@ -88,7 +120,6 @@
   "124158efd50f261b": "macOS blocked T3 Code from using your microphone",
   "f000bce73720651f": "macOS blocked T3 Code from using your camera",
   "c345d00924a92be1": "Open",
-  "744985ab3a0d1e4e": "Cancel",
   "7fbe6d61df6b59b8": ["Open this ", ["protocol"], " link?"],
   "e2bde7802b0fb8b2": ["A page in the browser wants to open another application:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Trust and Remember",
