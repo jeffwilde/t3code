@@ -208,8 +208,19 @@ describe("Limits", () => {
       expect(text).toContain("191,920 credits");
       expect(text).toContain("Credits extend usage beyond your plan limits.");
       expect(text).not.toContain("$");
-      expect(text).not.toContain("API usage included");
       expect(text).not.toContain("Doesn't reset");
+      for (const filler of [
+        "API usage included",
+        "standard API rates",
+        "Billing",
+        "ways to pay",
+        "This week",
+        "No use this week",
+        "Mistral AI Studio API key",
+        "Forecast",
+      ]) {
+        expect(text).not.toContain(filler);
+      }
       await unmount();
     }
   });

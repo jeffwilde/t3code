@@ -136,6 +136,16 @@ it("renders apex's real Codex answer as the Codex app does: weekly, resets, cred
   const text = screen.container.textContent ?? "";
   expect(text).toContain("9%");
   expect(text).not.toContain("$");
-  expect(text).not.toContain("API usage included");
-  expect(text).not.toContain("Studio API key");
+  for (const filler of [
+    "API usage included",
+    "standard API rates",
+    "Billing",
+    "ways to pay",
+    "This week",
+    "No use this week",
+    "Mistral AI Studio API key",
+    "Forecast",
+  ]) {
+    expect(text).not.toContain(filler);
+  }
 });
