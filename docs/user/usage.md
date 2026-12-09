@@ -35,12 +35,14 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 - **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
 - **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
+- **Codex credits**: The Codex balance is a count, shown as "N credits". It is not a dollar amount, and it is not the included API allowance.
+- **Claude plan limits**: Session, weekly, and model windows (such as Weekly · Fable) are read by a host signed in with the full Claude login. When no connected host has those windows, Usage → Limits says "Claude plan limits need one host signed in with the full Claude login." **Sign in** starts that login on a reachable Linux host. Reset credits are read from that Linux sign-in.
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
   - **Grok Build**: Reports monthly Auto + API quotas via `CURSOR_AUTH_TOKEN` or default-endpoint sign-in/`CURSOR_API_KEY`.
   - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched across environments, so it can appear once per environment.
   - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
-  - **Mistral**: Reports the Vibe allowance and the included API allowance as separate rows. A `vibe-acp` connection spends the Vibe & Studio subscription and does not receive `MISTRAL_API_KEY`. OpenCode, or a similar harness, spends the API allowance when it selects a Mistral model. See [Mistral](./providers-mistral.md).
+  - **Mistral**: Reports **Included Vibe usage** and **Included API usage** as separate monthly rows, with each pool's remaining amount and reset. A Vibe sign-in is enough to show both rows; a Mistral AI Studio API key is not required for the reading. A `vibe-acp` connection spends the Vibe & Studio subscription. OpenCode, or a similar harness, spends Included API usage when it selects a Mistral model. See [Mistral](./providers-mistral.md).
   - Pure API-key accounts generally do not report subscription limits.
 - **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas, and Mistral when that account reports an allowance, from your home screen. The compact widget includes the included API row when a provider reports one.
 - **Missing sign-in**: On Android, Usage names the host that is not signed in and opens Providers. **Sign in** starts Codex device-code login only when that host advertises it, then opens the provider page in the system browser. A managed Codex host does not offer that step, and the phone does not start its localhost callback. Claude sign-in starts Claude Code on the selected host and opens its page in the phone browser. A one-time code is typed into that same host prompt when the phone can show it; otherwise the attempt keeps running and the phone does not offer a code field. Mistral Vibe sign-in starts only when that host reports a Vibe subscription and advertises Mistral AI Studio. The phone opens that https page in the system browser. There is no callback field and no code field. Included allowance is a usage meter for an account that is already signed in, and only when that provider reports the amount. An API key, including Mistral's host-held key, is not a subscription account and is not copied to another host.
@@ -60,7 +62,7 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 }
 ```
 
-A turn on a bound model draws that included allowance. It does not draw the Codex 5-hour or weekly window, or the Claude Code session or weekly window. A Codex or Claude Code turn still draws its plan windows, and an exhausted included API row does not block those turns.
+A turn on a bound model draws that included allowance. It does not draw the Codex 5-hour or weekly window, or the Claude Code session or weekly window. A Codex or Claude Code turn still draws its plan windows, and an exhausted included API row does not block those turns. An exhausted plan window does not move the thread onto a key-backed route. A stored API key is not an included allowance.
 
 ## Connect a CLIProxyAPI hub
 
