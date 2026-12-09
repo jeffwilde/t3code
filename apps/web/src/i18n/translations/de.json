@@ -12824,7 +12824,6 @@
   "23d618bd5afe508a": ["Wird mit ", ["host"], " geteilt…"],
   "b6b422d68b4a5065": ["Wird mit ", ["count"], " Hosts geteilt…"],
   "9a45504ab87cb982": "Konnte nicht starten.",
-  "7c494a1d7db9bcc4": [["host"], " hat keinen nixfig-Checkout zum Aktualisieren."],
   "28dcf9c6a99a3b4d": ["Wähle zuerst ein Standardmodell auf ", ["host"], "."],
   "aaa27aa3d6b85da2": "Agenten aktualisieren",
   "64ee12cdf0f53407": "Kein Host ist verbunden.",

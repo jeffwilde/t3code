@@ -12486,7 +12486,6 @@
   "23d618bd5afe508a": ["Sharing to ", ["host"], "…"],
   "b6b422d68b4a5065": ["Sharing to ", ["count"], " hosts…"],
   "9a45504ab87cb982": "Could not start.",
-  "7c494a1d7db9bcc4": [["host"], " has no nixfig checkout to update."],
   "28dcf9c6a99a3b4d": ["Pick a default model on ", ["host"], " first."],
   "aaa27aa3d6b85da2": "Update agents",
   "64ee12cdf0f53407": "No host is connected.",

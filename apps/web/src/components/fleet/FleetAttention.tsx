@@ -2,11 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   FLEET_UPDATE_DONE_MS,
+  FLEET_UPDATE_NO_CHECKOUT,
   fleetNeedsAttention,
   fleetUpdateBrief,
   fleetUpdatePhase,
-  fleetUpdateSessionHost,
   fleetUpdateText,
+  pickFleetUpdateHost,
   formatConjunctionList,
   needsAttentionCount,
   shareButtonLabel,
@@ -26,6 +27,7 @@ import {
   DEFAULT_RUNTIME_MODE,
   ProviderDriverKind,
   type EnvironmentId,
+  type ProjectId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
@@ -211,31 +213,11 @@ export function FleetUpdateRow({
     only: { id: EnvironmentId; name: string } | undefined,
     targets: FleetUpdateRun["targets"],
     hosts: FleetUpdateRun["hosts"],
-    sessionHost: EnvironmentId,
-    sessionName: string,
+    ref: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
   ) {
-    const prepared = await prepare({
-      environmentId: sessionHost,
-      input: {
-        descriptor: {
-          kind: "provider.version",
-          subject: { driver: ProviderDriverKind.make("codex") },
-          facts: {},
-          actions: ["fix-with-agent"],
-        },
-        scope: "fleet",
-      },
-    });
-    if (prepared._tag === "Failure") {
-      if (!isAtomCommandInterrupted(prepared))
-        setError(failureText(squashAtomCommandFailure(prepared)));
-      return;
-    }
-    const ref = prepared.value.projectRef;
-    if (ref.kind !== "config-repository") {
-      setError(gt`${{ host: sessionName }} has no nixfig checkout to update.`);
-      return;
-    }
+    const sessionName =
+      view.hosts.find(({ member }) => member.environmentId === ref.environmentId)?.member.name ??
+      "";
     const settings = serverConfigs.get(ref.environmentId)?.settings;
     const modelSelection = settings?.defaultModelSelection;
     if (modelSelection === undefined || modelSelection === null) {
@@ -283,17 +265,50 @@ export function FleetUpdateRow({
   async function start(only?: { id: EnvironmentId; name: string }) {
     const targets = run?.targets ?? row?.targets ?? [];
     const hosts = run?.hosts ?? row?.hosts.map((host) => host.environmentId) ?? [];
-    const sessionHost = fleetUpdateSessionHost(view, coordinator);
-    if (sessionHost === null) {
+    const candidates = view.hosts.flatMap(({ member }) => {
+      const config = serverConfigs.get(member.environmentId);
+      if (config === undefined) return [];
+      return [{ environmentId: member.environmentId, os: config.environment.platform.os }];
+    });
+    if (coordinator === null && candidates.length === 0) {
       setError(gt`No host is connected.`);
       return;
     }
-    const sessionName =
-      view.hosts.find(({ member }) => member.environmentId === sessionHost)?.member.name ??
-      sessionHost;
     setStarting(true);
     setError(null);
-    await launchUpdate(only, targets, hosts, sessionHost, sessionName);
+    let lastError: string | null = null;
+    let project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId } | null =
+      null;
+    const picked = await pickFleetUpdateHost(coordinator, candidates, async (environmentId) => {
+      const prepared = await prepare({
+        environmentId,
+        input: {
+          descriptor: {
+            kind: "provider.version",
+            subject: { driver: ProviderDriverKind.make("codex") },
+            facts: {},
+            actions: ["fix-with-agent"],
+          },
+          scope: "fleet",
+        },
+      });
+      if (prepared._tag === "Failure") {
+        if (isAtomCommandInterrupted(prepared)) return "interrupted";
+        lastError = failureText(squashAtomCommandFailure(prepared));
+        return "failed";
+      }
+      const ref = prepared.value.projectRef;
+      if (ref.kind !== "config-repository") return "scratch";
+      project = ref;
+      return "config-repository";
+    });
+    if (picked.kind === "host" && project !== null) {
+      await launchUpdate(only, targets, hosts, project);
+    } else if (picked.kind === "unreachable") {
+      setError(lastError ?? gt`Could not start.`);
+    } else if (picked.kind === "none") {
+      setError(FLEET_UPDATE_NO_CHECKOUT);
+    }
     setStarting(false);
   }
 

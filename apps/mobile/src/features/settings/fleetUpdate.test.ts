@@ -18,7 +18,6 @@ import {
   FLEET_UPDATE_DEADLINE_MS,
   fleetUpdateBrief,
   fleetUpdatePhase,
-  fleetUpdateSessionHost,
   type FleetUpdateRun,
 } from "./fleetUpdate";
 
@@ -66,9 +65,8 @@ describe("the fleet update row", () => {
     expect(fleetUpdatePhase(model, null, 0)).toEqual({ kind: "rest" });
   });
 
-  it("runs on apex, and counts hosts as they arrive", () => {
+  it("counts hosts as they arrive", () => {
     const model = view((host) => (host === "apex" || host === "p1" ? "0.174.0" : "0.172.0"));
-    expect(fleetUpdateSessionHost(model, EnvironmentId.make("p1"))).toBe("apex");
     expect(fleetUpdatePhase(model, run(1_000), 2_000)).toEqual({
       kind: "running",
       done: 2,

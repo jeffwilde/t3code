@@ -9763,7 +9763,6 @@
   "1a72bbbe42a2aaa1": "Connexion requise",
   "26ea1bc60a71e117": "En attente de toi",
   "9a45504ab87cb982": "Impossible de démarrer.",
-  "7c494a1d7db9bcc4": [["host"], " n'a pas de copie de nixfig à mettre à jour."],
   "28dcf9c6a99a3b4d": ["Choisis d'abord un modèle par défaut sur ", ["host"], "."],
   "aaa27aa3d6b85da2": "Mettre à jour les agents",
   "3a41258ba9490551": "✓ Tous les agents sont à jour sur chaque hôte",
@@ -12394,7 +12393,7 @@
   "9028c87074e02483": "Afficher l’e-mail du compte",
   "fb2fe827fc0ce688": "Connecté",
   "689e6589f69aad05": "Source",
-  "15e5138588b1ae1d": [
+  "0f8b9d3f3948f4f5": [
     {
       "t": "Text",
       "i": 1,
@@ -12403,11 +12402,15 @@
           "i": 2,
           "v": "v"
         },
-        " %"
+        "%"
       ]
     },
     " ",
-    "restants"
+    {
+      "t": "Text",
+      "i": 3,
+      "c": "left"
+    }
   ],
   "3ff81a3f874ebb4b": "restant",
   "6672ca5d2b59f467": [

@@ -9751,7 +9751,6 @@
   "1a72bbbe42a2aaa1": "Anmeldung erforderlich",
   "26ea1bc60a71e117": "Wartet auf dich",
   "9a45504ab87cb982": "Konnte nicht starten.",
-  "7c494a1d7db9bcc4": [["host"], " hat keinen nixfig-Checkout zum Aktualisieren."],
   "28dcf9c6a99a3b4d": ["Wähle zuerst ein Standardmodell auf ", ["host"], "."],
   "aaa27aa3d6b85da2": "Agenten aktualisieren",
   "3a41258ba9490551": "✓ Alle Agenten sind auf jedem Host aktuell",
@@ -12399,9 +12398,7 @@
   "9028c87074e02483": "Konto-E-Mail anzeigen",
   "fb2fe827fc0ce688": "Angemeldet",
   "689e6589f69aad05": "Quelle",
-  "15e5138588b1ae1d": [
-    "noch",
-    " ",
+  "0f8b9d3f3948f4f5": [
     {
       "t": "Text",
       "i": 1,
@@ -12410,8 +12407,14 @@
           "i": 2,
           "v": "v"
         },
-        " %"
+        "%"
       ]
+    },
+    " ",
+    {
+      "t": "Text",
+      "i": 3,
+      "c": "left"
     }
   ],
   "3ff81a3f874ebb4b": "übrig",

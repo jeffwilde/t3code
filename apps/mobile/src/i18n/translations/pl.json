@@ -10701,7 +10701,6 @@
   "1a72bbbe42a2aaa1": "Wymaga zalogowania",
   "26ea1bc60a71e117": "Czeka na Ciebie",
   "9a45504ab87cb982": "Nie udało się rozpocząć.",
-  "7c494a1d7db9bcc4": [["host"], " nie ma kopii nixfig do aktualizacji."],
   "28dcf9c6a99a3b4d": ["Najpierw wybierz domyślny model na ", ["host"], "."],
   "aaa27aa3d6b85da2": "Aktualizuj agentów",
   "3a41258ba9490551": "✓ Wszyscy agenci są aktualni na każdym hoście",
@@ -13392,7 +13391,7 @@
   "9028c87074e02483": "Odkryj adres e-mail konta",
   "fb2fe827fc0ce688": "Zalogowano",
   "689e6589f69aad05": "Źródło",
-  "15e5138588b1ae1d": [
+  "0f8b9d3f3948f4f5": [
     {
       "t": "Text",
       "i": 1,
@@ -13405,7 +13404,11 @@
       ]
     },
     " ",
-    "pozostało"
+    {
+      "t": "Text",
+      "i": 3,
+      "c": "left"
+    }
   ],
   "3ff81a3f874ebb4b": "pozostało",
   "6672ca5d2b59f467": [

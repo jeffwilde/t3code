@@ -12759,7 +12759,6 @@
   "23d618bd5afe508a": ["Partage avec ", ["host"], "…"],
   "b6b422d68b4a5065": ["Partage avec ", ["count"], " hôtes…"],
   "9a45504ab87cb982": "Impossible de démarrer.",
-  "7c494a1d7db9bcc4": [["host"], " n'a pas de copie de nixfig à mettre à jour."],
   "28dcf9c6a99a3b4d": ["Choisis d'abord un modèle par défaut sur ", ["host"], "."],
   "aaa27aa3d6b85da2": "Mettre à jour les agents",
   "64ee12cdf0f53407": "Aucun hôte n’est connecté.",

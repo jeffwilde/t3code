@@ -13753,7 +13753,6 @@
   "23d618bd5afe508a": ["Udostępnianie dla ", ["host"], "…"],
   "b6b422d68b4a5065": ["Udostępnianie ", ["count"], " hostom…"],
   "9a45504ab87cb982": "Nie udało się rozpocząć.",
-  "7c494a1d7db9bcc4": [["host"], " nie ma kopii nixfig do aktualizacji."],
   "28dcf9c6a99a3b4d": ["Najpierw wybierz domyślny model na ", ["host"], "."],
   "aaa27aa3d6b85da2": "Aktualizuj agentów",
   "64ee12cdf0f53407": "Żaden host nie jest połączony.",

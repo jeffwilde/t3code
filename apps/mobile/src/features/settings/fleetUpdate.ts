@@ -4,9 +4,10 @@ import { useSyncExternalStore } from "react";
 export {
   FLEET_UPDATE_DEADLINE_MS,
   FLEET_UPDATE_DONE_MS,
+  FLEET_UPDATE_NO_CHECKOUT,
   fleetUpdateBrief,
   fleetUpdatePhase,
-  fleetUpdateSessionHost,
+  pickFleetUpdateHost,
   type FleetUpdatePhase,
   type FleetUpdateRun,
 } from "@t3tools/client-runtime/fleet";

@@ -56,14 +56,70 @@ export function fleetUpdateBrief(input: {
   ].join("\n");
 }
 
-/** Where the update session runs: the host named apex, else the coordinator. */
-export function fleetUpdateSessionHost(
-  view: FleetViewModel,
-  coordinator: EnvironmentId | null,
-): EnvironmentId | null {
-  return (
-    view.hosts.find(({ member }) => member.name === "apex")?.member.environmentId ?? coordinator
-  );
+/**
+ * Shown when no connected host has the nixfig checkout. It names no host: the phone's current
+ * session is not the cause.
+ */
+export const FLEET_UPDATE_NO_CHECKOUT =
+  "No host has the nixfig checkout, so agents can't be updated from here.";
+
+export interface FleetUpdateCandidate {
+  readonly environmentId: EnvironmentId;
+  /**
+   * `linux` stands in for an always-on host. Fleet members have no always-on flag.
+   */
+  readonly os?: string | undefined;
+}
+
+/** Session host, then other Linux hosts, then the rest. Duplicates are dropped. */
+export function fleetUpdateCandidateOrder(
+  sessionHost: EnvironmentId | null,
+  hosts: readonly FleetUpdateCandidate[],
+): readonly EnvironmentId[] {
+  const others = hosts.filter((host) => host.environmentId !== sessionHost);
+  const ordered = [
+    ...(sessionHost === null ? [] : [sessionHost]),
+    ...others.filter((host) => host.os === "linux").map((host) => host.environmentId),
+    ...others.filter((host) => host.os !== "linux").map((host) => host.environmentId),
+  ];
+  const seen = new Set<string>();
+  return ordered.filter((environmentId) => {
+    if (seen.has(environmentId)) return false;
+    seen.add(environmentId);
+    return true;
+  });
+}
+
+export type FleetUpdatePrepareAnswer = "config-repository" | "scratch" | "failed" | "interrupted";
+
+export type FleetUpdateHostChoice =
+  | { readonly kind: "host"; readonly environmentId: EnvironmentId }
+  | { readonly kind: "none"; readonly message: typeof FLEET_UPDATE_NO_CHECKOUT }
+  | { readonly kind: "interrupted" }
+  | { readonly kind: "unreachable" };
+
+/**
+ * Prepare on the session host. If that checkout is not the nixfig repository, prepare on each
+ * other connected host, Linux hosts first, and use the first `config-repository`.
+ */
+export async function pickFleetUpdateHost(
+  sessionHost: EnvironmentId | null,
+  hosts: readonly FleetUpdateCandidate[],
+  prepare: (environmentId: EnvironmentId) => Promise<FleetUpdatePrepareAnswer>,
+): Promise<FleetUpdateHostChoice> {
+  const order = fleetUpdateCandidateOrder(sessionHost, hosts);
+  if (order.length === 0) return { kind: "none", message: FLEET_UPDATE_NO_CHECKOUT };
+  let answered = false;
+  for (const environmentId of order) {
+    const answer = await prepare(environmentId);
+    if (answer === "interrupted") return { kind: "interrupted" };
+    if (answer === "failed") continue;
+    answered = true;
+    if (answer === "config-repository") return { kind: "host", environmentId };
+  }
+  return answered
+    ? { kind: "none", message: FLEET_UPDATE_NO_CHECKOUT }
+    : { kind: "unreachable" };
 }
 
 export type FleetUpdatePhase =

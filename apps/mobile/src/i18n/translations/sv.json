@@ -9648,7 +9648,6 @@
   "1a72bbbe42a2aaa1": "Kräver inloggning",
   "26ea1bc60a71e117": "Väntar på dig",
   "9a45504ab87cb982": "Kunde inte starta.",
-  "7c494a1d7db9bcc4": [["host"], " har ingen nixfig-utcheckning att uppdatera."],
   "28dcf9c6a99a3b4d": ["Välj först en standardmodell på ", ["host"], "."],
   "aaa27aa3d6b85da2": "Uppdatera agenter",
   "3a41258ba9490551": "✓ Alla agenter är uppdaterade på varje värd",
@@ -12255,7 +12254,7 @@
   "9028c87074e02483": "Visa kontots e-postadress",
   "fb2fe827fc0ce688": "Inloggad",
   "689e6589f69aad05": "Källa",
-  "15e5138588b1ae1d": [
+  "0f8b9d3f3948f4f5": [
     {
       "t": "Text",
       "i": 1,
@@ -12264,11 +12263,15 @@
           "i": 2,
           "v": "v"
         },
-        " %"
+        "%"
       ]
     },
     " ",
-    "kvar"
+    {
+      "t": "Text",
+      "i": 3,
+      "c": "left"
+    }
   ],
   "3ff81a3f874ebb4b": "kvar",
   "6672ca5d2b59f467": [

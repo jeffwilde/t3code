@@ -9728,7 +9728,6 @@
   "1a72bbbe42a2aaa1": "Requer login",
   "26ea1bc60a71e117": "Aguardando você",
   "9a45504ab87cb982": "Não foi possível iniciar.",
-  "7c494a1d7db9bcc4": [["host"], " não tem uma cópia do nixfig para atualizar."],
   "28dcf9c6a99a3b4d": ["Escolha primeiro um modelo padrão em ", ["host"], "."],
   "aaa27aa3d6b85da2": "Atualizar agentes",
   "3a41258ba9490551": "✓ Todos os agentes atualizados em todos os hosts",
@@ -12357,7 +12356,7 @@
   "9028c87074e02483": "Mostrar e-mail da conta",
   "fb2fe827fc0ce688": "Conectado",
   "689e6589f69aad05": "Origem",
-  "15e5138588b1ae1d": [
+  "0f8b9d3f3948f4f5": [
     {
       "t": "Text",
       "i": 1,
@@ -12370,7 +12369,11 @@
       ]
     },
     " ",
-    "restante"
+    {
+      "t": "Text",
+      "i": 3,
+      "c": "left"
+    }
   ],
   "3ff81a3f874ebb4b": "restante",
   "6672ca5d2b59f467": [

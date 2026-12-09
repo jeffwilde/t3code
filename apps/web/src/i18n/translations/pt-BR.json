@@ -12725,7 +12725,6 @@
   "23d618bd5afe508a": ["Compartilhando com ", ["host"], "…"],
   "b6b422d68b4a5065": ["Compartilhando com ", ["count"], " hosts…"],
   "9a45504ab87cb982": "Não foi possível iniciar.",
-  "7c494a1d7db9bcc4": [["host"], " não tem uma cópia do nixfig para atualizar."],
   "28dcf9c6a99a3b4d": ["Escolha primeiro um modelo padrão em ", ["host"], "."],
   "aaa27aa3d6b85da2": "Atualizar agentes",
   "64ee12cdf0f53407": "Nenhum host está conectado.",
