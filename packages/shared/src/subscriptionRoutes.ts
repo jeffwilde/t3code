@@ -315,7 +315,7 @@ export function boundRouteWindow(
   return undefined;
 }
 
-const AUTOMATIC_ROUTE_KINDS: ReadonlySet<RouteKind> = new Set(["plan", "included-api"]);
+const AUTOMATIC_ROUTE_KINDS: ReadonlySet<RouteKind> = new Set(["plan"]);
 
 /**
  * Another route of the same subscription a new thread can spend when its own route is exhausted.

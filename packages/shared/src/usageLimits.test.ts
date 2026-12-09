@@ -2753,10 +2753,20 @@ describe("burn routes", () => {
         ...overrides,
       });
 
-    it("prefers the subscription's other route before another provider", () => {
+    it("leaves the selection unchanged when the plan is exhausted and no other provider is configured", () => {
+      const result = resolveNewThreadModelSelection({
+        defaultSelection: selection,
+        fallbackSelection: null,
+        providers: [spentPlan([planRoute, includedRoute("ready")])],
+        now,
+      });
+      expect(result.selection).toEqual(selection);
+      expect(result.fallback).toBeNull();
+    });
+    it("uses a configured cross-provider fallback when the plan is exhausted, and never a key", () => {
       const result = resolve([spentPlan([planRoute, includedRoute("ready")]), claude]);
-      expect(result.selection).toEqual({ ...selection, routeId: "included-api" });
-      expect(result.fallback).toMatchObject({ routeId: "included-api" });
+      expect(result.selection).toEqual(other);
+      expect(result.fallback).not.toHaveProperty("routeId");
     });
     it.each([
       ["not set up", [planRoute, includedRoute("needs-setup")], 0],
