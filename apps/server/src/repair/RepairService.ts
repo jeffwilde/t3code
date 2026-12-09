@@ -1,6 +1,8 @@
 import {
+  CommandId,
   ComposerContextId,
   FleetError,
+  ProjectId,
   type FleetRepairPrepareInput,
   type FleetRepairPrepareResult,
   type FleetRepairProjectRef,
@@ -21,6 +23,7 @@ import * as ServerConfig from "../config.ts";
 import { ServerEnvironment } from "../environment/ServerEnvironment.ts";
 import * as InstallationService from "../installation/InstallationService.ts";
 import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import { buildRepairPacket, packetDescriptor, type RepairSkill } from "./repairPacket.ts";
 
 /**
@@ -75,8 +78,54 @@ export const make = Effect.fn("RepairService.make")(function* (options: {
       });
     }
     const environmentId = yield* environment.value.getEnvironmentId;
+    if (configRepositoryPath === undefined) {
+      return { kind: "scratch", environmentId } satisfies FleetRepairProjectRef;
+    }
+    const present = yield* fs.stat(configRepositoryPath).pipe(
+      Effect.map((info) => info.type === "Directory"),
+      Effect.orElseSucceed(() => false),
+    );
+    if (!present) {
+      return { kind: "scratch", environmentId } satisfies FleetRepairProjectRef;
+    }
+    const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
+    if (Option.isSome(projectService)) {
+      const existing = yield* projectService.value
+        .getByWorkspaceRoot(configRepositoryPath)
+        .pipe(Effect.orElseSucceed(() => Option.none()));
+      if (Option.isSome(existing) && existing.value.deletedAt === null) {
+        return {
+          kind: "config-repository",
+          environmentId,
+          projectId: existing.value.id,
+        } satisfies FleetRepairProjectRef;
+      }
+      const title = path.basename(configRepositoryPath) || "nixfig";
+      const created = yield* projectService.value
+        .create({
+          commandId: CommandId.make(yield* random.uuidV4()),
+          projectId: ProjectId.make(yield* random.uuidV4()),
+          title,
+          workspaceRoot: configRepositoryPath,
+          createWorkspaceRootIfMissing: false,
+        })
+        .pipe(
+          Effect.mapError(
+            () =>
+              new FleetError({
+                reason: "failed",
+                detail: "This host could not register the nixfig checkout.",
+              }),
+          ),
+        );
+      return {
+        kind: "config-repository",
+        environmentId,
+        projectId: created.id,
+      } satisfies FleetRepairProjectRef;
+    }
     const projects = yield* Effect.serviceOption(ProjectStoreV2);
-    if (configRepositoryPath === undefined || Option.isNone(projects)) {
+    if (Option.isNone(projects)) {
       return { kind: "scratch", environmentId } satisfies FleetRepairProjectRef;
     }
     const project = yield* projects.value

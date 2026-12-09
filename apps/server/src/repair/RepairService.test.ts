@@ -11,12 +11,14 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
 import { ServerEnvironment } from "../environment/ServerEnvironment.ts";
 import * as InstallationService from "../installation/InstallationService.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import { REDACTED } from "./redact.ts";
 import { REPAIR_FACTS_CONTEXT_KIND, REPAIR_SKILL_CONTEXT_KIND } from "./repairPacket.ts";
 import * as RepairService from "./RepairService.ts";
@@ -111,6 +113,68 @@ it.layer(TestLayer)("RepairService", (it) => {
       const result = yield* service.prepare({ descriptor, scope: "host" }, "s").pipe(asCaller);
       assert.include(result.prompt, "`diagnosed`");
       assert.lengthOf(recordOf(result.context.records, REPAIR_SKILL_CONTEXT_KIND), 0);
+    }),
+  );
+
+  it.effect("registers a declared checkout that exists and is not a project yet", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const checkout = yield* fs.makeTempDirectoryScoped();
+      const missing = path.join(checkout, "missing");
+      const base = yield* InstallationService.InstallationService;
+      const snapshot = yield* base.read;
+      let repositoryPath = checkout;
+      const created: Array<{ readonly workspaceRoot: string; readonly title: string }> = [];
+      const projects = ProjectService.ProjectService.of({
+        getByWorkspaceRoot: () => Effect.succeed(Option.none()),
+        create: (input) =>
+          Effect.sync(() => {
+            created.push({ workspaceRoot: input.workspaceRoot, title: input.title });
+            return {
+              id: input.projectId,
+              title: input.title,
+              workspaceRoot: input.workspaceRoot,
+              defaultModelSelection: null,
+              scripts: [],
+              createdAt: "2026-12-09T00:00:00.000Z",
+              updatedAt: "2026-12-09T00:00:00.000Z",
+              deletedAt: null,
+            };
+          }),
+      } as ProjectService.ProjectService["Service"]);
+      const service = yield* RepairService.make({
+        selectSkills: () => Effect.succeed({ source: "diagnose-only" }),
+      }).pipe(
+        Effect.provideService(
+          InstallationService.InstallationService,
+          InstallationService.InstallationService.of({
+            read: Effect.sync(() => ({ ...snapshot, configRepositoryPath: repositoryPath })),
+            selectSkills: base.selectSkills,
+          }),
+        ),
+      );
+      const prepareAt = (nextPath: string) => {
+        repositoryPath = nextPath;
+        return service.prepare({ descriptor, scope: "host" }, "s").pipe(
+          Effect.provideService(ProjectService.ProjectService, projects),
+          asCaller,
+        );
+      };
+
+      const registered = yield* prepareAt(checkout);
+      assert.strictEqual(registered.projectRef.kind, "config-repository");
+      if (registered.projectRef.kind === "config-repository") {
+        assert.strictEqual(registered.projectRef.environmentId, environmentId);
+        assert.ok(registered.projectRef.projectId.length > 0);
+      }
+      assert.deepStrictEqual(created, [
+        { workspaceRoot: checkout, title: path.basename(checkout) },
+      ]);
+
+      const absent = yield* prepareAt(missing);
+      assert.deepStrictEqual(absent.projectRef, { kind: "scratch", environmentId });
+      assert.strictEqual(created.length, 1);
     }),
   );
 
