@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { ServerProviderUsageWindow } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
+import { paceOf } from "@t3tools/shared/usageLimits";
 
 import {
   mistralBudgetsToWindows,
@@ -50,7 +55,7 @@ describe("Mistral budgets", () => {
     expect(windows.map((window) => window.id).sort()).toEqual(["api", "vibe"]);
     expect(windows.find((window) => window.id === "vibe")).toMatchObject({
       kind: "monthly",
-      label: "Vibe allowance",
+      label: "Included Vibe usage",
       usedPercent: 0,
       allowanceAmount: 300,
       remainingAmount: 300,
@@ -59,7 +64,7 @@ describe("Mistral budgets", () => {
       resetsAt: "2027-01-01T00:00:00.000Z",
     });
     expect(windows.find((window) => window.id === "api")).toMatchObject({
-      label: "API allowance",
+      label: "Included API usage",
       allowanceAmount: 30,
       remainingAmount: 30,
       spendPool: "api",
@@ -139,6 +144,66 @@ describe("Mistral budgets", () => {
       vibePaygEnabled: false,
     });
     expect(mistralBudgetsToWindows(CAPTURED_SUBSCRIPTION)).toEqual([]);
+  });
+
+  it("keeps each recorded pool's own limit, used amount, reset, duration, and label", () => {
+    const recorded = JSON.parse(
+      readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), "testFixtures/mistral-billing-budget.json"),
+        "utf8",
+      ),
+    ) as {
+      vibe_budget: { usage_percentage: number; initial_budget: number };
+      api_budget: { usage_percentage: number; initial_budget: number };
+    };
+    const windows = mistralBudgetsToWindows(recorded);
+    expect(windows.map((window) => window.id).sort()).toEqual(["api", "vibe"]);
+    const vibe = windows.find((window) => window.id === "vibe");
+    const api = windows.find((window) => window.id === "api");
+    expect(vibe).toMatchObject({
+      label: "Included Vibe usage",
+      allowanceAmount: 300,
+      usedPercent: recorded.vibe_budget.usage_percentage,
+      currency: "USD",
+      resetsAt: "2027-01-01T00:00:00.000Z",
+      windowDurationMins: 44_640,
+      spendPool: "vibe",
+    });
+    expect(vibe?.providerIds).toBeUndefined();
+    expect(api).toMatchObject({
+      label: "Included API usage",
+      allowanceAmount: 30,
+      usedPercent: recorded.api_budget.usage_percentage,
+      currency: "USD",
+      resetsAt: "2027-01-01T00:00:00.000Z",
+      windowDurationMins: 44_640,
+      spendPool: "api",
+      providerIds: ["mistral"],
+    });
+    const usedDollars = (window: { allowanceAmount?: number; remainingAmount?: number }) =>
+      Math.round(((window.allowanceAmount ?? 0) - (Number(window.remainingAmount) || 0)) * 100) /
+      100;
+    expect(usedDollars(vibe ?? {})).toBe(7.84);
+    expect(usedDollars(api ?? {})).toBe(0);
+    const swapped = mistralBudgetsToWindows({
+      ...recorded,
+      vibe_budget: recorded.api_budget,
+      api_budget: recorded.vibe_budget,
+    });
+    expect(swapped.find((window) => window.id === "vibe")).toMatchObject({
+      label: "Included Vibe usage",
+      allowanceAmount: 30,
+      usedPercent: recorded.api_budget.usage_percentage,
+    });
+    expect(swapped.find((window) => window.id === "api")).toMatchObject({
+      label: "Included API usage",
+      allowanceAmount: 300,
+      usedPercent: recorded.vibe_budget.usage_percentage,
+      providerIds: ["mistral"],
+    });
+    const capturedAt = Date.parse("2026-12-09T21:43:30.000Z");
+    expect(paceOf(vibe!, capturedAt)).not.toBeNull();
+    expect(paceOf(api!, capturedAt)).not.toBeNull();
   });
 
   it("keeps chat models and drops alias rows", () => {

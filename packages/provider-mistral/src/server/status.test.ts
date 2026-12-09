@@ -1,6 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, beforeEach, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -11,7 +14,7 @@ import * as Stream from "effect/Stream";
 
 import { MistralSettings } from "../settings.ts";
 import { API_SPEND_STATUS, VIBE_SPEND_STATUS } from "../testing.ts";
-import { checkMistralProviderStatus, VIBE_API_KEY_READ } from "./status.ts";
+import { NO_STUDIO_KEY, VIBE_API_KEY_READ, checkMistralProviderStatus } from "./status.ts";
 import { forgetVibeAuthStatus } from "./vibeAuthProbe.ts";
 
 const decodeSettings = Schema.decodeUnknownSync(MistralSettings);
@@ -133,15 +136,18 @@ describe("Mistral provider status", () => {
           versionSpawner(launches, SIGNED_IN_AUTH),
         ),
         Effect.provide(NodeCrypto.layer),
+        Effect.provide(NodeServices.layer),
       );
       yield* check;
       yield* check;
       yield* check;
       // One --version per refresh, one status probe for all three.
-      assert.equal(launches.length, 4);
+      // Darwin also asks the keychain once per refresh, and the mock returns no key.
+      const securityPerCheck = process.platform === "darwin" ? 1 : 0;
+      assert.equal(launches.length, 4 + 3 * securityPerCheck);
       forgetVibeAuthStatus();
       yield* check;
-      assert.equal(launches.length, 6);
+      assert.equal(launches.length, 6 + 4 * securityPerCheck);
     }),
   );
 
@@ -158,6 +164,7 @@ describe("Mistral provider status", () => {
           ChildProcessSpawner.make(() => Effect.die("API allowance must not spawn a process")),
         ),
         Effect.provide(NodeCrypto.layer),
+        Effect.provide(NodeServices.layer),
       );
       assert.equal(snapshot.status, "ready");
       assert.equal(snapshot.installed, true);
@@ -194,6 +201,7 @@ describe("Mistral provider status", () => {
         Effect.provideService(HttpClient.HttpClient, accountClient()),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, versionSpawner(launches)),
         Effect.provide(NodeCrypto.layer),
+        Effect.provide(NodeServices.layer),
       );
       assert.deepEqual(launches, ["vibe-acp", "vibe-acp"]);
       assert.equal(snapshot.status, "warning");
@@ -224,6 +232,7 @@ describe("Mistral provider status", () => {
           versionSpawner(launches, `${SIGNED_IN_AUTH}\n`),
         ),
         Effect.provide(NodeCrypto.layer),
+        Effect.provide(NodeServices.layer),
       );
       assert.equal(snapshot.status, "ready");
       assert.equal(snapshot.auth.status, "authenticated");
@@ -290,6 +299,7 @@ describe("Mistral provider status", () => {
           versionSpawner(launches, `${unsigned}\n`),
         ),
         Effect.provide(NodeCrypto.layer),
+        Effect.provide(NodeServices.layer),
       );
       assert.deepEqual(launches, ["vibe-acp", "vibe-acp"]);
       assert.equal(snapshot.auth.status, "unauthenticated");
@@ -299,5 +309,62 @@ describe("Mistral provider status", () => {
       assert.equal(snapshot.message?.includes("did not advertise"), false);
       assert.equal(snapshot.message?.includes(VIBE_API_KEY_READ), true);
     }),
+  );
+
+  it.effect("reads both included pools from the Vibe sign-in when no Studio key is stored", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fileSystem.makeTempDirectory({ prefix: "t3-mistral-vibe-" });
+      yield* Effect.addFinalizer(() =>
+        fileSystem.remove(home, { recursive: true }).pipe(Effect.ignore),
+      );
+      const vibeHome = path.join(home, ".vibe");
+      yield* fileSystem.makeDirectory(vibeHome, { recursive: true });
+      const vibeKey = "test-only-vibe-key-00000001";
+      yield* fileSystem.writeFileString(
+        path.join(vibeHome, ".env"),
+        `MISTRAL_API_KEY='${vibeKey}'\n`,
+      );
+      const presented: string[] = [];
+      const client = HttpClient.make((request) => {
+        const header = request.headers["x-api-key"];
+        if (header !== undefined) presented.push(header);
+        const body = request.url.endsWith("/billing/budget")
+          ? BUDGET
+          : request.url.endsWith("/billing/subscription")
+            ? SUBSCRIPTION
+            : MODELS;
+        return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(body)));
+      });
+      const snapshot = yield* checkMistralProviderStatus(
+        decodeSettings({ enabled: true, allowance: "vibe" }),
+        {},
+        undefined,
+        home,
+      ).pipe(
+        Effect.provideService(HttpClient.HttpClient, client),
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          versionSpawner([], `${SIGNED_IN_AUTH}\n`),
+        ),
+        Effect.provide(NodeCrypto.layer),
+        Effect.provide(NodeServices.layer),
+      );
+      assert.equal(presented.length > 0, true);
+      assert.equal(
+        presented.every((key) => key === vibeKey),
+        true,
+      );
+      assert.equal(snapshot.message?.includes(NO_STUDIO_KEY), false);
+      assert.equal(snapshot.message?.includes(VIBE_API_KEY_READ), false);
+      const vibe = snapshot.usageLimits?.windows.find((window) => window.id === "vibe");
+      const api = snapshot.usageLimits?.windows.find((window) => window.id === "api");
+      assert.equal(vibe?.label, "Included Vibe usage");
+      assert.equal(vibe?.allowanceAmount, 300);
+      assert.equal(api?.label, "Included API usage");
+      assert.equal(api?.allowanceAmount, 30);
+      assert.equal(api?.currency, "USD");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

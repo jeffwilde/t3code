@@ -27,7 +27,9 @@ import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as HttpClient from "effect/http/HttpClient";
 import { ChildProcess, type ChildProcessSpawner } from "effect/process";
@@ -42,6 +44,7 @@ import { mistralHarnessBinding } from "./harness.ts";
 import { withMistralRoutes } from "./routes.ts";
 import { classifyVibeCredential } from "./vibeAuthContract.ts";
 import { probeVibeAuthStatus, type VibeAuthProbeResult } from "./vibeAuthProbe.ts";
+import { readVibeKey } from "./vibeKeyStore.ts";
 import { productName } from "@t3tools/shared/otelEnvironment";
 
 const MISTRAL_DRIVER_KIND = ProviderDriverKind.make("mistral");
@@ -65,6 +68,17 @@ export const VIBE_API_KEY_READ =
   "The Mistral AI Studio API key read the allowance rows. Vibe receives it only on the API route.";
 export const NO_STUDIO_KEY =
   "No Mistral AI Studio API key is set up for this connection, so the API allowance is not shown.";
+export const VIBE_SIGN_IN_FOR_USAGE = "Sign in to Mistral Vibe to show its included usage.";
+
+/** An unset home must not fall through to this process's own home directory. */
+const MISSING_LIMITS_HOME = "/var/empty/t3-no-home";
+
+function limitsHome(environment: NodeJS.ProcessEnv, homeDirectory: string | undefined): string {
+  const explicit = homeDirectory?.trim();
+  if (explicit) return explicit;
+  const fromEnv = environment.HOME?.trim();
+  return fromEnv ? fromEnv : MISSING_LIMITS_HOME;
+}
 
 const presentation = {
   displayName: "Mistral",
@@ -170,8 +184,10 @@ export const checkMistralProviderStatus = Effect.fn("checkMistralProviderStatus"
   environment: NodeJS.ProcessEnv,
   /** The Mistral AI Studio API key: the instance environment's, else the one signed in here. */
   studioKey?: string,
+  /** Host home used to find the Vibe sign-in. Tests pass a directory that is not the user's. */
+  homeDirectory?: string,
 ) {
-  const draft = yield* checkStatus(settings, environment, studioKey);
+  const draft = yield* checkStatus(settings, environment, studioKey, homeDirectory);
   const usageLimits = withMistralRoutes(draft.usageLimits, {
     allowance: settings.allowance,
     vibeSignedIn: settings.allowance === "vibe" && draft.auth.status === "authenticated",
@@ -185,10 +201,15 @@ const checkStatus = Effect.fn("MistralProvider.checkStatus")(function* (
   environment: NodeJS.ProcessEnv,
   /** The Mistral AI Studio API key: the instance environment's, else the one signed in here. */
   studioKey?: string,
+  homeDirectory?: string,
 ): Effect.fn.Return<
   ServerProviderDraft,
   never,
-  ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | HttpClient.HttpClient
+  | ChildProcessSpawner.ChildProcessSpawner
+  | SecureRandom.SecureRandom
+  | HttpClient.HttpClient
+  | FileSystem.FileSystem
+  | Path.Path
 > {
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   if (!settings.enabled) {
@@ -210,7 +231,7 @@ const checkStatus = Effect.fn("MistralProvider.checkStatus")(function* (
   if (settings.allowance === "api") {
     return yield* apiSnapshot(settings, checkedAt, key);
   }
-  return yield* vibeSnapshot(settings, environment, checkedAt, key);
+  return yield* vibeSnapshot(settings, environment, checkedAt, key, homeDirectory);
 });
 
 const apiSnapshot = Effect.fn("MistralProvider.apiSnapshot")(function* (
@@ -240,6 +261,7 @@ const vibeSnapshot = Effect.fn("MistralProvider.vibeSnapshot")(function* (
   environment: NodeJS.ProcessEnv,
   checkedAt: string,
   key: string | undefined,
+  homeDirectory: string | undefined,
 ) {
   const probeEnvironment = providerProbeEnvironment(environment);
   const versionResult = yield* runVersion(settings, probeEnvironment).pipe(
@@ -281,30 +303,40 @@ const vibeSnapshot = Effect.fn("MistralProvider.vibeSnapshot")(function* (
   }
   const authProbe = yield* probeVibeAuthStatus(settings.binaryPath || "vibe-acp", probeEnvironment);
   const subscription = vibeAuthFromProbe(authProbe);
-  const allowanceNote = NO_STUDIO_KEY;
-  if (!key) {
-    return snapshot(
-      settings,
-      checkedAt,
-      {
-        installed: true,
-        version,
-        status: subscription.ready ? "ready" : "warning",
-        auth: subscription.auth,
-        message: `${VIBE_SPEND_STATUS} ${subscription.detail} ${allowanceNote}`,
-        usageLimits: makeUnavailableUsageLimits({
-          checkedAt,
-          reason: "probeFailed",
-          message: allowanceNote,
-        }),
-      },
-      VIBE_BUILT_IN_MODELS,
-    );
+  const studioKey = key;
+  let accountKey = studioKey;
+  if (!accountKey) {
+    const read = yield* readVibeKey({
+      environment,
+      homeDirectory: limitsHome(environment, homeDirectory),
+      platform: process.platform,
+    });
+    if (!read.found) {
+      return snapshot(
+        settings,
+        checkedAt,
+        {
+          installed: true,
+          version,
+          status: subscription.ready ? "ready" : "warning",
+          auth: subscription.auth,
+          message: `${VIBE_SPEND_STATUS} ${subscription.detail} ${VIBE_SIGN_IN_FOR_USAGE}`,
+          usageLimits: makeUnavailableUsageLimits({
+            checkedAt,
+            reason: "probeFailed",
+            message: VIBE_SIGN_IN_FOR_USAGE,
+          }),
+        },
+        VIBE_BUILT_IN_MODELS,
+      );
+    }
+    accountKey = read.key;
   }
-  const account = yield* readMistralAccount(key).pipe(
+  const account = yield* readMistralAccount(accountKey).pipe(
     Effect.timeoutOption(resolveProviderProbeTimeoutMs("mistral", AUTH_PROBE_TIMEOUT_MS, {})),
     Effect.result,
   );
+  const readNote = studioKey ? VIBE_API_KEY_READ : undefined;
   if (Result.isFailure(account) || Option.isNone(account.success)) {
     return snapshot(
       settings,
@@ -314,7 +346,9 @@ const vibeSnapshot = Effect.fn("MistralProvider.vibeSnapshot")(function* (
         version,
         status: "warning",
         auth: subscription.auth,
-        message: `${VIBE_SPEND_STATUS} ${subscription.detail} ${VIBE_API_KEY_READ} Could not read the allowance rows.`,
+        message: [VIBE_SPEND_STATUS, subscription.detail, readNote, "Could not read the allowance rows."]
+          .filter((part) => part !== undefined && part.length > 0)
+          .join(" "),
         usageLimits: makeUnavailableUsageLimits({
           checkedAt,
           reason: "probeFailed",
@@ -334,7 +368,14 @@ const vibeSnapshot = Effect.fn("MistralProvider.vibeSnapshot")(function* (
       version,
       status: subscription.ready ? "ready" : "warning",
       auth: subscription.auth,
-      message: `${VIBE_SPEND_STATUS} ${subscription.detail} ${VIBE_API_KEY_READ}${plan.planName ? ` Plan: ${plan.planName}.` : ""}`,
+      message: [
+        VIBE_SPEND_STATUS,
+        subscription.detail,
+        readNote,
+        plan.planName ? `Plan: ${plan.planName}.` : undefined,
+      ]
+        .filter((part) => part !== undefined && part.length > 0)
+        .join(" "),
       usageLimits: limitsFromAccount(checkedAt, bodies.budget, []),
     },
     VIBE_BUILT_IN_MODELS,

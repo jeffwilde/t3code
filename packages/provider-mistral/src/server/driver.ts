@@ -131,12 +131,14 @@ export const MistralDriver: ProviderDriver<MistralSettings, MistralDriverEnv> = 
       checkProvider: checkWithOtherInstalls(
         studio.read.pipe(
           Effect.flatMap((studioKey) =>
-            checkMistralProviderStatus(effectiveConfig, processEnv, studioKey),
+            checkMistralProviderStatus(effectiveConfig, processEnv, studioKey, homeDirectory),
           ),
           Effect.map(stampIdentity),
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Effect.provideService(SecureRandom.SecureRandom, crypto),
           Effect.provideService(HttpClient.HttpClient, httpClient),
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, pathService),
         ),
         {
           command: "vibe-acp",

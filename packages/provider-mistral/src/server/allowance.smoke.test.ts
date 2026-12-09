@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -10,7 +11,7 @@ import * as Stream from "effect/Stream";
 
 import { MistralSettings } from "../settings.ts";
 import { mistralBudgetsToWindows } from "./billing.ts";
-import { NO_STUDIO_KEY, checkMistralProviderStatus } from "./status.ts";
+import { NO_STUDIO_KEY, VIBE_SIGN_IN_FOR_USAGE, checkMistralProviderStatus } from "./status.ts";
 
 const decodeSettings = Schema.decodeUnknownSync(MistralSettings);
 
@@ -88,12 +89,12 @@ describe("Mistral allowance smoke", () => {
     const vibe = windows.find((window) => window.id === "vibe");
     const api = windows.find((window) => window.id === "api");
     assert.equal(vibe?.spendPool, "vibe");
-    assert.equal(vibe?.label, "Vibe allowance");
+    assert.equal(vibe?.label, "Included Vibe usage");
     assert.equal(vibe?.remainingAmount, 300);
     assert.equal(vibe?.allowanceAmount, 300);
     assert.equal(vibe?.modelIds, undefined);
     assert.equal(api?.spendPool, "api");
-    assert.equal(api?.label, "API allowance");
+    assert.equal(api?.label, "Included API usage");
     assert.equal(api?.remainingAmount, 27);
     assert.equal(api?.allowanceAmount, 30);
     assert.equal(api?.currency, "USD");
@@ -112,6 +113,7 @@ describe("Mistral allowance smoke", () => {
           ChildProcessSpawner.make(() => Effect.die("API allowance must not spawn")),
         ),
         Effect.provide(NodeCrypto.layer),
+        Effect.provide(NodeServices.layer),
       );
       assert.equal(snapshot.status, "error");
       assert.equal(snapshot.installed, false);
@@ -131,13 +133,21 @@ describe("Mistral allowance smoke", () => {
         Effect.provideService(HttpClient.HttpClient, refusingClient()),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, versionSpawner(launches)),
         Effect.provide(NodeCrypto.layer),
+        Effect.provide(NodeServices.layer),
       );
-      assert.deepEqual(launches, ["/opt/synthetic/vibe-acp", "/opt/synthetic/vibe-acp"]);
+      assert.deepEqual(
+        launches,
+        process.platform === "darwin"
+          ? ["/opt/synthetic/vibe-acp", "/opt/synthetic/vibe-acp", "/usr/bin/security"]
+          : ["/opt/synthetic/vibe-acp", "/opt/synthetic/vibe-acp"],
+      );
       assert.equal(snapshot.status, "warning");
       assert.equal(snapshot.auth.status, "unknown");
       assert.equal(snapshot.setup?.canAuthenticate, true);
       assert.equal(snapshot.usageLimits?.unavailable?.reason, "probeFailed");
-      assert.equal(snapshot.message?.includes(NO_STUDIO_KEY), true);
+      assert.equal(snapshot.usageLimits?.unavailable?.message, VIBE_SIGN_IN_FOR_USAGE);
+      assert.equal(snapshot.message?.includes(NO_STUDIO_KEY), false);
+      assert.equal(snapshot.message?.includes(VIBE_SIGN_IN_FOR_USAGE), true);
       assert.deepEqual(
         snapshot.usageLimits?.routes?.map((route) => [route.id, route.setup]),
         [

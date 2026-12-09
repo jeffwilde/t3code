@@ -53,9 +53,27 @@ const decodeModel = Schema.decodeUnknownOption(
 );
 
 const KNOWN_BUDGETS = {
-  vibe_budget: { id: "vibe", label: "Vibe allowance", spendPool: "vibe" },
-  api_budget: { id: "api", label: "API allowance", spendPool: "api" },
+  vibe_budget: { id: "vibe", label: "Included Vibe usage", spendPool: "vibe" },
+  api_budget: { id: "api", label: "Included API usage", spendPool: "api" },
 } as const;
+
+/** Minutes in the calendar month that ends at `reset_at`, so the pace marker has a period. */
+function windowDurationMins(resetsAt: string): number | undefined {
+  const end = Date.parse(resetsAt);
+  if (!Number.isFinite(end)) return undefined;
+  const date = new Date(end);
+  const start = Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth() - 1,
+    date.getUTCDate(),
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+    date.getUTCSeconds(),
+    date.getUTCMilliseconds(),
+  );
+  const minutes = (end - start) / 60_000;
+  return Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : undefined;
+}
 
 function finite(value: number | null | undefined): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
@@ -99,6 +117,7 @@ function windowFromBudget(
   if (used === undefined) return undefined;
   const currency = typeof detail.currency === "string" ? detail.currency.trim() : "";
   const resetsAt = resetInstant(detail.reset_at);
+  const duration = resetsAt === undefined ? undefined : windowDurationMins(resetsAt);
   const modelIds = options?.modelIds?.filter((modelId) => modelId.trim().length > 0);
   return {
     id,
@@ -107,10 +126,12 @@ function windowFromBudget(
     usedPercent: clampPercent(used),
     ...(modelIds && modelIds.length > 0 ? { modelIds: [...modelIds] } : {}),
     ...(resetsAt ? { resetsAt } : {}),
+    ...(duration !== undefined ? { windowDurationMins: duration } : {}),
     ...(initial !== undefined ? { allowanceAmount: initial } : {}),
     ...(remaining !== undefined ? { remainingAmount: remaining } : {}),
     ...(currency.length > 0 ? { currency } : {}),
     ...(options?.spendPool ? { spendPool: options.spendPool, routeId: options.spendPool } : {}),
+    ...(options?.spendPool === "api" ? { providerIds: ["mistral"] } : {}),
   };
 }
 
