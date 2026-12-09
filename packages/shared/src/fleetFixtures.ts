@@ -269,6 +269,28 @@ export const FAKE_FLEET_OPERATIONS: ReadonlyArray<FleetOperation> = [
     },
     phase: "partial",
   },
+  {
+    id: "fake-op-share-failed",
+    kind: "credential.propagate",
+    request: {
+      kind: "credential.propagate",
+      instanceId: instance("claudeAgent"),
+      methodId: "claude-host-login",
+      mode: "fleet-replicable",
+    },
+    requestedBy,
+    createdAt: OBSERVED_AT,
+    coordinator: FAKE_FLEET_ALPHA,
+    hosts: {
+      [FAKE_FLEET_ALPHA]: { phase: "succeeded" },
+      [FAKE_FLEET_BETA]: {
+        phase: "failed",
+        detail: "The credential does not match the approved one.",
+      },
+      [FAKE_FLEET_GAMMA]: { phase: "succeeded" },
+    },
+    phase: "partial",
+  },
 ];
 
 /** The sign-in a fake coordinator runs: each kind in turn, `code` included. */

@@ -15,7 +15,7 @@ import { Button } from "../ui/button";
 import { FleetAuthStep } from "./FleetAuthStep";
 import { useFleetClient, type FleetClient } from "./fleetClient";
 import { approvalHosts, operationHostRows, type HostRowStatus } from "./fleetOperation.logic";
-import { operationModel } from "./fleetModels";
+import { operationModel, startFleetOperation } from "./fleetModels";
 import { runFleet, useFleetAtom } from "./fleetRun";
 import { FleetSignInPanel } from "./FleetSignInPanel";
 
@@ -160,6 +160,38 @@ function OperationWithClient({
                 <HostStatus status={row.status} detail={row.detail} reason={row.reason} />
               </span>
             </div>
+            {operation.request.kind === "credential.propagate" &&
+            row.status === "failed" &&
+            row.interaction === undefined ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pending}
+                onClick={() => {
+                  const request = operation.request;
+                  if (request.kind !== "credential.propagate") return;
+                  const targets = [coordinator, row.environmentId];
+                  void act(
+                    startFleetOperation(
+                      client,
+                      coordinator,
+                      {
+                        kind: "credential.propagate",
+                        instanceId: request.instanceId,
+                        methodId: request.methodId,
+                        ...(request.mode === undefined ? {} : { mode: request.mode }),
+                        ...(request.credentialId === undefined
+                          ? {}
+                          : { credentialId: request.credentialId }),
+                      },
+                      targets,
+                    ),
+                  );
+                }}
+              >
+                {gt`Retry ${{ host: row.name }}`}
+              </Button>
+            ) : null}
             {row.interaction?.type === "approval" ? (
               <AskFirstCard
                 summary={row.interaction.summary}

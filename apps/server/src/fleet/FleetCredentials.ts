@@ -630,7 +630,30 @@ export const make = Effect.gen(function* () {
     const localFingerprint = Option.map(local, (value) =>
       credentialFingerprint(grant.methodId, value),
     );
+    // A share from the host that holds the sign-in is an owner-approved replacement of the
+    // previously shared copy: the local value's fingerprint is the standing grant's, and the
+    // approval names a new one. A value this host signed in with itself (neither of those) still
+    // needs replacesLocal or replacesAnyLocal. The stored grant keeps the approval's fingerprint
+    // and appends the old one to the lineage. replacesLocal is recorded only so a later offer of
+    // that same approval can install; it names the previous fingerprint and nothing else.
     if (Option.isSome(localFingerprint) && localFingerprint.value !== grant.fingerprint) {
+      const prior = yield* standing(grant.credentialId);
+      if (Option.isSome(prior) && prior.value.grant.fingerprint === localFingerprint.value) {
+        const previous = localFingerprint.value;
+        const lineage = [...(prior.value.lineage ?? []), previous];
+        const installing: StandingGrant = {
+          ...entry,
+          grant: { ...grant, replacesLocal: { fingerprint: previous } },
+          lineage,
+        };
+        if (input.envelope === undefined) {
+          yield* write(installing);
+          return step("pending", WAITING);
+        }
+        const installed = yield* receive(installing, input.envelope, input.from);
+        if (installed.phase === "succeeded") yield* write(installing);
+        return installed;
+      }
       if (!approvesReplacing(grant, localFingerprint.value)) return LOCAL_DIFFERS;
     }
     yield* write(entry);

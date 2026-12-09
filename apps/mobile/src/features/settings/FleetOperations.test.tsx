@@ -285,10 +285,13 @@ describe("shared sign-in card", () => {
     await screen.unmount();
   });
 
-  it("points at the Hosts section instead of another sign-in button on the agent's screen", async () => {
+  it("shows the failure and a retry, and does not offer signing in on that host", async () => {
     mocks.operation = share({
       [ALPHA]: { phase: "succeeded" },
-      [BETA]: { phase: "failed", detail: "unreachable" },
+      [BETA]: {
+        phase: "failed",
+        detail: "The credential does not match the approved one.",
+      },
     });
     const screen = await render(
       <FleetOperationCard
@@ -296,15 +299,24 @@ describe("shared sign-in card", () => {
         operationId="op-share"
         members={members}
         onAgentScreen
+        operations={
+          {
+            operationIds: [],
+            startOperation: () => undefined,
+            coordinatorOf: () => ALPHA,
+          } as never
+        }
       />,
     );
-    expect(screen.container.textContent).toContain("Sign in on beta under Hosts below.");
-    expect(screen.container.textContent).toContain("beta did not answer.");
-    expect(
-      [...screen.container.querySelectorAll("button")].some((entry) =>
-        (entry.getAttribute("aria-label") ?? "").startsWith("Sign in on"),
-      ),
-    ).toBe(false);
+    expect(screen.container.textContent).toContain(
+      "The credential does not match the approved one.",
+    );
+    expect(screen.container.textContent).not.toContain("Sign in on beta");
+    const labels = [...screen.container.querySelectorAll("button")].map(
+      (entry) => entry.getAttribute("aria-label") ?? "",
+    );
+    expect(labels.some((label) => label.startsWith("Retry"))).toBe(true);
+    expect(labels.some((label) => label.startsWith("Sign in on"))).toBe(false);
     await screen.unmount();
   });
 });

@@ -53,6 +53,27 @@ it("signs in once on the coordinator while every other host waits to receive the
   expect(screen.container.querySelectorAll('[data-host-status="signed-in"]')).toHaveLength(3);
 });
 
+it("retries a failed share and does not offer signing in on that host", async () => {
+  const fleet = await fakeFleetClient();
+  await using screen = await render(panel(fleet.client, "fake-op-share-failed"));
+
+  await expect
+    .element(screen.getByText("Failed: The credential does not match the approved one."))
+    .toBeVisible();
+  expect(screen.container.textContent).not.toContain("Sign in on");
+  await screen.getByRole("button", { name: "Retry beta" }).click();
+
+  expect(fleet.approvals.at(-1)).toEqual({
+    request: {
+      kind: "credential.propagate",
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      methodId: "claude-host-login",
+      mode: "fleet-replicable",
+    },
+    hosts: [FAKE_FLEET_ALPHA, FAKE_FLEET_MEMBERS[1]!.environmentId],
+  });
+});
+
 it("asks first: shows the change and its hosts, and approves with this device's signature", async () => {
   const request: FleetOperationRequest = { kind: "host.add", name: "delta" };
   const { client, approvals, operationId } = await setup(request);

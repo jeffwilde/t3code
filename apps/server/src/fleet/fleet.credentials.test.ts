@@ -141,6 +141,17 @@ const keyOn = (host: TestHost) =>
 const phases = (operation: FleetOperation, hosts: ReadonlyArray<TestHost>) =>
   hosts.map((host) => operation.hosts[host.environmentId]?.phase);
 
+const grantsOn = (host: TestHost) =>
+  onHost(
+    host,
+    Effect.flatMap(FleetCredentials.FleetCredentials, (credentials) => credentials.grants),
+  );
+
+const standingFor = (host: TestHost, credentialId: string) =>
+  grantsOn(host).pipe(
+    Effect.map((grants) => grants.find((entry) => entry.grant.credentialId === credentialId)),
+  );
+
 /** Every record and stored document of a host, as text, to check a secret never lands in one. */
 const everythingStored = (host: TestHost) =>
   onHost(
@@ -294,6 +305,180 @@ it.effect("a member cannot slip its own key into an offer under the fleet's gran
     assert.isFalse((yield* offer(sealed(grant().fingerprint))).accepted);
     assert.isFalse((yield* offer(sealed(credentialFingerprint(METHOD, OTHER_KEY)))).accepted);
     assert.strictEqual(yield* keyOn(gamma), KEY);
+  }).pipe(Effect.scoped),
+);
+
+const KEY_B = "sk-fleet-replaced-key-0002";
+const KEY_C = "sk-fleet-replaced-key-0003";
+const KEY_X = "sk-host-own-signin-xxxx01";
+const REFUSED = "The credential does not match the approved one.";
+
+it.effect("a sign-in shared from the host that holds it replaces the previously shared copy", () =>
+  Effect.gen(function* () {
+    const { network, owner, alpha, beta, gamma, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key-a", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    const delta = yield* makeTestHost(network, { name: "delta" });
+    yield* owner.pair(delta);
+    const withDelta = [...all, delta];
+    const added = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-add-delta", kind: "host.add", targets: withDelta },
+      hostAdd([delta], withDelta, [grant()]),
+    );
+    assert.strictEqual(added.phase, "succeeded");
+    assert.strictEqual(yield* keyOn(delta), KEY);
+
+    yield* setKey(delta, KEY_B);
+    const fingerprintA = credentialFingerprint(METHOD, KEY);
+    const fingerprintB = credentialFingerprint(METHOD, KEY_B);
+    const sharedB = yield* signAndRun(
+      owner,
+      delta,
+      { id: "op-key-b", kind: "credential.propagate", targets: withDelta },
+      grant({ fingerprint: fingerprintB }),
+    );
+    assert.deepStrictEqual(phases(sharedB, withDelta), [
+      "succeeded",
+      "succeeded",
+      "succeeded",
+      "succeeded",
+    ]);
+    for (const host of [alpha, beta, gamma]) {
+      assert.strictEqual(yield* keyOn(host), KEY_B);
+      const entry = yield* standingFor(host, "claude-console");
+      assert.strictEqual(entry?.grant.fingerprint, fingerprintB);
+      assert.deepStrictEqual(entry?.lineage, [fingerprintA]);
+    }
+
+    yield* setKey(delta, KEY_C);
+    const fingerprintC = credentialFingerprint(METHOD, KEY_C);
+    const sharedC = yield* signAndRun(
+      owner,
+      delta,
+      { id: "op-key-c", kind: "credential.propagate", targets: withDelta },
+      grant({ fingerprint: fingerprintC }),
+    );
+    assert.strictEqual(sharedC.phase, "succeeded");
+    for (const host of [alpha, beta, gamma]) {
+      assert.strictEqual(yield* keyOn(host), KEY_C);
+      const entry = yield* standingFor(host, "claude-console");
+      assert.deepStrictEqual(entry?.lineage, [fingerprintA, fingerprintB]);
+      assert.strictEqual(entry?.grant.fingerprint, fingerprintC);
+    }
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a host's own sign-in stays until the approval names that key", () =>
+  Effect.gen(function* () {
+    const { network, owner, alpha, beta, gamma, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key-a", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    const delta = yield* makeTestHost(network, { name: "delta" });
+    yield* owner.pair(delta);
+    const withDelta = [...all, delta];
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-add-delta", kind: "host.add", targets: withDelta },
+      hostAdd([delta], withDelta, [grant()]),
+    );
+    yield* setKey(gamma, KEY_X);
+    yield* setKey(delta, KEY_B);
+    const fingerprintB = credentialFingerprint(METHOD, KEY_B);
+    const shared = yield* signAndRun(
+      owner,
+      delta,
+      { id: "op-key-b", kind: "credential.propagate", targets: withDelta },
+      grant({ fingerprint: fingerprintB }),
+    );
+    assert.deepStrictEqual(phases(shared, [alpha, beta, gamma]), [
+      "succeeded",
+      "succeeded",
+      "needs-user",
+    ]);
+    assert.strictEqual(yield* keyOn(gamma), KEY_X);
+    assert.strictEqual(yield* keyOn(alpha), KEY_B);
+    assert.strictEqual(yield* keyOn(beta), KEY_B);
+    const kept = yield* standingFor(gamma, "claude-console");
+    assert.strictEqual(kept?.grant.fingerprint, credentialFingerprint(METHOD, KEY));
+    assert.strictEqual(
+      shared.hosts[gamma.environmentId]?.detail,
+      "This host has a different credential than the approval replaces; approve replacing it again.",
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.effect(REFUSED, () =>
+  Effect.gen(function* () {
+    const { network, owner, alpha, beta, gamma, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key-a", kind: "credential.propagate", targets: all },
+      grant(),
+    );
+    const outsider = yield* makeTestHost(network, { name: "outsider" });
+    const fingerprintB = credentialFingerprint(METHOD, KEY_B);
+    const seal = (
+      sender: TestHost,
+      signingKey: Parameters<typeof sealForHost>[0]["senderSigningKey"],
+      fingerprint: string,
+      plaintext: string,
+    ) =>
+      sealForHost({
+        senderSigningKey: signingKey,
+        recipientSealingKey: identityOf(gamma).sealing,
+        associatedData: {
+          v: 1,
+          from: sender.environmentId,
+          to: gamma.environmentId,
+          purpose: "credential",
+          credentialId: "claude-console",
+          fingerprint,
+        },
+        plaintext: Buffer.from(plaintext),
+      });
+    const apply = (envelope: string, from: TestHost) =>
+      onHost(
+        gamma,
+        Effect.flatMap(FleetCredentials.FleetCredentials, (credentials) =>
+          credentials.applyGrant({
+            grant: grant({ fingerprint: fingerprintB }),
+            holders: all.map((host) => host.environmentId),
+            approvalId: `op-${from.name}`,
+            envelope,
+            from: from.environmentId,
+          }),
+        ),
+      );
+    const outsiderKeys = Context.get(outsider.context, FleetHostKeys.FleetHostKeys).keys;
+    const unpinned = yield* apply(
+      seal(outsider, outsiderKeys.signing, fingerprintB, KEY_B),
+      outsider,
+    );
+    assert.strictEqual(unpinned.phase, "failed");
+    assert.strictEqual(unpinned.detail, REFUSED);
+    const betaKeys = Context.get(beta.context, FleetHostKeys.FleetHostKeys).keys;
+    const mismatched = yield* apply(seal(beta, betaKeys.signing, fingerprintB, OTHER_KEY), beta);
+    assert.strictEqual(mismatched.phase, "failed");
+    assert.strictEqual(mismatched.detail, REFUSED);
+    assert.strictEqual(yield* keyOn(gamma), KEY);
+    const entry = yield* standingFor(gamma, "claude-console");
+    assert.strictEqual(entry?.grant.fingerprint, credentialFingerprint(METHOD, KEY));
+    assert.strictEqual(entry?.lineage, undefined);
   }).pipe(Effect.scoped),
 );
 

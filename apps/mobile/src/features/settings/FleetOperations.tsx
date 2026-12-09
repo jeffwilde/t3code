@@ -356,7 +356,7 @@ export function FleetOperationCard({
                     onPress={() => retry(environmentId)}
                   />
                 ) : null}
-                {onAgentScreen ? (
+                {signInHere ? null : onAgentScreen ? (
                   <Text className="text-sm text-foreground-muted">
                     {gt`Sign in on ${{ host: name(environmentId) }} under Hosts below.`}
                   </Text>
