@@ -217,6 +217,14 @@ export function checkUsageProbe(
   const credits = codexWindows.find((window) => window.id === "codex-credits" || window.label === "Credits");
   const count = creditsCount(credits);
   const expectedCredits = truthRow(truth, "codex.credits")?.value;
+  const sessionTruth = truthRow(truth, "codex.session");
+  const sessionReported =
+    sessionTruth !== undefined && sessionTruth.value !== null && sessionTruth.value !== undefined;
+  // No row, or a null row, means the provider did not report a session window. Absence is a pass.
+  // A window that is present still needs its reset. A numeric truth value requires the window.
+  const sessionOk = sessionReported
+    ? session?.resetsAt !== undefined
+    : session === undefined || session.resetsAt !== undefined;
   lines.push(
     line(
       "H1",
@@ -229,12 +237,12 @@ export function checkUsageProbe(
   lines.push(
     line(
       "H2",
-      session?.resetsAt !== undefined &&
+      sessionOk &&
         weekly?.resetsAt !== undefined &&
         count !== undefined &&
         typeof expectedCredits === "number" &&
         withinRatio(count, expectedCredits, 0.05),
-      "Codex session and weekly windows have resets; credits are an integer count",
+      "Codex weekly window has a reset; a missing session window is valid; credits are an integer count",
     ),
   );
   lines.push(

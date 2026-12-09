@@ -105,6 +105,46 @@ describe("usage probe check", () => {
     assert.deepEqual(failed(passingProbe()), []);
   });
 
+  it("passes when Codex reports no session window", () => {
+    const probe = passingProbe();
+    const codex = probe.providers[0]!;
+    const broken = {
+      ...probe,
+      providers: probe.providers.map((provider) =>
+        provider.driver === "codex"
+          ? {
+              ...codex,
+              usageLimits: {
+                windows: codex.usageLimits!.windows!.filter((window) => window.kind !== "session"),
+              },
+            }
+          : provider,
+      ),
+    };
+    assert.deepEqual(failed(broken), []);
+  });
+
+  it("fails when a reported Codex session window has no reset", () => {
+    const probe = passingProbe();
+    const codex = probe.providers[0]!;
+    const broken = {
+      ...probe,
+      providers: probe.providers.map((provider) =>
+        provider.driver === "codex"
+          ? {
+              ...codex,
+              usageLimits: {
+                windows: codex.usageLimits!.windows!.map((window) =>
+                  window.kind === "session" ? { ...window, resetsAt: undefined } : window,
+                ),
+              },
+            }
+          : provider,
+      ),
+    };
+    assert.equal(failed(broken).includes("H2"), true);
+  });
+
   it("fails when the Codex balance contains a dollar sign", () => {
     const probe = passingProbe();
     const credits = probe.providers[0]!.usageLimits!.windows!.find((window) => window.id === "codex-credits")!;
