@@ -156,6 +156,22 @@ const everythingStored = (host: TestHost) =>
     }),
   );
 
+it.effect("sharing to only the hosts that lack the key still reaches them from the signed-in host", () =>
+  Effect.gen(function* () {
+    const { owner, alpha, all } = yield* fleetOf();
+    yield* setKey(alpha, KEY);
+    const missing = all.filter((host) => host !== alpha);
+    const operation = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-key-missing", kind: "credential.propagate", targets: missing },
+      grant(),
+    );
+    assert.deepStrictEqual(phases(operation, missing), missing.map(() => "succeeded"));
+    for (const host of all) assert.strictEqual(yield* keyOn(host), KEY);
+  }),
+);
+
 it.effect("a key signed in on one host reaches every host, sealed, and nowhere else", () =>
   Effect.gen(function* () {
     const { owner, alpha, all } = yield* fleetOf();

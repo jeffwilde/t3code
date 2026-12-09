@@ -53,12 +53,20 @@ export function useFleetOperationStarter(coordinator: EnvironmentId | null) {
    */
   async function startOperation(
     request: FleetOperationRequest,
-    targets: ReadonlyArray<EnvironmentId>,
-    hosts?: ReadonlyArray<EnvironmentId>,
+    requestedTargets: ReadonlyArray<EnvironmentId>,
+    requestedHosts?: ReadonlyArray<EnvironmentId>,
     via: EnvironmentId | null = coordinator,
     /** Says why it did not start, inline where it was asked; without it, a dialog says so. */
     report?: (reason: string) => void,
   ): Promise<string | false> {
+    // A shared sign-in's sending host must be a holder too, or every receiver refuses the copy it
+    // seals ("does not match the approved one"): share from apex to three hosts names four.
+    const withSender = (list: ReadonlyArray<EnvironmentId>) =>
+      request.kind === "credential.propagate" && via !== null && !list.includes(via)
+        ? [via, ...list]
+        : list;
+    const targets = withSender(requestedTargets);
+    const hosts = requestedHosts === undefined ? undefined : withSender(requestedHosts);
     const tell = (title: string, reason: string) =>
       report !== undefined ? report(reason) : Dialog.alert(title, reason);
     if (via === null) {

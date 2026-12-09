@@ -332,7 +332,12 @@ export const make = Effect.gen(function* () {
         const grant = yield* decodeGrant(payload.body);
         return yield* credentials.applyGrant({
           grant,
-          holders: payload.targets.map((target) => EnvironmentId.make(target)),
+          // The sending host holds the credential too; without it every receiver refuses the
+          // sealed copy because its sender is not a holder (FleetCredentials.receive).
+          holders: [
+            ...payload.targets.map((target) => EnvironmentId.make(target)),
+            ...(input._tag === "approval" && input.from !== undefined ? [input.from] : []),
+          ],
           approvalId: payload.id,
           envelope: input._tag === "approval" ? input.envelope : undefined,
           from: input._tag === "approval" ? input.from : undefined,
