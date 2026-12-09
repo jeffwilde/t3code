@@ -467,6 +467,7 @@ function SegmentTriggers({
         {paceMark ? (
           <span
             aria-hidden
+            data-testid="limit-pace-marker"
             className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
             style={paceMark.tick}
           />
@@ -538,6 +539,7 @@ function LegendRow({
     <PopoverTrigger
       handle={popover}
       payload={payload}
+      data-testid="limit-account"
       style={{ gridColumn: "1 / -1", gridRow: index + 1 }}
       render={<Button variant="ghost" size="compact" />}
       className="min-w-0 @2xl/pool:hidden"
@@ -552,10 +554,16 @@ function LegendRow({
         <span className="relative">{index}</span>
       </span>
       <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
-      <span className="shrink-0 font-semibold text-foreground tabular-nums">
+      <span
+        data-testid="limit-percent"
+        className="shrink-0 font-semibold text-foreground tabular-nums"
+      >
         {amount ?? `${remaining}%`}
       </span>
-      <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
+      <span
+        data-testid="limit-reset"
+        className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums"
+      >
         {resetsIn ?? ""}
         {credits ? (
           <>
@@ -595,7 +603,7 @@ function PoolBar({
   const restores = new Map(pool.resets.map((reset) => [reset.member.account.key, reset]));
   const gt = useGT();
   return (
-    <div className="@container/pool min-w-0">
+    <div data-testid="limit-bar" className="@container/pool min-w-0">
       <div
         className="grid gap-x-1 gap-y-1"
         style={{ gridTemplateColumns: `repeat(${pool.columns.length}, minmax(0, 1fr))` }}
@@ -663,10 +671,16 @@ function PoolWindowCard({
   );
   if (credits !== undefined) {
     return (
-      <div className="grid items-center gap-x-6 gap-y-1 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
+      <div
+        data-testid="limit-credits"
+        className="grid items-center gap-x-6 gap-y-1 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]"
+      >
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium text-foreground">{gt`Credits`}</span>
-          <span className="text-3xl font-semibold text-foreground tabular-nums">
+          <span
+            data-testid="limit-figure"
+            className="text-3xl font-semibold text-foreground tabular-nums"
+          >
             {gt`${{ credits: credits.toLocaleString(locale) }} credits`}
           </span>
         </div>
@@ -677,18 +691,24 @@ function PoolWindowCard({
     );
   }
   return (
-    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
+    <div
+      data-testid="limit-window"
+      className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]"
+    >
       <div className="flex flex-col gap-1">
         {label !== null ? (
           <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
         ) : null}
         <span className="flex items-baseline gap-2">
-          <span className="text-3xl font-semibold text-foreground tabular-nums">
+          <span
+            data-testid="limit-figure"
+            className="text-3xl font-semibold text-foreground tabular-nums"
+          >
             {pooled.kind === "percent" ? `${pool.remainingPercent}%` : (headline ?? "")}
           </span>
           {pooled.kind === "percent" || pooled.kind === "amount" ? (
             <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-              <span>
+              <span data-testid="limit-unit">
                 <T context="remaining usage percentage">left</T>
               </span>
               {pool.pace ? <PaceIcon pace={pool.pace} /> : null}

@@ -146,6 +146,7 @@ function PaceGap({
           ))}
       {tickX !== null ? (
         <View
+          testID="limit-pace-marker"
           className="absolute top-0.5 bottom-0.5 w-0.5 rounded-full bg-foreground"
           style={{ left: tickX - 1 }}
         />
@@ -250,6 +251,7 @@ function PoolWindowCard({
   if (credits !== undefined) {
     return (
       <View
+        testID="limit-credits"
         className={
           wide
             ? "flex-row items-center gap-6 rounded-[24px] border-continuous bg-grouped-card p-4"
@@ -258,7 +260,10 @@ function PoolWindowCard({
       >
         <View className={wide ? "w-44 gap-1" : "gap-1"}>
           <Text className="text-sm font-t3-medium text-foreground">{gt`Credits`}</Text>
-          <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
+          <Text
+            testID="limit-figure"
+            className="text-3xl font-t3-bold tabular-nums text-foreground"
+          >
             {gt`${{ credits: credits.toLocaleString(locale) }} credits`}
           </Text>
         </View>
@@ -283,16 +288,26 @@ function PoolWindowCard({
             <Text className="text-sm leading-(--text-3xl--line-height) text-foreground-muted">
               {pooled.kind === "percent" ? (
                 <T>
-                  <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
+                  <Text
+                    testID="limit-figure"
+                    className="text-3xl font-t3-bold tabular-nums text-foreground"
+                  >
                     <Var>{pool.remainingPercent}</Var>%
                   </Text>{" "}
-                  left
+                  <Text testID="limit-unit">left</Text>
                 </T>
               ) : (
-                <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
+                <Text
+                  testID="limit-figure"
+                  className="text-3xl font-t3-bold tabular-nums text-foreground"
+                >
                   {headline ?? ""}
                   {pooled.kind === "amount" ? " " : ""}
-                  {pooled.kind === "amount" ? <T>left</T> : null}
+                  {pooled.kind === "amount" ? (
+                    <Text testID="limit-unit">
+                      <T>left</T>
+                    </Text>
+                  ) : null}
                 </Text>
               )}
             </Text>
@@ -306,7 +321,9 @@ function PoolWindowCard({
           </View>
         </View>
         {pool.pace ? (
-          <Text className="text-xs text-foreground-tertiary">{m(PACE_LABEL[pool.pace])}</Text>
+          <Text testID="limit-pace" className="text-xs text-foreground-tertiary">
+            {m(PACE_LABEL[pool.pace])}
+          </Text>
         ) : null}
       </View>
       {description ? <Text className="text-xs text-foreground-muted">{description}</Text> : null}
@@ -326,6 +343,7 @@ function PoolWindowCard({
   );
   const bar = (
     <View
+      testID="limit-bar"
       className="flex-row gap-1"
       onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
     >
@@ -368,6 +386,7 @@ function PoolWindowCard({
             </PaceGap>
             {inlineLabels ? (
               <View
+                testID="limit-account"
                 pointerEvents="none"
                 className="absolute inset-0 flex-row items-center justify-between gap-2 overflow-hidden rounded-md px-2"
               >
@@ -381,12 +400,18 @@ function PoolWindowCard({
                       {accountName(account, m)}
                     </Text>
                   )}
-                  <Text className="text-sm font-t3-bold tabular-nums text-foreground">
+                  <Text
+                    testID="limit-percent"
+                    className="text-sm font-t3-bold tabular-nums text-foreground"
+                  >
                     {amountLabel(usageRemainder(window), gt) ?? `${remainingPercent(window)}%`}
                   </Text>
                 </View>
                 {inlineReset && (resetsIn || credits) ? (
-                  <View className="shrink-0 flex-row items-center gap-1 rounded bg-grouped-card/85 px-1.5 py-0.5">
+                  <View
+                    testID="limit-reset"
+                    className="shrink-0 flex-row items-center gap-1 rounded bg-grouped-card/85 px-1.5 py-0.5"
+                  >
                     {resetsIn ? (
                       <>
                         <SymbolView
@@ -439,6 +464,7 @@ function PoolWindowCard({
         return (
           <Pressable
             key={account.key}
+            testID="limit-account"
             accessibilityRole="button"
             accessibilityLabel={
               resetsIn && credits
@@ -481,10 +507,13 @@ function PoolWindowCard({
             >
               {accountName(account, m)}
             </Text>
-            <Text className="text-sm font-t3-medium tabular-nums text-foreground">
+            <Text
+              testID="limit-percent"
+              className="text-sm font-t3-medium tabular-nums text-foreground"
+            >
               {amountLabel(usageRemainder(window), gt) ?? `${remainingPercent(window)}%`}
             </Text>
-            <View className="flex-row items-center gap-1">
+            <View testID="limit-reset" className="flex-row items-center gap-1">
               {resetsIn ? (
                 <>
                   <SymbolView
@@ -514,7 +543,10 @@ function PoolWindowCard({
   );
   if (wide) {
     return (
-      <View className="flex-row items-center gap-6 rounded-[24px] border-continuous bg-grouped-card p-4">
+      <View
+        testID="limit-window"
+        className="flex-row items-center gap-6 rounded-[24px] border-continuous bg-grouped-card p-4"
+      >
         <View className="w-44 gap-1">{summary}</View>
         <View className="min-w-0 flex-1 gap-1">
           {bar}
@@ -524,7 +556,7 @@ function PoolWindowCard({
     );
   }
   return (
-    <View className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
+    <View testID="limit-window" className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
       {summary}
       {bar}
       {legend}

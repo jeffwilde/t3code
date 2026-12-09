@@ -218,3 +218,56 @@ it("asks for claude-host-login when no host can read Claude plan limits", async 
     }),
   );
 });
+
+it("gives a Weekly card the stable limit test ids, in order", async () => {
+  const codex: ServerProvider = {
+    ...managedChatGpt("codex", "Codex"),
+    auth: { status: "authenticated", email: "jeff@example.com" },
+    usageLimits: {
+      checkedAt,
+      windows: [
+        {
+          id: "weekly",
+          routeId: "plan",
+          kind: "weekly",
+          label: "Weekly",
+          usedPercent: 17,
+          windowDurationMins: 10080,
+          resetsAt: "2026-12-09T12:00:00.000Z",
+        },
+      ],
+    },
+  };
+  await using screen = await render(
+    <UsageLimitsPooled
+      presentations={
+        new Map([
+          [
+            EnvironmentId.make("apex"),
+            {
+              entry: { target: { label: "apex" } },
+              serverConfig: { providers: [codex], usageLimitSources: [] },
+            },
+          ],
+        ])
+      }
+      now={Date.parse("2026-12-05T12:00:00.000Z")}
+    />,
+  );
+  const card = [...screen.container.querySelectorAll("[data-testid='limit-window']")].find((node) =>
+    node.textContent?.includes("Weekly"),
+  );
+  const ids = [...(card?.querySelectorAll("[data-testid]") ?? [])].map((node) =>
+    node.getAttribute("data-testid"),
+  );
+  expect(ids).toEqual([
+    "limit-figure",
+    "limit-unit",
+    "limit-pace",
+    "limit-bar",
+    "limit-pace-marker",
+    "limit-account",
+    "limit-percent",
+    "limit-reset",
+  ]);
+});

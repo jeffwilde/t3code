@@ -7,7 +7,7 @@ import {
   ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { act, type ReactNode } from "react";
+import { act, useEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -72,10 +72,40 @@ vi.mock("gt-react-native", () => ({
   Var: ({ children }: { children?: ReactNode }) => children,
 }));
 vi.mock("react-native", () => ({
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-  Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => (
-    <button onClick={onPress}>{children}</button>
+  View: ({
+    children,
+    testID,
+    onLayout,
+  }: {
+    children?: ReactNode;
+    testID?: string;
+    onLayout?: (event: {
+      nativeEvent: { layout: { width: number; height: number } };
+    }) => void;
+  }) => {
+    const fired = useRef(false);
+    useEffect(() => {
+      if (fired.current || !onLayout) return;
+      fired.current = true;
+      onLayout({ nativeEvent: { layout: { width: 320, height: 28 } } });
+    }, [onLayout]);
+    return <div data-testid={testID}>{children}</div>;
+  },
+  Text: ({ children, testID }: { children?: ReactNode; testID?: string }) => (
+    <span data-testid={testID}>{children}</span>
+  ),
+  Pressable: ({
+    children,
+    onPress,
+    testID,
+  }: {
+    children?: ReactNode;
+    onPress?: () => void;
+    testID?: string;
+  }) => (
+    <button data-testid={testID} onClick={onPress}>
+      {children}
+    </button>
   ),
   useWindowDimensions: () => ({ width: 690, height: 830, fontScale: 1, scale: 2.625 }),
 }));
@@ -99,15 +129,21 @@ vi.mock("../../components/ui/AppText", () => ({
     children,
     onPress,
     numberOfLines,
+    testID,
   }: {
     children?: ReactNode;
     onPress?: () => void;
     numberOfLines?: number;
+    testID?: string;
   }) =>
     onPress ? (
-      <a onClick={onPress}>{children}</a>
+      <a data-testid={testID} onClick={onPress}>
+        {children}
+      </a>
     ) : (
-      <span data-lines={numberOfLines}>{children}</span>
+      <span data-testid={testID} data-lines={numberOfLines}>
+        {children}
+      </span>
     ),
 }));
 
@@ -329,5 +365,53 @@ describe("Limits", () => {
     expect(one.text).toContain("Weekly");
     expect(one.text).not.toContain("Claude plan limits need one host signed in");
     await one.unmount();
+  });
+
+  it("gives a Weekly card the stable limit test ids, in order", async () => {
+    presentations.current = new Map([
+      [
+        environmentId,
+        {
+          entry: { target: { label: "apex" } },
+          serverConfig: {
+            providers: [
+              provider("codex", {
+                checkedAt: "2026-12-05T12:00:00.000Z",
+                windows: [
+                  {
+                    id: "weekly",
+                    routeId: "plan",
+                    kind: "weekly",
+                    label: "Weekly",
+                    usedPercent: 17,
+                    windowDurationMins: 10080,
+                    resetsAt: "2026-12-09T12:00:00.000Z",
+                  },
+                ],
+              }),
+            ],
+            usageLimitSources: [],
+          },
+        },
+      ],
+    ]);
+    const { container, unmount } = await render(false);
+    const card = [...container.querySelectorAll("[data-testid='limit-window']")].find((node) =>
+      node.textContent?.includes("Weekly"),
+    );
+    const ids = [...(card?.querySelectorAll("[data-testid]") ?? [])].map((node) =>
+      node.getAttribute("data-testid"),
+    );
+    expect(ids).toEqual([
+      "limit-figure",
+      "limit-unit",
+      "limit-pace",
+      "limit-bar",
+      "limit-pace-marker",
+      "limit-account",
+      "limit-percent",
+      "limit-reset",
+    ]);
+    await unmount();
   });
 });

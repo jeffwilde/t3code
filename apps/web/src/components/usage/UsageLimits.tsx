@@ -73,6 +73,7 @@ export function PaceIcon({ pace }: { readonly pace: LimitPace }) {
         <span
           role="img"
           aria-label={m(PACE[pace].label)}
+          data-testid="limit-pace"
           className="inline-flex text-muted-foreground"
         />
       }
