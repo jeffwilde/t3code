@@ -4,6 +4,7 @@ import { EnvironmentId } from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
+  claudePlanSignInRequest,
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
@@ -544,6 +545,7 @@ export function UsageLimitsSection({
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly wide?: boolean;
 }) {
+  const navigation = useNavigation();
   const presentations = useAtomValueWhileVisible(
     environmentPresentations.presentationsWithProvidersAtom,
     use(NativeWorkspaceTabActivityContext)?.active ?? true,
@@ -552,6 +554,7 @@ export function UsageLimitsSection({
     selectedEnvironmentIds === null
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
+  const claudePlan = claudePlanSignInRequest(selected);
   const pools = sortLimitPools(collectLimitPools(collectLimitAccounts(selected), now));
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
@@ -560,12 +563,42 @@ export function UsageLimitsSection({
   const gt = useGT();
   return (
     <View className="gap-6">
-      {pools.length === 0 && externalLinks.length === 0 && quotaSources.length === 0 ? (
+      {pools.length === 0 &&
+      externalLinks.length === 0 &&
+      quotaSources.length === 0 &&
+      claudePlan === null ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
             : gt`No provider on the selected environments reports subscription limits.`}
         </Text>
+      ) : null}
+      {claudePlan ? (
+        <View className="gap-3">
+          <View className="flex-row items-center gap-2 px-1">
+            <ProviderIcon provider="claudeAgent" size={18} />
+            <Text className="text-base font-t3-medium text-foreground">
+              {limitAgentLabel("claudeAgent")}
+            </Text>
+          </View>
+          <Text className="px-1 text-sm text-foreground-muted">{claudePlan.message}</Text>
+          <Pressable
+            accessibilityRole="button"
+            className="min-h-11 justify-center px-1"
+            onPress={() =>
+              navigation.navigate("SettingsAgentDetail", {
+                agentKey: "claudeAgent",
+                signIn: true,
+                methodId: claudePlan.methodId,
+                ...(claudePlan.environmentId ? { environmentId: claudePlan.environmentId } : {}),
+              })
+            }
+          >
+            <Text className="text-sm font-t3-medium text-primary">
+              <T>Sign in</T>
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
       {quotaSources.map((source) => (
         <View key={source.key} className="gap-3 rounded-[24px] bg-grouped-card p-4">

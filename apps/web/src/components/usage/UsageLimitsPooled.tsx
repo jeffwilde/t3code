@@ -1,5 +1,7 @@
+import { EnvironmentId, ProviderDriverKind } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_URL,
+  claudePlanSignInRequest,
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
@@ -17,6 +19,7 @@ import {
   usagePoolRemainder,
   usageRemainder,
 } from "@t3tools/shared/usageLimits";
+import { useNavigate } from "@tanstack/react-router";
 import { T, Var, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
@@ -725,6 +728,36 @@ function PoolWindowCard({
   );
 }
 
+function ClaudePlanLimitsSection({
+  request,
+  onSignIn,
+}: {
+  readonly request: NonNullable<ReturnType<typeof claudePlanSignInRequest>>;
+  readonly onSignIn: () => void;
+}) {
+  const label = limitAgentLabel("claudeAgent");
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <ProviderInstanceIcon
+          driverKind={ProviderDriverKind.make("claudeAgent")}
+          displayName={label}
+          indicatorBackground="var(--background)"
+          className="size-5"
+          iconClassName="size-4 text-foreground/80"
+        />
+        {label}
+      </h2>
+      <p className="text-sm text-muted-foreground">{request.message}</p>
+      <div>
+        <Button size="sm" variant="outline" onClick={onSignIn}>
+          <T>Sign in</T>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
   const color = barColor(pool.driver);
   // Each agent under its own name ("Grok Build", never "grok").
@@ -773,18 +806,40 @@ export function UsageLimitsPooled({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const navigate = useNavigate();
+  const claudePlan = claudePlanSignInRequest(presentations);
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
   // Agents in the fixed order; no warnings here (setup belongs on each agent's page).
   const pools = sortLimitPools(collectLimitPools(collectLimitAccounts(presentations), now));
   const quotaSources = collectHttpQuotaSources(presentations);
   const externalLinks = collectExternalUsageLinks(presentations, m);
+  const startClaudePlanSignIn = () => {
+    if (claudePlan === null) return;
+    void navigate({
+      to: "/settings/providers",
+      search: {
+        agent: "claudeAgent",
+        signIn: true,
+        methodId: claudePlan.methodId,
+        ...(claudePlan.environmentId
+          ? { signInHost: EnvironmentId.make(claudePlan.environmentId) }
+          : {}),
+      },
+    });
+  };
   return (
     <div className="flex flex-col gap-8">
-      {pools.length === 0 && externalLinks.length === 0 && quotaSources.length === 0 ? (
+      {pools.length === 0 &&
+      externalLinks.length === 0 &&
+      quotaSources.length === 0 &&
+      claudePlan === null ? (
         <p className="text-sm text-muted-foreground">
           <T>No provider on the selected environments reports subscription limits.</T>
         </p>
+      ) : null}
+      {claudePlan ? (
+        <ClaudePlanLimitsSection request={claudePlan} onSignIn={startClaudePlanSignIn} />
       ) : null}
       <SegmentPopoverContext value={segmentPopover}>
         {pools.map((pool) => (

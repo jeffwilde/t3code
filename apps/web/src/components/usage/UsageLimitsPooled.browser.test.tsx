@@ -5,7 +5,7 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { CHATGPT_USAGE_URL } from "@t3tools/shared/usageLimits";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 
@@ -136,6 +136,7 @@ it("renders apex's real Codex answer as the Codex app does: weekly, resets, cred
   const text = screen.container.textContent ?? "";
   expect(text).toContain("9%");
   expect(text).not.toContain("$");
+  expect(text).not.toContain("Claude plan limits need one host signed in");
   for (const filler of [
     "API usage included",
     "standard API rates",
@@ -148,4 +149,72 @@ it("renders apex's real Codex answer as the Codex app does: weekly, resets, cred
   ]) {
     expect(text).not.toContain(filler);
   }
+});
+
+it("asks for claude-host-login when no host can read Claude plan limits", async () => {
+  const unread: ServerProvider["usageLimits"] = {
+    checkedAt,
+    windows: [],
+    unavailable: {
+      reason: "unsupported",
+      message: "Plan limits are read by a host signed in with the full Claude login.",
+    },
+  };
+  const claude = (label: string, os: string): [EnvironmentId, object] => [
+    EnvironmentId.make(label),
+    {
+      entry: { target: { label } },
+      connection: { phase: "connected" },
+      serverConfig: {
+        environment: { platform: { os } },
+        providers: [
+          {
+            instanceId: ProviderInstanceId.make("claudeAgent"),
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: true,
+            installed: true,
+            version: null,
+            status: "ready",
+            auth: { status: "authenticated" },
+            checkedAt,
+            models: [],
+            slashCommands: [],
+            skills: [],
+            usageLimits: unread,
+          },
+        ],
+      },
+    },
+  ];
+  await using screen = await render(
+    <UsageLimitsPooled
+      presentations={
+        new Map([
+          claude("p1", "linux"),
+          claude("apex", "linux"),
+          claude("mack", "darwin"),
+          claude("macked", "darwin"),
+        ]) as never
+      }
+      now={Date.parse(checkedAt)}
+    />,
+  );
+  await expect
+    .element(
+      screen.getByText("Claude plan limits need one host signed in with the full Claude login."),
+    )
+    .toBeVisible();
+  using navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
+  await screen.getByRole("button", { name: "Sign in" }).click();
+  expect(navigate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      to: "/settings/providers",
+      search: expect.objectContaining({
+        agent: "claudeAgent",
+        signIn: true,
+        methodId: "claude-host-login",
+        signInHost: EnvironmentId.make("apex"),
+      }),
+    }),
+  );
 });

@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthProvidersManageScope,
+  EnvironmentId,
   isManagedDriverAllowed,
   providerInstanceConfigEnabledFlag,
   type ProviderInstanceConfig,
@@ -51,6 +52,10 @@ export function SettingsAgentDetailRouteScreen({
   readonly signIn?: boolean;
   /** Opens the page scrolled to this section, such as Billing from Usage's "Set up". */
   readonly section?: "billing";
+  /** Limits' Sign in names this method (`claude-host-login`). */
+  readonly methodId?: string;
+  /** Limits' Sign in names this host. */
+  readonly environmentId?: string;
 }>) {
   const gt = useGT();
   const { availableTargets } = useSettingsEnvironmentFilter();
@@ -107,8 +112,20 @@ export function SettingsAgentDetailRouteScreen({
             fleet={fleet}
             operations={operations}
             startSignIn={route.params.signIn === true}
+            methodId={route.params.methodId}
+            environmentId={
+              route.params.environmentId === undefined
+                ? undefined
+                : EnvironmentId.make(route.params.environmentId)
+            }
             // Started once: coming back to the page never starts it again.
-            onSignInStarted={() => navigation.setParams({ signIn: undefined })}
+            onSignInStarted={() =>
+              navigation.setParams({
+                signIn: undefined,
+                methodId: undefined,
+                environmentId: undefined,
+              })
+            }
             onBillingLayout={(y) => {
               if (route.params.section !== "billing" || scrolledToBilling.current) return;
               scrolledToBilling.current = true;
@@ -140,6 +157,8 @@ export function AgentDetail({
   fleet,
   operations,
   startSignIn = false,
+  methodId,
+  environmentId,
   onSignInStarted,
   onBillingLayout,
 }: {
@@ -148,6 +167,8 @@ export function AgentDetail({
   readonly operations: ReturnType<typeof useFleetOperationStarter>;
   /** Opened from Needs attention's Sign in: the sign-in starts here, once. */
   readonly startSignIn?: boolean;
+  readonly methodId?: string | undefined;
+  readonly environmentId?: EnvironmentId | undefined;
   readonly onSignInStarted?: () => void;
   /** Where Billing starts in the page, for opening the page there. */
   readonly onBillingLayout?: (y: number) => void;
@@ -164,6 +185,8 @@ export function AgentDetail({
       label: host.environment.label,
       provider: host.provider,
     })),
+    ...(methodId !== undefined ? { methodId } : {}),
+    ...(environmentId !== undefined ? { environmentId } : {}),
   });
   const started = useRef(false);
   const startNamedSignIn = useEffectEvent(() => {

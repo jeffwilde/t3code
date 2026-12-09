@@ -19,6 +19,8 @@ import {
   makeUsageLimits,
 } from "@t3tools/provider-core/server/usageLimits";
 
+import { CLAUDE_PLAN_LIMITS_MESSAGE } from "./claudePlanLimits.ts";
+
 const SESSION_MINS = 5 * 60;
 const WEEK_MINS = 7 * 24 * 60;
 const PLAN_ROUTE_ID = "plan";
@@ -243,10 +245,12 @@ export function claudeUsageResponseToLimits(input: {
 }): { readonly limits: ServerProviderUsageLimits; readonly names: ClaudeScopedLimitNames } {
   const { response, checkedAt } = input;
   if (!response.rate_limits_available || !response.rate_limits) {
+    const reason = response.rate_limits_available ? "probeFailed" : "unsupported";
     return {
       limits: makeUnavailableUsageLimits({
         checkedAt,
-        reason: response.rate_limits_available ? "probeFailed" : "unsupported",
+        reason,
+        ...(reason === "unsupported" ? { message: CLAUDE_PLAN_LIMITS_MESSAGE } : {}),
       }),
       names: { overageIncluded: undefined },
     };

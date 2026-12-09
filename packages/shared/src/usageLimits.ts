@@ -23,6 +23,7 @@ import {
 import * as DateTime from "effect/DateTime";
 
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
+import { CLAUDE_HOST_LOGIN_METHOD_ID } from "./subscriptionAccounts.ts";
 import {
   alternateRouteSelection,
   boundRouteWindow,
@@ -1336,4 +1337,127 @@ export function collectProviderUsageLimits(
     }
   }
   return { createdAt: DateTime.formatIso(DateTime.makeUnsafe(now)), accounts, notices };
+}
+
+/** Shown on Usage → Limits when no connected host can read Claude plan limits. */
+export const CLAUDE_PLAN_LIMITS_PROMPT =
+  "Claude plan limits need one host signed in with the full Claude login.";
+
+const CLAUDE_PLAN_DRIVER = "claudeAgent";
+
+interface ClaudePlanHostProvider {
+  readonly driver: string;
+  readonly enabled: boolean;
+  readonly installed: boolean;
+  readonly instanceId: string;
+  readonly usageLimits?: ServerProviderUsageLimits | undefined;
+}
+
+/** Presentations that may also carry the host platform and connection phase. */
+export interface ClaudePlanHostPresentation {
+  readonly entry: { readonly target: { readonly label: string } };
+  readonly connection?: { readonly phase?: string | undefined } | undefined;
+  readonly serverConfig: {
+    readonly providers?: readonly ClaudePlanHostProvider[] | undefined;
+    readonly environment?: {
+      readonly platform?: { readonly os?: string | undefined } | undefined;
+    } | undefined;
+  } | null;
+}
+
+export interface ClaudePlanSignInRequest {
+  readonly message: typeof CLAUDE_PLAN_LIMITS_PROMPT;
+  readonly methodId: typeof CLAUDE_HOST_LOGIN_METHOD_ID;
+  readonly environmentId: string | undefined;
+  readonly instanceId: string | undefined;
+}
+
+function claudePlanLimitsReadable(limits: ServerProviderUsageLimits | undefined): boolean {
+  return limits !== undefined && limitsNotice(limits) === null;
+}
+
+/**
+ * Whether any enabled Claude instance on a connected host has readable plan limits.
+ * When none does, Usage → Limits shows {@link CLAUDE_PLAN_LIMITS_PROMPT}.
+ */
+export function claudePlanLimitsPrompt<K extends string>(
+  presentations: ReadonlyMap<K, ClaudePlanHostPresentation>,
+): {
+  readonly message: typeof CLAUDE_PLAN_LIMITS_PROMPT;
+  readonly methodId: typeof CLAUDE_HOST_LOGIN_METHOD_ID;
+} | null {
+  let enabled = false;
+  for (const presentation of presentations.values()) {
+    for (const provider of presentation.serverConfig?.providers ?? []) {
+      if (provider.driver !== CLAUDE_PLAN_DRIVER || !provider.enabled || !provider.installed) {
+        continue;
+      }
+      enabled = true;
+      if (claudePlanLimitsReadable(provider.usageLimits)) return null;
+    }
+  }
+  return enabled
+    ? { message: CLAUDE_PLAN_LIMITS_PROMPT, methodId: CLAUDE_HOST_LOGIN_METHOD_ID }
+    : null;
+}
+
+export interface ClaudePlanSignInCandidate {
+  readonly environmentId: string;
+  readonly label: string;
+  readonly instanceId: string;
+  /** `linux` stands in for an always-on host. Fleet members have no always-on flag. */
+  readonly os: string | undefined;
+  readonly reachable: boolean;
+}
+
+function compareSignInLabels(left: string, right: string): number {
+  return left.toLowerCase().localeCompare(right.toLowerCase());
+}
+
+/** A reachable Linux host, by label; otherwise any reachable host, by label. */
+export function pickClaudePlanSignInHost<T extends ClaudePlanSignInCandidate>(
+  candidates: readonly T[],
+): T | undefined {
+  const reachable = candidates.filter((candidate) => candidate.reachable);
+  const byLabel = (left: T, right: T) => compareSignInLabels(left.label, right.label);
+  const linux = reachable.filter((candidate) => candidate.os === "linux").sort(byLabel);
+  if (linux[0] !== undefined) return linux[0];
+  return [...reachable].sort(byLabel)[0];
+}
+
+export function claudePlanSignInCandidates<K extends string>(
+  presentations: ReadonlyMap<K, ClaudePlanHostPresentation>,
+): readonly ClaudePlanSignInCandidate[] {
+  const candidates: ClaudePlanSignInCandidate[] = [];
+  for (const [environmentId, presentation] of presentations) {
+    const provider = (presentation.serverConfig?.providers ?? []).find(
+      (candidate) =>
+        candidate.driver === CLAUDE_PLAN_DRIVER && candidate.enabled && candidate.installed,
+    );
+    if (provider === undefined) continue;
+    const phase = presentation.connection?.phase;
+    candidates.push({
+      environmentId,
+      label: presentation.entry.target.label,
+      instanceId: provider.instanceId,
+      os: presentation.serverConfig?.environment?.platform?.os,
+      reachable: phase === undefined || phase === "connected",
+    });
+  }
+  return candidates;
+}
+
+/** The prompt plus the host its Sign in button starts `claude-host-login` on. */
+export function claudePlanSignInRequest<K extends string>(
+  presentations: ReadonlyMap<K, ClaudePlanHostPresentation>,
+): ClaudePlanSignInRequest | null {
+  const prompt = claudePlanLimitsPrompt(presentations);
+  if (prompt === null) return null;
+  const host = pickClaudePlanSignInHost(claudePlanSignInCandidates(presentations));
+  return {
+    message: prompt.message,
+    methodId: prompt.methodId,
+    environmentId: host?.environmentId,
+    instanceId: host?.instanceId,
+  };
 }

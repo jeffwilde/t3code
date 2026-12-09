@@ -79,6 +79,10 @@ export function useAgentSignIn(input: {
     readonly label: string;
     readonly provider: ServerProvider;
   }>;
+  /** Limits' Sign in names this host. Absent: the coordinator, then the first host that runs the agent. */
+  readonly environmentId?: EnvironmentId;
+  /** Limits' Sign in names this method. Absent: the agent's shared sign-in method. */
+  readonly methodId?: string;
 }) {
   const gt = useGT();
   const { fleet, operations, agentKey, instanceId } = input;
@@ -151,7 +155,12 @@ export function useAgentSignIn(input: {
   const signInHosts = running.filter(
     (host) => reachable(host.environmentId) && canSignIn(host.provider),
   );
+  const explicitHost =
+    input.environmentId === undefined
+      ? undefined
+      : running.find((host) => host.environmentId === input.environmentId)?.environmentId;
   const signInHost =
+    explicitHost ??
     signInHosts.find((host) => host.environmentId === coordinator)?.environmentId ??
     signInHosts[0]?.environmentId;
   const sourceAuth = useEnvironmentQuery(
@@ -231,11 +240,12 @@ export function useAgentSignIn(input: {
       return;
     }
     const plan = planFrom(signInHost, signInAuth.data?.methods);
+    const methodId = input.methodId ?? (plan?.kind === "shared" ? plan.method.id : undefined);
     const started = await startAuth({
       environmentId: signInHost,
       input: {
         instanceId,
-        ...(plan?.kind === "shared" ? { methodId: plan.method.id } : {}),
+        ...(methodId !== undefined ? { methodId } : {}),
         interactionKinds: PHONE_INTERACTION_KINDS,
       },
     });

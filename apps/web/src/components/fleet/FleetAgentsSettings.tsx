@@ -18,6 +18,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthProvidersManageScope,
+  type EnvironmentId,
   isManagedDriverAllowed,
   isUsageAccessOn,
   type ProviderInstanceConfig,
@@ -86,12 +87,18 @@ export function FleetAgentsSettings({
   agentKey,
   startSignIn = false,
   section,
+  methodId,
+  signInEnvironmentId,
 }: {
   readonly agentKey?: string | undefined;
   /** Opened from Needs attention's Sign in: the agent's sign-in starts once. */
   readonly startSignIn?: boolean;
   /** The section to open at, such as Billing from Usage's Set up. */
   readonly section?: "billing" | undefined;
+  /** Limits' Sign in names this method. Absent: the agent's shared sign-in method. */
+  readonly methodId?: string | undefined;
+  /** Limits' Sign in names this host. */
+  readonly signInEnvironmentId?: EnvironmentId | undefined;
 }) {
   const fleet = useFleet();
   const operations = useFleetOperations(fleet);
@@ -144,6 +151,8 @@ export function FleetAgentsSettings({
                 operations={operations}
                 startSignIn={startSignIn}
                 section={section}
+                methodId={methodId}
+                signInEnvironmentId={signInEnvironmentId}
               />
             )}
           </>
@@ -351,12 +360,16 @@ function AgentDetail({
   operations,
   startSignIn = false,
   section,
+  methodId,
+  signInEnvironmentId,
 }: {
   readonly agent: WebAgent;
   readonly fleet: Fleet;
   readonly operations: FleetOperations;
   readonly startSignIn?: boolean;
   readonly section?: "billing" | undefined;
+  readonly methodId?: string | undefined;
+  readonly signInEnvironmentId?: EnvironmentId | undefined;
 }) {
   const gt = useGT();
   const instanceId = agent.hosts[0]?.provider.instanceId;
@@ -370,6 +383,8 @@ function AgentDetail({
       label: host.environment.label,
       provider: host.provider,
     })),
+    ...(methodId !== undefined ? { methodId } : {}),
+    ...(signInEnvironmentId !== undefined ? { environmentId: signInEnvironmentId } : {}),
   });
   const started = useRef(false);
   const startNamedSignIn = useEffectEvent(() => {

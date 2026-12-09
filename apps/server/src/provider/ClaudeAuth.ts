@@ -112,13 +112,22 @@ export const makeClaudeAuth = Effect.fn("makeClaudeAuth")(function* (options: {
         return shared.connect.pipe(
           Effect.flatMap((connection) => runClaudeSetupToken(instanceId, connection, context)),
           Effect.flatMap(shared.save),
+          Effect.andThen(options.onAuthenticated ?? Effect.void),
           Effect.asVoid,
         );
       return Effect.fail(unadvertised(instanceId));
     },
     logout: Effect.gen(function* () {
-      if (shared && (yield* shared.save(undefined))) return;
-      if (options.hostLogout) return yield* options.hostLogout;
+      const removedShared = shared ? yield* shared.save(undefined) : false;
+      if (removedShared) {
+        yield* options.onAuthenticated ?? Effect.void;
+        return;
+      }
+      if (options.hostLogout) {
+        yield* options.hostLogout;
+        yield* options.onAuthenticated ?? Effect.void;
+        return;
+      }
       return yield* new ProviderSetupError({
         instanceId,
         operation: "logout",
@@ -141,7 +150,13 @@ export const makeClaudeAuth = Effect.fn("makeClaudeAuth")(function* (options: {
             const apiKey = includedApi.install(methodId, secret);
             if (apiKey) return controller.adoptCredentials!(apiKey, stopSessions);
             return methodId === CLAUDE_SETUP_TOKEN_METHOD_ID && shared
-              ? controller.adoptCredentials!(shared.save(secret).pipe(Effect.asVoid), stopSessions)
+              ? controller.adoptCredentials!(
+                  shared.save(secret).pipe(
+                    Effect.andThen(options.onAuthenticated ?? Effect.void),
+                    Effect.asVoid,
+                  ),
+                  stopSessions,
+                )
               : Effect.fail(unadvertised(instanceId));
           },
         }

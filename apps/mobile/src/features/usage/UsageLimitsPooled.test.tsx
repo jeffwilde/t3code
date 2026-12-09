@@ -171,6 +171,7 @@ async function render(wide = false) {
   });
   return {
     text: container.textContent ?? "",
+    container,
     unmount: async () => {
       await act(async () => root.unmount());
       container.remove();
@@ -260,5 +261,73 @@ describe("Limits", () => {
     expect(text).not.toContain("report a plan limit");
     expect(text).not.toContain("Studio API key");
     await unmount();
+  });
+
+  it("asks for a full Claude login when no host can read plan limits", async () => {
+    const unread = {
+      checkedAt: "2026-12-09T21:42:55.000Z",
+      windows: [],
+      unavailable: {
+        reason: "unsupported" as const,
+        message: "Plan limits are read by a host signed in with the full Claude login.",
+      },
+    };
+    const readable = {
+      checkedAt: "2026-12-09T21:42:55.000Z",
+      windows: [
+        {
+          id: "seven_day",
+          label: "Weekly",
+          kind: "weekly" as const,
+          usedPercent: 83,
+        },
+      ],
+    };
+    const claude = (label: string, os: string, limits: ServerProvider["usageLimits"]) =>
+      [
+        EnvironmentId.make(label),
+        {
+          entry: { target: { label } },
+          connection: { phase: "connected" },
+          serverConfig: {
+            environment: { platform: { os } },
+            providers: [provider("claudeAgent", limits)],
+          },
+        },
+      ] as const;
+    presentations.current = new Map([
+      claude("p1", "linux", unread),
+      claude("apex", "linux", unread),
+      claude("mack", "darwin", unread),
+      claude("macked", "darwin", unread),
+    ]);
+    navigate.mockClear();
+    const none = await render();
+    expect(none.text).toContain(
+      "Claude plan limits need one host signed in with the full Claude login.",
+    );
+    expect(none.text).toContain("Sign in");
+    const button = none.container.querySelector("button");
+    await act(async () => {
+      button?.click();
+    });
+    expect(navigate).toHaveBeenCalledWith("SettingsAgentDetail", {
+      agentKey: "claudeAgent",
+      signIn: true,
+      methodId: "claude-host-login",
+      environmentId: EnvironmentId.make("apex"),
+    });
+    await none.unmount();
+
+    presentations.current = new Map([
+      claude("p1", "linux", unread),
+      claude("apex", "linux", readable),
+      claude("mack", "darwin", unread),
+      claude("macked", "darwin", unread),
+    ]);
+    const one = await render();
+    expect(one.text).toContain("Weekly");
+    expect(one.text).not.toContain("Claude plan limits need one host signed in");
+    await one.unmount();
   });
 });

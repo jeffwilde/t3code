@@ -22,6 +22,8 @@ function SettingsProvidersRoute() {
         agentKey={target.agent}
         startSignIn={target.signIn === true}
         section={target.section}
+        methodId={target.methodId}
+        signInEnvironmentId={target.signInHost}
       />
     );
   }
@@ -73,17 +75,28 @@ export const Route = createFileRoute("/_chat/settings/providers")({
     signIn?: boolean;
     /** RoboCode: the agent page section to open at, such as its Billing. */
     section?: "billing";
+    /** RoboCode: Limits' Sign in names this method (`claude-host-login`). */
+    methodId?: string;
+    /** RoboCode: Limits' Sign in names this host. */
+    signInHost?: EnvironmentId;
   } => {
     const environmentId = Option.getOrUndefined(decodeEnvironmentId(raw.environmentId));
+    const signInHost = Option.getOrUndefined(decodeEnvironmentId(raw.signInHost));
     const agent =
       typeof raw.agent === "string" && raw.agent.length > 0 && raw.agent.length <= 256
         ? raw.agent
+        : undefined;
+    const methodId =
+      typeof raw.methodId === "string" && raw.methodId.length > 0 && raw.methodId.length <= 64
+        ? raw.methodId
         : undefined;
     return {
       ...(environmentId ? { environmentId } : {}),
       ...(agent ? { agent } : {}),
       ...(agent && raw.signIn === true ? { signIn: true } : {}),
       ...(agent && raw.section === "billing" ? { section: "billing" as const } : {}),
+      ...(agent && methodId ? { methodId } : {}),
+      ...(agent && signInHost ? { signInHost } : {}),
       // An explicit undefined stops an invalid raw id from surviving the router's search merge.
       instanceId: Option.getOrUndefined(decodeProviderInstanceId(raw.instanceId)),
     };

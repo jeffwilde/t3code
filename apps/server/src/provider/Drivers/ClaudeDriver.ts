@@ -46,6 +46,14 @@ import { makeClaudeSetupTokenConnection, writeClaudeOAuthToken } from "../Claude
 import * as ServerSettings from "../../serverSettings.ts";
 import { claudeUsageReader } from "./claudeUsage.ts";
 import { makeClaudeScopedLimitNames, recordClaudeUsageResponse } from "../claudeUsageLimits.ts";
+import {
+  CLAUDE_PLAN_LIMITS_MESSAGE,
+  claudePlanResetsApply,
+  claudePlanUsesSavedOAuth,
+  holdsFullClaudeSignIn,
+  makePlanLimitCache,
+  readClaudePlanLimits,
+} from "../claudePlanLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
@@ -339,6 +347,112 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       Effect.map((result) => result.capabilities),
     );
 
+    const planLimitCache = yield* makePlanLimitCache;
+    const sharedClaudeToken = Boolean(processEnv.CLAUDE_CODE_OAUTH_TOKEN?.trim());
+    const probePlanLimits = (environment: NodeJS.ProcessEnv) =>
+      probeClaudeCapabilities(effectiveConfig, environment, stateDir, "usageOnly");
+    const readPlanLimits = readClaudePlanLimits({
+      processEnv,
+      cache: planLimitCache,
+      probe: probePlanLimits,
+    });
+    const resetCreditsFor = (version: string) =>
+      usageAccess.pipe(
+        Effect.flatMap((allowed) =>
+          allowed ? ClaudeResetCredits.readClaudeResetCredits(configDir, version) : Effect.undefined,
+        ),
+        Effect.provideService(HttpClient.HttpClient, httpClient),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      );
+    const usageFromCapabilities = (
+      capabilities: ClaudeCapabilitiesProbe,
+      oauthEnv: NodeJS.ProcessEnv,
+      current: ServerProvider | undefined,
+      version: string | undefined,
+      checkedAt: string,
+    ) =>
+      Effect.gen(function* () {
+        const usesSavedOAuth = claudePlanUsesSavedOAuth(capabilities, oauthEnv);
+        const workspaceId = usesSavedOAuth ? yield* readOrganizationId : undefined;
+        const auth =
+          capabilities.email || workspaceId
+            ? {
+                ...(capabilities.email ? { email: capabilities.email } : {}),
+                ...(workspaceId ? { workspaceId } : {}),
+              }
+            : undefined;
+        const switchedAccount =
+          (capabilities.email !== undefined &&
+            current?.auth.email !== undefined &&
+            capabilities.email.toLowerCase() !== current.auth.email.toLowerCase()) ||
+          (workspaceId !== undefined &&
+            current?.auth.workspaceId !== undefined &&
+            workspaceId !== current.auth.workspaceId);
+        if (switchedAccount) {
+          yield* Ref.set(lastGoodCapabilities, undefined);
+          yield* Cache.invalidateAll(capabilitiesProbeCache);
+        }
+        if (!capabilities.usage) {
+          return {
+            usageLimits: makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" }),
+            ...(auth ? { auth } : {}),
+          };
+        }
+        const usageLimits = yield* recordClaudeUsageResponse(scopedLimitNames, {
+          response: capabilities.usage,
+          checkedAt: capabilities.usageCheckedAt ?? checkedAt,
+        });
+        const resetCredits =
+          claudePlanResetsApply({
+            full: holdsFullClaudeSignIn(capabilities),
+            usesSavedOAuth,
+            unavailable: Boolean(usageLimits.unavailable),
+            platform: hostPlatform,
+          }) &&
+          version &&
+          (yield* usageAccess)
+            ? yield* ClaudeResetCredits.readClaudeResetCredits(configDir, version)
+            : undefined;
+        return {
+          usageLimits: resetCredits ? { ...usageLimits, resetCredits } : usageLimits,
+          ...(auth ? { auth } : {}),
+        };
+      });
+    const overlayPlanLimits = (provider: ServerProvider) =>
+      Effect.gen(function* () {
+        const read = yield* readPlanLimits;
+        if (read._tag === "probe-failed") return provider;
+        const checkedAt = provider.usageLimits?.checkedAt ?? provider.checkedAt;
+        if (read._tag !== "full" || !read.probe.usage) {
+          return {
+            ...provider,
+            usageLimits: makeUnavailableUsageLimits({
+              checkedAt,
+              reason: "unsupported",
+              message: CLAUDE_PLAN_LIMITS_MESSAGE,
+            }),
+          };
+        }
+        const usageLimits = yield* recordClaudeUsageResponse(scopedLimitNames, {
+          response: read.probe.usage,
+          checkedAt: read.probe.usageCheckedAt ?? checkedAt,
+        });
+        const resetCredits =
+          claudePlanResetsApply({
+            full: true,
+            usesSavedOAuth: claudePlanUsesSavedOAuth(read.probe, read.environment),
+            unavailable: Boolean(usageLimits.unavailable),
+            platform: hostPlatform,
+          }) && provider.version
+            ? yield* resetCreditsFor(provider.version)
+            : undefined;
+        return {
+          ...provider,
+          usageLimits: resetCredits ? { ...usageLimits, resetCredits } : usageLimits,
+        };
+      });
+
     const checkProvider = catalogService.refreshInBackground.pipe(
       Effect.andThen(
         modelCatalog.pipe(
@@ -350,23 +464,18 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               stateDir,
               catalog,
               scopedLimitNames,
-              // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
-              (version) =>
-                usageAccess.pipe(
-                  Effect.flatMap((allowed) =>
-                    allowed
-                      ? ClaudeResetCredits.readClaudeResetCredits(configDir, version)
-                      : Effect.undefined,
-                  ),
-                  Effect.provideService(HttpClient.HttpClient, httpClient),
-                  Effect.provideService(FileSystem.FileSystem, fileSystem),
-                  Effect.provideService(Path.Path, path),
-                ),
+              // A shared token is not a full sign-in. Resets are attached from the limits probe.
+              sharedClaudeToken ? () => Effect.undefined : (version) => resetCreditsFor(version),
             ),
+          ),
+          Effect.flatMap((provider) =>
+            sharedClaudeToken ? overlayPlanLimits(provider) : Effect.succeed(provider),
           ),
           Effect.tap((provider) =>
             provider.auth.status === "unauthenticated"
-              ? Cache.invalidateAll(capabilitiesProbeCache)
+              ? planLimitCache.clear.pipe(
+                  Effect.andThen(Cache.invalidateAll(capabilitiesProbeCache)),
+                )
               : Effect.void,
           ),
           Effect.map((provider) =>
@@ -388,6 +497,26 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       const current = yield* readCurrentSnapshot;
       const version = current?.version ?? undefined;
       const checkedAt = DateTime.formatIso(yield* DateTime.now);
+      if (sharedClaudeToken) {
+        const read = yield* readPlanLimits;
+        if (read._tag === "probe-failed") {
+          return makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" });
+        }
+        if (read._tag === "unsupported") {
+          return makeUnavailableUsageLimits({
+            checkedAt,
+            reason: "unsupported",
+            message: CLAUDE_PLAN_LIMITS_MESSAGE,
+          });
+        }
+        return yield* usageFromCapabilities(
+          read.probe,
+          read.environment,
+          current,
+          version,
+          checkedAt,
+        );
+      }
       const probed = yield* probeClaudeCapabilities(
         effectiveConfig,
         processEnv,
@@ -397,49 +526,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       if (probed._tag === "Failure") {
         return makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" });
       }
-      const capabilities = probed.success;
-      const usesSavedOAuth =
-        Boolean(capabilities.subscriptionType) &&
-        !capabilities.apiKeySource &&
-        !processEnv.CLAUDE_CODE_OAUTH_TOKEN?.trim();
-      const workspaceId = usesSavedOAuth ? yield* readOrganizationId : undefined;
-      const auth =
-        capabilities.email || workspaceId
-          ? {
-              ...(capabilities.email ? { email: capabilities.email } : {}),
-              ...(workspaceId ? { workspaceId } : {}),
-            }
-          : undefined;
-      const switchedAccount =
-        (capabilities.email !== undefined &&
-          current?.auth.email !== undefined &&
-          capabilities.email.toLowerCase() !== current.auth.email.toLowerCase()) ||
-        (workspaceId !== undefined &&
-          current?.auth.workspaceId !== undefined &&
-          workspaceId !== current.auth.workspaceId);
-      if (switchedAccount) {
-        yield* Ref.set(lastGoodCapabilities, undefined);
-        yield* Cache.invalidateAll(capabilitiesProbeCache);
-      }
-      if (!capabilities.usage) {
-        return {
-          usageLimits: makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" }),
-          ...(auth ? { auth } : {}),
-        };
-      }
-      const usageLimits = yield* recordClaudeUsageResponse(scopedLimitNames, {
-        response: capabilities.usage,
-        checkedAt: capabilities.usageCheckedAt ?? checkedAt,
-      });
-      // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
-      const resetCredits =
-        usesSavedOAuth && !usageLimits.unavailable && version && (yield* usageAccess)
-          ? yield* ClaudeResetCredits.readClaudeResetCredits(configDir, version)
-          : undefined;
-      return {
-        usageLimits: resetCredits ? { ...usageLimits, resetCredits } : usageLimits,
-        ...(auth ? { auth } : {}),
-      };
+      return yield* usageFromCapabilities(probed.success, processEnv, current, version, checkedAt);
     }).pipe(
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
@@ -626,7 +713,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
             spawner,
           }),
         ),
-        onAuthenticated: Cache.invalidateAll(capabilitiesProbeCache).pipe(
+        onAuthenticated: planLimitCache.clear.pipe(
+          Effect.andThen(Cache.invalidateAll(capabilitiesProbeCache)),
           Effect.andThen(snapshot.refresh),
           Effect.ignore,
         ),

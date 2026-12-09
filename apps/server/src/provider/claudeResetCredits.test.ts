@@ -1,4 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import { it as effectIt } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -126,6 +128,23 @@ describe("claudeResetCreditsToContract", () => {
       ),
     ).toBeUndefined();
     expect(ClaudeResetCredits.claudeResetCreditsToContract(undefined, NOW)).toBeUndefined();
+  });
+
+  it("counts the two usable Fable resets from the recorded apex answer", () => {
+    const body = JSON.parse(
+      NodeFS.readFileSync(
+        NodePath.join(import.meta.dirname, "testFixtures/claude-reset-credits.json"),
+        "utf8",
+      ),
+    ) as { readonly cedar_ember: unknown };
+    const credits = ClaudeResetCredits.claudeResetCreditsToContract(
+      body.cedar_ember,
+      Date.parse("2026-12-09T21:49:30.000Z"),
+    );
+    expect(credits?.availableCount).toBe(2);
+    expect(credits?.options?.map((option) => [option.label, option.availableCount])).toEqual([
+      ["Fable reset", 2],
+    ]);
   });
 });
 
