@@ -8,12 +8,14 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
 import {
   buildClaudeCapabilitiesProbeQueryOptions,
+  claudeProbeConfigWithoutProjects,
   probeClaudeCapabilities,
   probeClaudeWorkspaceSnapshot,
   spawnClaudeProbeThroughLauncher,
@@ -26,6 +28,30 @@ vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
 const hostPath = process.env.PATH;
 
 const decodeClaudeSettings = Schema.decodeEffect(ClaudeSettings);
+
+it.effect("checks Claude without its session transcripts", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const source = yield* fileSystem.makeTempDirectoryScoped();
+    yield* fileSystem.writeFileString(`${source}/settings.json`, "{}\n");
+    yield* fileSystem.makeDirectory(`${source}/projects`);
+    yield* fileSystem.writeFileString(`${source}/projects/session.jsonl`, "{}\n");
+    const standIn = yield* claudeProbeConfigWithoutProjects(source);
+    assert.notStrictEqual(standIn, undefined);
+    if (standIn === undefined) return;
+    const names = yield* fileSystem.readDirectory(standIn.dir);
+    assert.deepEqual(names.slice().sort(), ["settings.json"]);
+    assert.equal(
+      yield* fileSystem.readLink(`${standIn.dir}/settings.json`),
+      path.join(source, "settings.json"),
+    );
+    yield* standIn.cleanup;
+    assert.equal(yield* fileSystem.exists(standIn.dir), false);
+    assert.equal(yield* fileSystem.exists(`${source}/projects/session.jsonl`), true);
+    assert.equal(yield* claudeProbeConfigWithoutProjects(undefined), undefined);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
 
 it("drops strict MCP mode, and only that, next to an administrator's managed-mcp.json", () => {
   const options = buildClaudeCapabilitiesProbeQueryOptions({

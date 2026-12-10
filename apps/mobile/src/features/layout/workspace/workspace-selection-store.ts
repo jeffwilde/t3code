@@ -29,9 +29,10 @@ import {
   workspaceSelectionsIn,
   type WorkspaceSelectionCheck,
 } from "./workspace-tab-navigation";
+import { compactResumeTarget, safeResumePath } from "./workspace-resume";
 
-// Only iOS columns reopen a remembered page; Android always opens a tab on its list.
-const REMEMBERS = Platform.OS === "ios";
+// Phones and tablets remember the page that was left. A compact window reopens that path.
+const REMEMBERS = Platform.OS === "ios" || Platform.OS === "android";
 
 // Read synchronously when a tab opens, so it lives in memory and is saved when the app leaves
 // the foreground rather than on every chat switch.
@@ -94,9 +95,22 @@ export function currentWorkspaceSelections() {
  * The navigation container's `onReady` and `onStateChange`: remembers the page each tab is
  * showing. The initial state, such as a cold start's reopened chat, reaches only `onReady`.
  */
-export function recordWorkspaceSelections(state: NavigationState | undefined) {
+function withoutResumePath(selections: WorkspaceSelections): WorkspaceSelections {
+  if (selections.resumePath === undefined) return selections;
+  const { resumePath: _, ...rest } = selections;
+  return rest;
+}
+
+export function recordWorkspaceSelections(state: NavigationState | undefined, pathname?: string) {
   if (!REMEMBERS || !state) return;
-  selections = workspaceSelectionsIn(state.routes.slice(0, state.index + 1), selections);
+  const next = workspaceSelectionsIn(state.routes.slice(0, state.index + 1), selections);
+  if (pathname === undefined) {
+    selections = next;
+    return;
+  }
+  // Home is stored too, so a later launch does not reopen an older settings page.
+  const resumePath = safeResumePath(pathname);
+  selections = resumePath === undefined ? withoutResumePath(next) : { ...next, resumePath };
 }
 
 function environmentRemoved(environmentId: string) {
@@ -145,7 +159,8 @@ export function settingsLinkPage() {
 
 /**
  * Where a cold start without a link opens. A window that starts with columns reopens the last
- * chat beside the list instead of an empty detail column; a compact window opens on the list.
+ * chat beside the list instead of an empty detail column. A phone reopens the page that was left,
+ * and opens the list when that page was the list.
  * It waits for the first layout metrics as long as the workspace itself does.
  */
 export async function launchWorkspaceURL(): Promise<string | null> {
@@ -161,9 +176,14 @@ export async function launchWorkspaceURL(): Promise<string | null> {
     );
   }
   await metrics;
-  if (!thread || !workspaceHasColumns() || !workspaceSelectionCheck.thread(thread)) return null;
-  // createURL runs encodeURI over its path, which would encode each segment a second time.
-  return `${Linking.createURL("/")}threads/${encodeURIComponent(thread.environmentId)}/${encodeURIComponent(thread.threadId)}`;
+  if (workspaceHasColumns()) {
+    if (!thread || !workspaceSelectionCheck.thread(thread)) return null;
+    // createURL runs encodeURI over its path, which would encode each segment a second time.
+    return `${Linking.createURL("/")}threads/${encodeURIComponent(thread.environmentId)}/${encodeURIComponent(thread.threadId)}`;
+  }
+  const path = compactResumeTarget(selections.resumePath);
+  if (path === null) return null;
+  return `${Linking.createURL("/")}${path.slice(1)}`;
 }
 
 /** Whether the workspace shows its first detail page, directly above its list. */

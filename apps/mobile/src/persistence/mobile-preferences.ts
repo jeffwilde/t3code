@@ -84,8 +84,9 @@ const PullRequestListPreferences = Schema.Struct({
 export type PullRequestListPreferences = typeof PullRequestListPreferences.Type;
 
 /**
- * The page each workspace tab last showed, reopened when the tab returns with columns. `key` is
- * that page's route key: reopening under the same key reuses the screen a tab kept mounted.
+ * The page each workspace tab last showed. Columns reopen that page beside the list. A phone
+ * reopens `resumePath`. `key` is that page's route key: reopening under the same key reuses the
+ * screen a tab kept mounted.
  */
 const WorkspaceSelections = Schema.Struct({
   threads: Schema.optional(
@@ -118,6 +119,8 @@ const WorkspaceSelections = Schema.Struct({
   ),
   settings: Schema.optional(Schema.String),
   settingsKey: Schema.optional(Schema.String),
+  /** The pathname last shown, so a phone reopens that page after it leaves. */
+  resumePath: Schema.optional(Schema.String),
   /** A draft the threads tab showed after its last chat; only meaningful in its session. */
   threadsDraft: Schema.optional(Schema.Struct({ key: Schema.String, params: Schema.Unknown })),
 });

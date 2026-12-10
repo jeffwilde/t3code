@@ -9,7 +9,7 @@ import type {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "../ui/button";
 import { FleetAuthStep } from "./FleetAuthStep";
@@ -69,6 +69,10 @@ function OperationWithClient({
   const { value: operation, error: streamError } = useFleetAtom(stateAtom);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const knownNames = useRef(new Map<string, string>());
+  for (const member of members) {
+    if (member.name.length > 0) knownNames.current.set(member.environmentId, member.name);
+  }
 
   if (operation === null) {
     return streamError ? (
@@ -118,9 +122,11 @@ function OperationWithClient({
     );
   };
 
-  const rows = operationHostRows(operation, members);
+  const rows = operationHostRows(operation, members, knownNames.current);
   const nameOf = (environmentId: EnvironmentId) =>
-    members.find((member) => member.environmentId === environmentId)?.name ?? environmentId;
+    members.find((member) => member.environmentId === environmentId)?.name ??
+    knownNames.current.get(environmentId) ??
+    environmentId;
 
   return (
     <section className="grid gap-2" aria-label={title ?? gt`Fleet change`}>
@@ -157,7 +163,12 @@ function OperationWithClient({
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="min-w-0 truncate text-foreground">{row.name}</span>
               <span className="text-xs text-muted-foreground" data-host-status={row.status}>
-                <HostStatus status={row.status} detail={row.detail} reason={row.reason} />
+                <HostStatus
+                  status={row.status}
+                  detail={row.detail}
+                  reason={row.reason}
+                  sharing={operation.request.kind === "credential.propagate"}
+                />
               </span>
             </div>
             {operation.request.kind === "credential.propagate" &&
@@ -240,10 +251,12 @@ function HostStatus({
   status,
   detail,
   reason,
+  sharing,
 }: {
   readonly status: HostRowStatus;
   readonly detail: string | undefined;
   readonly reason: FleetOperationHostReason | undefined;
+  readonly sharing: boolean;
 }) {
   const gt = useGT();
   const why = reason === undefined ? detail : reasonText(gt, reason);
@@ -267,6 +280,17 @@ function HostStatus({
     case "needs-you":
       return gt`Waiting for you`;
     case "failed":
+      if (sharing) {
+        return why ? (
+          <>
+            {gt`Couldn't share`}
+            {": "}
+            {why}
+          </>
+        ) : (
+          gt`Couldn't share`
+        );
+      }
       return why ? gt`Failed: ${{ reason: why }}` : gt`Failed`;
     case "skipped":
       return why ? gt`Skipped: ${{ reason: why }}` : gt`Skipped`;

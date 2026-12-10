@@ -189,4 +189,13 @@ describe("mobile model mentions", () => {
   ] as const)("does not suggest a preserved selection whose provider is %s", (_, providers) => {
     expect(buildComposerModelItems([option("traex:gpt-6.1")], "gpt", providers)).toEqual([]);
   });
+
+  it("offers a model whose provider is installed and only warning", () => {
+    const items = buildComposerModelItems(
+      [option("traex:gpt-6.1")],
+      "gpt",
+      [provider("traex", { status: "warning", auth: { status: "unknown" } })],
+    );
+    expect(items.map((item) => item.id)).toEqual(["model:traex:gpt-6.1"]);
+  });
 });

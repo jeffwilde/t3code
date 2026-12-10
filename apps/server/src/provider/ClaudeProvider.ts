@@ -250,7 +250,45 @@ export function spawnClaudeProbeThroughLauncher(launch: LaunchedChild.Spawn) {
     >;
 }
 
-/** Windows runs CreateProcess on the calling thread, so the probe launches from a launcher thread. */
+/**
+ * Session transcripts live in `projects/`. The capability probe does not read them, and a few GB
+ * of them outlasts the deadline. The stand-in links every other entry, so credentials and settings
+ * stay where they are. An empty stand-in is not used: that would look signed out.
+ */
+export const claudeProbeConfigWithoutProjects = Effect.fn("claudeProbeConfigWithoutProjects")(
+  function* (configDir: string | undefined) {
+    const source = configDir?.trim() ?? "";
+    if (source.length === 0) return undefined;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const exists = yield* fileSystem.exists(source).pipe(Effect.orElseSucceed(() => false));
+    if (!exists) return undefined;
+    const dir = yield* fileSystem
+      .makeTempDirectory({ prefix: "t3-claude-probe-" })
+      .pipe(Effect.orElseSucceed(() => ""));
+    if (dir.length === 0) return undefined;
+    const remove = fileSystem.remove(dir, { recursive: true }).pipe(Effect.ignore);
+    const linked = yield* Effect.gen(function* () {
+      const entries = yield* fileSystem.readDirectory(source);
+      const names = entries.filter((name) => name !== "projects" && name !== "." && name !== "..");
+      if (names.length === 0) return false;
+      for (const name of names) {
+        yield* fileSystem.symlink(path.join(source, name), path.join(dir, name));
+      }
+      return true;
+    }).pipe(
+      Effect.tapError(() => remove),
+      Effect.option,
+    );
+    if (Option.isNone(linked) || !linked.value) {
+      yield* remove;
+      return undefined;
+    }
+    return { dir, cleanup: remove };
+  },
+);
+
+/** Windows and macOS can block the calling thread inside spawn, so the probe launches off it. */
 function spawnClaudeProbeOffThread({ command, args, cwd, env, signal }: ClaudeSpawnOptions) {
   const child = SpawnWorker.spawnPiped(command, args, { cwd, env, signal, windowsHide: true });
   // The probe ignores stderr; drain it so a full pipe cannot stall the CLI.
@@ -490,6 +528,8 @@ const probeClaudeCapabilities = (
   const abortProbe = Effect.sync(() => {
     if (!abort.signal.aborted) abort.abort();
   });
+  // Assigned once the stand-in exists. Read when the probe ends, including a timeout.
+  let cleanup: Effect.Effect<void> = Effect.void;
   return Effect.gen(function* () {
     const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
     const executablePath = yield* resolveClaudeSdkExecutablePath(
@@ -506,11 +546,17 @@ const probeClaudeCapabilities = (
       : 0;
     const platform = yield* HostProcess.Platform;
     const spawnVia =
-      platform === "win32"
+      platform === "win32" || platform === "darwin"
         ? "launcher-thread"
         : platform === "linux"
           ? LaunchedChild.makeLaunch(yield* ChildProcessSpawner.ChildProcessSpawner)
           : undefined;
+    const standIn = yield* claudeProbeConfigWithoutProjects(claudeEnvironment.CLAUDE_CONFIG_DIR);
+    if (standIn !== undefined) cleanup = standIn.cleanup;
+    const probeEnvironment =
+      standIn === undefined
+        ? claudeEnvironment
+        : { ...claudeEnvironment, CLAUDE_CONFIG_DIR: standIn.dir };
     return yield* Effect.tryPromise({
       try: async () => {
         const q = claudeQuery({
@@ -521,7 +567,7 @@ const probeClaudeCapabilities = (
           options: buildClaudeCapabilitiesProbeQueryOptions({
             executablePath,
             abortController: abort,
-            environment: claudeEnvironment,
+            environment: probeEnvironment,
             cwd,
             managedMcpConfig,
             spawnVia,
@@ -599,12 +645,16 @@ const probeClaudeCapabilities = (
       }).pipe(
         Effect.tap(() =>
           graceMs > 0
-            ? Effect.sleep(graceMs).pipe(Effect.andThen(abortProbe), Effect.forkDetach)
-            : abortProbe,
+            ? Effect.sleep(graceMs).pipe(
+                Effect.andThen(abortProbe),
+                Effect.andThen(Effect.suspend(() => cleanup)),
+                Effect.forkDetach,
+              )
+            : abortProbe.pipe(Effect.andThen(Effect.suspend(() => cleanup))),
         ),
       ),
     ),
-    Effect.onError(() => abortProbe),
+    Effect.onError(() => abortProbe.pipe(Effect.andThen(Effect.suspend(() => cleanup)))),
     Effect.tapError((error) =>
       Effect.logWarning("Claude capability probe failed.", { errorTag: error._tag }),
     ),

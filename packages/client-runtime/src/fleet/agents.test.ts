@@ -9,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   agentStatus,
   agentStatusText,
+  agentStatusTextAfterShare,
   fleetAgents,
   splitAgents,
   type AgentHostTarget,
@@ -145,5 +146,30 @@ describe("an agent row's status line", () => {
       "Signed in on 1 of 2 hosts it's installed on",
     );
     expect(agentStatusText({ kind: "signed-out" }, 4)).toBe("Not signed in on any host");
+  });
+
+  it("counts a settled share that left hosts behind, not the token those hosts still have", () => {
+    const signedIn = { kind: "signed-in" as const, hosts: 4 };
+    const settled = [
+      { phase: "succeeded" },
+      { phase: "succeeded" },
+      { phase: "failed" },
+      { phase: "failed" },
+    ];
+    expect(agentStatusTextAfterShare(signedIn, 4, settled)).toBe("Signed in on 2 of 4 hosts");
+    expect(
+      agentStatusTextAfterShare(signedIn, 4, [
+        { phase: "succeeded" },
+        { phase: "running" },
+        { phase: "failed" },
+      ]),
+    ).toBe("Signed in on all 4 hosts");
+    expect(
+      agentStatusTextAfterShare(
+        signedIn,
+        4,
+        [{ phase: "succeeded" }, { phase: "succeeded" }, { phase: "succeeded" }, { phase: "succeeded" }],
+      ),
+    ).toBe("Signed in on all 4 hosts");
   });
 });

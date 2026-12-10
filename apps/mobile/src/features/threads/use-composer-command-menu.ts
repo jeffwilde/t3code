@@ -204,7 +204,8 @@ export function buildComposerModelItems(
       .filter(
         (provider) =>
           provider.installed &&
-          provider.status === "ready" &&
+          // A timed-out probe stays `warning` with its catalog. `error` is still hidden.
+          (provider.status === "ready" || provider.status === "warning") &&
           provider.auth.status !== "unauthenticated" &&
           provider.availability !== "unavailable",
       )

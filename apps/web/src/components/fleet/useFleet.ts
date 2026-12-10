@@ -1,4 +1,5 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { useRef } from "react";
 import { liveFleetView, type FleetViewModel } from "@t3tools/client-runtime/fleet";
 import type { EnvironmentId, FleetMember } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -41,10 +42,18 @@ export function useFleet(): Fleet {
   const { value, error } = useFleetAtom(atom);
   const refresh = useAtomRefresh(atom);
   const configs = useAtomValue(environmentServerConfigsAtom);
+  const retained = useRef<{
+    readonly coordinator: EnvironmentId;
+    readonly value: NonNullable<typeof value>;
+  } | null>(null);
+  if (coordinator !== null && value !== null) retained.current = { coordinator, value };
+  // A failed refresh keeps the last member list, so a share card does not fall back to raw ids.
+  const current =
+    value ?? (retained.current?.coordinator === coordinator ? retained.current.value : null);
   const view =
-    value === null
+    current === null
       ? null
-      : liveFleetView(value.view, (environmentId) => {
+      : liveFleetView(current.view, (environmentId) => {
           const config = configs.get(environmentId);
           return config === undefined
             ? undefined
@@ -53,7 +62,7 @@ export function useFleet(): Fleet {
   return {
     fleetClient: client,
     coordinator,
-    members: value?.members ?? [],
+    members: current?.members ?? [],
     view,
     error,
     refresh,

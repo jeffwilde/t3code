@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   agentStatus,
-  agentStatusText,
+  agentStatusTextAfterShare,
   fleetAgents,
   hasAbsoluteBinaryPath,
   hostsHeaderText,
@@ -22,6 +22,7 @@ import {
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
+  type FleetOperation,
   isManagedDriverAllowed,
   isUsageAccessOn,
   type ProviderInstanceConfig,
@@ -32,6 +33,7 @@ import { isApiKeyAuth } from "@t3tools/shared/subscriptionAccounts";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { fleetPrivateWeb } from "../../fleetPrivate";
@@ -50,13 +52,19 @@ import { Switch } from "../ui/switch";
 import { useSaveUsageAccess } from "../usage/UsageAccessDialog";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
 import { FleetAttentionSection } from "./FleetAttention";
-import { FleetClientContext } from "./fleetClient";
+import { FleetClientContext, useFleetClient } from "./fleetClient";
 import { AgentSignInCard } from "./AgentSignInCard";
 import { FleetChanges } from "./FleetChanges";
 import { routeInventoryRow } from "./billingWording";
 import { useAgentSignIn, type AgentSignIn, type AgentSignInHost } from "./useAgentSignIn";
+import { operationModel } from "./fleetModels";
+import { useFleetAtom } from "./fleetRun";
 import { useFleet, type Fleet } from "./useFleet";
 import { useFleetOperations, type FleetOperations } from "./useFleetOperations";
+
+const NO_SHARE = Atom.make(AsyncResult.initial<FleetOperation, unknown>(false)).pipe(
+  Atom.withLabel("fleet-agent-row:no-share"),
+);
 
 /** A connected host with its settings loaded, as the agent screens need it. */
 export interface AgentTarget extends AgentHostTarget {
@@ -258,6 +266,7 @@ function AgentList({
               agent={agent}
               elsewhere={elsewhere(agent)}
               fleetHosts={fleet.view?.hosts.length}
+              operations={operations}
             />
           ))}
         </SettingsSection>
@@ -271,6 +280,7 @@ function AgentList({
                 agent={agent}
                 elsewhere={elsewhere(agent)}
                 fleetHosts={fleet.view?.hosts.length}
+                operations={operations}
               />
             ))
           ) : (
@@ -297,14 +307,42 @@ function AgentLinkRow({
   agent,
   elsewhere,
   fleetHosts,
+  operations,
 }: {
   readonly agent: WebAgent;
   readonly elsewhere: ReadonlyArray<AgentCell>;
   /** How many hosts the fleet has, so an agent on some of them says "it's installed on". */
   readonly fleetHosts: number | undefined;
+  readonly operations: FleetOperations;
 }) {
   const messages = useMessages();
   const status = agentStatus(agent, elsewhere);
+  const ids = new Set<string>([
+    agent.driver,
+    ...agent.hosts.flatMap((host) => [
+      host.provider.instanceId,
+      ...host.extras.map((extra) => extra.instanceId),
+    ]),
+  ]);
+  const share = operations.operations.find(
+    (entry) => entry.request.kind === "credential.propagate" && ids.has(entry.request.instanceId),
+  );
+  const client = useFleetClient();
+  const operation = useFleetAtom(
+    client === null || share === undefined
+      ? NO_SHARE
+      : operationModel(client, share.via, share.id).state,
+  ).value;
+  const phases =
+    share === undefined || operation === null
+      ? undefined
+      : Object.values(operation.hosts).map((host) => ({ phase: host.phase }));
+  const statusText = agentStatusTextAfterShare(status, fleetHosts, phases, messages);
+  const shareShort =
+    phases !== undefined &&
+    phases.length > 0 &&
+    phases.every((host) => host.phase !== "pending" && host.phase !== "running") &&
+    phases.some((host) => host.phase !== "succeeded");
   const icon = (
     <ProviderInstanceIcon
       driverKind={agent.driver}
@@ -321,7 +359,7 @@ function AgentLinkRow({
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className="truncate text-sm font-medium text-foreground">{agent.label}</span>
           <span className="text-xs text-muted-foreground">
-            {agentStatusText(status, fleetHosts, messages)}
+            {statusText}
           </span>
         </span>
       </div>
@@ -339,12 +377,12 @@ function AgentLinkRow({
         <span className="truncate text-sm font-medium text-foreground">{agent.label}</span>
         <span
           className={
-            status.kind === "partly-signed-in" || status.kind === "signed-out"
+            shareShort || status.kind === "partly-signed-in" || status.kind === "signed-out"
               ? "text-xs text-warning-foreground"
               : "text-xs text-muted-foreground"
           }
         >
-          {agentStatusText(status, fleetHosts, messages)}
+          {statusText}
         </span>
       </span>
       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />

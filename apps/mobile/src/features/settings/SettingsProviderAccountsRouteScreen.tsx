@@ -44,8 +44,9 @@ import { agentStatus, fleetAgents, splitAgents, type Agent } from "./agents";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { FleetAttentionSection } from "./FleetAttentionSection";
 import { FleetOperationCard, useFleetOperationStarter } from "./FleetOperations";
+import { useFleetShares } from "./fleetShares";
 import { useFleet } from "../connection/useFleetView";
-import { agentStatusText } from "@t3tools/client-runtime/fleet";
+import { agentStatusTextAfterShare } from "@t3tools/client-runtime/fleet";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { SubscriptionSignInSheet } from "./SubscriptionSignInSheet";
 import { openSignInPageWhenReady, takeSignInPageAutoOpen } from "./signInPageAutoOpen";
@@ -71,7 +72,6 @@ import {
 /** Settings > Agents: what needs attention, then one row per agent, then the ones not set up. */
 export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
-  const messages = useMessages();
   const navigation = useNavigation();
   const environmentMenu = useSettingsEnvironmentMenu();
   const filter = useSettingsEnvironmentFilter();
@@ -117,15 +117,11 @@ export function SettingsProviderAccountsRouteScreen() {
     elsewhere,
   );
   const row = (agent: Agent) => (
-    <SettingsActionRow
+    <AgentListRow
       key={agent.key}
-      leading={<ProviderIcon provider={agent.driver} iconUrl={agent.iconUrl} size={20} />}
-      label={agent.label}
-      description={agentStatusText(
-        agentStatus(agent, elsewhere(agent)),
-        fleet.view?.model.hosts.length,
-        messages,
-      )}
+      agent={agent}
+      fleetHosts={fleet.view?.model.hosts.length}
+      cells={elsewhere(agent)}
       onPress={() => navigation.navigate("SettingsAgentDetail", { agentKey: agent.key })}
     />
   );
@@ -192,6 +188,57 @@ export function SettingsProviderAccountsRouteScreen() {
         )}
       </ScreenScrollView>
     </SettingsScreen>
+  );
+}
+
+function agentInstanceIds(agent: Agent): ReadonlySet<string> {
+  const ids = new Set<string>([agent.driver]);
+  for (const host of agent.hosts) {
+    ids.add(host.provider.instanceId);
+    for (const extra of host.extras) ids.add(extra.instanceId);
+  }
+  return ids;
+}
+
+/** The list row uses the share's result when that share has settled short of every host. */
+function AgentListRow({
+  agent,
+  fleetHosts,
+  cells,
+  onPress,
+}: {
+  readonly agent: Agent;
+  readonly fleetHosts: number | undefined;
+  readonly cells: Parameters<typeof agentStatus>[1];
+  readonly onPress: () => void;
+}) {
+  const messages = useMessages();
+  const ids = agentInstanceIds(agent);
+  const share = useFleetShares().find((entry) => ids.has(entry.instanceId));
+  const operation = useEnvironmentQuery(
+    share === undefined
+      ? null
+      : serverEnvironment.fleetOperationState({
+          environmentId: share.via,
+          input: { operationId: share.operationId },
+        }),
+  ).data;
+  const phases =
+    operation === null || operation === undefined
+      ? undefined
+      : Object.values(operation.hosts).map((host) => ({ phase: host.phase }));
+  return (
+    <SettingsActionRow
+      leading={<ProviderIcon provider={agent.driver} iconUrl={agent.iconUrl} size={20} />}
+      label={agent.label}
+      description={agentStatusTextAfterShare(
+        agentStatus(agent, cells),
+        fleetHosts,
+        phases,
+        messages,
+      )}
+      onPress={onPress}
+    />
   );
 }
 

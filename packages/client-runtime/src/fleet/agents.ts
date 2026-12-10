@@ -198,6 +198,33 @@ export function withAgentEnabled(
  * fewer than the fleet's hosts the line says so ("Signed in on both hosts it's installed on").
  * `fleetHosts`: how many hosts the fleet has, or undefined outside a fleet.
  */
+/**
+ * The row's status once a share has settled. A host that still has an older token stays
+ * "authenticated", so the auth count would say every host is signed in while the share card says
+ * some were not. A share that is still running, or that reached every host, keeps the auth line.
+ */
+export function agentStatusTextAfterShare(
+  status: AgentStatus,
+  fleetHosts: number | undefined,
+  shareHosts: ReadonlyArray<{ readonly phase: string }> | undefined,
+  resolve: M = mFallback,
+): string {
+  if (shareHosts !== undefined && shareHosts.length > 0) {
+    const unsettled = shareHosts.some(
+      (host) => host.phase === "pending" || host.phase === "running",
+    );
+    const succeeded = shareHosts.filter((host) => host.phase === "succeeded").length;
+    if (!unsettled && succeeded < shareHosts.length) {
+      return agentStatusText(
+        { kind: "partly-signed-in", signedIn: succeeded, hosts: shareHosts.length },
+        shareHosts.length,
+        resolve,
+      );
+    }
+  }
+  return agentStatusText(status, fleetHosts, resolve);
+}
+
 export function agentStatusText(
   status: AgentStatus,
   fleetHosts: number | undefined,

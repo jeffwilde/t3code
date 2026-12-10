@@ -153,7 +153,7 @@ function hostPhaseLabel(
     case "succeeded":
       return gt`Done`;
     case "failed":
-      return gt`Failed`;
+      return sharing ? gt`Couldn't share` : gt`Failed`;
     case "skipped":
       return gt`Skipped`;
     case "needs-user":
@@ -192,6 +192,10 @@ export function FleetOperationCard({
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
+  const knownNames = useRef(new Map<string, string>());
+  for (const member of members) {
+    if (member.name.length > 0) knownNames.current.set(member.environmentId, member.name);
+  }
   const operation = useEnvironmentQuery(
     serverEnvironment.fleetOperationState({ environmentId: coordinator, input: { operationId } }),
   ).data as FleetOperation | null | undefined;
@@ -215,7 +219,9 @@ export function FleetOperationCard({
   if (!operation) return null;
   const request = operation.request;
   const name = (environmentId: EnvironmentId) =>
-    members.find((member) => member.environmentId === environmentId)?.name ?? environmentId;
+    members.find((member) => member.environmentId === environmentId)?.name ??
+    knownNames.current.get(environmentId) ??
+    environmentId;
   const hosts = Object.entries(operation.hosts).map(
     ([id, host]) => [EnvironmentId.make(id), host] as const,
   );

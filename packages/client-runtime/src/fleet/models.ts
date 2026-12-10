@@ -72,13 +72,14 @@ export interface FleetOperationRow {
 export function fleetOperationRows(
   operation: FleetOperation,
   members: ReadonlyArray<FleetMember>,
+  remembered: ReadonlyMap<string, string> = new Map(),
 ): ReadonlyArray<FleetOperationRow> {
   const names = new Map(members.map((member) => [member.environmentId as string, member.name]));
   const order = new Map(members.map((member, index) => [member.environmentId as string, index]));
   return Object.entries(operation.hosts)
     .map(([environmentId, host]) => ({
       environmentId: environmentId as EnvironmentId,
-      name: names.get(environmentId) ?? environmentId,
+      name: names.get(environmentId) ?? remembered.get(environmentId) ?? environmentId,
       phase: host.phase,
       reason: host.reason,
       detail: host.detail,

@@ -63,13 +63,14 @@ function rowStatus(kind: FleetOperation["kind"], host: FleetOperationHost): Host
 export function operationHostRows(
   operation: FleetOperation,
   members: ReadonlyArray<FleetMember>,
+  remembered: ReadonlyMap<string, string> = new Map(),
 ): ReadonlyArray<OperationHostRow> {
   const names = new Map(members.map((member) => [member.environmentId, member.name]));
   const order = new Map(members.map((member, index) => [member.environmentId, index]));
   return (Object.entries(operation.hosts) as Array<[EnvironmentId, FleetOperationHost]>)
     .map(([environmentId, host]) => ({
       environmentId,
-      name: names.get(environmentId) ?? environmentId,
+      name: names.get(environmentId) ?? remembered.get(environmentId) ?? environmentId,
       status: rowStatus(operation.kind, host),
       detail: host.detail,
       reason: host.reason,

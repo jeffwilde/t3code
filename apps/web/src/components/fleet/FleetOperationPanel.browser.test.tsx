@@ -58,7 +58,7 @@ it("retries a failed share and does not offer signing in on that host", async ()
   await using screen = await render(panel(fleet.client, "fake-op-share-failed"));
 
   await expect
-    .element(screen.getByText("Failed: The credential does not match the approved one."))
+    .element(screen.getByText("Couldn't share: The credential does not match the approved one."))
     .toBeVisible();
   expect(screen.container.textContent).not.toContain("Sign in on");
   await screen.getByRole("button", { name: "Retry beta" }).click();

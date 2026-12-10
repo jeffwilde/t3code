@@ -226,7 +226,10 @@ function linkToAppPath(href: string): void {
 const Navigation = createStaticNavigation(RootStack);
 
 function handleNavigationStateChange(state: NavigationState | undefined): void {
-  recordWorkspaceSelections(state);
+  recordWorkspaceSelections(
+    state,
+    state === undefined ? undefined : workspaceLocationFromState(state).pathname,
+  );
   presentPendingIncomingShare();
   resolvePendingNewTaskPromptLink(state);
   resolvePendingThreadPromptLink(state);

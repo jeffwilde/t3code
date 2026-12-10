@@ -40,13 +40,15 @@ export function useFleetView(coordinator: EnvironmentId | null): FleetViewState 
     if (current !== generation.current) return;
     if (listed._tag === "Failure") {
       const failure = isAtomCommandInterrupted(listed) ? null : squashAtomCommandFailure(listed);
-      setState({
+      setState((previous) => ({
         coordinator: environmentId,
-        view: null,
+        // A refresh that fails keeps the names already on screen. Wiping the view makes a share
+        // card fall back to raw environment ids.
+        view: previous.coordinator === environmentId ? previous.view : null,
         loading: false,
         error:
           failure instanceof Error ? (errorDisplayMessage(failure, m) ?? failure.message) : null,
-      });
+      }));
       return;
     }
     const results = await Promise.all(
