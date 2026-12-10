@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { hostsHeaderText } from "@t3tools/client-runtime/fleet";
+import {
+  hasAbsoluteBinaryPath,
+  hostsHeaderText,
+  shownBinaryPath,
+  shownInstallTitle,
+} from "@t3tools/client-runtime/fleet";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -394,7 +399,9 @@ function AgentHostRow({
   };
   const others = provider?.otherInstalls ?? [];
   const configured = (instanceConfig?.config as { binaryPath?: unknown } | undefined)?.binaryPath;
-  const picked = typeof configured === "string" && configured.startsWith("/") ? configured : null;
+  const picked = shownBinaryPath(configured);
+  const configuredBinary = hasAbsoluteBinaryPath(configured);
+  const unnamedInstall = gt`Another install`;
   const accessory =
     row.state === "share-failed" ? (
       <Text
@@ -412,7 +419,7 @@ function AgentHostRow({
       >
         {gt`Turn on`}
       </Text>
-    ) : (others.length > 0 || picked !== null) && instanceConfig !== undefined ? (
+    ) : (others.length > 0 || configuredBinary) && instanceConfig !== undefined ? (
       // Other copies of the agent on this host: offered, never switched to on their own.
       <Menu
         accessible
@@ -422,9 +429,9 @@ function AgentHostRow({
         actions={[
           ...others.map((install) => ({
             id: install.path,
-            title: install.version === null ? install.label : `${install.label} ${install.version}`,
+            title: shownInstallTitle(install.label, install.version, unnamedInstall),
           })),
-          ...(picked !== null ? [{ id: "fleet", title: gt`Use the fleet's version` }] : []),
+          ...(configuredBinary ? [{ id: "fleet", title: gt`Use the fleet's version` }] : []),
         ]}
         onPressAction={({ nativeEvent }) => {
           const config = { ...(instanceConfig.config as Record<string, unknown> | undefined) };

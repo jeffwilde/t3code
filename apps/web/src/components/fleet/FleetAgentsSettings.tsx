@@ -4,8 +4,11 @@ import {
   agentStatus,
   agentStatusText,
   fleetAgents,
+  hasAbsoluteBinaryPath,
   hostsHeaderText,
   runsOn,
+  shownBinaryPath,
+  shownInstallTitle,
   splitAgents,
   withAgentEnabled,
   type Agent,
@@ -622,7 +625,9 @@ function AgentHostRow({
   };
   const others = provider?.otherInstalls ?? [];
   const configured = (instanceConfig?.config as { binaryPath?: unknown } | undefined)?.binaryPath;
-  const picked = typeof configured === "string" && configured.startsWith("/") ? configured : null;
+  const picked = shownBinaryPath(configured);
+  const configuredBinary = hasAbsoluteBinaryPath(configured);
+  const unnamedInstall = gt`Another install`;
   const state = hostRowText(row, fleetVersion, gt);
   // One line per host, every row alike: the name left, its state right, then the one thing
   // that fixes it here.
@@ -640,7 +645,7 @@ function AgentHostRow({
       >
         <T>Turn on</T>
       </Button>
-    ) : (others.length > 0 || picked !== null) && instanceConfig !== undefined ? (
+    ) : (others.length > 0 || configuredBinary) && instanceConfig !== undefined ? (
       // Other copies of the agent on this host: offered, never switched to on their own.
       <Menu>
         <MenuTrigger
@@ -670,10 +675,10 @@ function AgentHostRow({
                 })
               }
             >
-              {install.version === null ? install.label : `${install.label} ${install.version}`}
+              {shownInstallTitle(install.label, install.version, unnamedInstall)}
             </MenuItem>
           ))}
-          {picked !== null ? (
+          {configuredBinary ? (
             <MenuItem
               onClick={() => {
                 const config = {
