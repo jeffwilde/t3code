@@ -632,8 +632,11 @@ export const make = Effect.gen(function* () {
     );
     // A share from the host that holds the sign-in is an owner-approved replacement of the
     // previously shared copy: the local value's fingerprint is the standing grant's, and the
-    // approval names a new one. A value this host signed in with itself (neither of those) still
-    // needs replacesLocal or replacesAnyLocal. The stored grant keeps the approval's fingerprint
+    // approval names a new one. No standing grant is a first install. A leftover local value
+    // then still needs replacesLocal or replacesAnyLocal, which is what the share tap sends,
+    // and the grant that install writes is the previously shared copy for the next share.
+    // A value this host signed in with itself (neither the new fingerprint nor the standing
+    // grant's) still needs that approval. The stored grant keeps the approval's fingerprint
     // and appends the old one to the lineage. replacesLocal is recorded only so a later offer of
     // that same approval can install; it names the previous fingerprint and nothing else.
     if (Option.isSome(localFingerprint) && localFingerprint.value !== grant.fingerprint) {

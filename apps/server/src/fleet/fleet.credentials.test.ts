@@ -152,6 +152,13 @@ const standingFor = (host: TestHost, credentialId: string) =>
     Effect.map((grants) => grants.find((entry) => entry.grant.credentialId === credentialId)),
   );
 
+/** The parent hotfix moves the grant file aside and leaves the local value. */
+const removeGrant = (host: TestHost, credentialId: string) =>
+  onHost(
+    host,
+    Effect.flatMap(FleetStore.FleetStore, (store) => store.remove("grants", credentialId)),
+  );
+
 /** Every record and stored document of a host, as text, to check a secret never lands in one. */
 const everythingStored = (host: TestHost) =>
   onHost(
@@ -373,6 +380,76 @@ it.effect("a sign-in shared from the host that holds it replaces the previously 
       assert.strictEqual(entry?.grant.fingerprint, fingerprintC);
     }
   }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a share installs when the standing grant is absent, and the grant it writes still yields to the next share",
+  () =>
+    Effect.gen(function* () {
+      const { owner, alpha, beta, gamma, all } = yield* fleetOf();
+      yield* setKey(alpha, KEY);
+      yield* signAndRun(
+        owner,
+        alpha,
+        { id: "op-key-a", kind: "credential.propagate", targets: all },
+        grant(),
+      );
+      // The grant file is gone. The previously shared value is still on the host.
+      yield* removeGrant(beta, "claude-console");
+      yield* removeGrant(gamma, "claude-console");
+      assert.strictEqual(yield* standingFor(beta, "claude-console"), undefined);
+      assert.strictEqual(yield* keyOn(beta), KEY);
+      assert.strictEqual(yield* keyOn(gamma), KEY);
+
+      const fingerprintB = credentialFingerprint(METHOD, KEY_B);
+      yield* setKey(alpha, KEY_B);
+      const blocked = yield* signAndRun(
+        owner,
+        alpha,
+        { id: "op-key-b-plain", kind: "credential.propagate", targets: all },
+        grant({ fingerprint: fingerprintB }),
+      );
+      assert.deepStrictEqual(phases(blocked, [beta, gamma]), ["needs-user", "needs-user"]);
+      assert.strictEqual(yield* keyOn(beta), KEY);
+      assert.strictEqual(yield* keyOn(gamma), KEY);
+
+      const shared = yield* signAndRun(
+        owner,
+        alpha,
+        { id: "op-key-b", kind: "credential.propagate", targets: all },
+        grant({ fingerprint: fingerprintB, replacesAnyLocal: true }),
+      );
+      // The sender already held this key, so the plain share wrote the grant there. A second
+      // approval of that same credential can sort older and be skipped. The hosts whose grant
+      // file was removed are the ones this approval has to install.
+      const senderPhase = phases(shared, [alpha])[0];
+      assert.ok(senderPhase === "succeeded" || senderPhase === "skipped");
+      assert.deepStrictEqual(phases(shared, [beta, gamma]), ["succeeded", "succeeded"]);
+      assert.strictEqual(yield* keyOn(alpha), KEY_B);
+      for (const host of [beta, gamma]) {
+        assert.strictEqual(yield* keyOn(host), KEY_B);
+        const entry = yield* standingFor(host, "claude-console");
+        assert.strictEqual(entry?.grant.fingerprint, fingerprintB);
+        assert.strictEqual(entry?.grant.renewer, undefined);
+        assert.strictEqual(entry?.lineage, undefined);
+      }
+
+      const fingerprintC = credentialFingerprint(METHOD, KEY_C);
+      yield* setKey(alpha, KEY_C);
+      const again = yield* signAndRun(
+        owner,
+        alpha,
+        { id: "op-key-c", kind: "credential.propagate", targets: all },
+        grant({ fingerprint: fingerprintC }),
+      );
+      assert.strictEqual(again.phase, "succeeded");
+      for (const host of [beta, gamma]) {
+        assert.strictEqual(yield* keyOn(host), KEY_C);
+        const entry = yield* standingFor(host, "claude-console");
+        assert.strictEqual(entry?.grant.fingerprint, fingerprintC);
+        assert.deepStrictEqual(entry?.lineage, [fingerprintB]);
+      }
+    }).pipe(Effect.scoped),
 );
 
 it.effect("a host's own sign-in stays until the approval names that key", () =>
