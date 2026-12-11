@@ -8,6 +8,8 @@ export const CLAUDE_PLAN_LIMITS_MESSAGE =
   "Plan limits are read by a host signed in with the full Claude login.";
 
 const NEGATIVE_FOR = Duration.hours(1);
+/** How long a signed-in host waits after Claude declined a usage read before asking again. */
+const RETRY_UNREADABLE_AFTER = Duration.minutes(10);
 
 /** The environment a plan-limits probe uses: the process env with the shared token removed. */
 export function withoutSharedClaudeToken(processEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -42,9 +44,23 @@ export type ClaudePlanLimitRead<A> =
   | { readonly _tag: "unsupported" }
   | { readonly _tag: "full"; readonly probe: A; readonly environment: NodeJS.ProcessEnv };
 
+/**
+ * A full Claude sign-in whose usage read came back without limits. Claude answers this way when
+ * it rate limits the read. The host is signed in; the limits are only unreadable for now.
+ */
+export function signedInButLimitsUnreadable(probe: {
+  readonly subscriptionType?: string | undefined;
+  readonly usage?: { readonly rate_limits_available?: boolean | undefined } | undefined;
+}): boolean {
+  return Boolean(probe.subscriptionType) && probe.usage?.rate_limits_available !== true;
+}
+
 export interface PlanLimitCache {
   readonly allowProbe: Effect.Effect<boolean>;
+  /** The answer to give while a probe is not allowed. */
+  readonly heldAnswer: Effect.Effect<"unsupported" | "probe-failed">;
   readonly rememberNegative: Effect.Effect<void>;
+  readonly rememberUnreadable: Effect.Effect<void>;
   readonly clear: Effect.Effect<void>;
 }
 
@@ -56,21 +72,28 @@ export const makePlanLimitCache: Effect.Effect<PlanLimitCache> = Effect.gen(func
     if (until === undefined) return true;
     return (yield* Clock.currentTimeMillis) >= until;
   });
-  const rememberNegative = Effect.gen(function* () {
-    const now = yield* Clock.currentTimeMillis;
-    yield* Ref.set(negativeUntil, now + Duration.toMillis(NEGATIVE_FOR));
-  });
+  const held = yield* Ref.make<"unsupported" | "probe-failed">("unsupported");
+  const hold = (answer: "unsupported" | "probe-failed", duration: Duration.Duration) =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      yield* Ref.set(held, answer);
+      yield* Ref.set(negativeUntil, now + Duration.toMillis(duration));
+    });
   return {
     allowProbe,
-    rememberNegative,
+    heldAnswer: Ref.get(held),
+    rememberNegative: hold("unsupported", NEGATIVE_FOR),
+    rememberUnreadable: hold("probe-failed", RETRY_UNREADABLE_AFTER),
     clear: Ref.set(negativeUntil, undefined),
   };
 });
 
 /**
  * Probe plan limits without the shared inference token. A negative answer is not probed again
- * until the cache is cleared or an hour has passed. A probe that throws is not cached: the caller
- * keeps today's probe-failed result.
+ * until the cache is cleared or an hour has passed. A signed-in host whose usage read came back
+ * without limits is asked again after ten minutes and reports probe-failed meanwhile, so the
+ * last reading stays. A probe that throws is not cached: the caller keeps today's probe-failed
+ * result.
  */
 export const readClaudePlanLimits = Effect.fn("readClaudePlanLimits")(function* <
   A extends ClaudePlanProbe,
@@ -82,9 +105,15 @@ export const readClaudePlanLimits = Effect.fn("readClaudePlanLimits")(function* 
   readonly probe: (environment: NodeJS.ProcessEnv) => Effect.Effect<A, E, R>;
 }) {
   const environment = withoutSharedClaudeToken(input.processEnv);
-  if (!(yield* input.cache.allowProbe)) return { _tag: "unsupported" as const };
+  if (!(yield* input.cache.allowProbe)) return { _tag: yield* input.cache.heldAnswer };
   const probed = yield* input.probe(environment).pipe(Effect.result);
   if (probed._tag === "Failure") return { _tag: "probe-failed" as const };
+  // Signed in, but Claude declined the usage read (it rate limits them). Keep what was last
+  // read and ask again later; this is not a host that needs a sign-in.
+  if (signedInButLimitsUnreadable(probed.success)) {
+    yield* input.cache.rememberUnreadable;
+    return { _tag: "probe-failed" as const };
+  }
   if (!holdsFullClaudeSignIn(probed.success)) {
     yield* input.cache.rememberNegative;
     return { _tag: "unsupported" as const };

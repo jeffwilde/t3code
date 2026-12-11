@@ -41,6 +41,32 @@ const readWith = (probe: (environment: NodeJS.ProcessEnv) => Effect.Effect<Claud
 
 describe("Claude plan limits", () => {
   it.effect(
+    "a signed-in host whose usage read is declined is not asked to sign in, and is asked again in ten minutes",
+    () =>
+      Effect.gen(function* () {
+        let declined = true;
+        const { read, environments } = yield* readWith(() =>
+          Effect.succeed(
+            declined
+              ? { subscriptionType: "max", usage: { rate_limits_available: false } }
+              : { subscriptionType: "max", usage: recordedUsage },
+          ),
+        );
+        expect((yield* read)._tag).toBe("probe-failed");
+        expect(environments).toHaveLength(1);
+
+        yield* TestClock.adjust("9 minutes");
+        expect((yield* read)._tag).toBe("probe-failed");
+        expect(environments).toHaveLength(1);
+
+        declined = false;
+        yield* TestClock.adjust("2 minutes");
+        expect((yield* read)._tag).toBe("full");
+        expect(environments).toHaveLength(2);
+      }),
+  );
+
+  it.effect(
     "shared token only is unsupported, reads no resets, and does not probe again within the hour",
     () =>
       Effect.gen(function* () {
@@ -126,7 +152,7 @@ describe("Claude plan limits", () => {
       }),
   );
 
-  it.effect("a full sign-in whose answer lacks rate limits is the same as no sign-in", () =>
+  it.effect("a full sign-in whose answer lacks rate limits reads no resets", () =>
     Effect.gen(function* () {
       const { read, environments } = yield* readWith(() =>
         Effect.succeed({
@@ -134,7 +160,7 @@ describe("Claude plan limits", () => {
           usage: { rate_limits_available: false },
         }),
       );
-      expect((yield* read)._tag).toBe("unsupported");
+      expect((yield* read)._tag).toBe("probe-failed");
       expect(environments).toHaveLength(1);
       expect(
         claudePlanResetsApply({
