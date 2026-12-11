@@ -1,6 +1,7 @@
 import { EnvironmentId, ProviderDriverKind } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_URL,
+  claudePlanLimitsNotice,
   claudePlanSignInRequest,
   collectHttpQuotaSources,
   collectLimitAccounts,
@@ -828,6 +829,7 @@ export function UsageLimitsPooled({
   const m = useMessages();
   const navigate = useNavigate();
   const claudePlan = claudePlanSignInRequest(presentations);
+  const claudeNotice = claudePlanLimitsNotice(presentations, now);
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
   // Agents in the fixed order; no warnings here (setup belongs on each agent's page).
@@ -853,6 +855,7 @@ export function UsageLimitsPooled({
       {pools.length === 0 &&
       externalLinks.length === 0 &&
       quotaSources.length === 0 &&
+      claudeNotice === null &&
       claudePlan === null ? (
         <p className="text-sm text-muted-foreground">
           <T>No provider on the selected environments reports subscription limits.</T>
@@ -860,6 +863,11 @@ export function UsageLimitsPooled({
       ) : null}
       {claudePlan ? (
         <ClaudePlanLimitsSection request={claudePlan} onSignIn={startClaudePlanSignIn} />
+      ) : null}
+      {claudeNotice ? (
+        <p data-testid="claude-limits-notice" className="text-sm text-muted-foreground">
+          {claudeNotice}
+        </p>
       ) : null}
       <SegmentPopoverContext value={segmentPopover}>
         {pools.map((pool) => (

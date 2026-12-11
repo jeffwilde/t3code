@@ -9,7 +9,10 @@ export const CLAUDE_PLAN_LIMITS_MESSAGE =
 
 const NEGATIVE_FOR = Duration.hours(1);
 /** How long a signed-in host waits after Claude declined a usage read before asking again. */
-const RETRY_UNREADABLE_AFTER = Duration.minutes(10);
+export const USAGE_READ_RETRY_AFTER_DECLINE = Duration.minutes(10);
+/** A good usage read is reused this long, so a signed-in host is not asked more than that often. */
+export const USAGE_READ_REUSE_FOR = Duration.minutes(5);
+const RETRY_UNREADABLE_AFTER = USAGE_READ_RETRY_AFTER_DECLINE;
 
 /** The environment a plan-limits probe uses: the process env with the shared token removed. */
 export function withoutSharedClaudeToken(processEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -25,6 +28,14 @@ export function holdsFullClaudeSignIn(probe: {
   readonly usage?: { readonly rate_limits_available?: boolean | undefined } | undefined;
 }): boolean {
   return Boolean(probe.subscriptionType) && probe.usage?.rate_limits_available === true;
+}
+
+/** A Claude subscription sign-in (not an API key), whatever the usage read said. */
+export function holdsClaudeSubscription(probe: {
+  readonly subscriptionType?: string | undefined;
+  readonly apiKeySource?: string | undefined;
+}): boolean {
+  return Boolean(probe.subscriptionType) && !probe.apiKeySource;
 }
 
 export interface ClaudePlanProbe {
@@ -45,14 +56,26 @@ export type ClaudePlanLimitRead<A> =
   | { readonly _tag: "full"; readonly probe: A; readonly environment: NodeJS.ProcessEnv };
 
 /**
- * A full Claude sign-in whose usage read came back without limits. Claude answers this way when
- * it rate limits the read. The host is signed in; the limits are only unreadable for now.
+ * A Claude sign-in whose usage read came back without limits. Claude answers this way when it
+ * rate limits the read: rate_limits_available false, or true with `rate_limits: null` (read on
+ * apex, 2026-12-10). The host is signed in; the limits are only unreadable for now.
  */
 export function signedInButLimitsUnreadable(probe: {
   readonly subscriptionType?: string | undefined;
-  readonly usage?: { readonly rate_limits_available?: boolean | undefined } | undefined;
+  readonly apiKeySource?: string | undefined;
+  readonly usage?:
+    | {
+        readonly rate_limits_available?: boolean | undefined;
+        readonly rate_limits?: unknown;
+      }
+    | undefined;
 }): boolean {
-  return Boolean(probe.subscriptionType) && probe.usage?.rate_limits_available !== true;
+  if (!holdsClaudeSubscription(probe) || probe.usage === undefined) return false;
+  return (
+    probe.usage.rate_limits_available !== true ||
+    probe.usage.rate_limits === null ||
+    probe.usage.rate_limits === undefined
+  );
 }
 
 export interface PlanLimitCache {
@@ -146,3 +169,39 @@ export function claudePlanUsesSavedOAuth(
     !environment.CLAUDE_CODE_OAUTH_TOKEN?.trim()
   );
 }
+
+export interface UsageReadThrottle {
+  /**
+   * Runs the usage read, or hands back the previous answer while it is still fresh: five minutes
+   * for a reading, ten after Claude declined one. A read that fails is never remembered.
+   */
+  readonly run: <A extends ClaudePlanProbe, E, R>(
+    read: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E, R>;
+  readonly clear: Effect.Effect<void>;
+}
+
+export const makeUsageReadThrottle: Effect.Effect<UsageReadThrottle> = Effect.gen(function* () {
+  const last = yield* Ref.make<{ readonly until: number; readonly answer: unknown } | undefined>(
+    undefined,
+  );
+  return {
+    run: <A extends ClaudePlanProbe, E, R>(read: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        const remembered = yield* Ref.get(last);
+        if (remembered !== undefined && (yield* Clock.currentTimeMillis) < remembered.until) {
+          return remembered.answer as A;
+        }
+        const answer = yield* read;
+        const hold = signedInButLimitsUnreadable(answer)
+          ? USAGE_READ_RETRY_AFTER_DECLINE
+          : USAGE_READ_REUSE_FOR;
+        yield* Ref.set(last, {
+          until: (yield* Clock.currentTimeMillis) + Duration.toMillis(hold),
+          answer,
+        });
+        return answer;
+      }),
+    clear: Ref.set(last, undefined),
+  };
+});

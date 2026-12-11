@@ -4,6 +4,7 @@ import { EnvironmentId } from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
+  claudePlanLimitsNotice,
   claudePlanSignInRequest,
   collectHttpQuotaSources,
   collectLimitAccounts,
@@ -556,7 +557,10 @@ function PoolWindowCard({
     );
   }
   return (
-    <View testID="limit-window" className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
+    <View
+      testID="limit-window"
+      className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4"
+    >
       {summary}
       {bar}
       {legend}
@@ -587,6 +591,7 @@ export function UsageLimitsSection({
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
   const claudePlan = claudePlanSignInRequest(selected);
+  const claudeNotice = claudePlanLimitsNotice(selected, now);
   const pools = sortLimitPools(collectLimitPools(collectLimitAccounts(selected), now));
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
@@ -598,6 +603,7 @@ export function UsageLimitsSection({
       {pools.length === 0 &&
       externalLinks.length === 0 &&
       quotaSources.length === 0 &&
+      claudeNotice === null &&
       claudePlan === null ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
@@ -631,6 +637,11 @@ export function UsageLimitsSection({
             </Text>
           </Pressable>
         </View>
+      ) : null}
+      {claudeNotice ? (
+        <Text testID="claude-limits-notice" className="px-1 text-sm text-foreground-muted">
+          {claudeNotice}
+        </Text>
       ) : null}
       {quotaSources.map((source) => (
         <View key={source.key} className="gap-3 rounded-[24px] bg-grouped-card p-4">

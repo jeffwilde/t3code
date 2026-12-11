@@ -1350,6 +1350,7 @@ interface ClaudePlanHostProvider {
   readonly enabled: boolean;
   readonly installed: boolean;
   readonly instanceId: string;
+  readonly auth?: { readonly status?: string | undefined } | undefined;
   readonly usageLimits?: ServerProviderUsageLimits | undefined;
 }
 
@@ -1359,9 +1360,11 @@ export interface ClaudePlanHostPresentation {
   readonly connection?: { readonly phase?: string | undefined } | undefined;
   readonly serverConfig: {
     readonly providers?: readonly ClaudePlanHostProvider[] | undefined;
-    readonly environment?: {
-      readonly platform?: { readonly os?: string | undefined } | undefined;
-    } | undefined;
+    readonly environment?:
+      | {
+          readonly platform?: { readonly os?: string | undefined } | undefined;
+        }
+      | undefined;
   } | null;
 }
 
@@ -1377,8 +1380,20 @@ function claudePlanLimitsReadable(limits: ServerProviderUsageLimits | undefined)
 }
 
 /**
- * Whether any enabled Claude instance on a connected host has readable plan limits.
- * When none does, Usage → Limits shows {@link CLAUDE_PLAN_LIMITS_PROMPT}.
+ * A signed-in Claude host whose last limits read was declined (Claude rate limits those reads).
+ * It has a sign-in, so it is never asked to sign in; its last reading stays until a read works.
+ */
+function claudeSignedInButUnreadable(provider: ClaudePlanHostProvider): boolean {
+  return (
+    provider.auth?.status === "authenticated" &&
+    provider.usageLimits?.unavailable?.reason === "probeFailed"
+  );
+}
+
+/**
+ * Whether any enabled Claude instance on a connected host has readable plan limits, or is signed
+ * in and only waiting for Claude to answer. When none does, Usage → Limits shows
+ * {@link CLAUDE_PLAN_LIMITS_PROMPT}.
  */
 export function claudePlanLimitsPrompt<K extends string>(
   presentations: ReadonlyMap<K, ClaudePlanHostPresentation>,
@@ -1393,11 +1408,59 @@ export function claudePlanLimitsPrompt<K extends string>(
         continue;
       }
       enabled = true;
-      if (claudePlanLimitsReadable(provider.usageLimits)) return null;
+      if (claudePlanLimitsReadable(provider.usageLimits) || claudeSignedInButUnreadable(provider)) {
+        return null;
+      }
     }
   }
   return enabled
     ? { message: CLAUDE_PLAN_LIMITS_PROMPT, methodId: CLAUDE_HOST_LOGIN_METHOD_ID }
+    : null;
+}
+
+/** A reading older than this, from a signed-in host, is shown with its age. */
+const CLAUDE_STALE_READING_AFTER_MS = 30 * 60_000;
+
+function describeAge(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 90) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"}`;
+  const days = Math.round(hours / 24);
+  return `${days} days`;
+}
+
+/**
+ * What Usage → Limits says about Claude when a signed-in host cannot read its limits right now:
+ * either no reading yet, or the last reading with its age. Null when reads work or a sign-in is
+ * what is missing.
+ */
+export function claudePlanLimitsNotice<K extends string>(
+  presentations: ReadonlyMap<K, ClaudePlanHostPresentation>,
+  now: number,
+): string | null {
+  let freshest: number | undefined;
+  let waiting = false;
+  for (const presentation of presentations.values()) {
+    for (const provider of presentation.serverConfig?.providers ?? []) {
+      if (provider.driver !== CLAUDE_PLAN_DRIVER || !provider.enabled || !provider.installed) {
+        continue;
+      }
+      if (claudePlanLimitsReadable(provider.usageLimits)) {
+        const checkedAt = Date.parse(provider.usageLimits!.checkedAt);
+        if (Number.isFinite(checkedAt)) freshest = Math.max(freshest ?? checkedAt, checkedAt);
+      } else if (claudeSignedInButUnreadable(provider)) {
+        waiting = true;
+      }
+    }
+  }
+  if (freshest !== undefined) {
+    return now - freshest > CLAUDE_STALE_READING_AFTER_MS
+      ? `Claude has not answered a plan limit read for ${describeAge(now - freshest)}. The last reading is shown.`
+      : null;
+  }
+  return waiting
+    ? "Claude is not answering plan limit reads right now. This host is signed in and will ask again shortly."
     : null;
 }
 

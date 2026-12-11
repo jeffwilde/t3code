@@ -9,6 +9,7 @@ import {
   claudePlanResetsApply,
   claudePlanUsesSavedOAuth,
   makePlanLimitCache,
+  makeUsageReadThrottle,
   readClaudePlanLimits,
   type ClaudePlanProbe,
 } from "./claudePlanLimits.ts";
@@ -170,9 +171,35 @@ describe("Claude plan limits", () => {
           platform: "linux",
         }),
       ).toBe(false);
-      yield* TestClock.adjust("30 minutes");
-      expect((yield* read)._tag).toBe("unsupported");
+      yield* TestClock.adjust("5 minutes");
+      expect((yield* read)._tag).toBe("probe-failed");
       expect(environments).toHaveLength(1);
+    }),
+  );
+
+  it.effect(
+    "the decline read on apex (limits null, subscription present) is unreadable, not unsupported",
+    () =>
+      Effect.gen(function* () {
+        const { read } = yield* readWith(() =>
+          Effect.succeed({
+            subscriptionType: "Claude Ultra",
+            usage: { rate_limits_available: true, rate_limits: null },
+          }),
+        );
+        expect((yield* read)._tag).toBe("probe-failed");
+      }),
+  );
+
+  it.effect("an API key's answer without limits stays unsupported", () =>
+    Effect.gen(function* () {
+      const { read } = yield* readWith(() =>
+        Effect.succeed({
+          apiKeySource: "ANTHROPIC_API_KEY",
+          usage: { rate_limits_available: false },
+        }),
+      );
+      expect((yield* read)._tag).toBe("unsupported");
     }),
   );
 
@@ -182,6 +209,66 @@ describe("Claude plan limits", () => {
       expect((yield* read)._tag).toBe("probe-failed");
       expect((yield* read)._tag).toBe("probe-failed");
       expect(environments).toHaveLength(2);
+    }),
+  );
+});
+
+describe("usage read throttle", () => {
+  it.effect("asks a signed-in host at most every five minutes, ten after a decline", () =>
+    Effect.gen(function* () {
+      const throttle = yield* makeUsageReadThrottle;
+      let declined = false;
+      let reads = 0;
+      const read = throttle.run(
+        Effect.sync(() => {
+          reads += 1;
+          return declined
+            ? ({
+                subscriptionType: "max",
+                usage: { rate_limits_available: true, rate_limits: null },
+              } satisfies ClaudePlanProbe)
+            : ({
+                subscriptionType: "max",
+                usage: recordedUsage,
+              } satisfies ClaudePlanProbe);
+        }),
+      );
+      yield* read;
+      yield* TestClock.adjust("4 minutes");
+      yield* read;
+      expect(reads).toBe(1);
+
+      declined = true;
+      yield* TestClock.adjust("2 minutes");
+      yield* read;
+      expect(reads).toBe(2);
+
+      yield* TestClock.adjust("9 minutes");
+      yield* read;
+      expect(reads).toBe(2);
+      yield* TestClock.adjust("2 minutes");
+      yield* read;
+      expect(reads).toBe(3);
+
+      yield* throttle.clear;
+      yield* read;
+      expect(reads).toBe(4);
+    }),
+  );
+
+  it.effect("does not remember a read that failed", () =>
+    Effect.gen(function* () {
+      const throttle = yield* makeUsageReadThrottle;
+      let reads = 0;
+      const failing = throttle.run(
+        Effect.suspend(() => {
+          reads += 1;
+          return Effect.fail("claude failed");
+        }),
+      );
+      yield* Effect.result(failing);
+      yield* Effect.result(failing);
+      expect(reads).toBe(2);
     }),
   );
 });

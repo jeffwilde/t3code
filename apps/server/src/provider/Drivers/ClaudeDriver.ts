@@ -50,8 +50,10 @@ import {
   CLAUDE_PLAN_LIMITS_MESSAGE,
   claudePlanResetsApply,
   claudePlanUsesSavedOAuth,
+  holdsClaudeSubscription,
   holdsFullClaudeSignIn,
   makePlanLimitCache,
+  makeUsageReadThrottle,
   readClaudePlanLimits,
 } from "../claudePlanLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
@@ -348,6 +350,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     );
 
     const planLimitCache = yield* makePlanLimitCache;
+    // A signed-in host is asked for its limits at most every five minutes, ten after a decline.
+    const usageReadThrottle = yield* makeUsageReadThrottle;
     const sharedClaudeToken = Boolean(processEnv.CLAUDE_CODE_OAUTH_TOKEN?.trim());
     const probePlanLimits = (environment: NodeJS.ProcessEnv) =>
       probeClaudeCapabilities(effectiveConfig, environment, stateDir, "usageOnly");
@@ -359,7 +363,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const resetCreditsFor = (version: string) =>
       usageAccess.pipe(
         Effect.flatMap((allowed) =>
-          allowed ? ClaudeResetCredits.readClaudeResetCredits(configDir, version) : Effect.undefined,
+          allowed
+            ? ClaudeResetCredits.readClaudeResetCredits(configDir, version)
+            : Effect.undefined,
         ),
         Effect.provideService(HttpClient.HttpClient, httpClient),
         Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -402,6 +408,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         const usageLimits = yield* recordClaudeUsageResponse(scopedLimitNames, {
           response: capabilities.usage,
           checkedAt: capabilities.usageCheckedAt ?? checkedAt,
+          signedIn: holdsClaudeSubscription(capabilities),
         });
         const resetCredits =
           claudePlanResetsApply({
@@ -437,6 +444,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         const usageLimits = yield* recordClaudeUsageResponse(scopedLimitNames, {
           response: read.probe.usage,
           checkedAt: read.probe.usageCheckedAt ?? checkedAt,
+          signedIn: holdsClaudeSubscription(read.probe),
         });
         const resetCredits =
           claudePlanResetsApply({
@@ -474,6 +482,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.tap((provider) =>
             provider.auth.status === "unauthenticated"
               ? planLimitCache.clear.pipe(
+                  Effect.andThen(usageReadThrottle.clear),
                   Effect.andThen(Cache.invalidateAll(capabilitiesProbeCache)),
                 )
               : Effect.void,
@@ -517,12 +526,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           checkedAt,
         );
       }
-      const probed = yield* probeClaudeCapabilities(
-        effectiveConfig,
-        processEnv,
-        stateDir,
-        "usageOnly",
-      ).pipe(Effect.result);
+      const probed = yield* usageReadThrottle
+        .run(probeClaudeCapabilities(effectiveConfig, processEnv, stateDir, "usageOnly"))
+        .pipe(Effect.result);
       if (probed._tag === "Failure") {
         return makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" });
       }
@@ -547,7 +553,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ),
       checkProvider,
       checkUsageLimits: checkUsageLimits.pipe(Effect.flatMap(includedApi.decorateUsage)),
-      invalidateUsageCache: Cache.invalidateAll(capabilitiesProbeCache),
+      invalidateUsageCache: Cache.invalidateAll(capabilitiesProbeCache).pipe(
+        Effect.andThen(usageReadThrottle.clear),
+      ),
       awaitEnrichmentOnRefresh: true,
       enrichSnapshot: ({ settings, snapshot, publishSnapshot }) =>
         resolveMaintenance().pipe(
@@ -714,6 +722,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           }),
         ),
         onAuthenticated: planLimitCache.clear.pipe(
+          Effect.andThen(usageReadThrottle.clear),
           Effect.andThen(Cache.invalidateAll(capabilitiesProbeCache)),
           Effect.andThen(snapshot.refresh),
           Effect.ignore,

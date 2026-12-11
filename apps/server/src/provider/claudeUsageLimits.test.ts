@@ -375,4 +375,21 @@ describe("burn routes", () => {
     });
     expect(limits.routes).toBeUndefined();
   });
+
+  it("a declined read from a signed-in subscription is probeFailed, not unsupported", () => {
+    const declined = { rate_limits_available: false, rate_limits: null } as const;
+    expect(
+      claudeUsageResponseToLimits({
+        checkedAt: "2026-12-10T10:00:00.000Z",
+        response: declined,
+        signedIn: true,
+      }).limits.unavailable?.reason,
+    ).toBe("probeFailed");
+    expect(
+      claudeUsageResponseToLimits({
+        checkedAt: "2026-12-10T10:00:00.000Z",
+        response: declined,
+      }).limits.unavailable?.reason,
+    ).toBe("unsupported");
+  });
 });

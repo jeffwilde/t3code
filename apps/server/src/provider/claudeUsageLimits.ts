@@ -242,10 +242,17 @@ export function claudeUsageResponseToLimits(input: {
   readonly response: Pick<SDKControlGetUsageResponse, "rate_limits_available" | "rate_limits">;
   readonly checkedAt: string;
   readonly routes?: ClaudeRouteStates;
+  /**
+   * The host holds a Claude subscription sign-in. Claude then declines a usage read it rate limits
+   * (rate_limits_available false, or true with no limits), so an answer without limits is unreadable
+   * for now, not unsupported.
+   */
+  readonly signedIn?: boolean;
 }): { readonly limits: ServerProviderUsageLimits; readonly names: ClaudeScopedLimitNames } {
   const { response, checkedAt } = input;
   if (!response.rate_limits_available || !response.rate_limits) {
-    const reason = response.rate_limits_available ? "probeFailed" : "unsupported";
+    const reason =
+      response.rate_limits_available || input.signedIn === true ? "probeFailed" : "unsupported";
     return {
       limits: makeUnavailableUsageLimits({
         checkedAt,

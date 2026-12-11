@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { CLAUDE_HOST_LOGIN_METHOD_ID } from "./subscriptionAccounts.ts";
 import {
   CLAUDE_PLAN_LIMITS_PROMPT,
+  claudePlanLimitsNotice,
   claudePlanSignInRequest,
   pickClaudePlanSignInHost,
   type ClaudePlanHostPresentation,
@@ -26,11 +27,18 @@ const weekly = {
   windows: [{ id: "seven_day", label: "Weekly", kind: "weekly", usedPercent: 83 }],
 } as ServerProviderUsageLimits;
 
+const declined = {
+  checkedAt,
+  windows: [],
+  unavailable: { reason: "probeFailed" },
+} as ServerProviderUsageLimits;
+
 function host(
   label: string,
   os: string | undefined,
   usageLimits: ServerProviderUsageLimits | undefined,
   phase?: string,
+  authStatus: string = "authenticated",
 ): [string, ClaudePlanHostPresentation] {
   return [
     label,
@@ -45,6 +53,7 @@ function host(
             enabled: true,
             installed: true,
             instanceId: "claudeAgent",
+            auth: { status: authStatus },
             ...(usageLimits === undefined ? {} : { usageLimits }),
           },
         ],
@@ -85,6 +94,27 @@ describe("claude plan limits prompt", () => {
     ).toBeNull();
   });
 
+  it("never asks a signed-in host to sign in because Claude declined its limits read", () => {
+    expect(
+      claudePlanSignInRequest(
+        new Map([host("apex", "linux", declined), host("p1", "linux", unsupported)]),
+      ),
+    ).toBeNull();
+  });
+
+  it("still asks when the host that could not read limits is signed out", () => {
+    expect(
+      claudePlanSignInRequest(
+        new Map([host("apex", "linux", declined, undefined, "unauthenticated")]),
+      ),
+    ).toEqual({
+      message: CLAUDE_PLAN_LIMITS_PROMPT,
+      methodId: CLAUDE_HOST_LOGIN_METHOD_ID,
+      environmentId: "apex",
+      instanceId: "claudeAgent",
+    });
+  });
+
   it("stays quiet when no enabled Claude instance is connected", () => {
     expect(
       claudePlanSignInRequest(
@@ -107,6 +137,34 @@ describe("claude plan limits prompt", () => {
             },
           ],
         ]),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("claude plan limits notice", () => {
+  const now = Date.parse(checkedAt);
+  it("says reads are being waited on when a signed-in host has no reading", () => {
+    expect(claudePlanLimitsNotice(new Map([host("apex", "linux", declined)]), now)).toContain(
+      "signed in and will ask again",
+    );
+  });
+
+  it("shows the age of a reading that is not being refreshed", () => {
+    expect(
+      claudePlanLimitsNotice(new Map([host("apex", "linux", weekly)]), now + 3 * 3_600_000),
+    ).toBe("Claude has not answered a plan limit read for 3 hours. The last reading is shown.");
+  });
+
+  it("stays quiet for a fresh reading, a missing sign-in, and a signed-out host", () => {
+    expect(
+      claudePlanLimitsNotice(new Map([host("apex", "linux", weekly)]), now + 60_000),
+    ).toBeNull();
+    expect(claudePlanLimitsNotice(new Map([host("apex", "linux", unsupported)]), now)).toBeNull();
+    expect(
+      claudePlanLimitsNotice(
+        new Map([host("apex", "linux", declined, undefined, "unauthenticated")]),
+        now,
       ),
     ).toBeNull();
   });
