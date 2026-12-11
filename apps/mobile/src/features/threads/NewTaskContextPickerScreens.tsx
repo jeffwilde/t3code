@@ -62,6 +62,8 @@ function EnvironmentPickerRow(props: {
   selected: boolean;
   disabled: boolean;
   isLast: boolean;
+  /** The draft's project is not on this host. */
+  lacksProject?: boolean;
   onPress: () => void;
 }) {
   const gt = useGT();
@@ -100,6 +102,11 @@ function EnvironmentPickerRow(props: {
                 {status}
               </Text>
             </View>
+            {props.lacksProject ? (
+              <Text className="text-xs text-foreground-muted" numberOfLines={2}>
+                {gt`This project is not on ${{ title: props.title }}. The thread starts there without a project.`}
+              </Text>
+            ) : null}
           </View>
           {props.selected ? (
             <SymbolView name="checkmark" size={16} tintColorClassName="accent-icon" />
@@ -212,6 +219,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
                 key={String(environment.environmentId)}
                 environmentId={environment.environmentId}
                 isLast={index === flow.environments.length - 1}
+                lacksProject={environment.lacksProject === true}
                 disabled={flow.switchingToEnvironmentId !== null}
                 onPress={() => {
                   void Haptics.selectionAsync();

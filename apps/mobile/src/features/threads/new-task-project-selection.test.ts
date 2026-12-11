@@ -7,6 +7,7 @@ import {
   getProjectScopeSelectionTarget,
   isSameRepository,
   newTaskDestination,
+  newTaskEnvironmentChoices,
   newTaskFilteredProject,
   resolveDraftProjectSelection,
   resolveEnvironmentProjectMatch,
@@ -496,5 +497,35 @@ describe("resolveNewTaskScratchOption", () => {
         selectedEnvironmentId: environmentId,
       }),
     ).toEqual({ environmentId, ready: true });
+  });
+});
+
+describe("newTaskEnvironmentChoices", () => {
+  const host = (name: string) => ({
+    environmentId: EnvironmentId.make(name),
+    environmentLabel: name,
+  });
+
+  it("offers every connected host when the project is on only one of them", () => {
+    const choices = newTaskEnvironmentChoices(
+      [host("macked")],
+      [host("apex"), host("mack"), host("macked"), host("p1")],
+    );
+    expect(choices.map((choice) => choice.environmentLabel)).toEqual([
+      "macked",
+      "apex",
+      "mack",
+      "p1",
+    ]);
+    expect(choices.filter((choice) => choice.lacksProject).map((c) => c.environmentLabel)).toEqual([
+      "apex",
+      "mack",
+      "p1",
+    ]);
+  });
+
+  it("marks nothing when every connected host has the project", () => {
+    const hosts = [host("apex"), host("mack")];
+    expect(newTaskEnvironmentChoices(hosts, hosts)).toEqual(hosts);
   });
 });

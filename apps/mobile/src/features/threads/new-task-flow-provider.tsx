@@ -96,6 +96,7 @@ import {
 } from "./new-task-context-presentation";
 import {
   isSameRepository,
+  newTaskEnvironmentChoices,
   resolveEnvironmentProjectMatch,
   workspaceFolderName,
 } from "./new-task-project-selection";
@@ -184,6 +185,8 @@ type NewTaskFlowContextValue = {
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly environmentLabel: string;
+    /** The selected project is not on this host; a thread there starts without a project. */
+    readonly lacksProject?: boolean;
   }>;
   readonly selectedProject: EnvironmentProject | null;
   /** The machines the selected project's environment links to, whose threads it can read. */
@@ -640,7 +643,16 @@ export function NewTaskFlowProvider(
       setSwitchingToEnvironmentId(null);
       return true;
     }
-    if (!isScratchDraft) {
+    // A host without the selected project still takes the thread, without a project.
+    const hostsSelectedProject =
+      resolveEnvironmentProjectMatch(
+        projects.filter((project) => project.environmentId === environmentId),
+        selectedProject,
+      ) !== null;
+    const offersScratch = scratchEnvironments.some(
+      (environment) => environment.environmentId === environmentId,
+    );
+    if (!isScratchDraft && (hostsSelectedProject || !offersScratch)) {
       selectEnvironment(environmentId);
       return true;
     }
@@ -884,6 +896,7 @@ export function NewTaskFlowProvider(
     const result: Array<{
       readonly environmentId: EnvironmentId;
       readonly environmentLabel: string;
+      readonly lacksProject?: boolean;
     }> = [];
     const hostsSelectedRepository = (project: EnvironmentProject) => {
       if (selectedRepositoryKey === null && selectedWorkspaceBasename === null) {
@@ -918,7 +931,8 @@ export function NewTaskFlowProvider(
         environmentLabel: environment.environmentLabel,
       });
     }
-    return result;
+    // Every other connected host is offered too: the thread starts there without a project.
+    return newTaskEnvironmentChoices(result, scratchEnvironments);
   })();
 
   const offersNoRepositoryChoice =

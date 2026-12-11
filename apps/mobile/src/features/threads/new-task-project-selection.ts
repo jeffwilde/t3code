@@ -258,3 +258,32 @@ export function newTaskDestination(options: {
       }
     : { draft: { requestId: options.requestId } };
 }
+
+export interface NewTaskEnvironmentChoice {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  /** The selected project is not on this host; a thread there starts without a project. */
+  readonly lacksProject?: boolean;
+}
+
+/**
+ * Every connected host is a choice for a new thread. Hosts that have the selected project come
+ * first; the others follow, marked, and take the thread without a project.
+ */
+export function newTaskEnvironmentChoices(
+  hostingProject: ReadonlyArray<NewTaskEnvironmentChoice>,
+  connected: ReadonlyArray<NewTaskEnvironmentChoice>,
+): ReadonlyArray<NewTaskEnvironmentChoice> {
+  const seen = new Set<EnvironmentId>(hostingProject.map((choice) => choice.environmentId));
+  const others: Array<NewTaskEnvironmentChoice> = [];
+  for (const environment of connected) {
+    if (seen.has(environment.environmentId)) continue;
+    seen.add(environment.environmentId);
+    others.push({
+      environmentId: environment.environmentId,
+      environmentLabel: environment.environmentLabel,
+      lacksProject: true,
+    });
+  }
+  return [...hostingProject, ...others];
+}
