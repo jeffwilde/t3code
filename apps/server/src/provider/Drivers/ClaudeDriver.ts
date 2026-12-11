@@ -429,8 +429,17 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const overlayPlanLimits = (provider: ServerProvider) =>
       Effect.gen(function* () {
         const read = yield* readPlanLimits;
-        if (read._tag === "probe-failed") return provider;
         const checkedAt = provider.usageLimits?.checkedAt ?? provider.checkedAt;
+        if (read._tag === "probe-failed") {
+          // The shared token's own answer says "unsupported"; a host whose saved sign-in could not be
+          // read right now is not one that needs a sign-in, and keeps its last reading.
+          return provider.usageLimits === undefined || provider.usageLimits.unavailable
+            ? {
+                ...provider,
+                usageLimits: makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" }),
+              }
+            : provider;
+        }
         if (read._tag !== "full" || !read.probe.usage) {
           return {
             ...provider,
