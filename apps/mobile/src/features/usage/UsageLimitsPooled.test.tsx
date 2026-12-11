@@ -79,9 +79,7 @@ vi.mock("react-native", () => ({
   }: {
     children?: ReactNode;
     testID?: string;
-    onLayout?: (event: {
-      nativeEvent: { layout: { width: number; height: number } };
-    }) => void;
+    onLayout?: (event: { nativeEvent: { layout: { width: number; height: number } } }) => void;
   }) => {
     const fired = useRef(false);
     useEffect(() => {
@@ -216,6 +214,67 @@ async function render(wide = false) {
 }
 
 describe("Limits", () => {
+  it("shows the API credit with its own balance and expiry, not the plan's banked resets", async () => {
+    presentations.current = new Map([
+      [
+        environmentId,
+        {
+          entry: { target: { label: "apex" } },
+          serverConfig: {
+            providers: [
+              provider("codex", {
+                checkedAt: "2026-12-05T12:00:00.000Z",
+                windows: [
+                  {
+                    id: "primary",
+                    kind: "weekly",
+                    label: "Weekly",
+                    usedPercent: 9,
+                    resetsAt: "2026-12-12T12:00:00.000Z",
+                    windowDurationMins: 10080,
+                    routeId: "plan",
+                  },
+                  {
+                    id: "included-api",
+                    routeId: "included-api",
+                    kind: "monthly",
+                    label: "API credit balance",
+                    usedPercent: 0,
+                    meter: "amount",
+                    remainingAmount: 500,
+                    allowanceAmount: 500,
+                    currency: "USD",
+                    resetsAt: "2026-12-30T00:00:00.000Z",
+                    windowDurationMins: 43200,
+                  },
+                ],
+                resetCredits: {
+                  availableCount: 1,
+                  nextExpiresAt: "2026-12-26T05:50:42.000Z",
+                  expiresAt: ["2026-12-26T05:50:42.000Z"],
+                },
+              }),
+            ],
+            usageLimitSources: [],
+          },
+        },
+      ],
+    ]);
+    const { container, text, unmount } = await render(false);
+    const cards = [...container.querySelectorAll('[data-testid="limit-window"]')].map(
+      (card) => card.textContent ?? "",
+    );
+    const credit = cards.find((card) => card.includes("API credit balance"));
+    expect(credit).toBeDefined();
+    expect(credit).toContain("$500");
+    expect(credit).toContain("Credit expires Dec 30");
+    expect(credit).not.toContain("Full limit resets");
+    expect(credit).not.toContain("reset credit");
+    // The plan's own card keeps its banked reset.
+    expect(text).toContain("Full limit resets: 1, expires Dec 26");
+    await unmount();
+  });
+
   // apex's real `account/rateLimits/read`, through the server (codexUsageGolden.test.ts).
   it("renders apex's real Codex answer as the Codex app does: weekly, resets, credits", async () => {
     const golden = JSON.parse(

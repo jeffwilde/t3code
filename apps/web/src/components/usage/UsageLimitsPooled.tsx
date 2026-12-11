@@ -51,8 +51,10 @@ import {
   CODEX_CREDITS_WINDOW_ID,
   creditsCount,
   limitAgentLabel,
+  creditExpiry,
   limitResetsSummary,
   sortLimitPools,
+  windowResetCredits,
 } from "@t3tools/client-runtime/usage";
 import {
   collectExternalUsageLinks,
@@ -190,8 +192,8 @@ function SegmentPopover({
       ? account.environments.map((environment) => environment.label).join(", ")
       : account.sourceLabel;
   const choices =
-    redeem && account.redeem && account.limits.resetCredits?.availableCount
-      ? resetCreditChoices(account.limits.resetCredits, account.redeem.input, now, true, m)
+    redeem && account.redeem && windowResetCredits(account, window)?.availableCount
+      ? resetCreditChoices(windowResetCredits(account, window)!, account.redeem.input, now, true, m)
       : [];
   return (
     <div className="flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-2.5 text-xs">
@@ -406,7 +408,7 @@ function SegmentTriggers({
   const m = useMessages();
   const resetsIn = formatResetsIn(window, now, m);
   const refillIn = formatResetsIn(window, now, m, "refill");
-  const credits = account.limits.resetCredits?.availableCount ?? 0;
+  const credits = windowResetCredits(account, window)?.availableCount ?? 0;
   const segmentName =
     account.displayName ?? (account.email ? accountInitials(account.email) : account.driver);
   const segmentLabel = [
@@ -535,7 +537,7 @@ function LegendRow({
   const amount = remainderText(usageRemainder(window), gt);
   const m = useMessages();
   const resetsIn = formatResetsIn(window, now, m, "refill");
-  const credits = account.limits.resetCredits?.availableCount ?? 0;
+  const credits = windowResetCredits(account, window)?.availableCount ?? 0;
   return (
     <PopoverTrigger
       handle={popover}
@@ -668,8 +670,11 @@ function PoolWindowCard({
   const credits = creditsWindow ? creditsCount(creditsWindow) : undefined;
   // "Full limit resets: 1, expires Dec 26", from the accounts' banked resets.
   const fullResets = limitResetsSummary(
-    pool.columns.map((member) => member.account.limits.resetCredits),
+    pool.columns.map((member) =>
+      member.window ? windowResetCredits(member.account, member.window) : undefined,
+    ),
   );
+  const expiresAt = creditExpiry(pool);
   if (credits !== undefined) {
     return (
       <div
@@ -731,6 +736,14 @@ function PoolWindowCard({
               </span>{" "}
               in <Var>{formatDuration(nextRefill.at - now, m)}</Var>
             </T>
+          </span>
+        ) : null}
+        {expiresAt !== undefined ? (
+          <span
+            data-testid="limit-credit-expiry"
+            className="text-xs text-muted-foreground tabular-nums"
+          >
+            {gt`Credit expires ${{ date: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" }).format(expiresAt) }}`}
           </span>
         ) : null}
         {fullResets !== undefined ? (

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { creditsCount, limitAgentLabel, limitResetsSummary, sortLimitPools } from "./limits.ts";
+import {
+  creditExpiry,
+  creditsCount,
+  limitAgentLabel,
+  limitResetsSummary,
+  sortLimitPools,
+  windowResetCredits,
+} from "./limits.ts";
 
 describe("Limits", () => {
   it("names each agent and keeps the fixed order", () => {
@@ -31,5 +38,27 @@ describe("Limits", () => {
       ]),
     ).toEqual({ count: 2, expiresAt: Date.parse("2026-12-12T22:18:56.000Z") });
     expect(limitResetsSummary([{ availableCount: 0 }])).toBeUndefined();
+  });
+
+  it("keeps banked resets off the API credit line and gives it its own expiry", () => {
+    const account = { limits: { resetCredits: { availableCount: 1 } } };
+    expect(windowResetCredits(account, { id: "primary", routeId: "plan" })).toEqual({
+      availableCount: 1,
+    });
+    expect(windowResetCredits(account, { id: "included-api", routeId: "included-api" })).toBe(
+      undefined,
+    );
+    const member = (id: string, resetsAt: string) =>
+      ({
+        window: { id, routeId: id === "included-api" ? "included-api" : "plan", resetsAt },
+      }) as never;
+    expect(
+      creditExpiry({
+        members: [member("included-api", "2026-12-30T00:00:00.000Z")],
+      }),
+    ).toBe(Date.parse("2026-12-30T00:00:00.000Z"));
+    expect(
+      creditExpiry({ members: [member("primary", "2026-12-12T00:00:00.000Z")] }),
+    ).toBeUndefined();
   });
 });

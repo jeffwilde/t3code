@@ -3,7 +3,7 @@ import {
   type ServerProviderResetCredits,
   type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
-import type { LimitPool } from "@t3tools/shared/usageLimits";
+import type { LimitPool, LimitPoolWindow } from "@t3tools/shared/usageLimits";
 
 /** Codex's `credits.balance` window (codexUsageLimits.ts on the server). */
 export const CODEX_CREDITS_WINDOW_ID = "codex-credits";
@@ -41,6 +41,28 @@ export function creditsCount(
   const value =
     typeof raw === "number" ? raw : Number.parseFloat(String(raw ?? "").replace(/,/g, ""));
   return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : undefined;
+}
+
+/**
+ * The banked resets a window may show. They belong to the plan's own limits; the API credit line
+ * (a balance with its own expiry) has none.
+ */
+export function windowResetCredits(
+  account: { readonly limits: { readonly resetCredits?: ServerProviderResetCredits | undefined } },
+  window: Pick<ServerProviderUsageWindow, "id" | "routeId">,
+): ServerProviderResetCredits | undefined {
+  return window.routeId === "included-api" || window.id === "included-api"
+    ? undefined
+    : account.limits.resetCredits;
+}
+
+/** When the API credit line in this pool expires (its own date), or undefined for any other pool. */
+export function creditExpiry(pool: Pick<LimitPoolWindow, "members">): number | undefined {
+  const times = pool.members
+    .filter(({ window }) => window.routeId === "included-api" || window.id === "included-api")
+    .map(({ window }) => (window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt)))
+    .filter(Number.isFinite);
+  return times.length > 0 ? Math.min(...times) : undefined;
 }
 
 /** "Full limit resets: 1, expires Dec 26": banked resets across accounts, and the soonest expiry. */

@@ -12192,6 +12192,7 @@
   "ec862d197fafa23c": "Krediter",
   "e12d18c39977c2c4": [["credits"], " krediter"],
   "ac9cda5799d330e2": "Krediter förlänger användningen utöver abonnemangets gränser.",
+  "40d7d502a3b50e93": ["Krediten går ut ", ["date"]],
   "34b3e99b1a343db6": ["Fulla gränsåterställningar: ", ["count"]],
   "4fe08e810166e3fa": ["Fulla gränsåterställningar: ", ["count"], ", går ut ", ["date"]],
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % kvar"],

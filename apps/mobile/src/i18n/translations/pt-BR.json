@@ -12286,6 +12286,7 @@
   "ec862d197fafa23c": "Créditos",
   "e12d18c39977c2c4": [["credits"], " créditos"],
   "ac9cda5799d330e2": "Os créditos estendem o uso além dos limites do seu plano.",
+  "40d7d502a3b50e93": ["O crédito expira em ", ["date"]],
   "34b3e99b1a343db6": ["Reinícios completos do limite: ", ["count"]],
   "4fe08e810166e3fa": ["Reinícios completos do limite: ", ["count"], ", expira em ", ["date"]],
   "ab1e5c251a7e98be": [

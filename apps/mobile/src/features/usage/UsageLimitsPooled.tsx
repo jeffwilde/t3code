@@ -29,7 +29,9 @@ import {
   CODEX_CREDITS_WINDOW_ID,
   creditsCount,
   limitAgentLabel,
+  creditExpiry,
   limitResetsSummary,
+  windowResetCredits,
   sortLimitPools,
 } from "@t3tools/client-runtime/usage";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react-native";
@@ -238,8 +240,11 @@ function PoolWindowCard({
     : undefined;
   // "Full limit resets: 1, expires Dec 26", from the account's banked resets.
   const fullResets = limitResetsSummary(
-    pool.columns.map((member) => member.account.limits.resetCredits),
+    pool.columns.map((member) =>
+      member.window ? windowResetCredits(member.account, member.window) : undefined,
+    ),
   );
+  const expiresAt = creditExpiry(pool);
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   const amount = pooledAllowanceAmount(pool);
   const openAccount = (account: LimitAccount) =>
@@ -333,6 +338,11 @@ function PoolWindowCard({
           {refillLabel(nextRefill.member.window, now, nextRefill.restoresPercent, m)}
         </Text>
       ) : null}
+      {expiresAt !== undefined ? (
+        <Text testID="limit-credit-expiry" className="text-xs tabular-nums text-foreground-muted">
+          {gt`Credit expires ${{ date: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" }).format(expiresAt) }}`}
+        </Text>
+      ) : null}
       {fullResets !== undefined ? (
         <Text className="text-xs tabular-nums text-foreground-muted">
           {fullResets.expiresAt === undefined
@@ -358,7 +368,7 @@ function PoolWindowCard({
           );
         const { account, window } = member;
         const timeLeft = paceRemainingPercent(window, now);
-        const credits = account.limits.resetCredits?.availableCount ?? 0;
+        const credits = windowResetCredits(account, window)?.availableCount ?? 0;
         const resetsIn = resetLabels(window, now, m)?.compact;
         return (
           <Pressable
@@ -459,7 +469,7 @@ function PoolWindowCard({
       {pool.columns.map(({ account, window }, index) => {
         if (!window) return null;
         const segmentColor = normalizeProviderAccentColor(account.accentColor) ?? color;
-        const credits = account.limits.resetCredits?.availableCount ?? 0;
+        const credits = windowResetCredits(account, window)?.availableCount ?? 0;
         const reset = resetLabels(window, now, m);
         const resetsIn = reset?.full;
         return (

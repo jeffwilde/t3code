@@ -12081,6 +12081,7 @@
   "ec862d197fafa23c": "Credits",
   "e12d18c39977c2c4": [["credits"], " credits"],
   "ac9cda5799d330e2": "Credits extend usage beyond your plan limits.",
+  "40d7d502a3b50e93": ["Credit expires ", ["date"]],
   "34b3e99b1a343db6": ["Full limit resets: ", ["count"]],
   "4fe08e810166e3fa": ["Full limit resets: ", ["count"], ", expires ", ["date"]],
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], "% left"],
