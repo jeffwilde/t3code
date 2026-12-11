@@ -1,0 +1,7 @@
+Captured 2026-12-11T03:42Z by the parent session from macked Chrome (Browser 1), organization "Robo".
+URL: https://platform.openai.com/settings/organization/billing/credit-grants
+
+Credit Grants  USD  $192.00 / $692.00
+Received      State      Balance              Expires
+Nov 30, 2026  Available  $500.00 / $500.00    Dec 30, 2026
+Nov 18, 2026  Inactive   $0.00 / $192.00      -

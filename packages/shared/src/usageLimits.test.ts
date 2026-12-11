@@ -33,6 +33,7 @@ import {
   paceRemainingPercent,
   usesChatGptSharing,
   resolveNewThreadModelSelection,
+  pooledAllowanceAmount,
   usagePoolRemainder,
 } from "./usageLimits.ts";
 import {
@@ -1267,6 +1268,57 @@ describe("pools", () => {
     expect(mixed[2]).toMatchObject({ meter: "amount", pace: null });
     expect(mixed[2]?.remainingAmount).toBeUndefined();
     expect(usagePoolRemainder(mixed[2]!).kind).toBe("mixed");
+  });
+
+  it("shows the captured OpenAI API credit as dollars left of the grant, with its expiry", () => {
+    const window = {
+      id: "included-api",
+      routeId: "included-api",
+      kind: "monthly" as const,
+      label: "API credit balance",
+      usedPercent: 0.15,
+      meter: "amount" as const,
+      remainingAmount: 499.25,
+      allowanceAmount: 500,
+      currency: "USD",
+      resetsAt: "2026-12-30T00:00:00.000Z",
+      windowDurationMins: 43200,
+    };
+    const [pool] = collectLimitPools(
+      collectLimitAccounts(
+        new Map([
+          [
+            EnvironmentId.make("env-a"),
+            {
+              ...laptop,
+              serverConfig: {
+                providers: [],
+                usageLimitSources: [
+                  {
+                    ...source,
+                    accounts: [
+                      {
+                        id: "a",
+                        driver: ProviderDriverKind.make("codex"),
+                        usageLimits: { checkedAt, windows: [window] },
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        ]),
+      ),
+      now,
+    );
+    const credit = pool?.windows[0];
+    expect(credit).toMatchObject({
+      id: "monthly:included-api",
+      label: "API credit balance",
+      meter: "amount",
+    });
+    expect(pooledAllowanceAmount(credit!)).toContain("499.25");
   });
 
   it("weights pooled Codex quota and resets by each account's plan capacity", () => {

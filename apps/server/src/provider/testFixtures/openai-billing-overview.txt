@@ -1,0 +1,12 @@
+Captured 2026-12-11T03:42Z by the parent session from macked Chrome (Browser 1), signed in to the OpenAI Platform, organization "Robo".
+URL: https://platform.openai.com/settings/organization/billing/overview
+
+Pay as you go
+API credit balance
+$500.00
+Auto-reload is OFF
+When your credit balance reaches $0, your API requests will stop working. Enable auto-reload to keep your credit balance topped up.
+Next expiration: $500.00 on Dec 30, 2026. View credit grants
+Subscription benefit
+ChatGPT subscription linked
+This organization is linked to "Personal account" on ChatGPT. Eligible subscription credits are applied to this organization.

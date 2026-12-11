@@ -110,8 +110,11 @@ const readCosts = Effect.fn("readIncludedApiCosts")(function* (
   return total;
 });
 
-export const readOpenAiMonthSpend = (adminKey: string, now: Date) => {
-  const { start } = monthBounds(now);
+export const readOpenAiMonthSpend = (adminKey: string, now: Date) =>
+  readOpenAiSpendSince(adminKey, monthBounds(now).start);
+
+/** Dollars the organization has spent from `start` until now. */
+export const readOpenAiSpendSince = (adminKey: string, start: Date) => {
   return readCosts((page) =>
     HttpClientRequest.get(OPENAI_COSTS_URL).pipe(
       HttpClientRequest.setUrlParams({
