@@ -228,6 +228,35 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AntigravityAuth"
     }),
   );
 
+  it.effect("hands a client that renders `code` the page and a field for the code", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ codeLogin: true });
+      const state = yield* harness.auth.controller.start(
+        owner,
+        Effect.void,
+        undefined,
+        undefined,
+        undefined,
+        ["browser", "credentials", "code"],
+      );
+      const waiting = yield* phase(harness.auth, "waiting");
+      assert.deepStrictEqual(waiting.interaction, {
+        type: "code",
+        id: state.flowId!,
+        url: loginUrl,
+        label: "Code from the Antigravity page",
+      });
+      const sent = yield* harness.auth.controller.respond!(owner, {
+        instanceId,
+        flowId: state.flowId!,
+        interactionId: state.flowId!,
+        response: { type: "code", value: "4/0Ab-code" },
+      });
+      assert.equal(sent.phase, "verifying");
+      assert.deepEqual(harness.loginCodes, ["4/0Ab-code"]);
+    }),
+  );
+
   it.effect("rejects a different second authorization URL", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({

@@ -77,6 +77,8 @@ interface AuthSnapshot {
   readonly ownerSessionId: string | null;
   readonly state: ProviderAuthState;
   readonly codeLogin?: boolean;
+  /** The starting client renders the `code` interaction, so the code is typed where the page opens. */
+  readonly codeInteraction?: boolean;
 }
 
 interface AuthFlow {
@@ -88,6 +90,7 @@ interface AuthFlow {
   initialized: boolean;
   callbackSent: boolean;
   codeLogin: boolean;
+  codeInteraction: boolean;
   submitCode: ((response: string) => Effect.Effect<void>) | undefined;
   fiber: Fiber.Fiber<void> | undefined;
   forwarding: Fiber.Fiber<void, ProviderSetupError> | undefined;
@@ -238,6 +241,7 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
       ownerSessionId: flow.ownerSessionId,
       state,
       codeLogin: flow.codeLogin,
+      codeInteraction: flow.codeInteraction,
     });
   };
   const stopOwnedProcesses = Effect.suspend(() =>
@@ -468,7 +472,14 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
   });
 
   const controller: ProviderAuthController = {
-    start: (ownerSessionId, stopSessions = Effect.void) =>
+    start: (
+      ownerSessionId,
+      stopSessions = Effect.void,
+      _methodId,
+      _returnUrl,
+      _callbackMode,
+      interactionKinds,
+    ) =>
       lock.withPermits(1)(
         Effect.uninterruptible(
           Effect.gen(function* () {
@@ -502,6 +513,7 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
               initialized: false,
               callbackSent: false,
               codeLogin: false,
+              codeInteraction: interactionKinds?.includes("code") === true,
               submitCode: undefined,
               fiber: undefined,
               forwarding: undefined,
@@ -576,13 +588,16 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
                 : "Wait for the Google sign-in link before you send a code.",
             );
           }
+          const typed =
+            input.interactionId !== flow.id
+              ? undefined
+              : input.response.type === "code"
+                ? input.response.value
+                : input.response.type === "credentials"
+                  ? (input.response.values[LOGIN_CODE_FIELD] ?? "")
+                  : undefined;
           const response =
-            input.interactionId === flow.id && input.response.type === "credentials"
-              ? antigravityLoginResponse(
-                  flow.pending,
-                  input.response.values[LOGIN_CODE_FIELD] ?? "",
-                )
-              : undefined;
+            typed === undefined ? undefined : antigravityLoginResponse(flow.pending, typed);
           if (response === undefined) {
             return yield* setupError(
               "respond",
@@ -692,25 +707,32 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
             credentialOwner: "provider" as const,
             interaction:
               state.phase === "waiting" && state.authorizationUrl && state.flowId
-                ? value.codeLogin
+                ? value.codeLogin && value.codeInteraction
                   ? {
-                      type: "credentials" as const,
-                      id: state.flowId,
-                      fields: [
-                        {
-                          name: LOGIN_CODE_FIELD,
-                          label: "Code from the Antigravity page",
-                          secret: false,
-                        },
-                      ],
-                    }
-                  : {
-                      type: "browser" as const,
+                      type: "code" as const,
                       id: state.flowId,
                       url: state.authorizationUrl,
-                      requiresConsent: false,
-                      acceptsCallback: true,
+                      label: "Code from the Antigravity page",
                     }
+                  : value.codeLogin
+                    ? {
+                        type: "credentials" as const,
+                        id: state.flowId,
+                        fields: [
+                          {
+                            name: LOGIN_CODE_FIELD,
+                            label: "Code from the Antigravity page",
+                            secret: false,
+                          },
+                        ],
+                      }
+                    : {
+                        type: "browser" as const,
+                        id: state.flowId,
+                        url: state.authorizationUrl,
+                        requiresConsent: false,
+                        acceptsCallback: true,
+                      }
                 : null,
           };
         }),
