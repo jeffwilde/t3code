@@ -29,6 +29,7 @@ import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
@@ -43,7 +44,17 @@ import {
   isAntigravityTextGenerationAvailable,
   makeAntigravityTextGeneration,
 } from "../../textGeneration/AntigravityTextGeneration.ts";
-import { makeAntigravityAuth, type AntigravityAuth } from "../AntigravityAuth.ts";
+import {
+  ANTIGRAVITY_GOOGLE_METHOD,
+  ANTIGRAVITY_GOOGLE_METHOD_ID,
+  makeAntigravityAuth,
+  type AntigravityAuth,
+} from "../AntigravityAuth.ts";
+import {
+  decodeSharedGoogleSignIn,
+  placeSharedGoogleSignIn,
+  readSharedGoogleSignIn,
+} from "../antigravitySharedSignIn.ts";
 import * as AntigravityInstallation from "../AntigravityInstallation.ts";
 import { brokenRuntimeError } from "../providerCompatibility.ts";
 import * as AntigravityUsage from "./AntigravityUsage.ts";
@@ -943,7 +954,57 @@ export const AntigravityDriver: ProviderDriver<
             ),
       orchestrationAdapter,
       textGeneration,
-      auth: authFlow.controller,
+      auth: {
+        ...authFlow.controller,
+        // One Google sign-in serves every host: the fleet gives the token file to other hosts' agy.
+        credentialScope: "fleet-replicable" as const,
+        readSharedCredential: (methodId: string) =>
+          methodId === ANTIGRAVITY_GOOGLE_METHOD_ID && auth.authMethod === "oauth-personal"
+            ? readSharedGoogleSignIn(profileDirectory).pipe(
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
+                Effect.provideService(Path.Path, path),
+              )
+            : Effect.succeed(Option.none()),
+        installStaticCredential: (methodId, secret, stopSessions) =>
+          Effect.gen(function* () {
+            const refuse = (detail: string) =>
+              new ProviderSetupError({ instanceId, operation: "installStaticCredential", detail });
+            if (methodId !== ANTIGRAVITY_GOOGLE_METHOD_ID || auth.authMethod !== "oauth-personal") {
+              return yield* refuse(
+                "This host does not take a shared Google sign-in for Antigravity.",
+              );
+            }
+            const bytes = decodeSharedGoogleSignIn(Redacted.value(secret));
+            if (Option.isNone(bytes)) {
+              return yield* refuse("The shared Antigravity sign-in was not valid.");
+            }
+            yield* stopSessions;
+            const placed = yield* placeSharedGoogleSignIn(profileDirectory, bytes.value).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+              Effect.mapError(() => refuse("Could not save the shared Antigravity sign-in here.")),
+            );
+            // Only a session that starts is proof the copy works: Google may renew this sign-in
+            // in a way that retires the original's token, so a copy can arrive already rejected.
+            const accepted = yield* refreshModels().pipe(Effect.exit);
+            if (Exit.isFailure(accepted)) {
+              yield* placed.restore;
+              yield* provider.onSignedOut.pipe(Effect.ignore);
+              return yield* refuse(
+                "Google did not accept the copy of the shared Antigravity sign-in on this host, so it was removed. The fleet's copies may have been invalidated when Google renewed the sign-in. Sign in with Google again from the app.",
+              );
+            }
+            return {
+              instanceId,
+              phase: "succeeded" as const,
+              flowId: null,
+              authorizationUrl: null,
+              expiresAt: null,
+              message: "Signed in with the fleet's Google sign-in.",
+              methods: [ANTIGRAVITY_GOOGLE_METHOD],
+            };
+          }),
+      } satisfies ProviderInstance["auth"],
       invalidateCaches: installation.invalidateUpdateCheck,
       refreshModels,
     } satisfies ProviderInstance;

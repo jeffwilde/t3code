@@ -1,5 +1,6 @@
 import {
   ProviderSetupError,
+  type ProviderAuthMethod,
   type ProviderAuthState,
   type ProviderInstanceId,
 } from "@t3tools/contracts";
@@ -48,6 +49,26 @@ const UNREACHABLE_MESSAGE =
 const FORWARDING_FAILED_MESSAGE = "Could not deliver the sign-in response. Start sign-in again.";
 const LOGIN_CODE_FIELD = "code";
 const isSetupError = Schema.is(ProviderSetupError);
+
+/** The one sign-in method on the wire (it is also the id `agy acp` advertises). Frozen. */
+export const ANTIGRAVITY_GOOGLE_METHOD_ID = "oauth-personal";
+
+/**
+ * Sign in once with the Google account that holds the subscription and the fleet shares that
+ * sign-in: the credential is a token file that only `agy` ever reads, so it can be given to
+ * another host's `agy`. Whether Google renews it without rotating it is checked when a second
+ * host takes the copy (`installSharedGoogleSignIn` in the driver).
+ */
+export const ANTIGRAVITY_GOOGLE_METHOD: ProviderAuthMethod = {
+  id: ANTIGRAVITY_GOOGLE_METHOD_ID,
+  name: "Sign in with Google for every host",
+  description:
+    "Open Google's sign-in page on any device and paste the code it shows back here. This host finishes the sign-in and the fleet shares it with every host that runs Antigravity.",
+  type: "agent",
+  credentialScope: "fleet-replicable",
+  remoteCapable: true,
+  preferred: true,
+};
 const isAcpRequestError = Schema.is(AcpErrors.AcpRequestError);
 const isAcpProcessExitedError = Schema.is(AcpErrors.AcpProcessExitedError);
 const isAcpTransportError = Schema.is(AcpErrors.AcpTransportError);
@@ -195,6 +216,7 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
     authorizationUrl: null,
     expiresAt: null,
     message: null,
+    methods: [ANTIGRAVITY_GOOGLE_METHOD],
   };
   const snapshot = yield* SubscriptionRef.make<AuthSnapshot>({
     ownerSessionId: null,

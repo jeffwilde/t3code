@@ -445,7 +445,16 @@ export const make = Effect.gen(function* () {
           if (!approvesReplacing(grant, local)) return LOCAL_DIFFERS;
         }
         if (Option.isSome(provider)) {
-          const installed = yield* provider.value.install(grant, Redacted.make(secret));
+          // A provider that refuses the credential says why (Google rejecting a copied sign-in,
+          // say); that sentence is the step's detail, not a generic transport failure.
+          const installed = yield* provider.value
+            .install(grant, Redacted.make(secret))
+            .pipe(
+              Effect.catch((error) =>
+                error.reason === "failed" ? Effect.succeed(error.detail) : Effect.fail(error),
+              ),
+            );
+          if (installed !== "installed" && installed !== "locked") return step("failed", installed);
           return installed === "locked" ? LOCKED : step("succeeded");
         }
         if (name === undefined)

@@ -15,6 +15,7 @@ import * as AcpErrors from "effect-acp/errors";
 import type * as AcpSchema from "effect-acp/compat";
 
 import {
+  ANTIGRAVITY_GOOGLE_METHOD_ID,
   makeAntigravityAuth,
   type AntigravityAuth,
   type AntigravityAuthRuntime,
@@ -355,6 +356,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AntigravityAuth"
         }),
       );
       assert.equal((yield* phase(harness.auth, "failed")).message, detail);
+    }),
+  );
+
+  it.effect("offers one Google sign-in that the fleet shares, before and during sign-in", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ interactive: false });
+      const idle = yield* phase(harness.auth, "idle");
+      assert.deepStrictEqual(
+        idle.methods?.map((method) => [method.id, method.credentialScope, method.remoteCapable]),
+        [[ANTIGRAVITY_GOOGLE_METHOD_ID, "fleet-replicable", true]],
+      );
+      yield* harness.auth.controller.start(owner);
+      const starting = yield* phase(harness.auth, "starting");
+      assert.strictEqual(starting.methods?.[0]?.id, ANTIGRAVITY_GOOGLE_METHOD_ID);
     }),
   );
 

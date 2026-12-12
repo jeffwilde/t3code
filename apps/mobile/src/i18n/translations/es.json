@@ -6158,10 +6158,10 @@
   "06e3ce911dc8cc02": "Modelo desactivado para este proyecto",
   "daa3a3fe99993cdb": "Vuelve a activarlo desde la web o el escritorio, o elige otro modelo.",
   "95893f3af79e8bf9": ["Modelo de ", ["provider"], " no disponible"],
-  "26192bf14d0bf04d": [
-    "Configura ",
+  "2e9efd5ac2052f51": [
+    "Inicia sesión en ",
     ["provider"],
-    " en la web o el escritorio, o elige otro modelo."
+    " en Ajustes, Agentes, o elige otro modelo."
   ],
   "76dd7a460d949bda": "El servidor no devolvió un PDF. Comprueba la conexión y vuelve a intentarlo.",
   "aba2fe3ecdb4e1ed": [

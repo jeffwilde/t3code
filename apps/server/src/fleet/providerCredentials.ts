@@ -48,6 +48,7 @@ import type { ChildProcessSpawner } from "effect/process";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 
+import { ANTIGRAVITY_GOOGLE_METHOD_ID } from "../provider/AntigravityAuth.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
@@ -75,6 +76,7 @@ import { credentialFingerprint } from "./fleetCrypto.ts";
 import * as FleetCredentials from "./FleetCredentials.ts";
 
 type ProviderMethod =
+  | "antigravity"
   | "claude"
   | "codex-brokered"
   | "cursor"
@@ -98,6 +100,10 @@ export function sharedSignInMethodOf(
       return { methodId: CURSOR_BROWSER_METHOD_ID, mode: "fleet-replicable" };
     case "mistral":
       return { methodId: VIBE_DELEGATED_AUTH_METHOD, mode: "fleet-replicable" };
+    // The Google sign-in is a file only `agy` reads; each host's agy takes a copy (the install
+    // checks that Google accepts it, because rotation of the renewal token is not known).
+    case "antigravity":
+      return { methodId: ANTIGRAVITY_GOOGLE_METHOD_ID, mode: "fleet-replicable" };
     // xAI rotates the refresh token, so one host keeps it and lends access tokens (broker.ts).
     case "grok":
       return { methodId: GROK_DEVICE_METHOD_ID, mode: "fleet-brokered" };
@@ -124,6 +130,9 @@ export function providerMethodOf(
   )
     return "included-api";
   if (driver === "claudeAgent" && grant.methodId === CLAUDE_SETUP_TOKEN_METHOD_ID) return "claude";
+  if (driver === "antigravity" && grant.methodId === ANTIGRAVITY_GOOGLE_METHOD_ID) {
+    return "antigravity";
+  }
   if (
     driver === "cursor" &&
     (grant.methodId === CURSOR_BROWSER_METHOD_ID || grant.methodId === CURSOR_API_KEY_METHOD_ID)
@@ -200,6 +209,13 @@ export const layerMethods = Layer.effect(
           case "claude":
             secret = yield* readClaudeOAuthToken(settings, grant.instanceId).pipe(
               Effect.mapError(unreadable),
+            );
+            break;
+          case "antigravity":
+            secret = Option.getOrUndefined(
+              yield* auth
+                .readSharedCredential({ instanceId: grant.instanceId, methodId: grant.methodId })
+                .pipe(Effect.mapError(unreadable)),
             );
             break;
           case "cursor":

@@ -299,7 +299,7 @@ export function describeUnavailableModelSelection(
     : {
         title: m(msg`${{ provider: "Antigravity" }} model unavailable`),
         detail: m(
-          msg`Set up ${{ provider: "Antigravity" }} on web or desktop, or choose another model.`,
+          msg`Sign in to ${{ provider: "Antigravity" }} in Settings, Agents, or choose another model.`,
         ),
       };
 }

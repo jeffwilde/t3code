@@ -12,6 +12,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
@@ -66,6 +67,10 @@ export class ProviderAuthService extends Context.Service<
         readonly secret: Redacted.Redacted<string>;
       },
     ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
+    /** This host's own sign-in for a provider that shares a file credential; none when it has none. */
+    readonly readSharedCredential: (
+      input: ProviderAuthTarget & { readonly methodId: string },
+    ) => Effect.Effect<Option.Option<Redacted.Redacted<string>>, ProviderSetupError>;
     readonly subscribe: (
       input: ProviderAuthTarget,
       ownerSessionId: string,
@@ -322,6 +327,12 @@ export const makeProviderAuthService = Effect.gen(function* () {
         );
       },
     ),
+    readSharedCredential: Effect.fn("ProviderAuthService.readSharedCredential")(function* (input) {
+      const auth = yield* getController(input.instanceId, "installStaticCredential");
+      return auth.readSharedCredential === undefined
+        ? Option.none<Redacted.Redacted<string>>()
+        : yield* auth.readSharedCredential(input.methodId);
+    }),
     subscribe: Function.flow(
       Effect.fn("ProviderAuthService.subscribe")(function* (input, ownerSessionId) {
         const changes = yield* registry.subscribeChanges;

@@ -8,6 +8,7 @@ import type {
   ProviderSetupError,
 } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
+import type * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
@@ -36,6 +37,14 @@ export interface ProviderAuthController {
     secret: Redacted.Redacted<string>,
     stopSessions: Effect.Effect<void, ProviderSetupError>,
   ) => Effect.Effect<ProviderAuthState, ProviderSetupError>;
+  /**
+   * This host's own sign-in for `methodId` as a value the fleet can give to another host's copy of
+   * the same provider, or none when it holds none. Only for providers whose credential is a file
+   * that nothing but the provider's own program reads.
+   */
+  readonly readSharedCredential?: (
+    methodId: string,
+  ) => Effect.Effect<Option.Option<Redacted.Redacted<string>>, ProviderSetupError>;
   readonly isChangingCredentials?: Effect.Effect<boolean>;
   readonly invalidate?: Effect.Effect<void>;
   readonly refreshMethods?: Effect.Effect<void>;

@@ -109,6 +109,7 @@ interface HarnessOptions {
   readonly nativeManifest?: (manifest: { version: string; url: string; sha512: string }) => unknown;
   readonly beforeManifest?: Effect.Effect<void>;
   readonly updateChecksEnabled?: Effect.Effect<boolean>;
+  readonly downloadsDisabled?: boolean;
 }
 
 const makeHarness = Effect.fn("test.makeAntigravityInstallation")(function* (
@@ -169,6 +170,9 @@ const makeHarness = Effect.fn("test.makeAntigravityInstallation")(function* (
     ...(options.updateChecksEnabled === undefined
       ? {}
       : { updateChecksEnabled: options.updateChecksEnabled }),
+    ...(options.downloadsDisabled === undefined
+      ? {}
+      : { downloadsDisabled: options.downloadsDisabled }),
     ...(options.useDefaultValidation
       ? {}
       : {
@@ -577,6 +581,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
       expect(requests.some((url) => url.startsWith("https://example.com"))).toBe(false);
       yield* expectPreviousRelease(installation);
     }),
+  );
+
+  it.effect("never checks for or downloads a release on a fleet that installs agy itself", () =>
+    Effect.gen(function* () {
+      const { installation, requests, validations } = yield* makeHarness({
+        downloadsDisabled: true,
+        native: true,
+      });
+      yield* installation.checkForUpdate;
+      const started = yield* installation.start.pipe(Effect.exit);
+      expect(started._tag).toBe("Failure");
+      expect(requests).toEqual([]);
+      expect(validations).toEqual([]);
+    }).pipe(Effect.provideService(HostProcess.IsExecutable, true)),
   );
 
   it.effect("reports missing Node before downloading the standalone provider runtime", () =>

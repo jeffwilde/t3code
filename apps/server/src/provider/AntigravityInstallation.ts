@@ -40,6 +40,7 @@ import * as EffectAcpErrors from "effect-acp/errors";
 import { lock } from "proper-lockfile";
 
 import * as ServerConfig from "../config.ts";
+import { fleetPrivateBuild } from "@t3tools/shared/otelEnvironment";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   ANTIGRAVITY_CLI_MANIFEST_BASE,
@@ -151,6 +152,11 @@ export interface AntigravityInstallationOptions {
   readonly baseDir: string;
   readonly releaseAsset?: AntigravityCliReleaseAsset | null;
   readonly updateChecksEnabled?: Effect.Effect<boolean>;
+  /**
+   * The fleet installs `agy` through nixfig and pins its version, so its server never checks for
+   * or downloads a release. Defaults to on in a fleet build.
+   */
+  readonly downloadsDisabled?: boolean;
   readonly validate?: (
     executable: AntigravityExecutable,
     expectedVersion: string,
@@ -1220,11 +1226,13 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
     ),
   );
 
+  const downloadsDisabled = options.downloadsDisabled ?? fleetPrivateBuild;
   let lastUpdateCheck: number | undefined;
   const refreshRelease = Effect.fn("AntigravityInstallation.refreshRelease")(function* (
     explicit = false,
   ) {
     if (options.releaseAsset !== undefined || !supported) return;
+    if (downloadsDisabled) return;
     if (!explicit && !(yield* options.updateChecksEnabled ?? Effect.succeed(true))) return;
     const now = yield* Clock.currentTimeMillis;
     if (!explicit && lastUpdateCheck !== undefined && now - lastUpdateCheck < UPDATE_CHECK_INTERVAL)
@@ -1269,6 +1277,12 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
   const start = Effect.gen(function* () {
     const current = yield* SubscriptionRef.get(state);
     if (isRunning(current)) return current;
+    if (downloadsDisabled) {
+      return yield* installationError(
+        "start",
+        "This fleet installs Antigravity through its Nix configuration. The server does not download it.",
+      );
+    }
     yield* refreshRelease(true);
     return yield* gate.withPermit(
       Effect.gen(function* () {

@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest";
 import {
   EnvironmentId,
   ProviderInstanceId,
+  ProviderSetupError,
   type FleetOperation,
   type ProviderAuthState,
   type ServerProvider,
@@ -31,6 +32,7 @@ import {
   CLAUDE_OAUTH_TOKEN_ENV,
   CLAUDE_SETUP_TOKEN_METHOD_ID,
 } from "../provider/ClaudeSetupToken.ts";
+import { ANTIGRAVITY_GOOGLE_METHOD_ID } from "../provider/AntigravityAuth.ts";
 import * as CodexBroker from "../provider/CodexChatGptBroker.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -170,6 +172,118 @@ const methodsRecording = (
     ),
   );
 
+const ANTIGRAVITY = ProviderInstanceId.make("antigravity");
+const GOOGLE_SIGN_IN = JSON.stringify({ v: 1, file: "dG9rZW4tZmlsZQ==" });
+
+/** Antigravity's sign-in service: the holder gives its token file, a taker may refuse the copy. */
+const antigravityMethods = (
+  installs: Array<{ instanceId: string; methodId: string; secret: string }>,
+  holds: boolean,
+  rejection?: string,
+) =>
+  ProviderCredentials.layerMethods.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          refreshInstance: (instanceId) =>
+            Effect.succeed([
+              { instanceId, auth: { status: "authenticated" } } as unknown as ServerProvider,
+            ]),
+        }),
+        Layer.mock(ProviderAuthService.ProviderAuthService)({
+          readSharedCredential: () =>
+            Effect.succeed(holds ? Option.some(Redacted.make(GOOGLE_SIGN_IN)) : Option.none()),
+          installStaticCredential: (input) =>
+            rejection !== undefined
+              ? Effect.fail(
+                  new ProviderSetupError({
+                    instanceId: input.instanceId,
+                    operation: "installStaticCredential",
+                    detail: rejection,
+                  }),
+                )
+              : Effect.sync(() => {
+                  installs.push({
+                    instanceId: input.instanceId,
+                    methodId: input.methodId,
+                    secret: Redacted.value(input.secret),
+                  });
+                  return {} as ProviderAuthState;
+                }),
+        }),
+        Layer.mock(ProviderHost.ProviderHost)({
+          paths: {} as never,
+          settings: {} as never,
+          resolveAttachmentPath: () => null,
+        }),
+        NodeServices.layer,
+      ),
+    ),
+  );
+
+const shareAntigravity = (rejection?: string) =>
+  Effect.gen(function* () {
+    const installs: Array<{ instanceId: string; methodId: string; secret: string }> = [];
+    const { owner, alpha, beta, all } = yield* twoHosts({
+      alpha: { providerLayer: antigravityMethods([], true) },
+      beta: { providerLayer: antigravityMethods(installs, false, rejection) },
+    });
+    yield* onHost(
+      alpha,
+      Effect.flatMap(ServerSettings.ServerSettingsService, (settings) =>
+        settings.updateProviderInstance({
+          operation: "upsert",
+          instanceId: ANTIGRAVITY,
+          instance: { driver: "antigravity" as never },
+        }),
+      ),
+    );
+    yield* onHost(
+      beta,
+      Effect.flatMap(ServerSettings.ServerSettingsService, (settings) =>
+        settings.updateProviderInstance({
+          operation: "upsert",
+          instanceId: ANTIGRAVITY,
+          instance: { driver: "antigravity" as never },
+        }),
+      ),
+    );
+    const operation = yield* signAndRun(
+      owner,
+      alpha,
+      { id: "op-antigravity", kind: "credential.propagate", targets: all },
+      {
+        credentialId: "antigravity-subscription",
+        instanceId: ANTIGRAVITY,
+        methodId: ANTIGRAVITY_GOOGLE_METHOD_ID,
+        mode: "fleet-replicable",
+        fingerprint: credentialFingerprint(ANTIGRAVITY_GOOGLE_METHOD_ID, GOOGLE_SIGN_IN),
+      },
+    );
+    return { operation, installs, alpha, beta };
+  });
+
+it.effect("one Google sign-in for Antigravity is installed on a second host through agy", () =>
+  Effect.gen(function* () {
+    const { operation, installs, alpha, beta } = yield* shareAntigravity();
+    assert.deepStrictEqual(phases(operation, [alpha, beta]), ["succeeded", "succeeded"]);
+    assert.deepStrictEqual(installs, [
+      { instanceId: ANTIGRAVITY, methodId: ANTIGRAVITY_GOOGLE_METHOD_ID, secret: GOOGLE_SIGN_IN },
+    ]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("says plainly when Google rejects a second host's copy of the Antigravity sign-in", () =>
+  Effect.gen(function* () {
+    const reason =
+      "Google did not accept the copy of the shared Antigravity sign-in on this host, so it was removed.";
+    const { operation, installs, alpha, beta } = yield* shareAntigravity(reason);
+    assert.deepStrictEqual(phases(operation, [alpha, beta]), ["succeeded", "failed"]);
+    assert.deepStrictEqual(installs, []);
+    assert.include(JSON.stringify(operation.hosts[beta.environmentId]), "Google did not accept");
+  }).pipe(Effect.scoped),
+);
+
 it("routes each shared method to its provider's store by driver, never by method id alone", () => {
   const grant = (
     methodId: string,
@@ -210,6 +324,18 @@ it("routes each shared method to its provider's store by driver, never by method
     ProviderCredentials.providerMethodOf("grok", grant(GROK_DEVICE_METHOD_ID)),
     undefined,
   );
+  assert.strictEqual(
+    ProviderCredentials.providerMethodOf("antigravity", grant(ANTIGRAVITY_GOOGLE_METHOD_ID)),
+    "antigravity",
+  );
+  assert.strictEqual(
+    ProviderCredentials.providerMethodOf("codex", grant("oauth-personal")),
+    undefined,
+  );
+  assert.deepStrictEqual(ProviderCredentials.sharedSignInMethodOf("antigravity"), {
+    methodId: ANTIGRAVITY_GOOGLE_METHOD_ID,
+    mode: "fleet-replicable",
+  });
   assert.deepStrictEqual(ProviderCredentials.sharedSignInMethodOf("grok"), {
     methodId: GROK_DEVICE_METHOD_ID,
     mode: "fleet-brokered",

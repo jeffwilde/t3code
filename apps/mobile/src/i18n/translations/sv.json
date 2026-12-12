@@ -6111,10 +6111,10 @@
   "06e3ce911dc8cc02": "Modellen är avstängd för det här projektet",
   "daa3a3fe99993cdb": "Slå på den igen från webben eller skrivbordet, eller välj en annan modell.",
   "95893f3af79e8bf9": ["Modellen för ", ["provider"], " är inte tillgänglig"],
-  "26192bf14d0bf04d": [
-    "Konfigurera ",
+  "2e9efd5ac2052f51": [
+    "Logga in på ",
     ["provider"],
-    " på webben eller skrivbordet, eller välj en annan modell."
+    " under Inställningar, Agenter, eller välj en annan modell."
   ],
   "76dd7a460d949bda": "Servern returnerade ingen PDF. Kontrollera anslutningen och försök igen.",
   "aba2fe3ecdb4e1ed": [
