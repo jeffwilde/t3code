@@ -9,6 +9,10 @@
 # made. Releases 2.9.9-2.9.11 were built by running gradle in a leftover android/ directory without
 # it: the manifest still said RoboCode, the app said T3 Code and showed a Beta badge.
 #
+# A second way to ship a stock bundle is a stale Metro transform cache (it is keyed on file contents, not
+# on this environment); metro.config.js puts the environment in the cache key, and the verifier reads a
+# build-flavor marker out of the bundle itself.
+#
 # It does what the 2.9.6-2.9.8 builds did: fleet environment, `expo prebuild --clean`,
 # robocode-fleet-gradle.py (versionCode, signing with the fleet key, per-ABI splits), assembleRelease.
 # Then it checks every APK (package, versionCode, versionName, label, signer, embedded app.config).

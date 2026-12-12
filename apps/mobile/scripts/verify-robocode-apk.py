@@ -53,6 +53,8 @@ with open(bootstrap_path, "rb") as f:
     wanted = f.read()
 if hashlib.sha256(shipped_bootstrap).digest() != hashlib.sha256(wanted).digest():
     failures.append("assets/fleet-bootstrap.json differs from the installation's fleet-bootstrap.json")
+if b"t3code-build-flavor:fleet" not in bundle or b"t3code-build-flavor:vendor" in bundle:
+    failures.append("the JS bundle was not compiled with the fleet flag (stock bundle, or a stale Metro cache)")
 if any(marker in bundle for marker in (b"fleetFixtureBridge", b"T3CODE_FLEET_FIXTURE", b"com.t3tools.t3code.dev")):
     failures.append("the bundle contains a fixture or dev-client marker")
 

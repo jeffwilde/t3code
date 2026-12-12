@@ -7,6 +7,16 @@ const extraThemes = require("./generated-uniwind-theme-names.json");
 
 /** @type {import("expo/metro-config").MetroConfig} */
 const config = getDefaultConfig(__dirname);
+// babel.config.js inlines the fleet flag and link scheme into every module from the environment, but
+// Metro keys its transform cache on file contents and the babel config's text, not on the
+// environment. A fleet bundle built after a stock one (or the reverse) then reuses the other's
+// modules: that is how a RoboCode build shipped as "T3 Code". The environment is part of the key.
+config.cacheVersion = [
+  config.cacheVersion ?? "",
+  process.env.T3CODE_FLEET_NO_CLOUD === "1" ? "fleet" : "vendor",
+  process.env.T3CODE_LINK_ROUTER_SCHEME ?? "",
+  process.env.T3CODE_LINK_ROUTER_JSON ?? "",
+].join("|");
 const workspaceRoot = path.resolve(__dirname, "../..");
 const generatedLicenseModuleRoot = path.join(__dirname, ".generated", "third-party-licenses");
 const licenseGeneratorSource = path.join(
