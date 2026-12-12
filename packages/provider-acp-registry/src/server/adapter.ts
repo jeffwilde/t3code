@@ -99,6 +99,11 @@ const MistralVibeSessionRetrying = Schema.Struct({
   detail: Schema.String,
 });
 
+/** Vibe loads a session whose previous process was killed mid-turn with that turn still running. */
+export function isMistralVibeTurnRunningError(error: unknown): boolean {
+  return isAcpRequestError(error) && error.errorMessage.includes("A turn is already running");
+}
+
 /** Mistral Vibe (v2.25.5) reports SDK backoff through this ACP extension. */
 export function registerMistralVibeAcpExtensions(context: AcpAdapterV2ExtensionContext) {
   return context.runtime.handleExtNotification(
@@ -304,7 +309,12 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
                 ),
             ),
         }),
-    ...(isVibe ? { registerExtensions: registerMistralVibeAcpExtensions } : {}),
+    ...(isVibe
+      ? {
+          registerExtensions: registerMistralVibeAcpExtensions,
+          recoverRunningTurn: isMistralVibeTurnRunningError,
+        }
+      : {}),
     ...(isClaude
       ? {
           followAgentWorkState: true,

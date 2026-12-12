@@ -813,6 +813,12 @@ export interface AcpAdapterV2Flavor {
   readonly restartRuntimeAfterInterrupt?: boolean;
   /** Prompt failures after which the agent process keeps failing until replaced. */
   readonly restartRuntimeAfterPromptError?: (error: unknown) => boolean;
+  /**
+   * A prompt the agent refuses because the session it loaded is already running a turn: the
+   * agent recovered the turn its killed predecessor left open. The adapter cancels that turn and
+   * prompts again, so a message sent after a server restart is not lost to it.
+   */
+  readonly recoverRunningTurn?: (error: unknown) => boolean;
   readonly restartRuntimeOnEveryInterrupt?: boolean;
   readonly terminateRuntimeProcessGroupOnInterrupt?: boolean;
   readonly preserveRuntimeOnSettledInterrupt?: boolean;
@@ -11748,7 +11754,27 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 compactSession === undefined
                   ? sendPromptWhenIdle(
                       context,
-                      () => runtime.prompt({ prompt: promptParts!.prompt }, promptOptions),
+                      () => {
+                        const dispatch = () =>
+                          runtime.prompt({ prompt: promptParts!.prompt }, promptOptions);
+                        const recovers = flavor.recoverRunningTurn;
+                        if (recovers === undefined) return dispatch();
+                        // The cancelled turn needs a moment to close before the agent takes a prompt.
+                        const retry = (attempt: number): ReturnType<typeof dispatch> =>
+                          Effect.sleep(Duration.seconds(1)).pipe(
+                            Effect.andThen(dispatch),
+                            Effect.catchIf(
+                              (error) => recovers(error) && attempt < 8,
+                              () => retry(attempt + 1),
+                            ),
+                          );
+                        return dispatch().pipe(
+                          Effect.catchIf(
+                            (error) => recovers(error) && !context.interrupted && !context.finalized,
+                            () => runtime.cancel.pipe(Effect.andThen(retry(1))),
+                          ),
+                        );
+                      },
                       superseded,
                     )
                   : Deferred.succeed(context.promptDispatched, undefined).pipe(
